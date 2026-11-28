@@ -32,8 +32,16 @@ const moroccoDate = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 });
+/**
+ * Labels the day from its midday, not its start: tz data versions disagree on
+ * Morocco's offset (tzdata 2026e moves it to UTC+0 from 2026-09-20), so the
+ * engine's midnight can be an hour off in this runtime's data.
+ */
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
 const moroccoDay = (iso: string) => (
-  <time dateTime={iso}>{moroccoDate.format(new Date(iso))}</time>
+  <time dateTime={iso}>
+    {moroccoDate.format(new Date(Date.parse(iso) + HALF_DAY_MS))}
+  </time>
 );
 
 type SearchRow = PostsBudgetView['searches'][number];

@@ -736,7 +736,7 @@ export class CollectionService {
   }
 
   private async enqueueBatch(batchId: string, channel: Channel): Promise<void> {
-    // Stored and pending; ingest picks it up once its channel stops waiting.
+    // A channel waiting for its ingest stays stored and pending until it stops waiting.
     if (INGEST_WAITING_CHANNELS.includes(channel)) return;
     try {
       await this.ingestQueue.enqueue(batchId);

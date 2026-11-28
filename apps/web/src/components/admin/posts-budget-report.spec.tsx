@@ -70,9 +70,27 @@ describe('PostsBudgetReport', () => {
       .getAllByRole('columnheader')
       .map((h) => h.textContent);
     expect(heads).toEqual(['Morocco day', 'Spent', 'Reached']);
-    // 2026-11-26T23:00Z is 00:00 on 27 November in Morocco.
+    // 2026-11-26T23:00Z is 00:00 on 27 November in Morocco under UTC+1.
     const [, first] = within(table).getAllByRole('row');
     expect(within(first as HTMLElement).getByText('2026-11-27')).toBeTruthy();
+  });
+
+  it('labels a Morocco day the same under either offset in the tz data', () => {
+    // UTC+1 (tzdata before 2026e) and UTC+0 (2026e on) midnights of 27 November.
+    for (const dayStart of [
+      '2026-11-26T23:00:00.000Z',
+      '2026-11-27T00:00:00.000Z',
+    ]) {
+      cleanup();
+      render(
+        <PostsBudgetReport
+          view={view({ days: [{ dayStart, spentUsd: 1, reachedAt: null }] })}
+        />,
+      );
+      const table = screen.getByRole('table', { name: 'Previous days' });
+      const [, first] = within(table).getAllByRole('row');
+      expect(within(first as HTMLElement).getByText('2026-11-27')).toBeTruthy();
+    }
   });
 
   it('tells apart the parts of one search and keys rows by hash', () => {
