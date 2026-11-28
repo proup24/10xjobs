@@ -135,6 +135,11 @@ describe('collector and tooling configuration', () => {
     ).toBe(1.5);
   });
 
+  it('caps LinkedIn posts collection at 3 dollars by default', () => {
+    const env = validateEnvironment({ ...minimal }) as Record<string, unknown>;
+    expect(env.COLLECTION_DAILY_BUDGET_USD_LINKEDIN_POSTS).toBe(3);
+  });
+
   it('caps the cheap_scraper trial at 3 dollars by default', () => {
     const env = validateEnvironment({ ...minimal }) as Record<string, unknown>;
     expect(env.COLLECTION_DAILY_BUDGET_USD_LINKEDIN_JOB_BOARD_CHEAP).toBe(3);

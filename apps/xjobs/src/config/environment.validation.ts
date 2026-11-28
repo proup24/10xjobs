@@ -94,7 +94,7 @@ const collectionBudgetShape = {
     .number()
     .positive()
     .finite()
-    .default(1.5),
+    .default(3),
   /** Indeed's own cap; each Indeed run may charge at most what is left of it. */
   COLLECTION_DAILY_BUDGET_USD_INDEED: z.coerce
     .number()

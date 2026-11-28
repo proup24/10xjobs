@@ -1,5 +1,7 @@
 # 04b: Open post search to every user
 
+Status: built; like slice 04a, its deploy waits on slice 04's. Spec: [open post search design](../../superpowers/specs/2026-11-27-open-post-search-design.md). Built in PR #168 (run order, paused state, `/admin/posts-budget`, old `/post-search` routes removed) and `feat/open-post-search-on` (the switch shown to every user, posts budget default $3).
+
 ## Goal
 
 Any user can turn post search on for their profiles from their preferences, and be matched with jobs found in LinkedIn posts. The allow-list goes away, and the posts budget is shared fairly between everyone who turned it on.
@@ -34,10 +36,9 @@ Phase 5 (Indeed) runs alongside this phase _(user, 2026-11-22)_ and needs the sa
 - Whether turning post search on is also consent for automatic emails (slice 05 decides; if it is, the switch's copy must say so).
 - Paid plans or per-user billing.
 
-## Open questions
+## Open questions (answered in the spec)
 
-- Is the switch on by default for new profiles, or always opt-in?
-- Should users see what is searched for them (the post search keywords), or only that it's on?
-- Rotation or per-profile share, and does a profile with many technology groups (more searches) get a larger share?
-- What's the cost per profile after a few weeks of the owner's collection, and what daily budget does that imply?
-- Does the hosted Apify account need its own posts limit, apart from the job board's?
+- **On by default for new profiles?** No. It is opt-in, turned on only from a profile's preferences; the column default stays false _(user)_.
+- **Do users see the post search keywords?** No, only whether post search is on, and a "paused until" line when the day's budget is used up. Dollars appear only on `/admin/posts-budget`.
+- **Fair sharing:** the post search that has waited longest (oldest `coveredUntil`, never-searched first) runs first each tick _(user)_.
+- **Budget:** one total, `COLLECTION_DAILY_BUDGET_USD_LINKEDIN_POSTS`, default $3 a day, raised by hand as users join _(user)_.

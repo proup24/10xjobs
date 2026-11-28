@@ -17,7 +17,7 @@ export type SearchSwitch = {
   column: SwitchColumn;
   /** Builders' channel, for detach. */
   channel: Channel | null;
-  /** Shown and changeable, for every user. Posts stays off until Phase 4 slice 04b sets it. */
+  /** Shown and changeable, for every user; a hidden switch already on keeps its searches. */
   available: boolean;
   /** The recipes the switch adds after the board recipes. */
   recipes(input: QuerySearchProfileInput): QuerySearchRecipe[];
@@ -37,7 +37,7 @@ export const SEARCH_SWITCHES: readonly SearchSwitch[] = [
     key: 'posts',
     column: 'postSearch',
     channel: Channel.LINKEDIN_POSTS,
-    available: false,
+    available: true,
     recipes: postRecipes,
   },
   {
