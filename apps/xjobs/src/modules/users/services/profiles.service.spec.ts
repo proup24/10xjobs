@@ -674,40 +674,62 @@ describe('ProfilesService', () => {
       expect((await profiles.findById(userId, id))?.searchesVersion).toBe(0);
     });
 
-    it('regenerate keeps post builders of a hidden switch that is on', async () => {
+    it('with the real registry lists posts and indeed', async () => {
       const { id } = await createOwner();
-      await switchOnPosts(id);
-      await service.publish(userId, id);
-      expect(await service.regeneratePublished()).toMatchObject({
-        skipped: 0,
-        switchesOn: { posts: 1, indeed: 0 },
-      });
-      expect(linkedPosts(id)).toHaveLength(4);
+      await expect(service.searchSwitches(userId, id)).resolves.toEqual([
+        { key: 'posts', enabled: false, searches: 4, pausedUntil: null },
+        { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
+      ]);
     });
 
-    describe('with the real registry (posts unavailable, indeed available)', () => {
+    describe('with posts hidden (indeed available)', () => {
+      let hidden: ProfilesService;
+      beforeEach(() => {
+        hidden = new ProfilesService(
+          new UsersService(userRows),
+          profiles,
+          new QuerySearchService(querySearches),
+          storage,
+          budget.service,
+          SEARCH_SWITCHES.map((sw) =>
+            sw.key === 'posts' ? { ...sw, available: false } : sw,
+          ),
+        );
+      });
+
+      it('regenerate keeps post builders of a hidden switch that is on', async () => {
+        const { id } = await createOwner();
+        await switchOnPosts(id);
+        await hidden.publish(userId, id);
+        expect(await hidden.regeneratePublished()).toMatchObject({
+          skipped: 0,
+          switchesOn: { posts: 1, indeed: 0 },
+        });
+        expect(linkedPosts(id)).toHaveLength(4);
+      });
+
       it('lists only the indeed switch', async () => {
         const { id } = await createOwner();
-        await expect(service.searchSwitches(userId, id)).resolves.toEqual([
+        await expect(hidden.searchSwitches(userId, id)).resolves.toEqual([
           { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
         ]);
       });
 
       it('accepts the indeed switch, attaching and detaching its channel', async () => {
         const { id } = await createOwner();
-        await service.publish(userId, id);
+        await hidden.publish(userId, id);
         const attach = vi.spyOn(QuerySearchService.prototype, 'attachSwitch');
         const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannel');
         try {
           await expect(
-            service.setSearchSwitch(userId, id, 'indeed', true),
+            hidden.setSearchSwitch(userId, id, 'indeed', true),
           ).resolves.toMatchObject({ key: 'indeed', enabled: true });
           expect(attach).toHaveBeenCalledTimes(1);
           expect(attach.mock.calls[0][1]).toMatchObject({
             key: 'indeed',
             channel: Channel.INDEED,
           });
-          await service.setSearchSwitch(userId, id, 'indeed', false);
+          await hidden.setSearchSwitch(userId, id, 'indeed', false);
           expect(detach).toHaveBeenCalledWith(id, Channel.INDEED);
           expect((await flags(id)).indeedSearch).toBe(false);
         } finally {
@@ -718,11 +740,11 @@ describe('ProfilesService', () => {
 
       it('refuses an unavailable switch without writing', async () => {
         const { id } = await createOwner();
-        await service.publish(userId, id);
+        await hidden.publish(userId, id);
         const attach = vi.spyOn(QuerySearchService.prototype, 'attachSwitch');
         try {
           await expect(
-            service.setSearchSwitch(userId, id, 'posts', true),
+            hidden.setSearchSwitch(userId, id, 'posts', true),
           ).rejects.toThrow(NotFoundException);
           expect(profiles.setSwitch).not.toHaveBeenCalled();
           expect(attach).not.toHaveBeenCalled();
@@ -739,11 +761,11 @@ describe('ProfilesService', () => {
       it('refuses turning a hidden switch off, keeping its builders', async () => {
         const { id } = await createOwner();
         await switchOnPosts(id);
-        await service.publish(userId, id);
+        await hidden.publish(userId, id);
         const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannel');
         try {
           await expect(
-            service.setSearchSwitch(userId, id, 'posts', false),
+            hidden.setSearchSwitch(userId, id, 'posts', false),
           ).rejects.toThrow(NotFoundException);
           expect(profiles.setSwitch).not.toHaveBeenCalled();
           expect(detach).not.toHaveBeenCalled();
@@ -759,7 +781,7 @@ describe('ProfilesService', () => {
         async (key) => {
           const { id } = await createOwner();
           await expect(
-            service.setSearchSwitch(userId, id, key, true),
+            hidden.setSearchSwitch(userId, id, key, true),
           ).rejects.toThrow(NotFoundException);
           expect(profiles.setSwitch).not.toHaveBeenCalled();
         },

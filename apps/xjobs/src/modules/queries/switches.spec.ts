@@ -21,7 +21,7 @@ const input: QuerySearchProfileInput = {
 const byKey = (key: string) => SEARCH_SWITCHES.find((sw) => sw.key === key)!;
 
 describe('search switches', () => {
-  it('lists posts (unavailable) and indeed (available)', () => {
+  it('lists posts and indeed, both available', () => {
     expect(
       SEARCH_SWITCHES.map(({ key, column, channel, available }) => ({
         key,
@@ -34,7 +34,7 @@ describe('search switches', () => {
         key: 'posts',
         column: 'postSearch',
         channel: Channel.LINKEDIN_POSTS,
-        available: false,
+        available: true,
       },
       {
         key: 'indeed',
