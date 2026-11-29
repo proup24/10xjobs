@@ -59,6 +59,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      blocked_addresses: {
+        Row: {
+          address: string;
+          createdAt: string;
+          id: string;
+          updatedAt: string;
+          userId: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address: string;
+          createdAt?: string;
+          id?: string;
+          updatedAt?: string;
+          userId: string;
+        };
+        Update: {
+          address?: string;
+          createdAt?: string;
+          id?: string;
+          updatedAt?: string;
+          userId?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'blocked_addresses_userId_fkey';
+            columns: ['userId'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       blocked_authors: {
         Row: {
           authorKey: string;
@@ -374,6 +407,97 @@ export type Database = {
         };
         Relationships: [];
       };
+      email_settings: {
+        Row: {
+          createdAt: string;
+          dailyCap: number;
+          paused: boolean;
+          pausedAt: string | null;
+          pausedReason: string | null;
+          profileOrder: string[];
+          resumedAt: string | null;
+          updatedAt: string;
+          userId: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          createdAt?: string;
+          dailyCap?: number;
+          paused?: boolean;
+          pausedAt?: string | null;
+          pausedReason?: string | null;
+          profileOrder?: string[];
+          resumedAt?: string | null;
+          updatedAt?: string;
+          userId: string;
+        };
+        Update: {
+          createdAt?: string;
+          dailyCap?: number;
+          paused?: boolean;
+          pausedAt?: string | null;
+          pausedReason?: string | null;
+          profileOrder?: string[];
+          resumedAt?: string | null;
+          updatedAt?: string;
+          userId?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'email_settings_userId_fkey';
+            columns: ['userId'];
+            isOneToOne: true;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      email_templates: {
+        Row: {
+          body: string;
+          createdAt: string;
+          id: string;
+          profileId: string | null;
+          subject: string;
+          updatedAt: string;
+          userId: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          createdAt?: string;
+          id?: string;
+          profileId?: string | null;
+          subject: string;
+          updatedAt?: string;
+          userId: string;
+        };
+        Update: {
+          body?: string;
+          createdAt?: string;
+          id?: string;
+          profileId?: string | null;
+          subject?: string;
+          updatedAt?: string;
+          userId?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'email_templates_profileId_userId_fkey';
+            columns: ['profileId', 'userId'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id', 'userId'];
+          },
+          {
+            foreignKeyName: 'email_templates_userId_fkey';
+            columns: ['userId'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       engagements: {
         Row: {
           aliases: string[];
@@ -484,6 +608,57 @@ export type Database = {
             foreignKeyName: 'fact_reports_userId_fkey';
             columns: ['userId'];
             isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      gmail_connections: {
+        Row: {
+          address: string;
+          connectedAt: string;
+          createdAt: string;
+          expiresAt: string | null;
+          refreshTokenCiphertext: string;
+          revokedAt: string | null;
+          scopes: string[];
+          sendingSince: string | null;
+          status: string;
+          updatedAt: string;
+          userId: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address: string;
+          connectedAt: string;
+          createdAt?: string;
+          expiresAt?: string | null;
+          refreshTokenCiphertext: string;
+          revokedAt?: string | null;
+          scopes: string[];
+          sendingSince?: string | null;
+          status: string;
+          updatedAt?: string;
+          userId: string;
+        };
+        Update: {
+          address?: string;
+          connectedAt?: string;
+          createdAt?: string;
+          expiresAt?: string | null;
+          refreshTokenCiphertext?: string;
+          revokedAt?: string | null;
+          scopes?: string[];
+          sendingSince?: string | null;
+          status?: string;
+          updatedAt?: string;
+          userId?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'gmail_connections_userId_fkey';
+            columns: ['userId'];
+            isOneToOne: true;
             referencedRelation: 'users';
             referencedColumns: ['id'];
           },
@@ -2567,6 +2742,11 @@ export type Database = {
         Args: { p_profile: Json; p_skills: Json };
         Returns: string;
       };
+      email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
+      email_template_valid: {
+        Args: { body: string; subject: string };
+        Returns: boolean;
+      };
       end_expired_sessions: {
         Args: Record<PropertyKey, never>;
         Returns: number;
@@ -2664,6 +2844,7 @@ export type Database = {
           viewedAt: string;
         }[];
       };
+      normalize_email_address: { Args: { p_input: string }; Returns: string };
       post_author_keys: { Args: { p_post_sources: Json }; Returns: string[] };
       post_author_of: { Args: { p_post_sources: Json }; Returns: Json };
       post_details: {
