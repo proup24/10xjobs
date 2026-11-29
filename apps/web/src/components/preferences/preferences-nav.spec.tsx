@@ -84,6 +84,9 @@ describe('PreferencesNav', () => {
     expect(link('Contacts').getAttribute('href')).toBe('/preferences/contacts');
     expect(link('Webhook').getAttribute('href')).toBe('/preferences/webhook');
     expect(link('Sending').getAttribute('href')).toBe('/preferences/sending');
+    expect(link('Email template').getAttribute('href')).toBe(
+      '/preferences/email-template',
+    );
     expect(link('Blocked authors').getAttribute('href')).toBe(
       '/preferences/blocked-authors',
     );
@@ -153,6 +156,9 @@ describe('PreferencesNav', () => {
     );
     expect(link('Resume').getAttribute('href')).toBe(
       `/preferences/profiles/${A}/resume`,
+    );
+    expect(link('Email').getAttribute('href')).toBe(
+      `/preferences/profiles/${A}/email`,
     );
     // One set of children: none under the other profile.
     expect(within(nav()).getAllByRole('link', { name: 'Resume' })).toHaveLength(
