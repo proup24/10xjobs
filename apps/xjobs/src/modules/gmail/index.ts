@@ -18,3 +18,13 @@ export {
   type GmailFinishRefusal,
   type GmailStatus,
 } from './services/gmail-connection.service';
+export { SendingController } from './sending.controller';
+export {
+  SendingStatusRepository,
+  PrismaSendingStatusRepository,
+  type SendingStatusInputs,
+} from './repositories/sending-status.repository';
+export {
+  SendingStatusService,
+  type SendingStatus,
+} from './services/sending-status.service';
