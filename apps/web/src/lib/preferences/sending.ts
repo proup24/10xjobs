@@ -152,8 +152,10 @@ const invalid = (key: string, message: string): SaveResult => ({
 });
 
 /**
- * Saves the daily cap and the pause switch. Only `paused` is written for a pause: the
- * table's trigger records when and why.
+ * Saves the daily cap, the pause switch, or both: only the fields given are written, so a
+ * cap save never touches a pause (a burst pause set meanwhile stays). Only `paused` is
+ * written for a pause: the table's trigger records when and why. A user with no row gets
+ * the column defaults for the field not given.
  */
 export async function saveSendingSettings(
   supabase: Client,
@@ -162,20 +164,30 @@ export async function saveSendingSettings(
   deps: Deps = {},
 ): Promise<SaveResult> {
   const log = logger(deps);
-  if (typeof input !== 'object' || input === null)
-    return invalid('dailyCap', INVALID_CAP);
-  const { dailyCap, paused } = input as Record<string, unknown>;
-  if (
-    typeof dailyCap !== 'number' ||
-    !Number.isInteger(dailyCap) ||
-    dailyCap < DAILY_CAP_MIN ||
-    dailyCap > DAILY_CAP_MAX
-  )
-    return invalid('dailyCap', INVALID_CAP);
-  if (typeof paused !== 'boolean') return FAILED;
+  if (typeof input !== 'object' || input === null) return FAILED;
+  const i = input as Record<string, unknown>;
+  const row: { userId: string; dailyCap?: number; paused?: boolean } = {
+    userId,
+  };
+  if (i.dailyCap !== undefined) {
+    const cap = i.dailyCap;
+    if (
+      typeof cap !== 'number' ||
+      !Number.isInteger(cap) ||
+      cap < DAILY_CAP_MIN ||
+      cap > DAILY_CAP_MAX
+    )
+      return invalid('dailyCap', INVALID_CAP);
+    row.dailyCap = cap;
+  }
+  if (i.paused !== undefined) {
+    if (typeof i.paused !== 'boolean') return FAILED;
+    row.paused = i.paused;
+  }
+  if (row.dailyCap === undefined && row.paused === undefined) return FAILED;
   const r = await supabase
     .from('email_settings')
-    .upsert({ userId, dailyCap, paused }, { onConflict: 'userId' });
+    .upsert(row, { onConflict: 'userId' });
   if (r.error) {
     log(`email settings: upsert code=${errorCode(r.error)}`);
     return FAILED;
@@ -251,12 +263,3 @@ export async function unblockAddress(
   }
   return SAVED;
 }
-
-/** A day as the Preferences pages show it ("6 Dec 2026"), in UTC so server and browser agree. */
-export const dayLabel = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(iso));

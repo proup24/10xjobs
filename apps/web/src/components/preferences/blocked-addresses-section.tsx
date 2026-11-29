@@ -10,7 +10,8 @@ import { notifySaveFailed } from '@/components/setup/step-frame';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { dayLabel, type BlockedAddress } from '@/lib/preferences/sending';
+import { formatDay } from '@/lib/dates';
+import type { BlockedAddress } from '@/lib/preferences/sending';
 
 /** The addresses never emailed: a field to add one, and the list with Unblock. */
 export function BlockedAddressesSection({
@@ -96,7 +97,7 @@ export function BlockedAddressesSection({
                 dateTime={a.createdAt}
                 className="shrink-0 text-muted-foreground"
               >
-                {dayLabel(a.createdAt)}
+                {formatDay(a.createdAt)}
               </time>
               <Button
                 variant="outline"

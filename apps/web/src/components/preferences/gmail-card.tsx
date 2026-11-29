@@ -10,7 +10,8 @@ import {
 import { notifySaveFailed } from '@/components/setup/step-frame';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { dayLabel, gmailNotice } from '@/lib/preferences/sending';
+import { formatDay } from '@/lib/dates';
+import { gmailNotice } from '@/lib/preferences/sending';
 import { cn } from '@/lib/utils';
 
 const SEND_ONLY = '10xjobs can only send email from your Gmail, never read it.';
@@ -22,7 +23,7 @@ export function gmailStatusLine(g: GmailStatusView): string {
   switch (g.status) {
     case 'connected':
       return g.expiresAt
-        ? `Connected as ${who}, connection expires on ${dayLabel(g.expiresAt)}.`
+        ? `Connected as ${who}, connection expires on ${formatDay(g.expiresAt)}.`
         : `Connected as ${who}.`;
     case 'expired':
       return who

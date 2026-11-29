@@ -6,7 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SendingSettingsForm } from './sending-settings-form';
+import { DailyCapForm, PauseSwitch } from './sending-settings-form';
 
 const saveSendingSettings = vi.hoisted(() => vi.fn());
 vi.mock('@/app/(app)/preferences/sending/actions', () => ({
@@ -27,62 +27,37 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const settings = (over = {}) => ({
-  dailyCap: 50,
-  paused: false,
-  pausedReason: null as 'user' | 'burst' | null,
-  ...over,
-});
+const capInput = () =>
+  screen.getByLabelText('Emails per day') as HTMLInputElement;
+const pauseSwitch = () => screen.getByRole('switch', { name: 'Pause sending' });
 
-describe('SendingSettingsForm', () => {
-  it('shows the cap and an off pause switch', () => {
-    render(<SendingSettingsForm settings={settings()} />);
-    expect(
-      (screen.getByLabelText('Emails per day') as HTMLInputElement).value,
-    ).toBe('50');
-    expect(
-      screen
-        .getByRole('switch', { name: 'Pause sending' })
-        .getAttribute('aria-checked'),
-    ).toBe('false');
-    expect(screen.queryByText(new RegExp(BURST))).toBeNull();
+describe('DailyCapForm', () => {
+  it('shows the saved cap', () => {
+    render(<DailyCapForm dailyCap={50} />);
+    expect(capInput().value).toBe('50');
   });
 
-  it('shows the burst line for a burst pause only', () => {
+  it('saves the cap only, never the pause', async () => {
+    // A page loaded before a burst pause: whatever it believed about the pause, a cap
+    // save must not write it, or it would resume sending.
     render(
-      <SendingSettingsForm
-        settings={settings({ paused: true, pausedReason: 'burst' })}
-      />,
+      <>
+        <DailyCapForm dailyCap={50} />
+        <PauseSwitch paused={false} pausedReason={null} />
+      </>,
     );
-    expect(screen.getByText(new RegExp(BURST))).toBeTruthy();
-    cleanup();
-    render(
-      <SendingSettingsForm
-        settings={settings({ paused: true, pausedReason: 'user' })}
-      />,
-    );
-    expect(screen.queryByText(new RegExp(BURST))).toBeNull();
-  });
-
-  it('saves the cap with the current pause', async () => {
-    render(<SendingSettingsForm settings={settings({ paused: true })} />);
-    fireEvent.change(screen.getByLabelText('Emails per day'), {
-      target: { value: '20' },
-    });
+    fireEvent.change(capInput(), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(saveSendingSettings).toHaveBeenCalledWith({
-      dailyCap: 20,
-      paused: true,
-    });
+    expect(saveSendingSettings).toHaveBeenCalledTimes(1);
+    expect(saveSendingSettings).toHaveBeenCalledWith({ dailyCap: 20 });
+    expect(saveSendingSettings.mock.calls[0][0]).not.toHaveProperty('paused');
   });
 
   it('refuses a cap out of range without saving', async () => {
-    render(<SendingSettingsForm settings={settings()} />);
+    render(<DailyCapForm dailyCap={50} />);
     for (const v of ['0', '101', '1.5', '']) {
-      fireEvent.change(screen.getByLabelText('Emails per day'), {
-        target: { value: v },
-      });
+      fireEvent.change(capInput(), { target: { value: v } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       expect(
         await screen.findByText('Enter a whole number from 1 to 100.'),
@@ -96,42 +71,45 @@ describe('SendingSettingsForm', () => {
       status: 'invalid',
       errors: { dailyCap: 'Enter a whole number from 1 to 100.' },
     });
-    render(<SendingSettingsForm settings={settings()} />);
+    render(<DailyCapForm dailyCap={50} />);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(
       await screen.findByText('Enter a whole number from 1 to 100.'),
     ).toBeTruthy();
   });
+});
 
-  it('turning the switch off resumes, with the saved cap', async () => {
-    render(
-      <SendingSettingsForm
-        settings={settings({
-          dailyCap: 30,
-          paused: true,
-          pausedReason: 'burst',
-        })}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText('Emails per day'), {
-      target: { value: '99' },
-    });
-    fireEvent.click(screen.getByRole('switch', { name: 'Pause sending' }));
-    await waitFor(() =>
-      expect(saveSendingSettings).toHaveBeenCalledWith({
-        dailyCap: 30,
-        paused: false,
-      }),
-    );
+describe('PauseSwitch', () => {
+  it('shows an off switch without the burst line', () => {
+    render(<PauseSwitch paused={false} pausedReason={null} />);
+    expect(pauseSwitch().getAttribute('aria-checked')).toBe('false');
     expect(screen.queryByText(new RegExp(BURST))).toBeNull();
   });
 
-  it('a failed switch save reverts and toasts', async () => {
+  it('shows the burst line for a burst pause only', () => {
+    render(<PauseSwitch paused pausedReason="burst" />);
+    expect(pauseSwitch().getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(new RegExp(BURST))).toBeTruthy();
+    cleanup();
+    render(<PauseSwitch paused pausedReason="user" />);
+    expect(screen.queryByText(new RegExp(BURST))).toBeNull();
+  });
+
+  it('turning it off resumes, sending the pause only', async () => {
+    render(<PauseSwitch paused pausedReason="burst" />);
+    fireEvent.click(pauseSwitch());
+    await waitFor(() =>
+      expect(saveSendingSettings).toHaveBeenCalledWith({ paused: false }),
+    );
+    expect(screen.queryByText(new RegExp(BURST))).toBeNull();
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it('a failed save reverts and toasts', async () => {
     saveSendingSettings.mockResolvedValue({ status: 'failed' });
-    render(<SendingSettingsForm settings={settings()} />);
-    const sw = screen.getByRole('switch', { name: 'Pause sending' });
-    fireEvent.click(sw);
+    render(<PauseSwitch paused={false} pausedReason={null} />);
+    fireEvent.click(pauseSwitch());
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(sw.getAttribute('aria-checked')).toBe('false');
+    expect(pauseSwitch().getAttribute('aria-checked')).toBe('false');
   });
 });

@@ -49,28 +49,36 @@ function signedOut() {
 }
 
 describe('saveSendingSettings', () => {
-  it('upserts the cap and pause only, as the session user', async () => {
-    expect(await saveSendingSettings({ dailyCap: 20, paused: true })).toEqual(
-      SAVED,
-    );
+  it('a cap save writes the cap only, never the pause', async () => {
+    expect(await saveSendingSettings({ dailyCap: 20 })).toEqual(SAVED);
     const [upsert] = db.queries('email_settings', 'upsert');
-    expect(upsert.payload).toEqual({
-      userId: 'user-1',
-      dailyCap: 20,
-      paused: true,
-    });
+    expect(upsert.payload).toEqual({ userId: 'user-1', dailyCap: 20 });
+    expect(upsert.payload).not.toHaveProperty('paused');
     expect(upsert.options).toEqual({ onConflict: 'userId' });
     expect(revalidatePath).toHaveBeenCalledWith('/preferences/sending');
+  });
+
+  it('a switch save writes the pause only, never the cap or the reason', async () => {
+    expect(await saveSendingSettings({ paused: false })).toEqual(SAVED);
+    const [upsert] = db.queries('email_settings', 'upsert');
+    expect(upsert.payload).toEqual({ userId: 'user-1', paused: false });
+  });
+
+  it('nothing to save, or a non-boolean pause, fails without a write', async () => {
+    expect(await saveSendingSettings({})).toEqual({ status: 'failed' });
+    expect(
+      await saveSendingSettings({ paused: 'yes' } as unknown as {
+        paused: boolean;
+      }),
+    ).toEqual({ status: 'failed' });
+    expect(db.calls).toHaveLength(0);
   });
 
   it.each([0, 101, 1.5, Number.NaN, '20'])(
     'refuses a cap of %s and writes nothing',
     async (dailyCap) => {
       // A client can send anything: the string case is a forged call.
-      const input = { dailyCap, paused: false } as {
-        dailyCap: number;
-        paused: boolean;
-      };
+      const input = { dailyCap } as { dailyCap: number };
       expect(await saveSendingSettings(input)).toEqual({
         status: 'invalid',
         errors: { dailyCap: 'Enter a whole number from 1 to 100.' },
@@ -80,17 +88,13 @@ describe('saveSendingSettings', () => {
   );
 
   it('accepts the bounds 1 and 100', async () => {
-    expect(await saveSendingSettings({ dailyCap: 1, paused: false })).toEqual(
-      SAVED,
-    );
-    expect(await saveSendingSettings({ dailyCap: 100, paused: false })).toEqual(
-      SAVED,
-    );
+    expect(await saveSendingSettings({ dailyCap: 1 })).toEqual(SAVED);
+    expect(await saveSendingSettings({ dailyCap: 100 })).toEqual(SAVED);
   });
 
   it('fails without a session', async () => {
     signedOut();
-    expect(await saveSendingSettings({ dailyCap: 20, paused: false })).toEqual({
+    expect(await saveSendingSettings({ dailyCap: 20 })).toEqual({
       status: 'failed',
     });
     expect(db.queries('email_settings')).toHaveLength(0);
@@ -99,7 +103,7 @@ describe('saveSendingSettings', () => {
   it('fails on a database error', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     reply = () => ({ data: null, error: { code: '42501' } });
-    expect(await saveSendingSettings({ dailyCap: 20, paused: false })).toEqual({
+    expect(await saveSendingSettings({ dailyCap: 20 })).toEqual({
       status: 'failed',
     });
   });

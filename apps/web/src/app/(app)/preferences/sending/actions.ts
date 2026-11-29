@@ -50,10 +50,13 @@ export async function disconnectGmail(): Promise<SaveResult> {
   return SAVED;
 }
 
-/** Saves the daily cap (a whole number from 1 to 100) and the pause switch. */
+/**
+ * Saves the daily cap (a whole number from 1 to 100) or the pause switch: only the field
+ * given is written, so a cap save never resumes a pause.
+ */
 export async function saveSendingSettings(input: {
-  dailyCap: number;
-  paused: boolean;
+  dailyCap?: number;
+  paused?: boolean;
 }): Promise<SaveResult> {
   return run((s, u) => sending.saveSendingSettings(s, u, input));
 }

@@ -2,7 +2,10 @@ import type { GmailStatusView } from '@xjobs/engine-client';
 import { BlockedAddressesSection } from '@/components/preferences/blocked-addresses-section';
 import { GmailCard, GmailNotice } from '@/components/preferences/gmail-card';
 import { ProfileOrder } from '@/components/preferences/profile-order';
-import { SendingSettingsForm } from '@/components/preferences/sending-settings-form';
+import {
+  DailyCapForm,
+  PauseSwitch,
+} from '@/components/preferences/sending-settings-form';
 import { engineClient } from '@/lib/engine/server';
 import {
   loadBlockedAddresses,
@@ -84,9 +87,19 @@ export default async function Page({
         <GmailCard gmail={gmail} />
       </section>
 
-      <section aria-labelledby="limits-title" className="flex flex-col gap-4">
-        <Heading id="limits-title" title="Daily limit and pause" />
-        <SendingSettingsForm settings={settings} />
+      <section aria-labelledby="limit-title" className="flex flex-col gap-4">
+        <Heading id="limit-title" title="Daily limit" />
+        {/* Keyed on the server values: a refresh re-syncs what the control shows. */}
+        <DailyCapForm key={settings.dailyCap} dailyCap={settings.dailyCap} />
+      </section>
+
+      <section aria-labelledby="pause-title" className="flex flex-col gap-4">
+        <Heading id="pause-title" title="Pause sending" />
+        <PauseSwitch
+          key={`${settings.paused}:${settings.pausedReason}`}
+          paused={settings.paused}
+          pausedReason={settings.pausedReason}
+        />
       </section>
 
       <section aria-labelledby="order-title" className="flex flex-col gap-4">
