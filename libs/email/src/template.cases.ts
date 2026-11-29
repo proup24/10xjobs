@@ -51,4 +51,9 @@ export const TEMPLATE_CASES: Array<{
   ok('body at 5000', { ...fine, body: 'a'.repeat(5000) }),
   bad('body over 5000', { ...fine, body: 'a'.repeat(5001) }, 'body'),
   bad('subject with newline', { ...fine, subject: 'a\nb' }, 'subject'),
+  // Parity with SQL: JS trim strips U+FEFF (BOM) but not U+0085 (NEL).
+  bad('BOM-only subject', { ...fine, subject: '\uFEFF' }, 'subject'),
+  bad('BOM-only body', { ...fine, body: '\uFEFF \u3000' }, 'body'),
+  ok('NEL-only subject', { ...fine, subject: '\u0085' }),
+  ok('NEL-only body', { ...fine, body: '\u0085' }),
 ];

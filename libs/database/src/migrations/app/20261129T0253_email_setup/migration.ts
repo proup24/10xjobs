@@ -25,6 +25,11 @@ import {
 // TEMPLATE_CASES against them. They run before the tables: email_templates' check calls
 // email_template_valid.
 
+// JavaScript's whitespace (\s, and what String.prototype.trim strips), as a regex bracket body.
+// Not the POSIX space class: it keeps U+FEFF and adds U+0085, so a BOM-prefixed address would
+// be stored unnormalized and never match.
+const ws = String.raw`\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff`;
+
 // normalizeAddress: trim, lowercase, exactly one '@', no whitespace, the local part cut at the
 // first '+' and non-empty, a dot somewhere in the domain. Null when invalid.
 const normalizeEmailAddress = String.raw`CREATE OR REPLACE FUNCTION public.normalize_email_address(p_input text)
@@ -41,11 +46,11 @@ BEGIN
   IF p_input IS NULL THEN
     RETURN NULL;
   END IF;
-  v_address := lower(regexp_replace(p_input, '^[[:space:]]+|[[:space:]]+$', '', 'g'));
+  v_address := lower(regexp_replace(p_input, '^[${ws}]+|[${ws}]+$', '', 'g'));
   IF char_length(v_address) - char_length(replace(v_address, '@', '')) <> 1 THEN
     RETURN NULL;
   END IF;
-  IF v_address ~ '[[:space:]]' THEN
+  IF v_address ~ '[${ws}]' THEN
     RETURN NULL;
   END IF;
   v_local := split_part(split_part(v_address, '@', 1), '+', 1);
@@ -70,12 +75,12 @@ BEGIN
   IF subject IS NULL OR body IS NULL THEN
     RETURN false;
   END IF;
-  IF subject !~ '[^[:space:]]' OR char_length(subject) > 200
+  IF subject !~ '[^${ws}]' OR char_length(subject) > 200
      OR strpos(subject, chr(10)) > 0 OR strpos(subject, chr(13)) > 0
      OR regexp_replace(subject, '\{(role|name|linkedin)\}', '', 'g') ~ '[{}]' THEN
     RETURN false;
   END IF;
-  IF body !~ '[^[:space:]]' OR char_length(body) > 5000
+  IF body !~ '[^${ws}]' OR char_length(body) > 5000
      OR regexp_replace(body, '\{(role|name|linkedin)\}', '', 'g') ~ '[{}]' THEN
     RETURN false;
   END IF;

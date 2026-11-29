@@ -3,5 +3,5 @@
   "to": "d22b0f3db0d68c3822f498a9a1bd90ef90c6313d5d95fa172eb538c452b8bd32",
   "providedInvariants": ["email-setup-functions", "email-setup-triggers"],
   "createdAt": "2026-11-29T02:53:35.199Z",
-  "migrationHash": "1224a14b7da35948aae3587be46c3fa747269b20300e685b4261d96b258a195d"
+  "migrationHash": "0d8a9787e2d04e0be72e787ebbd107b6106f0cd5ca0fd827fd2abab8ae1771f9"
 }
