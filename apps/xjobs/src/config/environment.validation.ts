@@ -48,6 +48,75 @@ const storageEnvironmentShape = {
 /** The web app's public origin, for links in webhook payloads; payloads carry no link without it. */
 const webAppShape = { WEB_APP_URL: z.url().optional() };
 
+const GMAIL_REQUIRED = [
+  'GOOGLE_OAUTH_CLIENT_ID',
+  'GOOGLE_OAUTH_CLIENT_SECRET',
+  'GMAIL_TOKEN_KEY',
+  'GMAIL_OAUTH_REDIRECT_URL',
+] as const;
+
+/** Gmail connection settings; all four optional ones are set together or not at all. */
+const gmailShape = {
+  GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  /** Base64 of exactly 32 bytes: the AES-256-GCM key for stored refresh tokens. */
+  GMAIL_TOKEN_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, {
+      message: 'GMAIL_TOKEN_KEY must be base64 that decodes to 32 bytes',
+    })
+    .optional(),
+  GMAIL_TESTING_MODE: booleanFlag.default(true),
+  /** The web app's `/api/gmail/callback`. */
+  GMAIL_OAUTH_REDIRECT_URL: z.url().optional(),
+};
+
+function requireGmailComplete(
+  env: Partial<Record<(typeof GMAIL_REQUIRED)[number], string>>,
+  ctx: z.RefinementCtx,
+): void {
+  const set = GMAIL_REQUIRED.filter((k) => env[k] !== undefined);
+  if (set.length === 0 || set.length === GMAIL_REQUIRED.length) return;
+  const missing = GMAIL_REQUIRED.filter((k) => env[k] === undefined);
+  ctx.addIssue({
+    code: 'custom',
+    path: [missing[0]],
+    message: `Gmail is partly configured; also set ${missing.join(', ')}, or unset the others`,
+  });
+}
+
+export interface GmailConfig {
+  clientId: string;
+  clientSecret: string;
+  tokenKey: Buffer;
+  redirectUrl: string;
+  testingMode: boolean;
+}
+
+/** The Gmail settings, or null when Gmail is not configured. */
+export function gmailConfig(env: {
+  GOOGLE_OAUTH_CLIENT_ID?: string;
+  GOOGLE_OAUTH_CLIENT_SECRET?: string;
+  GMAIL_TOKEN_KEY?: string;
+  GMAIL_OAUTH_REDIRECT_URL?: string;
+  GMAIL_TESTING_MODE: boolean;
+}): GmailConfig | null {
+  if (
+    !env.GOOGLE_OAUTH_CLIENT_ID ||
+    !env.GOOGLE_OAUTH_CLIENT_SECRET ||
+    !env.GMAIL_TOKEN_KEY ||
+    !env.GMAIL_OAUTH_REDIRECT_URL
+  )
+    return null;
+  return {
+    clientId: env.GOOGLE_OAUTH_CLIENT_ID,
+    clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
+    tokenKey: Buffer.from(env.GMAIL_TOKEN_KEY, 'base64'),
+    redirectUrl: env.GMAIL_OAUTH_REDIRECT_URL,
+    testingMode: env.GMAIL_TESTING_MODE,
+  };
+}
+
 function requireStorage(
   env: {
     SUPABASE_URL?: string;
@@ -202,6 +271,7 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
     ...redisEnvironmentSchema.shape,
     ...storageEnvironmentShape,
     ...webAppShape,
+    ...gmailShape,
     /** In development, each collection worker runs one collection at startup. */
     NODE_ENV: z.enum(EnvironmentType).default(EnvironmentType.development),
     APIFY_TOKEN: z.string().min(1).optional(),
@@ -221,6 +291,7 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
   })
   .superRefine((env, ctx) => {
     requireStorage(env, ctx);
+    requireGmailComplete(env, ctx);
     if (env.WORKER_ROLE && env.WORKER_CHANNEL)
       ctx.addIssue({
         code: 'custom',
@@ -258,6 +329,7 @@ export const environmentSchema = databaseEnvironmentSchema
       .min(32, 'ENGINE_API_KEY must be at least 32 characters'),
     ...storageEnvironmentShape,
     ...webAppShape,
+    ...gmailShape,
     /** Apify API token for the collectors. Optional so the API boots without collection. */
     APIFY_TOKEN: z.string().min(1).optional(),
     ...collectionBudgetShape,
@@ -271,6 +343,7 @@ export const environmentSchema = databaseEnvironmentSchema
   })
   .superRefine((env, ctx) => {
     requireStorage(env, ctx);
+    requireGmailComplete(env, ctx);
     if (
       env.XJOBS_OPERATOR_ENDPOINTS &&
       env.NODE_ENV === EnvironmentType.production
