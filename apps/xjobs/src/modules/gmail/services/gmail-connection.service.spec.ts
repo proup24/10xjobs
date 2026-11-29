@@ -39,7 +39,10 @@ class FakeGoogle extends GoogleOAuthClient {
   revoked: string[] = [];
   revokeError: Error | null = null;
 
-  override async exchange(code: string, verifier: string): Promise<ExchangeResult> {
+  override async exchange(
+    code: string,
+    verifier: string,
+  ): Promise<ExchangeResult> {
     this.exchanged.push({ code, verifier });
     if (this.result instanceof Error) throw this.result;
     return this.result;
@@ -228,6 +231,47 @@ describe('GmailConnectionService', () => {
       ).toBe('google_refused');
       expect(repo.rows.size).toBe(0);
     });
+  });
+
+  it.each([
+    [
+      'send_not_granted',
+      { scopes: ['openid', 'email'], email: 'me@gmail.com' },
+    ],
+    ['no_email', { scopes: [SEND], email: null }],
+  ] as const)(
+    'a %s refusal over a live connection revokes nothing and leaves the row',
+    async (reason, over) => {
+      const { repo, google, service } = setup();
+      await service.finish(USER, CODE, await stateFrom(service));
+      const before = await repo.get(USER);
+      google.result = {
+        refreshToken: `${REFRESH}-retry`,
+        scopes: [...over.scopes],
+        email: over.email,
+      };
+      expect(
+        await refusal(service.finish(USER, CODE, await stateFrom(service))),
+      ).toBe(reason);
+      expect(google.revoked).toEqual([]);
+      expect(await repo.get(USER)).toEqual(before);
+      expect((await service.status(USER)).status).toBe('connected');
+    },
+  );
+
+  it('a refusal over a revoked connection gives the new token back', async () => {
+    const { repo, google, service } = setup();
+    await service.finish(USER, CODE, await stateFrom(service));
+    await repo.markRevoked(USER, T0);
+    google.result = {
+      refreshToken: `${REFRESH}-retry`,
+      scopes: ['openid', 'email'],
+      email: 'me@gmail.com',
+    };
+    expect(
+      await refusal(service.finish(USER, CODE, await stateFrom(service))),
+    ).toBe('send_not_granted');
+    expect(google.revoked).toEqual([`${REFRESH}-retry`]);
   });
 
   it('a second finish with another Gmail replaces the first', async () => {

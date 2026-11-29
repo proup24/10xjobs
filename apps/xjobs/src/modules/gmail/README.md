@@ -21,7 +21,7 @@ The status is `{ status, address, connectedAt, expiresAt }`, with `status` one o
 
 - The refresh token is stored AES-256-GCM encrypted with `GMAIL_TOKEN_KEY` and never leaves the engine: no route returns it.
 - Logs name an error's class (and Google's HTTP status and `error` field), never a token, code, state or error message.
-- A refresh token Google issued for a refused grant (`send_not_granted`, `no_email`) is revoked right away.
+- A refresh token Google issued for a refused grant (`send_not_granted`, `no_email`) is revoked right away, unless the user has a live connection: Google's revoke drops the whole grant, which would kill the stored token.
 
 ## Env
 

@@ -123,9 +123,10 @@ export class GmailConnectionService {
     const { refreshToken } = grant;
     const address = grant.email ? normalizeAddress(grant.email) : null;
     if (!grant.scopes.includes(SEND_SCOPE))
-      throw await this.refuseGrant('send_not_granted', refreshToken);
+      throw await this.refuseGrant('send_not_granted', userId, refreshToken);
     if (!refreshToken) throw refuse('no_refresh_token');
-    if (!address) throw await this.refuseGrant('no_email', refreshToken);
+    if (!address)
+      throw await this.refuseGrant('no_email', userId, refreshToken);
 
     const connectedAt = this.now();
     await this.repo.upsert({
@@ -181,12 +182,21 @@ export class GmailConnectionService {
     };
   }
 
-  /** A token Google issued for a grant we refuse is given back first. */
+  /**
+   * A token Google issued for a grant we refuse is given back first, unless the user has a
+   * live connection: Google's revoke drops the whole user/client grant, which would kill
+   * the stored token while its row still says `connected`.
+   */
   private async refuseGrant(
     reason: GmailFinishRefusal,
+    userId: string,
     refreshToken: string | null,
   ): Promise<BadRequestException> {
-    if (refreshToken) await this.tryRevoke(refreshToken);
+    if (refreshToken) {
+      const existing = await this.repo.get(userId);
+      if (!existing || existing.status === 'revoked')
+        await this.tryRevoke(refreshToken);
+    }
     return refuse(reason);
   }
 
