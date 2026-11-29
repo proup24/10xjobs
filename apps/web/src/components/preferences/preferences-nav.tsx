@@ -19,7 +19,7 @@ const BASE = '/preferences';
 export const profilePath = (id: string, section?: string) =>
   `${BASE}/profiles/${id}${section ? `/${section}` : ''}`;
 
-const PROFILE_SECTIONS = (['job', 'terms', 'resume'] as const).map(
+const PROFILE_SECTIONS = (['job', 'terms', 'resume', 'email'] as const).map(
   (section) => ({ section, label: SECTION_TITLES[section] }),
 );
 
@@ -40,6 +40,8 @@ export function PreferencesNav({ items, labels, draftInProgress }: Props) {
   const you: VerticalNavItem[] = [
     { href: `${BASE}/contacts`, label: SECTION_TITLES.contacts },
     { href: `${BASE}/webhook`, label: SECTION_TITLES.webhook },
+    { href: `${BASE}/sending`, label: SECTION_TITLES.sending },
+    { href: `${BASE}/email-template`, label: SECTION_TITLES.emailTemplate },
     { href: `${BASE}/eligibility`, label: SECTION_TITLES.eligibility },
     {
       href: `${BASE}/blocked-authors`,

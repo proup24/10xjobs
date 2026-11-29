@@ -276,7 +276,7 @@ The engine sends application email through each user's own Gmail, with the `gmai
 2. Enable the Gmail API for it.
 3. OAuth consent screen: user type External, publishing status Testing. Add the owner's Google account as a test user. Add the scopes `https://www.googleapis.com/auth/gmail.send`, `openid` and `email`.
 4. Credentials: create an OAuth client ID of type Web application. Set the authorized redirect URI to `${WEB_APP_URL}/api/gmail/callback`.
-5. Make the token key: `openssl rand -base64 32`. It encrypts the stored refresh tokens. Losing or changing it disconnects every user; they must connect again.
+5. Make the token key: `openssl rand -base64 32`. It encrypts the stored refresh tokens. Losing or changing it makes every stored token undecryptable. Once sending is live (part 2), the next send fails to decrypt and every user shows as disconnected and must connect again; until then the Sending page keeps showing Connected.
 6. In `~/engine/.env` on the server, set:
    - `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`: from step 4.
    - `GMAIL_TOKEN_KEY`: from step 5.
@@ -286,4 +286,6 @@ The engine sends application email through each user's own Gmail, with the `gmai
 
 In Testing mode, Google expires refresh tokens after 7 days. Each connection then shows as expired and the user reconnects weekly. Moving the consent screen to production removes the expiry but needs Google's verification for the send scope.
 
-A user disconnects in the app. To revoke from Google's side, use `myaccount.google.com/permissions`; the connection then shows as revoked.
+A user disconnects in the app. To revoke from Google's side, use `myaccount.google.com/permissions`. Once sending is live (part 2), the first send after that hits `invalid_grant` and the connection shows as revoked; until then the Sending page keeps showing Connected.
+
+While the Gmail env is not set, the engine answers 503 and the Sending page shows "The engine is unavailable". That is expected until setup is done.

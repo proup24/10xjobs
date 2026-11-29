@@ -11,15 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { TextLink } from '@/components/ui/text';
+import { formatDay } from '@/lib/dates';
 import type { BlockedAuthor } from '@/lib/preferences/blocked-authors';
-
-const date = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(iso));
 
 /** The blocked authors: a link field to add one, and the list with Unblock. */
 export function BlockedAuthorsSection({
@@ -116,7 +109,7 @@ export function BlockedAuthorsSection({
                   dateTime={a.createdAt}
                   className="shrink-0 text-muted-foreground"
                 >
-                  {date(a.createdAt)}
+                  {formatDay(a.createdAt)}
                 </time>
                 <Button
                   variant="outline"

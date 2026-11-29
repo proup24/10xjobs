@@ -1,5 +1,9 @@
 # 05: Send email
 
+Status: part 1 (setup; nothing sends email) built; part 2 (sending) remains and gets its own plan. Spec: [send email design](../../superpowers/specs/2026-11-29-send-email-design.md). Part 1 is built as three stacked PRs: #170 (tables, engine-side setup data), #171 (the engine's Gmail connection: sign-in, encrypted key, status), and #172 (Preferences: Sending, Email template, the Gmail callback, and the app-wide sending banner).
+
+After merge, the owner: (1) follows the runbook's Gmail section: a Google Cloud project, the Testing consent screen with yourself as test user, a Web client with the redirect `${WEB_APP_URL}/api/gmail/callback`, and the four engine env values on the hosted server; (2) connects Gmail from `/preferences/sending`, checks the address and expiry date, and disconnects and reconnects once; (3) checks that `gmail_connections` has one row whose ciphertext doesn't contain the token (read-only: select `"userId"`, `address`, `status`, `"expiresAt"`, never the ciphertext).
+
 ## Goal
 
 A post that qualifies for a profile and states a contact email gets one email from the user's Gmail, with the profile's resume attached and no human step. The user can see every email sent.

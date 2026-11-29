@@ -2,11 +2,14 @@
 export const SECTION_TITLES = {
   contacts: 'Contacts',
   webhook: 'Webhook',
+  sending: 'Sending',
+  emailTemplate: 'Email template',
   blockedAuthors: 'Blocked authors',
   eligibility: 'Where you can work',
   job: 'The job you want',
   terms: 'Location and terms',
   resume: 'Resume',
+  email: 'Email',
 } as const;
 
 /** The document title of a Preferences page: "<section> · Preferences · 10xjobs". */
