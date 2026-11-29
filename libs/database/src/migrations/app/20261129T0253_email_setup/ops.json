@@ -1,0 +1,1408 @@
+[
+  {
+    "id": "functions.email_setup",
+    "invariantId": "email-setup-functions",
+    "label": "normalize_email_address and email_template_valid, mirrors of @xjobs/email",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create normalize_email_address",
+        "sql": "CREATE OR REPLACE FUNCTION public.normalize_email_address(p_input text)\n RETURNS text\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_address text;\n  v_local text;\n  v_domain text;\nBEGIN\n  IF p_input IS NULL THEN\n    RETURN NULL;\n  END IF;\n  v_address := lower(regexp_replace(p_input, '^[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+|[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+$', '', 'g'));\n  IF char_length(v_address) - char_length(replace(v_address, '@', '')) <> 1 THEN\n    RETURN NULL;\n  END IF;\n  IF v_address ~ '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]' THEN\n    RETURN NULL;\n  END IF;\n  v_local := split_part(split_part(v_address, '@', 1), '+', 1);\n  v_domain := split_part(v_address, '@', 2);\n  IF v_local = '' OR strpos(v_domain, '.') = 0 THEN\n    RETURN NULL;\n  END IF;\n  RETURN v_local || '@' || v_domain;\nEND\n$function$;"
+      },
+      {
+        "description": "create email_template_valid",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_template_valid(subject text, body text)\n RETURNS boolean\n LANGUAGE plpgsql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\nBEGIN\n  IF subject IS NULL OR body IS NULL THEN\n    RETURN false;\n  END IF;\n  IF subject !~ '[^\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]' OR char_length(subject) > 200\n     OR strpos(subject, chr(10)) > 0 OR strpos(subject, chr(13)) > 0\n     OR regexp_replace(subject, '\\{(role|name|linkedin)\\}', '', 'g') ~ '[{}]' THEN\n    RETURN false;\n  END IF;\n  IF body !~ '[^\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]' OR char_length(body) > 5000\n     OR regexp_replace(body, '\\{(role|name|linkedin)\\}', '', 'g') ~ '[{}]' THEN\n    RETURN false;\n  END IF;\n  RETURN true;\nEND\n$function$;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.blocked_addresses",
+    "label": "Create table \"blocked_addresses\"",
+    "summary": "Creates table \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"blocked_addresses\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"blocked_addresses\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"blocked_addresses\"",
+        "sql": "CREATE TABLE \"public\".\"blocked_addresses\" (\n  \"address\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"blocked_addresses\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": ["\"public\".\"blocked_addresses\"", "r", "p"],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"blocked_addresses\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.email_settings",
+    "label": "Create table \"email_settings\"",
+    "summary": "Creates table \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"email_settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"email_settings\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"email_settings\"",
+        "sql": "CREATE TABLE \"public\".\"email_settings\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"dailyCap\" int4 DEFAULT 50 NOT NULL,\n  \"paused\" bool DEFAULT false NOT NULL,\n  \"pausedAt\" timestamptz(3),\n  \"pausedReason\" text,\n  \"profileOrder\" uuid[] DEFAULT '{}' NOT NULL,\n  \"resumedAt\" timestamptz(3),\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"userId\"),\n  CONSTRAINT \"email_settings_daily_cap_range_2ced7623\" CHECK (\"dailyCap\" BETWEEN 1 AND 100),\n  CONSTRAINT \"email_settings_paused_reason_85617238\" CHECK (\"pausedReason\" IN ('user','burst')),\n  CONSTRAINT \"email_settings_profileOrder_elem_not_null_e0f73017\" CHECK (array_position(\"profileOrder\", NULL) IS NULL)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"email_settings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": ["\"public\".\"email_settings\"", "r", "p"],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"email_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.email_templates",
+    "label": "Create table \"email_templates\"",
+    "summary": "Creates table \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"email_templates\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"email_templates\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"email_templates\"",
+        "sql": "CREATE TABLE \"public\".\"email_templates\" (\n  \"body\" text NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"profileId\" uuid,\n  \"subject\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"email_templates_valid_e4fe57e5\" CHECK (public.email_template_valid(subject, body))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"email_templates\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": ["\"public\".\"email_templates\"", "r", "p"],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"email_templates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.gmail_connections",
+    "label": "Create table \"gmail_connections\"",
+    "summary": "Creates table \"gmail_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "gmail_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"gmail_connections\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"gmail_connections\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"gmail_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"gmail_connections\"",
+        "sql": "CREATE TABLE \"public\".\"gmail_connections\" (\n  \"address\" text NOT NULL,\n  \"connectedAt\" timestamptz(3) NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"expiresAt\" timestamptz(3),\n  \"refreshTokenCiphertext\" text NOT NULL,\n  \"revokedAt\" timestamptz(3),\n  \"scopes\" text[] NOT NULL,\n  \"sendingSince\" timestamptz(3),\n  \"status\" text NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"userId\"),\n  CONSTRAINT \"gmail_connections_scopes_elem_not_null_de6fcc8e\" CHECK (array_position(\"scopes\", NULL) IS NULL),\n  CONSTRAINT \"gmail_connections_status_1c056470\" CHECK (status IN ('connected','revoked'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"gmail_connections\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": ["\"public\".\"gmail_connections\"", "r", "p"],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"gmail_connections\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.blocked_addresses.blocked_addresses_userId_address_key",
+    "label": "Add unique constraint on \"blocked_addresses\" (userId, address)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "blocked_addresses_userId_address_key",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"blocked_addresses_userId_address_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "blocked_addresses_userId_address_key",
+          "public",
+          "\"public\".\"blocked_addresses\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"blocked_addresses_userId_address_key\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"blocked_addresses_userId_address_key\"",
+        "sql": "ALTER TABLE \"public\".\"blocked_addresses\" ADD CONSTRAINT \"blocked_addresses_userId_address_key\" UNIQUE (\"userId\", \"address\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"blocked_addresses_userId_address_key\" exists on (userId, address)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "blocked_addresses_userId_address_key",
+          "public",
+          "\"public\".\"blocked_addresses\"",
+          "u",
+          "[\"userId\",\"address\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.email_templates.email_templates_userId_profileId_key",
+    "label": "Add unique constraint on \"email_templates\" (userId, profileId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "email_templates_userId_profileId_key",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"email_templates_userId_profileId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_templates_userId_profileId_key",
+          "public",
+          "\"public\".\"email_templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"email_templates_userId_profileId_key\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"email_templates_userId_profileId_key\"",
+        "sql": "ALTER TABLE \"public\".\"email_templates\" ADD CONSTRAINT \"email_templates_userId_profileId_key\" UNIQUE (\"userId\", \"profileId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"email_templates_userId_profileId_key\" exists on (userId, profileId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "email_templates_userId_profileId_key",
+          "public",
+          "\"public\".\"email_templates\"",
+          "u",
+          "[\"userId\",\"profileId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.blocked_addresses.blocked_addresses_userId_idx_a489d58a",
+    "label": "Create index \"blocked_addresses_userId_idx_a489d58a\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "blocked_addresses_userId_idx_a489d58a",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"blocked_addresses_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"blocked_addresses_userId_idx_a489d58a\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"blocked_addresses_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"blocked_addresses_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"blocked_addresses_userId_idx_a489d58a\" ON \"public\".\"blocked_addresses\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"blocked_addresses_userId_idx_a489d58a\" exists on \"blocked_addresses\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"blocked_addresses_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"blocked_addresses\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_templates.email_templates_profileId_userId_idx_2d3ae1fb",
+    "label": "Create index \"email_templates_profileId_userId_idx_2d3ae1fb\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_templates_profileId_userId_idx_2d3ae1fb",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_templates_profileId_userId_idx_2d3ae1fb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_templates_profileId_userId_idx_2d3ae1fb\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_templates_profileId_userId_idx_2d3ae1fb\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_templates_profileId_userId_idx_2d3ae1fb\"",
+        "sql": "CREATE INDEX \"email_templates_profileId_userId_idx_2d3ae1fb\" ON \"public\".\"email_templates\" (\"profileId\", \"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_templates_profileId_userId_idx_2d3ae1fb\" exists on \"email_templates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_templates_profileId_userId_idx_2d3ae1fb\"",
+          "i",
+          "I",
+          "\"public\".\"email_templates\"",
+          "btree",
+          "[\"profileId\",\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_templates.email_templates_userId_idx_a489d58a",
+    "label": "Create index \"email_templates_userId_idx_a489d58a\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_templates_userId_idx_a489d58a",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_templates_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"email_templates_userId_idx_a489d58a\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_templates_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_templates_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"email_templates_userId_idx_a489d58a\" ON \"public\".\"email_templates\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_templates_userId_idx_a489d58a\" exists on \"email_templates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_templates_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"email_templates\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_templates.email_templates_user_wide_e33d8c88",
+    "label": "Create index \"email_templates_user_wide_e33d8c88\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_templates_user_wide_e33d8c88",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_templates_user_wide_e33d8c88\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"email_templates_user_wide_e33d8c88\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_templates_user_wide_e33d8c88\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_templates_user_wide_e33d8c88\"",
+        "sql": "CREATE UNIQUE INDEX \"email_templates_user_wide_e33d8c88\" ON \"public\".\"email_templates\" (\"userId\") WHERE (\"profileId\" IS NULL)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_templates_user_wide_e33d8c88\" exists on \"email_templates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_templates_user_wide_e33d8c88\"",
+          "i",
+          "I",
+          "\"public\".\"email_templates\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.blocked_addresses.blocked_addresses_userId_fkey",
+    "label": "Add foreign key \"blocked_addresses_userId_fkey\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "blocked_addresses_userId_fkey",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"blocked_addresses_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "blocked_addresses_userId_fkey",
+          "public",
+          "\"public\".\"blocked_addresses\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"blocked_addresses_userId_fkey\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"blocked_addresses_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"blocked_addresses\"\nADD CONSTRAINT \"blocked_addresses_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"blocked_addresses_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "blocked_addresses_userId_fkey",
+          "public",
+          "\"public\".\"blocked_addresses\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.email_settings.email_settings_userId_fkey",
+    "label": "Add foreign key \"email_settings_userId_fkey\" on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_settings_userId_fkey",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"email_settings_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_settings_userId_fkey",
+          "public",
+          "\"public\".\"email_settings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"email_settings_userId_fkey\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"email_settings_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_settings\"\nADD CONSTRAINT \"email_settings_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"email_settings_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "email_settings_userId_fkey",
+          "public",
+          "\"public\".\"email_settings\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.email_templates.email_templates_userId_fkey",
+    "label": "Add foreign key \"email_templates_userId_fkey\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_templates_userId_fkey",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"email_templates_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_templates_userId_fkey",
+          "public",
+          "\"public\".\"email_templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"email_templates_userId_fkey\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"email_templates_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_templates\"\nADD CONSTRAINT \"email_templates_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"email_templates_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "email_templates_userId_fkey",
+          "public",
+          "\"public\".\"email_templates\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.email_templates.email_templates_profileId_userId_fkey",
+    "label": "Add foreign key \"email_templates_profileId_userId_fkey\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_templates_profileId_userId_fkey",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"email_templates_profileId_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_templates_profileId_userId_fkey",
+          "public",
+          "\"public\".\"email_templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"email_templates_profileId_userId_fkey\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"email_templates_profileId_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_templates\"\nADD CONSTRAINT \"email_templates_profileId_userId_fkey\"\nFOREIGN KEY (\"profileId\", \"userId\")\nREFERENCES \"public\".\"profiles\" (\"id\", \"userId\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"email_templates_profileId_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "email_templates_profileId_userId_fkey",
+          "public",
+          "\"public\".\"email_templates\"",
+          "f",
+          "[\"profileId\",\"userId\"]",
+          "\"public\".\"profiles\"",
+          "[\"id\",\"userId\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.gmail_connections.gmail_connections_userId_fkey",
+    "label": "Add foreign key \"gmail_connections_userId_fkey\" on \"gmail_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "gmail_connections_userId_fkey",
+        "table": "gmail_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"gmail_connections_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "gmail_connections_userId_fkey",
+          "public",
+          "\"public\".\"gmail_connections\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"gmail_connections_userId_fkey\" on \"gmail_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"gmail_connections_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"gmail_connections\"\nADD CONSTRAINT \"gmail_connections_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"gmail_connections_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "gmail_connections_userId_fkey",
+          "public",
+          "\"public\".\"gmail_connections\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.blocked_addresses",
+    "label": "Enable row-level security on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"blocked_addresses\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": ["public", "blocked_addresses"]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"blocked_addresses\"",
+        "sql": "ALTER TABLE \"public\".\"blocked_addresses\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"blocked_addresses\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": ["public", "blocked_addresses"]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.email_settings",
+    "label": "Enable row-level security on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"email_settings\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": ["public", "email_settings"]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"email_settings\"",
+        "sql": "ALTER TABLE \"public\".\"email_settings\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"email_settings\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": ["public", "email_settings"]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.email_templates",
+    "label": "Enable row-level security on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"email_templates\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": ["public", "email_templates"]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"email_templates\"",
+        "sql": "ALTER TABLE \"public\".\"email_templates\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"email_templates\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": ["public", "email_templates"]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.gmail_connections",
+    "label": "Enable row-level security on \"gmail_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "gmail_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"gmail_connections\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": ["public", "gmail_connections"]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"gmail_connections\"",
+        "sql": "ALTER TABLE \"public\".\"gmail_connections\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"gmail_connections\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": ["public", "gmail_connections"]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_delete_8d4763aa",
+    "label": "Create RLS policy \"blocked_addresses_owner_delete_8d4763aa\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_delete_8d4763aa",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_delete_8d4763aa\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_delete_8d4763aa\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_addresses_owner_delete_8d4763aa\"",
+        "sql": "CREATE POLICY \"blocked_addresses_owner_delete_8d4763aa\" ON \"public\".\"blocked_addresses\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_delete_8d4763aa\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_delete_8d4763aa",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_insert_e7171a20",
+    "label": "Create RLS policy \"blocked_addresses_owner_insert_e7171a20\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_insert_e7171a20",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_insert_e7171a20\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_insert_e7171a20\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_addresses_owner_insert_e7171a20\"",
+        "sql": "CREATE POLICY \"blocked_addresses_owner_insert_e7171a20\" ON \"public\".\"blocked_addresses\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_insert_e7171a20\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_insert_e7171a20",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_read_ab58a1a7",
+    "label": "Create RLS policy \"blocked_addresses_owner_read_ab58a1a7\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_read_ab58a1a7",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_read_ab58a1a7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_read_ab58a1a7\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_addresses_owner_read_ab58a1a7\"",
+        "sql": "CREATE POLICY \"blocked_addresses_owner_read_ab58a1a7\" ON \"public\".\"blocked_addresses\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_read_ab58a1a7\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_read_ab58a1a7",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_insert_e7171a20",
+    "label": "Create RLS policy \"email_settings_owner_insert_e7171a20\" on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_insert_e7171a20",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_insert_e7171a20\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_insert_e7171a20\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_settings_owner_insert_e7171a20\"",
+        "sql": "CREATE POLICY \"email_settings_owner_insert_e7171a20\" ON \"public\".\"email_settings\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_insert_e7171a20\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_insert_e7171a20",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_read_ab58a1a7",
+    "label": "Create RLS policy \"email_settings_owner_read_ab58a1a7\" on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_read_ab58a1a7",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_read_ab58a1a7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_read_ab58a1a7\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_settings_owner_read_ab58a1a7\"",
+        "sql": "CREATE POLICY \"email_settings_owner_read_ab58a1a7\" ON \"public\".\"email_settings\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_read_ab58a1a7\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_read_ab58a1a7",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_update_027386ad",
+    "label": "Create RLS policy \"email_settings_owner_update_027386ad\" on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_update_027386ad",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_update_027386ad\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_update_027386ad\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_settings_owner_update_027386ad\"",
+        "sql": "CREATE POLICY \"email_settings_owner_update_027386ad\" ON \"public\".\"email_settings\" AS PERMISSIVE FOR UPDATE TO authenticated USING (\"userId\" = auth.uid()) WITH CHECK (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_update_027386ad\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_update_027386ad",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_delete_8d4763aa",
+    "label": "Create RLS policy \"email_templates_owner_delete_8d4763aa\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_delete_8d4763aa",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_delete_8d4763aa\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_delete_8d4763aa\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_delete_8d4763aa\"",
+        "sql": "CREATE POLICY \"email_templates_owner_delete_8d4763aa\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_delete_8d4763aa\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_delete_8d4763aa",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_insert_e7171a20",
+    "label": "Create RLS policy \"email_templates_owner_insert_e7171a20\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_insert_e7171a20",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_insert_e7171a20\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_insert_e7171a20\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_insert_e7171a20\"",
+        "sql": "CREATE POLICY \"email_templates_owner_insert_e7171a20\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_insert_e7171a20\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_insert_e7171a20",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_read_ab58a1a7",
+    "label": "Create RLS policy \"email_templates_owner_read_ab58a1a7\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_read_ab58a1a7",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_read_ab58a1a7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_read_ab58a1a7\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_read_ab58a1a7\"",
+        "sql": "CREATE POLICY \"email_templates_owner_read_ab58a1a7\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_read_ab58a1a7\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_read_ab58a1a7",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_update_027386ad",
+    "label": "Create RLS policy \"email_templates_owner_update_027386ad\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_update_027386ad",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_update_027386ad\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_update_027386ad\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_update_027386ad\"",
+        "sql": "CREATE POLICY \"email_templates_owner_update_027386ad\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR UPDATE TO authenticated USING (\"userId\" = auth.uid()) WITH CHECK (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_update_027386ad\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_update_027386ad",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.email_setup_triggers",
+    "invariantId": "email-setup-triggers",
+    "label": "blocked_addresses and email_settings triggers, email_preview_role, gmail_connections grants",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_settings"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create the blocked_addresses_normalize trigger",
+        "sql": "CREATE OR REPLACE FUNCTION public.blocked_addresses_normalize()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nBEGIN\n  NEW.address := public.normalize_email_address(NEW.address);\n  IF NEW.address IS NULL THEN\n    RAISE EXCEPTION 'blocked_addresses: not an email address'\n      USING ERRCODE = 'check_violation';\n  END IF;\n  RETURN NEW;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.blocked_addresses_normalize() FROM PUBLIC, anon, authenticated;\nDROP TRIGGER IF EXISTS blocked_addresses_normalize ON public.blocked_addresses;\nCREATE TRIGGER blocked_addresses_normalize\n  BEFORE INSERT ON public.blocked_addresses\n  FOR EACH ROW EXECUTE FUNCTION public.blocked_addresses_normalize();"
+      },
+      {
+        "description": "create the email_settings_pause_bookkeeping trigger",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_settings_pause_bookkeeping()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nBEGIN\n  IF NEW.paused AND (TG_OP = 'INSERT' OR NOT OLD.paused) THEN\n    NEW.\"pausedAt\" := now();\n    IF NEW.\"pausedReason\" IS NULL THEN\n      NEW.\"pausedReason\" := 'user';\n    END IF;\n  ELSIF NOT NEW.paused AND TG_OP = 'UPDATE' AND OLD.paused THEN\n    NEW.\"pausedReason\" := NULL;\n    NEW.\"resumedAt\" := now();\n  END IF;\n  RETURN NEW;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_settings_pause_bookkeeping() FROM PUBLIC, anon, authenticated;\nDROP TRIGGER IF EXISTS email_settings_pause_bookkeeping ON public.email_settings;\nCREATE TRIGGER email_settings_pause_bookkeeping\n  BEFORE INSERT OR UPDATE ON public.email_settings\n  FOR EACH ROW EXECUTE FUNCTION public.email_settings_pause_bookkeeping();"
+      },
+      {
+        "description": "create email_preview_role",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_preview_role()\n RETURNS text\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n  RETURN (SELECT NULLIF(r.value->>'title', '')\n            FROM public.job_matches m\n            JOIN public.normalized_jobs j ON j.id = m.\"jobId\" AND j.kind = 'post_role'\n            JOIN public.normalized_jobs p ON p.id = j.\"parentJobId\"\n            JOIN public.job_extractions e ON e.id = p.\"currentExtractionId\" AND e.\"docType\" = 'post'\n            CROSS JOIN LATERAL jsonb_array_elements(\n              CASE WHEN jsonb_typeof(e.data->'roles') = 'array' THEN e.data->'roles' ELSE '[]'::jsonb END) r(value)\n           WHERE m.\"userId\" = auth.uid() AND m.outcome = 'qualified'\n             AND r.value->>'roleKey' = j.\"roleKey\"\n             AND NULLIF(r.value->>'title', '') IS NOT NULL\n           ORDER BY m.\"decidedAt\" DESC, m.id DESC\n           LIMIT 1);\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_preview_role() FROM PUBLIC, anon, authenticated;\nGRANT EXECUTE ON FUNCTION public.email_preview_role() TO authenticated;"
+      },
+      {
+        "description": "revoke every grant on gmail_connections",
+        "sql": "REVOKE ALL ON public.gmail_connections FROM anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

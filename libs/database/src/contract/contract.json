@@ -12,6 +12,10 @@
       "model": "AutoSilenceDismissal",
       "namespace": "public"
     },
+    "blocked_addresses": {
+      "model": "BlockedAddress",
+      "namespace": "public"
+    },
     "blocked_authors": {
       "model": "BlockedAuthor",
       "namespace": "public"
@@ -40,6 +44,14 @@
       "model": "Country",
       "namespace": "public"
     },
+    "email_settings": {
+      "model": "EmailSettings",
+      "namespace": "public"
+    },
+    "email_templates": {
+      "model": "EmailTemplate",
+      "namespace": "public"
+    },
     "engagements": {
       "model": "EngagementTerm",
       "namespace": "public"
@@ -50,6 +62,10 @@
     },
     "fact_reports": {
       "model": "FactReport",
+      "namespace": "public"
+    },
+    "gmail_connections": {
+      "model": "GmailConnection",
       "namespace": "public"
     },
     "indeed_markets": {
@@ -558,6 +574,90 @@
               },
               "namespaceId": "public",
               "table": "auto_silence_dismissals"
+            }
+          },
+          "BlockedAddress": {
+            "fields": {
+              "address": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "address": {
+                  "column": "address"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "blocked_addresses"
             }
           },
           "BlockedAuthor": {
@@ -1556,6 +1656,261 @@
               "table": "countries"
             }
           },
+          "EmailSettings": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "dailyCap": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "paused": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "pausedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "pausedReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "profileOrder": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "resumedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "dailyCap": {
+                  "column": "dailyCap"
+                },
+                "paused": {
+                  "column": "paused"
+                },
+                "pausedAt": {
+                  "column": "pausedAt"
+                },
+                "pausedReason": {
+                  "column": "pausedReason"
+                },
+                "profileOrder": {
+                  "column": "profileOrder"
+                },
+                "resumedAt": {
+                  "column": "resumedAt"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "email_settings"
+            }
+          },
+          "EmailTemplate": {
+            "fields": {
+              "body": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "profileId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "subject": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "profile": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "profileId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Profile",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "body": {
+                  "column": "body"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "profileId": {
+                  "column": "profileId"
+                },
+                "subject": {
+                  "column": "subject"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "email_templates"
+            }
+          },
           "EngagementTerm": {
             "fields": {
               "aliases": {
@@ -1877,6 +2232,165 @@
               },
               "namespaceId": "public",
               "table": "fact_reports"
+            }
+          },
+          "GmailConnection": {
+            "fields": {
+              "address": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "connectedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "expiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "refreshTokenCiphertext": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revokedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "scopes": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sendingSince": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "address": {
+                  "column": "address"
+                },
+                "connectedAt": {
+                  "column": "connectedAt"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "expiresAt": {
+                  "column": "expiresAt"
+                },
+                "refreshTokenCiphertext": {
+                  "column": "refreshTokenCiphertext"
+                },
+                "revokedAt": {
+                  "column": "revokedAt"
+                },
+                "scopes": {
+                  "column": "scopes"
+                },
+                "sendingSince": {
+                  "column": "sendingSince"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "gmail_connections"
             }
           },
           "IndeedMarket": {
@@ -7486,6 +8000,21 @@
                   "space": "supabase"
                 }
               },
+              "blockedAddresses": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "BlockedAddress",
+                  "namespace": "public"
+                }
+              },
               "blockedAuthors": {
                 "cardinality": "1:N",
                 "on": {
@@ -7498,6 +8027,21 @@
                 },
                 "to": {
                   "model": "BlockedAuthor",
+                  "namespace": "public"
+                }
+              },
+              "emailTemplates": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "EmailTemplate",
                   "namespace": "public"
                 }
               },
@@ -8452,6 +8996,45 @@
       "public": {
         "entries": {
           "policy": {
+            "blocked_addresses_owner_delete": {
+              "kind": "policy",
+              "name": "blocked_addresses_owner_delete_8d4763aa",
+              "namespaceId": "public",
+              "operation": "delete",
+              "permissive": true,
+              "prefix": "blocked_addresses_owner_delete",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "blocked_addresses",
+              "using": "\"userId\" = auth.uid()"
+            },
+            "blocked_addresses_owner_insert": {
+              "kind": "policy",
+              "name": "blocked_addresses_owner_insert_e7171a20",
+              "namespaceId": "public",
+              "operation": "insert",
+              "permissive": true,
+              "prefix": "blocked_addresses_owner_insert",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "blocked_addresses",
+              "withCheck": "\"userId\" = auth.uid()"
+            },
+            "blocked_addresses_owner_read": {
+              "kind": "policy",
+              "name": "blocked_addresses_owner_read_ab58a1a7",
+              "namespaceId": "public",
+              "operation": "select",
+              "permissive": true,
+              "prefix": "blocked_addresses_owner_read",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "blocked_addresses",
+              "using": "\"userId\" = auth.uid()"
+            },
             "blocked_authors_owner_delete": {
               "kind": "policy",
               "name": "blocked_authors_owner_delete_8d4763aa",
@@ -8543,6 +9126,99 @@
               ],
               "tableName": "countries",
               "using": "status = 'approved'"
+            },
+            "email_settings_owner_insert": {
+              "kind": "policy",
+              "name": "email_settings_owner_insert_e7171a20",
+              "namespaceId": "public",
+              "operation": "insert",
+              "permissive": true,
+              "prefix": "email_settings_owner_insert",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_settings",
+              "withCheck": "\"userId\" = auth.uid()"
+            },
+            "email_settings_owner_read": {
+              "kind": "policy",
+              "name": "email_settings_owner_read_ab58a1a7",
+              "namespaceId": "public",
+              "operation": "select",
+              "permissive": true,
+              "prefix": "email_settings_owner_read",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_settings",
+              "using": "\"userId\" = auth.uid()"
+            },
+            "email_settings_owner_update": {
+              "kind": "policy",
+              "name": "email_settings_owner_update_027386ad",
+              "namespaceId": "public",
+              "operation": "update",
+              "permissive": true,
+              "prefix": "email_settings_owner_update",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_settings",
+              "using": "\"userId\" = auth.uid()",
+              "withCheck": "\"userId\" = auth.uid()"
+            },
+            "email_templates_owner_delete": {
+              "kind": "policy",
+              "name": "email_templates_owner_delete_8d4763aa",
+              "namespaceId": "public",
+              "operation": "delete",
+              "permissive": true,
+              "prefix": "email_templates_owner_delete",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_templates",
+              "using": "\"userId\" = auth.uid()"
+            },
+            "email_templates_owner_insert": {
+              "kind": "policy",
+              "name": "email_templates_owner_insert_e7171a20",
+              "namespaceId": "public",
+              "operation": "insert",
+              "permissive": true,
+              "prefix": "email_templates_owner_insert",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_templates",
+              "withCheck": "\"userId\" = auth.uid()"
+            },
+            "email_templates_owner_read": {
+              "kind": "policy",
+              "name": "email_templates_owner_read_ab58a1a7",
+              "namespaceId": "public",
+              "operation": "select",
+              "permissive": true,
+              "prefix": "email_templates_owner_read",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_templates",
+              "using": "\"userId\" = auth.uid()"
+            },
+            "email_templates_owner_update": {
+              "kind": "policy",
+              "name": "email_templates_owner_update_027386ad",
+              "namespaceId": "public",
+              "operation": "update",
+              "permissive": true,
+              "prefix": "email_templates_owner_update",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_templates",
+              "using": "\"userId\" = auth.uid()",
+              "withCheck": "\"userId\" = auth.uid()"
             },
             "engagements_read_approved": {
               "kind": "policy",
@@ -9030,6 +9706,11 @@
               "namespaceId": "public",
               "tableName": "auto_silence_dismissals"
             },
+            "blocked_addresses": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "blocked_addresses"
+            },
             "blocked_authors": {
               "kind": "rls",
               "namespaceId": "public",
@@ -9065,6 +9746,16 @@
               "namespaceId": "public",
               "tableName": "countries"
             },
+            "email_settings": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "email_settings"
+            },
+            "email_templates": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "email_templates"
+            },
             "engagements": {
               "kind": "rls",
               "namespaceId": "public",
@@ -9079,6 +9770,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "fact_reports"
+            },
+            "gmail_connections": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "gmail_connections"
             },
             "indeed_markets": {
               "kind": "rls",
@@ -9372,6 +10068,98 @@
                 ]
               },
               "uniques": []
+            },
+            "blocked_addresses": {
+              "columns": {
+                "address": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "default": {
+                    "expression": "gen_random_uuid()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "blocked_addresses_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "blocked_addresses"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "blocked_addresses_userId_idx_a489d58a",
+                  "prefix": "blocked_addresses_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "userId",
+                    "address"
+                  ]
+                }
+              ]
             },
             "blocked_authors": {
               "checks": [
@@ -10183,6 +10971,285 @@
               },
               "uniques": []
             },
+            "email_settings": {
+              "checks": [
+                {
+                  "expression": "\"dailyCap\" BETWEEN 1 AND 100",
+                  "name": "email_settings_daily_cap_range_2ced7623",
+                  "prefix": "email_settings_daily_cap_range"
+                },
+                {
+                  "expression": "\"pausedReason\" IN ('user','burst')",
+                  "name": "email_settings_paused_reason_85617238",
+                  "prefix": "email_settings_paused_reason"
+                },
+                {
+                  "expression": "array_position(\"profileOrder\", NULL) IS NULL",
+                  "name": "email_settings_profileOrder_elem_not_null_e0f73017",
+                  "prefix": "email_settings_profileOrder_elem_not_null"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "dailyCap": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 50
+                  },
+                  "nullable": false
+                },
+                "paused": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "pausedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "pausedReason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "profileOrder": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
+                "resumedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_settings"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "userId"
+                ]
+              },
+              "uniques": []
+            },
+            "email_templates": {
+              "checks": [
+                {
+                  "expression": "public.email_template_valid(subject, body)",
+                  "name": "email_templates_valid_e4fe57e5",
+                  "prefix": "email_templates_valid"
+                }
+              ],
+              "columns": {
+                "body": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "default": {
+                    "expression": "gen_random_uuid()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "profileId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "subject": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "email_templates_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_templates"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "email_templates_profileId_userId_idx_2d3ae1fb"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "profileId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_templates"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "profiles"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "profileId",
+                    "userId"
+                  ],
+                  "name": "email_templates_profileId_userId_idx_2d3ae1fb",
+                  "prefix": "email_templates_profileId_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "email_templates_userId_idx_a489d58a",
+                  "prefix": "email_templates_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "email_templates_user_wide_e33d8c88",
+                  "prefix": "email_templates_user_wide",
+                  "unique": true,
+                  "where": "\"profileId\" IS NULL"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "userId",
+                    "profileId"
+                  ]
+                }
+              ]
+            },
             "engagements": {
               "checks": [
                 {
@@ -10445,6 +11512,135 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "gmail_connections": {
+              "checks": [
+                {
+                  "expression": "array_position(\"scopes\", NULL) IS NULL",
+                  "name": "gmail_connections_scopes_elem_not_null_de6fcc8e",
+                  "prefix": "gmail_connections_scopes_elem_not_null"
+                },
+                {
+                  "expression": "status IN ('connected','revoked')",
+                  "name": "gmail_connections_status_1c056470",
+                  "prefix": "gmail_connections_status"
+                }
+              ],
+              "columns": {
+                "address": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "connectedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "expiresAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "refreshTokenCiphertext": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "revokedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "scopes": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
+                "sendingSince": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "gmail_connections"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "userId"
                 ]
               },
               "uniques": []
@@ -16319,12 +17515,38 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a0917348c1267aba2f41c5b39988f9d003b36a3dadd7f37284afb66803615824"
+    "storageHash": "d22b0f3db0d68c3822f498a9a1bd90ef90c6313d5d95fa172eb538c452b8bd32"
   },
   "execution": {
-    "executionHash": "43f96e9ea4c3242b3e60bf904369955db4873127cd090ad393c291c8a54db296",
+    "executionHash": "736fb406e238e805d07eae65d398cb7613f4b111462447a047290671a86b52a2",
     "mutations": {
       "defaults": [
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "blocked_addresses",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "blocked_addresses",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
         {
           "onCreate": {
             "id": "uuidv7",
@@ -16427,12 +17649,68 @@
         },
         {
           "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "email_settings",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "email_templates",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "email_templates",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
             "id": "uuidv7",
             "kind": "generator"
           },
           "ref": {
             "entry": "fact_reports",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "gmail_connections",
+            "field": "updatedAt",
             "namespace": "public"
           }
         },

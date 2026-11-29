@@ -138,6 +138,8 @@ model User {
   webhookCallbacks   WebhookCallback[]
   blockedAuthors     BlockedAuthor[]
   postRescues        PostRescue[]
+  emailTemplates     EmailTemplate[]
+  blockedAddresses   BlockedAddress[]
   +Timestamps
 
   @@map("users")
@@ -240,6 +242,146 @@ policy_insert blocked_authors_owner_insert {
 
 policy_delete blocked_authors_owner_delete {
   target = BlockedAuthor
+  roles = [authenticated]
+  using = sql`"userId" = auth.uid()`
+}
+
+// The user's Gmail account, connected through Google OAuth for sending application emails.
+// `address` is normalized (normalize_email_address). `refreshTokenCiphertext` is base64 of
+// iv || tag || ciphertext; the engine alone holds the key. `sendingSince` is when the first real
+// send could happen (part 2 writes it). Engine-only: RLS on, no policies, no grants.
+model GmailConnection {
+  userId                 Uuid                  @id
+  user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address                String
+  refreshTokenCiphertext String
+  scopes                 String[]
+  connectedAt            TimestamptzJsDate(3)
+  expiresAt              TimestamptzJsDate(3)?
+  status                 String
+  revokedAt              TimestamptzJsDate(3)?
+  sendingSince           TimestamptzJsDate(3)?
+  +Timestamps
+
+  @@check(expression: sql`status IN ('connected','revoked')`, name: "gmail_connections_status")
+  @@map("gmail_connections")
+  @@rls
+}
+
+// The user's sending settings; one row per user. The email_settings_pause_bookkeeping trigger
+// stamps pausedAt / resumedAt and defaults pausedReason to 'user' on a pause. `profileOrder`
+// lists profile ids, first preferred, for a role several profiles qualify for.
+model EmailSettings {
+  userId       Uuid                  @id
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dailyCap     Int                   @default(50)
+  paused       Boolean               @default(false)
+  pausedReason String?
+  pausedAt     TimestamptzJsDate(3)?
+  resumedAt    TimestamptzJsDate(3)?
+  profileOrder Uuid[]                @default([])
+  +Timestamps
+
+  @@check(expression: sql`"dailyCap" BETWEEN 1 AND 100`, name: "email_settings_daily_cap_range")
+  @@check(expression: sql`"pausedReason" IN ('user','burst')`, name: "email_settings_paused_reason")
+  @@map("email_settings")
+  @@rls
+}
+
+// Owners read, create and edit their settings. No delete: removing the user cascades.
+policy_select email_settings_owner_read {
+  target = EmailSettings
+  roles = [authenticated]
+  using = sql`"userId" = auth.uid()`
+}
+
+policy_insert email_settings_owner_insert {
+  target = EmailSettings
+  roles = [authenticated]
+  withCheck = sql`"userId" = auth.uid()`
+}
+
+policy_update email_settings_owner_update {
+  target = EmailSettings
+  roles = [authenticated]
+  using = sql`"userId" = auth.uid()`
+  withCheck = sql`"userId" = auth.uid()`
+}
+
+// An application email template: the user-wide one (profileId null) or one per profile.
+// email_template_valid mirrors @xjobs/email's validateTemplate. One per (userId, profileId),
+// nulls included: the unique pair covers profile rows, the partial index the user-wide one.
+model EmailTemplate {
+  id        Uuid     @id @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
+  userId    Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileId Uuid?
+  profile   Profile? @relation(fields: [profileId, userId], references: [id, userId], onDelete: Cascade)
+  subject   String
+  body      String
+  +Timestamps
+
+  @@check(expression: sql`public.email_template_valid(subject, body)`, name: "email_templates_valid")
+  @@unique([userId, profileId])
+  @@index([userId], where: sql`"profileId" IS NULL`, unique: true, name: "email_templates_user_wide")
+  @@map("email_templates")
+  @@rls
+}
+
+policy_select email_templates_owner_read {
+  target = EmailTemplate
+  roles = [authenticated]
+  using = sql`"userId" = auth.uid()`
+}
+
+policy_insert email_templates_owner_insert {
+  target = EmailTemplate
+  roles = [authenticated]
+  withCheck = sql`"userId" = auth.uid()`
+}
+
+policy_update email_templates_owner_update {
+  target = EmailTemplate
+  roles = [authenticated]
+  using = sql`"userId" = auth.uid()`
+  withCheck = sql`"userId" = auth.uid()`
+}
+
+policy_delete email_templates_owner_delete {
+  target = EmailTemplate
+  roles = [authenticated]
+  using = sql`"userId" = auth.uid()`
+}
+
+// An address the user never emails. The blocked_addresses_normalize trigger stores
+// normalize_email_address(address) and refuses an invalid one with check_violation.
+model BlockedAddress {
+  id      Uuid   @id @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
+  userId  Uuid
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address String
+  +Timestamps
+
+  @@unique([userId, address])
+  @@map("blocked_addresses")
+  @@rls
+}
+
+// Owners read, add and remove their blocks. No update: a block is added or removed.
+policy_select blocked_addresses_owner_read {
+  target = BlockedAddress
+  roles = [authenticated]
+  using = sql`"userId" = auth.uid()`
+}
+
+policy_insert blocked_addresses_owner_insert {
+  target = BlockedAddress
+  roles = [authenticated]
+  withCheck = sql`"userId" = auth.uid()`
+}
+
+policy_delete blocked_addresses_owner_delete {
+  target = BlockedAddress
   roles = [authenticated]
   using = sql`"userId" = auth.uid()`
 }

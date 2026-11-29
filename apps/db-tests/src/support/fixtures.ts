@@ -871,7 +871,7 @@ export async function seedPost(opts: {
   verdict: 'hiring' | 'not_hiring' | 'junk' | 'role_filled';
   confidence?: 'sure' | 'unsure';
   reason?: string;
-  roles?: { roleKey: string; email?: string | null }[];
+  roles?: { roleKey: string; email?: string | null; title?: string }[];
   sources?: Record<string, unknown>[];
   descriptionText?: string;
   firstSeenAt?: string;
@@ -918,7 +918,7 @@ export async function seedPost(opts: {
       },
       roles: (opts.roles ?? []).map((r) => ({
         roleKey: r.roleKey,
-        title: 'Backend Engineer',
+        title: r.title ?? 'Backend Engineer',
         employer: { name: 'Acme', quote: 'Acme' },
         authorRelation: 'employer',
         howToApply: howToApply(r.email ?? null),

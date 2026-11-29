@@ -68,6 +68,9 @@
   ],
   "references": [
     {
+      "path": "../../libs/email"
+    },
+    {
       "path": "../../libs/engine-client"
     },
     {
