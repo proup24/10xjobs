@@ -13,11 +13,14 @@ vi.mock('@/components/preferences/new-profile-steps', () => ({}));
 vi.mock('@/components/preferences/webhook-form', () => ({}));
 vi.mock('@/components/preferences/webhook-deliveries', () => ({}));
 vi.mock('@/lib/webhook/load', () => ({}));
+vi.mock('./sending/actions', () => ({}));
+vi.mock('@/lib/engine/server', () => ({}));
 
 describe('preferences page titles', () => {
   it.each([
     ['Contacts · Preferences · 10xjobs', () => import('./contacts/page')],
     ['Webhook · Preferences · 10xjobs', () => import('./webhook/page')],
+    ['Sending · Preferences · 10xjobs', () => import('./sending/page')],
     [
       'Where you can work · Preferences · 10xjobs',
       () => import('./eligibility/page'),

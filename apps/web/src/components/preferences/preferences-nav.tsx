@@ -40,6 +40,7 @@ export function PreferencesNav({ items, labels, draftInProgress }: Props) {
   const you: VerticalNavItem[] = [
     { href: `${BASE}/contacts`, label: SECTION_TITLES.contacts },
     { href: `${BASE}/webhook`, label: SECTION_TITLES.webhook },
+    { href: `${BASE}/sending`, label: SECTION_TITLES.sending },
     { href: `${BASE}/eligibility`, label: SECTION_TITLES.eligibility },
     {
       href: `${BASE}/blocked-authors`,
