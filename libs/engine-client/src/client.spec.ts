@@ -938,3 +938,102 @@ describe('engine client forwardWebhookCallback', () => {
     expect(lines).not.toMatch(/zzz|sha256|wh-1/);
   });
 });
+
+describe('engine client Gmail and sending status', () => {
+  const gmail = {
+    status: 'connected',
+    address: 'me@example.test',
+    connectedAt: '2026-11-29T10:00:00.000Z',
+    expiresAt: null,
+  };
+  const sending = {
+    gmail,
+    paused: false,
+    pausedReason: null,
+    missing: ['name'],
+  };
+  const ok = (data: unknown) => json(200, { status: 'success', data });
+  const CODE = 'google-auth-code-123';
+  const STATE = 'sealed-state-456';
+  const URL_WITH_STATE = 'https://accounts.google.test/auth?state=sealed-xyz';
+
+  const calls = {
+    gmailStart: (c: ReturnType<typeof setup>['client']) => c.gmailStart(),
+    gmailFinish: (c: ReturnType<typeof setup>['client']) =>
+      c.gmailFinish({ code: CODE, state: STATE }),
+    gmailStatus: (c: ReturnType<typeof setup>['client']) => c.gmailStatus(),
+    gmailDisconnect: (c: ReturnType<typeof setup>['client']) =>
+      c.gmailDisconnect(),
+    sendingStatus: (c: ReturnType<typeof setup>['client']) => c.sendingStatus(),
+  };
+  const shapes: Record<keyof typeof calls, [string, string, unknown]> = {
+    gmailStart: ['POST', '/api/me/gmail/start', { url: URL_WITH_STATE }],
+    gmailFinish: ['POST', '/api/me/gmail/finish', gmail],
+    gmailStatus: ['GET', '/api/me/gmail', gmail],
+    gmailDisconnect: ['DELETE', '/api/me/gmail', gmail],
+    sendingStatus: ['GET', '/api/me/sending', sending],
+  };
+
+  for (const name of Object.keys(calls) as (keyof typeof calls)[]) {
+    const [method, path, data] = shapes[name];
+    describe(name, () => {
+      it(`sends ${method} ${path} with the engine key and bearer, 200 → ok`, async () => {
+        const { client, fetchMock } = setup(() => ok(data));
+        expect(await calls[name](client)).toEqual({ kind: 'ok', data });
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe(`http://engine.test${path}`);
+        expect(init?.method).toBe(method);
+        const headers = new Headers(init?.headers);
+        expect(headers.get('x-engine-key')).toBe(KEY);
+        expect(headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
+      });
+
+      it('maps 401, 503 and malformed JSON', async () => {
+        expect(await calls[name](setup(() => json(401, {})).client)).toEqual({
+          kind: 'unauthorized',
+        });
+        expect(
+          await calls[name](
+            setup(() => json(503, { message: 'gmail_not_configured' })).client,
+          ),
+        ).toEqual({ kind: 'unavailable' });
+        expect(
+          await calls[name](
+            setup(() => new Response('<html>', { status: 200 })).client,
+          ),
+        ).toEqual({ kind: 'unavailable' });
+        expect(await calls[name](setup(() => ok({ nope: 1 })).client)).toEqual({
+          kind: 'unavailable',
+        });
+      });
+
+      it('logs only the call name and outcome', async () => {
+        const { client, log } = setup(() => ok(data));
+        await calls[name](client);
+        const logged = log.mock.calls.map((c) => String(c[0])).join('\n');
+        expect(logged).toContain(`engine ${name} outcome=ok`);
+        for (const secret of [CODE, STATE, 'sealed-xyz', TOKEN, KEY]) {
+          expect(logged).not.toContain(secret);
+        }
+      });
+    });
+  }
+
+  it('gmailFinish sends code and state as JSON and maps 400 → invalid with the message', async () => {
+    const { client, fetchMock, log } = setup(() =>
+      json(400, { message: 'state_invalid' }),
+    );
+    expect(await client.gmailFinish({ code: CODE, state: STATE })).toEqual({
+      kind: 'invalid',
+      message: 'state_invalid',
+    });
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toEqual({
+      code: CODE,
+      state: STATE,
+    });
+    expect(log.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain(
+      CODE,
+    );
+  });
+});

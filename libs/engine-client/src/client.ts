@@ -132,6 +132,29 @@ export type SilenceInput = {
   reason: string;
 };
 
+/** Mirrors the engine's `GmailStatus` (`apps/xjobs/src/modules/gmail`); dates are ISO strings. */
+export type GmailStatusView = {
+  status: 'none' | 'connected' | 'expired' | 'revoked';
+  address: string | null;
+  connectedAt: string | null;
+  expiresAt: string | null;
+};
+/** Mirrors the engine's `SendingStatus` (`GET /api/me/sending`). */
+export type SendingStatusView = {
+  gmail: GmailStatusView;
+  paused: boolean;
+  pausedReason: 'user' | 'burst' | null;
+  /** Placeholders a template of the user's uses that have no value yet. */
+  missing: Array<'name' | 'linkedin'>;
+};
+/** The 400 messages `gmailFinish` can carry in `invalid`. */
+export type GmailFinishRefusal =
+  | 'state_invalid'
+  | 'send_not_granted'
+  | 'no_refresh_token'
+  | 'no_email'
+  | 'google_refused';
+
 export type EngineResult<T> =
   | { kind: 'ok'; data: T }
   | { kind: 'not-found' }
@@ -197,6 +220,16 @@ export interface EngineClient {
   ): Promise<EngineResult<{ status: 'silenced' | 'already' }>>;
   /** 204 gives `ok` with null; 404 when the author was not silenced. */
   unsilenceAuthor(authorKey: string): Promise<EngineResult<null>>;
+  /** Google's consent URL; it carries the sealed state, so never log or store it. */
+  gmailStart(): Promise<EngineResult<{ url: string }>>;
+  /** A 400 is `invalid` with a `GmailFinishRefusal` message. */
+  gmailFinish(input: {
+    code: string;
+    state: string;
+  }): Promise<EngineResult<GmailStatusView>>;
+  gmailStatus(): Promise<EngineResult<GmailStatusView>>;
+  gmailDisconnect(): Promise<EngineResult<GmailStatusView>>;
+  sendingStatus(): Promise<EngineResult<SendingStatusView>>;
   /**
    * Forwards a receiver's webhook callback to the engine unchanged: the raw
    * bytes, the three `X-10xjobs-*` headers and the content type, plus the
@@ -233,6 +266,32 @@ function isAuthorView(v: unknown): v is AuthorView {
     isNullableString(v.name) &&
     isNullableString(v.headline) &&
     isNullableString(v.profileUrl)
+  );
+}
+
+const GMAIL_STATUSES = ['none', 'connected', 'expired', 'revoked'];
+
+function isGmailStatusView(v: unknown): v is GmailStatusView {
+  return (
+    isRecord(v) &&
+    typeof v.status === 'string' &&
+    GMAIL_STATUSES.includes(v.status) &&
+    isNullableString(v.address) &&
+    isNullableString(v.connectedAt) &&
+    isNullableString(v.expiresAt)
+  );
+}
+
+function isSendingStatusView(v: unknown): v is SendingStatusView {
+  return (
+    isRecord(v) &&
+    isGmailStatusView(v.gmail) &&
+    typeof v.paused === 'boolean' &&
+    (v.pausedReason === null ||
+      v.pausedReason === 'user' ||
+      v.pausedReason === 'burst') &&
+    Array.isArray(v.missing) &&
+    v.missing.every((m) => m === 'name' || m === 'linkedin')
   );
 }
 
@@ -882,6 +941,39 @@ export function createEngineClient(deps: EngineClientDeps): EngineClient {
           path: `/admin/silenced-authors/${encodeURIComponent(authorKey)}`,
         },
         (_data, status) => (status === 204 ? null : undefined),
+      ),
+    gmailStart: () =>
+      admin(
+        'gmailStart',
+        { method: 'POST', path: '/me/gmail/start' },
+        (data) =>
+          isRecord(data) && typeof data.url === 'string'
+            ? { url: data.url }
+            : undefined,
+      ),
+    gmailFinish: (input) =>
+      admin(
+        'gmailFinish',
+        {
+          method: 'POST',
+          path: '/me/gmail/finish',
+          body: { code: input.code, state: input.state },
+        },
+        (data) => (isGmailStatusView(data) ? data : undefined),
+      ),
+    gmailStatus: () =>
+      admin('gmailStatus', { method: 'GET', path: '/me/gmail' }, (data) =>
+        isGmailStatusView(data) ? data : undefined,
+      ),
+    gmailDisconnect: () =>
+      admin(
+        'gmailDisconnect',
+        { method: 'DELETE', path: '/me/gmail' },
+        (data) => (isGmailStatusView(data) ? data : undefined),
+      ),
+    sendingStatus: () =>
+      admin('sendingStatus', { method: 'GET', path: '/me/sending' }, (data) =>
+        isSendingStatusView(data) ? data : undefined,
       ),
     searchSwitches: (profileId) =>
       profileSearch(
