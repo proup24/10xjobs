@@ -13,11 +13,20 @@ vi.mock('@/components/preferences/new-profile-steps', () => ({}));
 vi.mock('@/components/preferences/webhook-form', () => ({}));
 vi.mock('@/components/preferences/webhook-deliveries', () => ({}));
 vi.mock('@/lib/webhook/load', () => ({}));
+vi.mock('./sending/actions', () => ({}));
+vi.mock('@/lib/engine/server', () => ({}));
+vi.mock('@/components/preferences/template-editor', () => ({}));
+vi.mock('@/lib/preferences/email-template', () => ({}));
 
 describe('preferences page titles', () => {
   it.each([
     ['Contacts · Preferences · 10xjobs', () => import('./contacts/page')],
     ['Webhook · Preferences · 10xjobs', () => import('./webhook/page')],
+    ['Sending · Preferences · 10xjobs', () => import('./sending/page')],
+    [
+      'Email template · Preferences · 10xjobs',
+      () => import('./email-template/page'),
+    ],
     [
       'Where you can work · Preferences · 10xjobs',
       () => import('./eligibility/page'),
@@ -33,6 +42,10 @@ describe('preferences page titles', () => {
     [
       'Resume · Preferences · 10xjobs',
       () => import('./profiles/[profileId]/resume/page'),
+    ],
+    [
+      'Email · Preferences · 10xjobs',
+      () => import('./profiles/[profileId]/email/page'),
     ],
     ['New profile · Preferences · 10xjobs', () => import('./new/page')],
     ['New profile · Preferences · 10xjobs', () => import('./new/job/page')],

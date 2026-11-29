@@ -267,3 +267,25 @@ Caddy also serves sites that other projects ship. It imports every `/home/deploy
 3. Every 10xjobs deploy runs `caddy reload`, which re-reads the imported site files too. A broken site file would make that reload fail the deploy step; the previous config keeps running.
 4. A broken site file is refused by 10xapply's validate step before it is installed.
 5. No service on `edge` may share a name or alias with a 10xjobs service: Compose adds each service name as a DNS name on every network it joins. 10xapply's are all `xapply-*`, and this Caddy proxies `xjobs-api` (an alias on the default network), not `api`.
+
+## 19. Gmail
+
+The engine sends application email through each user's own Gmail, with the `gmail.send` scope. Without the Gmail env the engine still runs: the Gmail routes answer 503 `gmail_not_configured` and nothing sends. Check Google's current console wording while you set this up; the steps below are the shape, not a screenshot.
+
+1. In the Google Cloud console, create a project for 10xjobs.
+2. Enable the Gmail API for it.
+3. OAuth consent screen: user type External, publishing status Testing. Add the owner's Google account as a test user. Add the scopes `https://www.googleapis.com/auth/gmail.send`, `openid` and `email`.
+4. Credentials: create an OAuth client ID of type Web application. Set the authorized redirect URI to `${WEB_APP_URL}/api/gmail/callback`.
+5. Make the token key: `openssl rand -base64 32`. It encrypts the stored refresh tokens. Losing or changing it makes every stored token undecryptable. Once sending is live (part 2), the next send fails to decrypt and every user shows as disconnected and must connect again; until then the Sending page keeps showing Connected.
+6. In `~/engine/.env` on the server, set:
+   - `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`: from step 4.
+   - `GMAIL_TOKEN_KEY`: from step 5.
+   - `GMAIL_OAUTH_REDIRECT_URL`: the same redirect URI as in step 4, exactly.
+   - `GMAIL_TESTING_MODE`: set while the consent screen is in Testing.
+7. `$C up -d`.
+
+In Testing mode, Google expires refresh tokens after 7 days. Each connection then shows as expired and the user reconnects weekly. Moving the consent screen to production removes the expiry but needs Google's verification for the send scope.
+
+A user disconnects in the app. To revoke from Google's side, use `myaccount.google.com/permissions`. Once sending is live (part 2), the first send after that hits `invalid_grant` and the connection shows as revoked; until then the Sending page keeps showing Connected.
+
+While the Gmail env is not set, the engine answers 503 and the Sending page shows "The engine is unavailable". That is expected until setup is done.
