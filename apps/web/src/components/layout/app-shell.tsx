@@ -1,5 +1,8 @@
+import type { SendingStatusView } from '@xjobs/engine-client';
+import { Suspense } from 'react';
 import { Brand } from '@/components/layout/brand';
 import { AppNav } from '@/components/layout/app-nav';
+import { SendingBanner } from '@/components/layout/sending-banner';
 import { UnsavedChangesProvider } from '@/components/layout/unsaved-changes';
 import { UserMenu } from '@/components/layout/user-menu';
 import { Separator } from '@/components/ui/separator';
@@ -17,10 +20,13 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 export function AppShell({
   children,
   admin,
+  sending,
 }: {
   children: React.ReactNode;
   /** Resolves to whether the user is an admin; the user menu shows admin pages then. */
   admin?: Promise<boolean>;
+  /** Resolves to the sending status (null when the engine can't say); the banner shows when sending would stop. */
+  sending?: Promise<SendingStatusView | null>;
 }) {
   return (
     <UnsavedChangesProvider>
@@ -44,6 +50,11 @@ export function AppShell({
               <UserMenu admin={admin} />
             </div>
           </header>
+          {sending && (
+            <Suspense fallback={null}>
+              <SendingBanner sending={sending} />
+            </Suspense>
+          )}
           <div className="flex-1 p-4 md:p-6">{children}</div>
         </SidebarInset>
       </SidebarProvider>

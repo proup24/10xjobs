@@ -1,0 +1,29 @@
+'use client';
+
+import type { SendingStatusView } from '@xjobs/engine-client';
+import Link from 'next/link';
+import { use } from 'react';
+import { Button } from '@/components/ui/button';
+import { bannerFor } from '@/lib/sending/banner';
+
+/** Shown when the user's setup would stop sending; nothing while the engine is asked or when it can't answer. */
+export function SendingBanner({
+  sending,
+}: {
+  sending: Promise<SendingStatusView | null>;
+}) {
+  const status = use(sending);
+  const banner = status && bannerFor(status, new Date());
+  if (!banner) return null;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-muted px-4 py-2 text-sm text-foreground"
+    >
+      <span>{banner.text}</span>
+      <Button variant="outline" size="sm" render={<Link href={banner.href} />}>
+        {banner.action}
+      </Button>
+    </div>
+  );
+}
