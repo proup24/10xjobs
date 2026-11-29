@@ -11,11 +11,15 @@ const SENDING = '/preferences/sending';
 const CONTACTS = '/preferences/contacts';
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
-/** What the app-wide banner says, or null when nothing would stop sending. First match wins. */
+/**
+ * What the app-wide banner says, or null when nothing would stop sending. First match wins.
+ * A user who never connected Gmail (`none`) is not sending, so they get no banner at all.
+ */
 export function bannerFor(
   s: SendingStatusView,
   now: Date,
 ): SendingBannerContent | null {
+  if (s.gmail.status === 'none') return null;
   const reconnect = (text: string) => ({
     text,
     href: SENDING,

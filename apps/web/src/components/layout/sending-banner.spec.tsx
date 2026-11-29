@@ -19,7 +19,12 @@ const renderBanner = async (p: Promise<SendingStatusView | null>) => {
 };
 
 const paused: SendingStatusView = {
-  gmail: { status: 'none', address: null, connectedAt: null, expiresAt: null },
+  gmail: {
+    status: 'connected',
+    address: 'me@example.com',
+    connectedAt: '2026-11-30T12:00:00.000Z',
+    expiresAt: null,
+  },
   paused: true,
   pausedReason: 'user',
   missing: [],

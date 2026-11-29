@@ -27,6 +27,22 @@ describe('bannerFor', () => {
   it('shows nothing when Gmail is not connected', () => {
     expect(bannerFor(view({ gmail: gmail('none') }), now)).toBeNull();
   });
+  it('shows nothing for a user without Gmail, even when paused or missing data', () => {
+    const none = gmail('none');
+    expect(
+      bannerFor(
+        view({ gmail: none, paused: true, pausedReason: 'burst' }),
+        now,
+      ),
+    ).toBeNull();
+    expect(
+      bannerFor(view({ gmail: none, paused: true, pausedReason: 'user' }), now),
+    ).toBeNull();
+    expect(bannerFor(view({ gmail: none, missing: ['name'] }), now)).toBeNull();
+    expect(
+      bannerFor(view({ gmail: none, missing: ['linkedin'] }), now),
+    ).toBeNull();
+  });
   it('revoked', () => {
     expect(bannerFor(view({ gmail: gmail('revoked') }), now)).toEqual({
       text: 'Gmail disconnected.',
