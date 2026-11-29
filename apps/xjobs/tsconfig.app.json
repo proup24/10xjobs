@@ -32,6 +32,9 @@
   ],
   "references": [
     {
+      "path": "../../libs/email/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/database/tsconfig.lib.json"
     }
   ]

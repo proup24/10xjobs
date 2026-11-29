@@ -20,6 +20,9 @@
     },
     {
       "path": "./libs/engine-client"
+    },
+    {
+      "path": "./libs/email"
     }
   ]
 }

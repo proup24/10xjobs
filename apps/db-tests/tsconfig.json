@@ -9,6 +9,9 @@
   "include": ["vitest.config.mts", "src/**/*.ts"],
   "references": [
     {
+      "path": "../../libs/email"
+    },
+    {
       "path": "../../libs/database"
     }
   ]
