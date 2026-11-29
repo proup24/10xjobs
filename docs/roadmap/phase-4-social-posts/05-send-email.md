@@ -40,14 +40,19 @@ A post that qualifies for a profile and states a contact email gets one email fr
 - Claude-written personalization.
 - Follow-ups, replies and tracking responses.
 
-## Open questions
+## Settled in the brainstorm (2026-11-29)
 
-- **"Email this" on a rescued post** _(user, 2026-11-27, slice 04a)_: a button on a post rescued from Junk or Disqualified that sends one email after the user confirms the address (checked to appear in the post text) and the role. Rescues are hand-only until then.
-- Gmail permission and Google's app verification: what invite-only allows, and what wider access would need.
-- How "same role" is told from "new role" for one address: which of Extract's facts (company, role title) must match, and what happens when one is missing?
-- How many different roles may one address hear about from one user before it counts as spamming that recruiter?
-- The daily cap: how many, and per user or per profile?
-- Beyond blocked authors (slice 04a), does a user need to block an address or company, or to pause sending?
-- Should the template be per user or per profile?
-- How long after a post appears is it still worth emailing?
-- Can this slice split into two sessions: connecting Gmail and the template, then sending?
+Spec: [2026-11-29-send-email-design.md](../../superpowers/specs/2026-11-29-send-email-design.md). In short _(user)_:
+
+- **Gmail:** only the owner connects, with Google's app in Testing mode (a connection lasts 7 days, then reconnect). The engine runs the Google sign-in and holds the encrypted key; the web app never sees it. Going wider needs a domain, Google's verification and a limit across users.
+- **No in-house inbox:** replies land in the user's Gmail; the Gmail message and thread ids are stored for later tracking.
+- **Same role:** the same normalized title, or the same role kind and seniority with a shared main technology, within 7 days to the same address. A missing fact counts as the same.
+- **Per address, per user:** at most 1 email a day and 5 a week.
+- **Daily cap per user:** set in Preferences, default 50.
+- **Age:** only posts first seen after switch-on, and under 3 days old. A role blocked by a limit is held and goes to Matches once its post is 3 days old.
+- **Before setup:** no Email pending; posts show in Matches and webhooks go out as normal. Several profiles: the one ranked first sends. Emailed posts reach webhooks as `post.applied`.
+- **Stops:** a kill switch, the eval gate, Pause sending, a burst guard (3× the 7-day average and over 10), no Gmail, no resume. Shown in a banner; no emails to the user about it.
+- **Blocked addresses:** "Never email this address", per user. No company blocking.
+- **Template:** per user, with an optional per-profile override.
+- **Rescued posts:** "Also email" on the rescue confirmation, with a 30-second undo toast; hand sends follow the address limits and stops.
+- **Two parts:** setup (Gmail, template, Preferences) first, then sending.
