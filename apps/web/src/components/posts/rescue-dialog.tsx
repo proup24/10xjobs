@@ -33,7 +33,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { handReasonText, type HandOptions } from '@/lib/posts/hand-send';
+import {
+  handBlocked,
+  handEmailText,
+  handMissing,
+  handReasonText,
+  type CancelResult,
+  type HandEmail,
+  type HandOffer,
+} from '@/lib/posts/hand-send';
 import type { SaveResult } from '@/lib/setup/save-result';
 
 /** What the user chose under "Also email". */
@@ -49,14 +57,32 @@ export type ConfirmResult = boolean | string;
 
 const TITLE_MAX = 200;
 
+/** Undo of a hand email (the toast, or Cancel email on the detail), and what it says. */
+async function cancelHand(id: string): Promise<CancelResult> {
+  let result: CancelResult;
+  try {
+    result = await cancelHandSendAction(id);
+  } catch {
+    result = 'failed';
+  }
+  if (result === 'cancelled') toast.success('Email cancelled');
+  else if (result === 'too_late')
+    toast.error('Too late to cancel, the email is sending');
+  else toast.error("Couldn't cancel, try again");
+  return result;
+}
+
 /**
  * The "Also email" part of the rescue confirmation: off until the user ticks it, then the
  * address (they pick when the post has several), the role title (Extract's, editable only
  * when it has none), the profile whose resume goes (only with several) and the email as it
- * will be sent. An email can't be unsent, so each choice is shown before Confirm.
+ * will be sent, with its From, To and attachment. An email can't be unsent, so each choice is
+ * shown before Confirm. While sending is off, paused or paused by the burst guard the option
+ * is shown off with the reason, and Confirm only rescues.
  */
 function HandEmailFields({
   hand,
+  blocked,
   on,
   onOn,
   address,
@@ -67,7 +93,9 @@ function HandEmailFields({
   onProfile,
   error,
 }: {
-  hand: HandOptions;
+  hand: HandOffer;
+  /** Why no email can go now (the option is off); null when it can. */
+  blocked: string | null;
   on: boolean;
   onOn(on: boolean): void;
   address: string;
@@ -90,21 +118,27 @@ function HandEmailFields({
         linkedin: hand.values.linkedin ?? '[missing: your LinkedIn link]',
       })
     : null;
+  const about = hand.title ? ` about ${hand.title}` : '';
   return (
     <FieldSet>
-      <Field orientation="horizontal">
+      <Field
+        orientation="horizontal"
+        data-disabled={blocked ? true : undefined}
+      >
         <Checkbox
           id={`${id}-on`}
-          checked={on}
+          checked={on && !blocked}
+          disabled={blocked !== null}
           onCheckedChange={(v) => onOn(v === true)}
         />
         <FieldLabel htmlFor={`${id}-on`}>
           {several
-            ? 'Also email this post from my Gmail'
-            : `Also email ${hand.addresses[0]} from my Gmail`}
+            ? `Also email this post${about} from my Gmail`
+            : `Also email ${hand.addresses[0]}${about} from my Gmail`}
         </FieldLabel>
       </Field>
-      {on && (
+      {blocked && <FieldDescription>{blocked}</FieldDescription>}
+      {on && !blocked && (
         <FieldGroup>
           <FieldDescription>
             It goes out under your name 30 seconds after you confirm, and you
@@ -148,10 +182,21 @@ function HandEmailFields({
               </RadioGroup>
             </FieldSet>
           )}
-          {mail && (
-            <div className="grid gap-1 rounded-md border border-input p-3 text-sm">
+          {mail && profile && (
+            <div className="grid gap-1 rounded-md border border-border p-3 text-sm">
+              <p className="text-muted-foreground">
+                From: {hand.from ?? 'your Gmail'}
+              </p>
+              <p className="text-muted-foreground">
+                To: {address || '[pick an address]'}
+              </p>
               <p className="font-medium">{mail.subject}</p>
               <p className="whitespace-pre-wrap">{mail.body}</p>
+              <p className="text-muted-foreground">
+                {profile.resumeFilename
+                  ? `Attached: ${profile.resumeFilename}`
+                  : 'No resume attached'}
+              </p>
             </div>
           )}
           {error && <FieldError>{error}</FieldError>}
@@ -194,7 +239,7 @@ export function RescueDialog({
     hand: HandChoice | undefined,
   ): Promise<ConfirmResult>;
   /** What "Also email" offers; null hides the option. */
-  hand?: HandOptions | null;
+  hand?: HandOffer | null;
 }) {
   const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
@@ -203,11 +248,18 @@ export function RescueDialog({
   const [title, setTitle] = useState('');
   const [profileId, setProfileId] = useState('');
   const [message, setMessage] = useState<string | null>(null);
+  const blocked = hand ? handBlocked(hand) : null;
+  const wanted =
+    hand !== null && hand.addresses.length > 0 && emailOn && blocked === null;
 
   // The choices start from the options: the only address, Extract's title, the first profile
-  // with a resume (else the first).
+  // with a resume (else the first). No options (the dialog closed): the email starts unticked.
   useEffect(() => {
-    if (!hand) return;
+    if (!hand) {
+      setEmailOn(false);
+      setMessage(null);
+      return;
+    }
     setAddress(hand.addresses.length === 1 ? hand.addresses[0] : '');
     setTitle(hand.title ?? '');
     setProfileId(
@@ -225,13 +277,12 @@ export function RescueDialog({
     if (!profile) return handReasonText('bad_profile');
     if (!profile.hasResume)
       return handReasonText('no_resume', { profileLabel: profile.label });
-    return null;
+    return handMissing(profile.template, hand.values, hand.missing);
   };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (pending) return;
-    const wanted = hand !== null && hand.addresses.length > 0 && emailOn;
     const wrong = wanted ? problem() : null;
     if (wrong) {
       setMessage(wrong);
@@ -300,6 +351,7 @@ export function RescueDialog({
           {hand && hand.addresses.length > 0 && (
             <HandEmailFields
               hand={hand}
+              blocked={blocked}
               on={emailOn}
               onOn={(on) => {
                 setEmailOn(on);
@@ -324,7 +376,7 @@ export function RescueDialog({
               Cancel
             </Button>
             <Button type="submit" loading={pending}>
-              Rescue
+              {wanted ? 'Rescue and email' : 'Rescue'}
             </Button>
           </DialogFooter>
         </form>
@@ -349,7 +401,7 @@ export function RescueControls({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [undoing, setUndoing] = useState(false);
-  const [hand, setHand] = useState<HandOptions | null>(null);
+  const [hand, setHand] = useState<HandOffer | null>(null);
   // A rescue saved while its email was refused: the dialog stays open, and leaves on close.
   const rescued = useRef(false);
 
@@ -401,6 +453,8 @@ export function RescueControls({
         hand={hand}
         onOpenChange={(next) => {
           setOpen(next);
+          // A reopen reads the options again; until then nothing resets the user's picks.
+          if (!next) setHand(null);
           // A rescue saved while the email was refused still leaves for the list on close.
           if (!next && rescued.current) {
             rescued.current = false;
@@ -441,22 +495,46 @@ export function RescueControls({
             action: {
               label: 'Undo',
               onClick: async () => {
-                let cancelled = false;
-                try {
-                  cancelled = await cancelHandSendAction(sent.id);
-                } catch {
-                  cancelled = false;
-                }
-                if (cancelled) {
-                  toast.success('Email cancelled');
+                if ((await cancelHand(sent.id)) === 'cancelled')
                   router.refresh();
-                } else toast.error('Too late to cancel, the email is sending');
               },
             },
           });
           return true;
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * What became of a rescued post's hand email, under its rescue controls; while it is still
+ * pending (the 30 second window), a Cancel email button next to it.
+ */
+export function HandEmailStatus({ email }: { email: HandEmail }) {
+  const router = useRouter();
+  const [cancelling, setCancelling] = useState(false);
+  const text = handEmailText(email);
+  if (!text) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="text-sm text-muted-foreground">{text}</p>
+      {email.status === 'pending' && (
+        <Button
+          variant="outline"
+          size="sm"
+          loading={cancelling}
+          onClick={async () => {
+            if (cancelling) return;
+            setCancelling(true);
+            const result = await cancelHand(email.id);
+            setCancelling(false);
+            if (result === 'cancelled') router.refresh();
+          }}
+        >
+          Cancel email
+        </Button>
+      )}
     </div>
   );
 }

@@ -24,16 +24,19 @@ import {
   matchRow,
 } from '@/components/matches/test-fixtures';
 import {
+  cancelHandSendAction,
   decideJobAction,
   loadHandOptionsAction,
   rescuePostAction,
   undoRescueAction,
 } from '@/app/(app)/actions';
 import { unblockAuthorAction } from '@/app/(app)/preferences/actions';
+import { toast } from 'sonner';
 import { PostsView } from './posts-view';
 
+const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh }),
 }));
 vi.mock('@/app/(app)/actions', () => ({
   decideReviewAction: vi.fn(),
@@ -160,6 +163,7 @@ function renderView(
     extras?: Record<string, PostExtras>;
     emailEnv?: EmailEnv;
     handEmail?: {
+      id: string;
       status: string;
       maybeSent: boolean;
       reason: string | null;
@@ -626,18 +630,42 @@ describe('PostsView', () => {
         );
       const article = () => within(screen.getByRole('article'));
 
+      const SEND = '55555555-5555-4555-8555-555555555555';
+      beforeEach(() => {
+        refresh.mockClear();
+        vi.mocked(toast.success).mockClear();
+        vi.mocked(toast.error).mockClear();
+        vi.mocked(cancelHandSendAction).mockClear();
+      });
       it.each([
         [
-          { status: 'pending', maybeSent: false, reason: null },
+          { id: SEND, status: 'pending', maybeSent: false, reason: null },
           'Emailing soon',
         ],
-        [{ status: 'sent', maybeSent: false, reason: null }, 'Emailed by hand'],
         [
-          { status: 'skipped', maybeSent: false, reason: 'address_today' },
+          { id: SEND, status: 'sent', maybeSent: false, reason: null },
+          'Emailed by hand',
+        ],
+        [
+          {
+            id: SEND,
+            status: 'skipped',
+            maybeSent: false,
+            reason: 'address_today',
+          },
           'Not sent: Address already emailed today',
         ],
         [
-          { status: 'failed', maybeSent: true, reason: null },
+          {
+            id: SEND,
+            status: 'skipped',
+            maybeSent: false,
+            reason: 'not_rescued',
+          },
+          'Not sent: the rescue was undone',
+        ],
+        [
+          { id: SEND, status: 'failed', maybeSent: true, reason: null },
           'May have been sent, check Gmail',
         ],
       ])('says %j', (handEmail, text) => {
@@ -645,8 +673,53 @@ describe('PostsView', () => {
         expect(article().getByText(text)).toBeTruthy();
       });
 
+      it('offers Cancel email only while pending; it cancels and reads the page again', async () => {
+        vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
+        rescued({ id: SEND, status: 'sent', maybeSent: false, reason: null });
+        expect(
+          article().queryByRole('button', { name: 'Cancel email' }),
+        ).toBeNull();
+        cleanup();
+        rescued({
+          id: SEND,
+          status: 'pending',
+          maybeSent: false,
+          reason: null,
+        });
+        fireEvent.click(
+          article().getByRole('button', { name: 'Cancel email' }),
+        );
+        await waitFor(() =>
+          expect(cancelHandSendAction).toHaveBeenCalledWith(SEND),
+        );
+        await waitFor(() => expect(refresh).toHaveBeenCalled());
+        expect(toast.success).toHaveBeenCalledWith('Email cancelled');
+      });
+
+      it.each([
+        ['too_late', 'Too late to cancel, the email is sending'],
+        ['failed', "Couldn't cancel, try again"],
+      ] as const)('Cancel email %s says so', async (result, text) => {
+        vi.mocked(cancelHandSendAction).mockResolvedValue(result);
+        rescued({
+          id: SEND,
+          status: 'pending',
+          maybeSent: false,
+          reason: null,
+        });
+        fireEvent.click(
+          article().getByRole('button', { name: 'Cancel email' }),
+        );
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text));
+      });
+
       it('says nothing for a cancelled or missing email', () => {
-        rescued({ status: 'cancelled', maybeSent: false, reason: null });
+        rescued({
+          id: SEND,
+          status: 'cancelled',
+          maybeSent: false,
+          reason: null,
+        });
         expect(article().queryByText(/Emailing|Emailed|Not sent/)).toBeNull();
         cleanup();
         rescued(null);

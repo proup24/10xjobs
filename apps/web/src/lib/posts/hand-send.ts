@@ -1,7 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { Database } from '@xjobs/database/types';
-import { DEFAULT_TEMPLATE, type Template } from '@xjobs/email';
+import {
+  DEFAULT_TEMPLATE,
+  usedPlaceholders,
+  type Template,
+} from '@xjobs/email';
 import { emailReasonText, type EmailReasonContext } from './email-reason';
 
 type Client = SupabaseClient<Database>;
@@ -11,6 +15,8 @@ export type HandProfile = {
   id: string;
   label: string;
   hasResume: boolean;
+  /** The resume's file name as attached; null without a resume. */
+  resumeFilename: string | null;
   template: Template;
 };
 
@@ -25,6 +31,26 @@ export type HandOptions = {
   values: { name: string | null; linkedin: string | null };
 };
 
+/** The sending facts that refuse every hand email whatever is picked (from the sending status). */
+export type HandSending = {
+  sendingOn: boolean;
+  paused: boolean;
+  pausedReason: 'user' | 'burst' | null;
+};
+
+/**
+ * What the rescue confirmation gets: the options, the sending facts, the placeholders the engine
+ * says have no value, and the connected Gmail address the email goes from.
+ */
+export type HandOffer = HandOptions &
+  HandSending & {
+    missing: Array<'name' | 'linkedin'>;
+    from: string | null;
+  };
+
+/** The result of Undo: cancelled, too late (it is sending or settled), or the call failed. */
+export type CancelResult = 'cancelled' | 'too_late' | 'failed';
+
 export type HandSendResult =
   | { ok: true; id: string; dueAt: string }
   | { ok: false; reason: string };
@@ -33,7 +59,12 @@ const OptionsRow = z.object({
   addresses: z.array(z.string()),
   title: z.string().nullable(),
   profiles: z.array(
-    z.object({ id: z.string(), label: z.string(), hasResume: z.boolean() }),
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      hasResume: z.boolean(),
+      resumeFilename: z.string().nullable().default(null),
+    }),
   ),
 });
 
@@ -57,6 +88,7 @@ const HAND_REASONS: Record<string, string> = {
   bad_profile: 'Pick a published profile',
   bad_title: 'Add a role title (up to 200 characters)',
   post_emailed: 'An email for this post was already sent or is on its way',
+  group_decided: 'You already decided on this job',
 };
 
 /**
@@ -72,8 +104,41 @@ export function handReasonText(
   return emailReasonText(code, ctx) ?? FALLBACK;
 }
 
+/**
+ * Why no hand email can go now whatever the user picks (the kill switch, a pause, the burst
+ * guard), in words; null when sending can go. The dialog then offers the rescue alone.
+ */
+export function handBlocked(s: HandSending): string | null {
+  if (!s.sendingOn) return handReasonText('sending_off');
+  if (s.paused)
+    return handReasonText(s.pausedReason === 'burst' ? 'burst' : 'paused');
+  return null;
+}
+
+/**
+ * The first placeholder the template uses that has no value (the database would refuse the
+ * send), in words; null when nothing is missing. `missing` is the engine's list of placeholders
+ * with no value.
+ */
+export function handMissing(
+  template: Template,
+  values: HandOptions['values'],
+  missing: ReadonlyArray<'name' | 'linkedin'>,
+): string | null {
+  const used = usedPlaceholders(template);
+  if (used.includes('name') && (!values.name || missing.includes('name')))
+    return handReasonText('missing_name');
+  if (
+    used.includes('linkedin') &&
+    (!values.linkedin || missing.includes('linkedin'))
+  )
+    return handReasonText('missing_linkedin');
+  return null;
+}
+
 /** The newest hand email of a job, as the posts page reads it. */
 export type HandEmail = {
+  id: string;
   status: string;
   maybeSent: boolean;
   reason: string | null;
@@ -89,9 +154,11 @@ export function handEmailText(row: HandEmail): string | null {
       return 'Emailed by hand';
     case 'failed':
     case 'skipped':
-      return row.maybeSent
-        ? 'May have been sent, check Gmail'
-        : `Not sent: ${handReasonText(row.reason ?? '')}`;
+      if (row.maybeSent) return 'May have been sent, check Gmail';
+      // The claim skipped it because the user undid the rescue after sending.
+      if (row.reason === 'not_rescued')
+        return 'Not sent: the rescue was undone';
+      return `Not sent: ${handReasonText(row.reason ?? '')}`;
     default:
       return null;
   }
@@ -105,7 +172,7 @@ export async function loadHandEmail(
 ): Promise<HandEmail | null> {
   const r = await supabase
     .from('email_sends')
-    .select('status, maybeSent, reason')
+    .select('id, status, maybeSent, reason')
     .eq('userId', userId)
     .eq('jobId', jobId)
     .eq('source', 'hand')
@@ -190,17 +257,20 @@ export async function handSend(
   return row.success ? row.data : { ok: false, reason: 'failed' };
 }
 
-/** Cancels the user's own pending hand email; false when it is too late (or not theirs). */
+/**
+ * Cancels the user's own pending hand email: `too_late` when the database answers it is no longer
+ * pending (or not theirs), `failed` when the call itself failed (it may still be pending).
+ */
 export async function cancelHandSend(
   supabase: Client,
   id: unknown,
-): Promise<boolean> {
+): Promise<CancelResult> {
   const parsed = z.uuid().safeParse(id);
-  if (!parsed.success) return false;
+  if (!parsed.success) return 'failed';
   const r = await supabase.rpc('email_hand_cancel', { p_id: parsed.data });
   if (r.error) {
     console.error('hand cancel failed', r.error.code);
-    return false;
+    return 'failed';
   }
-  return r.data === true;
+  return r.data === true ? 'cancelled' : 'too_late';
 }

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
@@ -13,7 +14,7 @@ import {
   loadHandOptionsAction,
   rescuePostAction,
 } from '@/app/(app)/actions';
-import type { HandOptions } from '@/lib/posts/hand-send';
+import type { HandOffer } from '@/lib/posts/hand-send';
 import { RescueControls } from './rescue-dialog';
 
 const push = vi.fn();
@@ -36,7 +37,7 @@ const P2 = '44444444-4444-4444-8444-444444444444';
 
 const template = (subject: string, body: string) => ({ subject, body });
 
-const options = (over: Partial<HandOptions> = {}): HandOptions => ({
+const options = (over: Partial<HandOffer> = {}): HandOffer => ({
   addresses: ['jobs@acme.com'],
   title: 'Backend Engineer',
   profiles: [
@@ -44,10 +45,16 @@ const options = (over: Partial<HandOptions> = {}): HandOptions => ({
       id: P1,
       label: 'Backend',
       hasResume: true,
+      resumeFilename: 'ada-backend.pdf',
       template: template('Application to {role}', 'Hi, {name} ({linkedin})'),
     },
   ],
   values: { name: 'Ada Lovelace', linkedin: 'https://linkedin.com/in/ada' },
+  sendingOn: true,
+  paused: false,
+  pausedReason: null,
+  missing: [],
+  from: 'ada@gmail.com',
   ...over,
 });
 
@@ -60,10 +67,10 @@ beforeEach(() => {
     id: 'send-1',
     dueAt: '2026-11-30T10:00:30Z',
   });
-  vi.mocked(cancelHandSendAction).mockResolvedValue(true);
+  vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
 });
 
-async function openDialog(hand: HandOptions | null) {
+async function openDialog(hand: HandOffer | null) {
   vi.mocked(loadHandOptionsAction).mockResolvedValue(hand);
   render(<RescueControls jobId={JOB} mode="rescue" closeHref="/posts" />);
   fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
@@ -73,8 +80,11 @@ async function openDialog(hand: HandOptions | null) {
 
 const checked = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
 const alsoEmail = () => screen.queryByRole('checkbox', { name: /Also email/ });
-const confirm = () =>
-  fireEvent.click(screen.getAllByRole('button', { name: 'Rescue' }).at(-1)!);
+const confirmButton = () =>
+  within(screen.getByRole('dialog')).getByRole('button', {
+    name: /^Rescue( and email)?$/,
+  });
+const confirm = () => fireEvent.click(confirmButton());
 
 describe('the Also email option', () => {
   it('is hidden when the user has no address or Gmail (no options)', async () => {
@@ -164,6 +174,7 @@ describe('the Also email option', () => {
             id: P2,
             label: 'Platform',
             hasResume: true,
+            resumeFilename: 'ada-platform.pdf',
             template: template('Own subject {role}', 'Own body'),
           },
         ],
@@ -187,6 +198,7 @@ describe('the Also email option', () => {
             id: P2,
             label: 'Platform',
             hasResume: true,
+            resumeFilename: 'ada-platform.pdf',
             template: template('Own subject for {role}', 'Own body, {name}'),
           },
         ],
@@ -202,6 +214,119 @@ describe('the Also email option', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Platform' }));
     expect(screen.getByText('Own subject for Backend Engineer')).toBeTruthy();
     expect(screen.getByText('Own body, Ada Lovelace')).toBeTruthy();
+    expect(screen.getByText('Attached: ada-platform.pdf')).toBeTruthy();
+  });
+
+  it('the preview shows From (the Gmail), To (the chosen address) and the attachment', async () => {
+    await openDialog(options());
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: /Also email/ }),
+    );
+    expect(screen.getByText('From: ada@gmail.com')).toBeTruthy();
+    expect(screen.getByText('To: jobs@acme.com')).toBeTruthy();
+    expect(screen.getByText('Attached: ada-backend.pdf')).toBeTruthy();
+  });
+
+  it('the label names the role, and Confirm reads Rescue and email while ticked', async () => {
+    await openDialog(options());
+    const box = await screen.findByRole('checkbox', {
+      name: 'Also email jobs@acme.com about Backend Engineer from my Gmail',
+    });
+    expect(confirmButton().textContent).toBe('Rescue');
+    fireEvent.click(box);
+    expect(confirmButton().textContent).toBe('Rescue and email');
+    fireEvent.click(box);
+    expect(confirmButton().textContent).toBe('Rescue');
+  });
+
+  it.each([
+    [{ sendingOn: false }, 'Sending is off for everyone'],
+    [{ paused: true, pausedReason: 'user' as const }, 'Sending paused'],
+    [{ paused: true, pausedReason: 'burst' as const }, 'Sending paused itself'],
+  ])(
+    'with %j the option is off with its reason, and Confirm only rescues',
+    async (over, text) => {
+      await openDialog(options(over));
+      const box = await screen.findByRole('checkbox', { name: /Also email/ });
+      expect(
+        box.hasAttribute('disabled') ||
+          box.getAttribute('data-disabled') !== null,
+      ).toBe(true);
+      expect(screen.getByText(text)).toBeTruthy();
+      fireEvent.click(box);
+      expect(confirmButton().textContent).toBe('Rescue');
+      confirm();
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
+      expect(rescuePostAction).toHaveBeenCalledTimes(1);
+      expect(handSendAction).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      { name: null, linkedin: 'https://linkedin.com/in/ada' },
+      [],
+      'Add your name',
+    ],
+    [{ name: 'Ada', linkedin: null }, [], 'Add your LinkedIn link'],
+    [
+      { name: 'Ada', linkedin: 'https://linkedin.com/in/ada' },
+      ['linkedin' as const],
+      'Add your LinkedIn link',
+    ],
+  ])(
+    'a value the template uses and the user lacks blocks Confirm before rescuing (%j)',
+    async (values, missing, text) => {
+      await openDialog(options({ values, missing }));
+      fireEvent.click(
+        await screen.findByRole('checkbox', { name: /Also email/ }),
+      );
+      confirm();
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(rescuePostAction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a missing value the template does not use blocks nothing', async () => {
+    await openDialog(
+      options({
+        profiles: [
+          { ...options().profiles[0], template: template('{role}', 'Hello') },
+        ],
+        values: { name: null, linkedin: null },
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: /Also email/ }),
+    );
+    confirm();
+    await waitFor(() => expect(handSendAction).toHaveBeenCalled());
+  });
+
+  it('closing drops the loaded options: a reopen waits for fresh ones', async () => {
+    await openDialog(options());
+    await screen.findByRole('checkbox', { name: /Also email/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    vi.mocked(loadHandOptionsAction).mockReturnValue(
+      new Promise(() => undefined),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
+    await screen.findByRole('dialog');
+    expect(alsoEmail()).toBeNull();
+  });
+
+  it('a reopen starts with the email unticked', async () => {
+    await openDialog(options());
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: /Also email/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
+    const box = await screen.findByRole('checkbox', { name: /Also email/ });
+    expect(checked(box)).toBe(false);
+    expect(confirmButton().textContent).toBe('Rescue');
   });
 
   it('refuses a chosen profile with no resume before rescuing', async () => {
@@ -277,8 +402,17 @@ describe('Confirm', () => {
     expect(toast.success).toHaveBeenLastCalledWith('Email cancelled');
   });
 
+  it('Undo that fails asks to try again', async () => {
+    vi.mocked(cancelHandSendAction).mockResolvedValue('failed');
+    await choose();
+    confirm();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    await undoClick();
+    expect(toast.error).toHaveBeenCalledWith("Couldn't cancel, try again");
+  });
+
   it('Undo too late says the email is sending', async () => {
-    vi.mocked(cancelHandSendAction).mockResolvedValue(false);
+    vi.mocked(cancelHandSendAction).mockResolvedValue('too_late');
     await choose();
     confirm();
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));

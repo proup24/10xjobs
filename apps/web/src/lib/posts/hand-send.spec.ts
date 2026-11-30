@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TEMPLATE } from '@xjobs/email';
 import {
   cancelHandSend,
+  handBlocked,
   handEmailText,
+  handMissing,
   handReasonText,
   handSend,
   loadHandEmail,
@@ -60,6 +62,12 @@ describe('handReasonText', () => {
     );
   });
 
+  it('words a decided job as the user did it', () => {
+    expect(handReasonText('group_decided')).toBe(
+      'You already decided on this job',
+    );
+  });
+
   it('words a missing resume with the profile when known', () => {
     expect(handReasonText('no_resume', { profileLabel: 'Backend' })).toBe(
       'Backend has no resume',
@@ -95,6 +103,12 @@ describe('handEmailText', () => {
     expect(handEmailText(row('cancelled'))).toBeNull();
   });
 
+  it('an undone rescue says so, not "Rescue this post first"', () => {
+    expect(handEmailText(row('skipped', false, 'not_rescued'))).toBe(
+      'Not sent: the rescue was undone',
+    );
+  });
+
   it('a skipped row with no reason words a generic refusal', () => {
     expect(handEmailText(row('skipped'))).toBe(
       "Not sent: Couldn't email this post",
@@ -107,8 +121,8 @@ describe('loadHandOptions', () => {
     addresses: ['jobs@acme.test'],
     title: 'Backend Engineer',
     profiles: [
-      { id: P1, label: 'Backend', hasResume: true },
-      { id: P2, label: 'Platform', hasResume: false },
+      { id: P1, label: 'Backend', hasResume: true, resumeFilename: 'ada.pdf' },
+      { id: P2, label: 'Platform', hasResume: false, resumeFilename: null },
     ],
   };
 
@@ -141,6 +155,7 @@ describe('loadHandOptions', () => {
     expect(got?.profiles[0]).toMatchObject({
       id: P1,
       hasResume: true,
+      resumeFilename: 'ada.pdf',
       template: { subject: 'User {role}', body: 'U {name}' },
     });
     expect(got?.profiles[1].template).toEqual({
@@ -251,21 +266,21 @@ describe('handSend', () => {
 });
 
 describe('cancelHandSend', () => {
-  it('returns what the database says', async () => {
+  it('cancelled when the database cancels, too_late when it was not pending', async () => {
     const yes = client({}, { email_hand_cancel: { data: true, error: null } });
-    expect(await cancelHandSend(yes.supabase, SEND)).toBe(true);
+    expect(await cancelHandSend(yes.supabase, SEND)).toBe('cancelled');
     expect(yes.rpc).toHaveBeenCalledWith('email_hand_cancel', { p_id: SEND });
     const no = client({}, { email_hand_cancel: { data: false, error: null } });
-    expect(await cancelHandSend(no.supabase, SEND)).toBe(false);
+    expect(await cancelHandSend(no.supabase, SEND)).toBe('too_late');
   });
 
-  it('is false on an error or a bad id', async () => {
+  it('failed on an error or a bad id (not "too late": it may still be pending)', async () => {
     const err = client(
       {},
       { email_hand_cancel: { data: null, error: { message: 'x' } } },
     );
-    expect(await cancelHandSend(err.supabase, SEND)).toBe(false);
-    expect(await cancelHandSend(err.supabase, 'nope')).toBe(false);
+    expect(await cancelHandSend(err.supabase, SEND)).toBe('failed');
+    expect(await cancelHandSend(err.supabase, 'nope')).toBe('failed');
   });
 });
 
@@ -273,11 +288,12 @@ describe('loadHandEmail', () => {
   it('reads the newest hand row of the job', async () => {
     const { supabase, from } = client({
       email_sends: {
-        data: [{ status: 'pending', maybeSent: false, reason: null }],
+        data: [{ id: SEND, status: 'pending', maybeSent: false, reason: null }],
         error: null,
       },
     });
     expect(await loadHandEmail(supabase, 'u1', JOB)).toEqual({
+      id: SEND,
       status: 'pending',
       maybeSent: false,
       reason: null,
@@ -290,5 +306,55 @@ describe('loadHandEmail', () => {
     expect(await loadHandEmail(none.supabase, 'u1', JOB)).toBeNull();
     const err = client({ email_sends: { data: null, error: { code: 'x' } } });
     expect(await loadHandEmail(err.supabase, 'u1', JOB)).toBeNull();
+  });
+});
+
+describe('handBlocked', () => {
+  const on = { sendingOn: true, paused: false, pausedReason: null };
+  it('null while sending can go', () => {
+    expect(handBlocked(on)).toBeNull();
+  });
+  it('words the kill switch, a pause and the burst guard', () => {
+    expect(handBlocked({ ...on, sendingOn: false })).toBe(
+      'Sending is off for everyone',
+    );
+    expect(handBlocked({ ...on, paused: true, pausedReason: 'user' })).toBe(
+      'Sending paused',
+    );
+    expect(handBlocked({ ...on, paused: true, pausedReason: 'burst' })).toBe(
+      'Sending paused itself',
+    );
+  });
+  it('the kill switch comes first', () => {
+    expect(
+      handBlocked({ sendingOn: false, paused: true, pausedReason: 'burst' }),
+    ).toBe('Sending is off for everyone');
+  });
+});
+
+describe('handMissing', () => {
+  const tpl = (body: string) => ({ subject: 'Re {role}', body });
+  const values = { name: 'Ada', linkedin: 'https://li/ada' };
+  it('null when the template has what it uses', () => {
+    expect(handMissing(tpl('{name} {linkedin}'), values, [])).toBeNull();
+  });
+  it('a used placeholder with no value blocks, name first', () => {
+    expect(
+      handMissing(tpl('{name} {linkedin}'), { name: null, linkedin: null }, []),
+    ).toBe('Add your name');
+    expect(
+      handMissing(tpl('{linkedin}'), { ...values, linkedin: null }, []),
+    ).toBe('Add your LinkedIn link');
+  });
+  it('an unused placeholder never blocks', () => {
+    expect(
+      handMissing(tpl('Hello'), { name: null, linkedin: null }, [
+        'name',
+        'linkedin',
+      ]),
+    ).toBeNull();
+  });
+  it("the engine's missing list counts as no value", () => {
+    expect(handMissing(tpl('{name}'), values, ['name'])).toBe('Add your name');
   });
 });

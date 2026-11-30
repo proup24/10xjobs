@@ -8,7 +8,8 @@ import {
   cancelHandSend,
   handSend,
   loadHandOptions,
-  type HandOptions,
+  type CancelResult,
+  type HandOffer,
   type HandSendResult,
 } from '@/lib/posts/hand-send';
 import { saveRescue, undoRescue } from '@/lib/posts/rescue';
@@ -89,18 +90,27 @@ export async function undoRescueAction(jobId: unknown): Promise<SaveResult> {
 
 /**
  * What "Also email" offers in the rescue confirmation: null (the option is not shown) unless the
- * user has a connected Gmail, the post may be rescued by them and the database has options.
+ * user has a connected Gmail, the post may be rescued by them and the database has options. The
+ * sending facts come with it, so the dialog never offers an email it knows will be refused.
  */
 export async function loadHandOptionsAction(
   jobId: unknown,
-): Promise<HandOptions | null> {
+): Promise<HandOffer | null> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return null;
   const status = await loadSendingStatus();
   if (status?.gmail.status !== 'connected') return null;
   const options = await loadHandOptions(supabase, jobId);
-  return options && options.addresses.length > 0 ? options : null;
+  if (!options || options.addresses.length === 0) return null;
+  return {
+    ...options,
+    sendingOn: status.sendingOn,
+    paused: status.paused,
+    pausedReason: status.pausedReason,
+    missing: status.missing,
+    from: status.gmail.address,
+  };
 }
 
 /**
@@ -116,12 +126,15 @@ export async function handSendAction(input: unknown): Promise<HandSendResult> {
   return result;
 }
 
-/** Cancels the signed-in user's pending hand email (Undo); false when it is too late. */
-export async function cancelHandSendAction(id: unknown): Promise<boolean> {
+/**
+ * Cancels the signed-in user's pending hand email (Undo, or Cancel email on the detail):
+ * `too_late` when it is no longer pending, `failed` when the call failed.
+ */
+export async function cancelHandSendAction(id: unknown): Promise<CancelResult> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
-  if (!data?.claims.sub) return false;
-  const cancelled = await cancelHandSend(supabase, id);
-  if (cancelled) revalidatePath('/posts');
-  return cancelled;
+  if (!data?.claims.sub) return 'failed';
+  const result = await cancelHandSend(supabase, id);
+  if (result === 'cancelled') revalidatePath('/posts');
+  return result;
 }

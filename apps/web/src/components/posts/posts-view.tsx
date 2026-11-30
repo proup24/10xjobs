@@ -33,7 +33,7 @@ import { UnblockAuthorButton } from './block-author-button';
 import { PostDetail } from './post-detail';
 import { PostRow } from './post-row';
 import { PostSection } from './post-section';
-import { RescueControls } from './rescue-dialog';
+import { HandEmailStatus, RescueControls } from './rescue-dialog';
 
 type Profile = { id: string; label: string; state: 'draft' | 'published' };
 
@@ -297,9 +297,7 @@ export function PostsView({
     rescue || handText ? (
       <>
         {rescue}
-        {handText && (
-          <p className="text-sm text-muted-foreground">{handText}</p>
-        )}
+        {handEmail && handText && <HandEmailStatus email={handEmail} />}
       </>
     ) : null;
   // A live rescue with no decision is decided like any match, match rows or none (a Junk
