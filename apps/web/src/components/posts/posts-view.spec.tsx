@@ -15,6 +15,7 @@ import type {
   RescueRow,
 } from '@/lib/posts/load';
 import type { PostsViewState } from '@/lib/posts/view-state';
+import { NO_EMAIL_ENV, type EmailEnv } from '@/lib/posts/email-reason';
 import {
   NOW,
   P1,
@@ -148,6 +149,8 @@ function renderView(
     details?: PostDetails | null;
     rescues?: RescueRow[];
     junk?: JunkRow[];
+    extras?: Record<string, PostExtras>;
+    emailEnv?: EmailEnv;
   } = {},
 ) {
   render(
@@ -157,7 +160,7 @@ function renderView(
       rejected={groupByJob(REJECTED)}
       junk={open.junk ?? JUNK}
       rescues={open.rescues ?? RESCUES}
-      extras={EXTRAS}
+      extras={open.extras ?? EXTRAS}
       failedReasons={{
         r1: { [P1]: 'job seniority junior is below yours' },
         d1: { [P1]: 'job seniority intern is below yours' },
@@ -175,6 +178,7 @@ function renderView(
       userId="u1"
       selected={open.selected ?? null}
       details={open.details ?? null}
+      emailEnv={open.emailEnv}
     />,
   );
 }
@@ -202,6 +206,81 @@ describe('PostsView', () => {
     expect(within(r1).getByText('Rescued')).toBeTruthy();
     expect(within(r1).getByText('DM the author')).toBeTruthy();
     expect(within(r1).queryByText('Email pending')).toBeNull();
+  });
+
+  it('says why a held post waits, and why a never-emailed one is not', () => {
+    renderView(
+      {},
+      {
+        extras: {
+          ...EXTRAS,
+          q1: { ...EXTRAS.q1, emailReason: 'daily_cap' },
+          r1: { ...EXTRAS.r1, emailPending: false, emailReason: 'too_old' },
+        },
+      },
+    );
+    const [q1, r1] = rowsOf('Matches');
+    expect(within(q1).getByText('Email pending')).toBeTruthy();
+    expect(
+      within(q1).getByText('Waiting: Daily email limit reached'),
+    ).toBeTruthy();
+    expect(within(r1).getByText('Too old to email')).toBeTruthy();
+    expect(within(r1).queryByText(/Waiting/)).toBeNull();
+  });
+
+  it.each([
+    ['failed', true, 'May have been sent, check Gmail'],
+    ['failed', false, 'Email failed, not sent'],
+    ['skipped', false, 'Not emailed'],
+    ['cancelled', false, 'Not emailed'],
+  ])(
+    'says what became of a settled email (%s, maybe sent %s)',
+    (status, maybeSent, text) => {
+      renderView(
+        {},
+        {
+          extras: {
+            ...EXTRAS,
+            q1: {
+              ...EXTRAS.q1,
+              emailPending: false,
+              emailReason: 'email_settled',
+            },
+          },
+          emailEnv: {
+            ...NO_EMAIL_ENV,
+            settled: [
+              { jobId: 'r1', status: 'sent', maybeSent: false },
+              { jobId: 'q1', status, maybeSent },
+            ],
+          },
+        },
+      );
+      const [q1] = rowsOf('Matches');
+      expect(within(q1).getByText(text)).toBeTruthy();
+    },
+  );
+
+  it('says nothing more for a sent email', () => {
+    renderView(
+      {},
+      {
+        extras: {
+          ...EXTRAS,
+          q1: {
+            ...EXTRAS.q1,
+            emailPending: false,
+            emailReason: 'email_settled',
+          },
+        },
+        emailEnv: {
+          ...NO_EMAIL_ENV,
+          settled: [{ jobId: 'q1', status: 'sent', maybeSent: false }],
+        },
+      },
+    );
+    const [q1] = rowsOf('Matches');
+    expect(within(q1).queryByText(/emailed|sent/i)).toBeNull();
   });
 
   it('lists a rescued job that is also rejected only in Matches', () => {

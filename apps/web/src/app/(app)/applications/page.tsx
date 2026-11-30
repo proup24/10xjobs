@@ -1,10 +1,13 @@
 import { redirect } from 'next/navigation';
 import { ApplicationsView } from '@/components/applications/applications-view';
+import { loadEmail, loadEmailMarks } from '@/lib/applications/emails';
 import { loadDecisions } from '@/lib/applications/load';
 import { readAppView } from '@/lib/applications/view-state';
 import { loadMatch } from '@/lib/matches/load';
 import { loadPostings } from '@/lib/matches/postings';
 import { UUID } from '@/lib/setup/answers';
+import { engineClient } from '@/lib/engine/server';
+import { loadBlockedAddresses } from '@/lib/preferences/sending';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { preferenceLists, preferenceProfiles } from '../preferences/data';
 
@@ -16,6 +19,16 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 const first = (v: string | string[] | undefined) =>
   Array.isArray(v) ? v[0] : v;
+
+/** The connected Gmail address from the engine, or null when it can't be read. */
+async function gmailAddress(): Promise<string | null> {
+  try {
+    const r = await (await engineClient()).gmailStatus();
+    return r.kind === 'ok' ? r.data.address : null;
+  } catch {
+    return null;
+  }
+}
 
 export default async function Page({
   searchParams,
@@ -43,12 +56,29 @@ export default async function Page({
       : UUID.test(view.job)
         ? loadMatch(supabase, view.job, null, null, false)
         : Promise.resolve([]);
-  const [decisions, lists, profiles, selected, postings] = await Promise.all([
+  // Every email's jobId and maybeSent for the list badges; the full record (subject, body) only
+  // for the open job.
+  const openJob = view.job !== null && UUID.test(view.job) ? view.job : null;
+  const [
+    decisions,
+    lists,
+    profiles,
+    selected,
+    postings,
+    emails,
+    email,
+    blocked,
+  ] = await Promise.all([
     loadDecisions(supabase),
     preferenceLists(),
     preferenceProfiles(),
     selectedRead,
     loadPostings(supabase, view.job),
+    loadEmailMarks(supabase),
+    openJob
+      ? gmailAddress().then((from) => loadEmail(supabase, openJob, from))
+      : Promise.resolve(null),
+    loadBlockedAddresses(supabase),
   ]);
 
   return (
@@ -73,6 +103,9 @@ export default async function Page({
       )}
       selected={selected}
       postings={postings}
+      emails={Object.fromEntries(emails)}
+      email={email}
+      blockedAddresses={blocked.map((b) => b.address)}
     />
   );
 }

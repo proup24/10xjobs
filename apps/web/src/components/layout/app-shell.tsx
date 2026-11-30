@@ -21,12 +21,15 @@ export function AppShell({
   children,
   admin,
   sending,
+  profileLabels,
 }: {
   children: React.ReactNode;
   /** Resolves to whether the user is an admin; the user menu shows admin pages then. */
   admin?: Promise<boolean>;
   /** Resolves to the sending status (null when the engine can't say); the banner shows when sending would stop. */
   sending?: Promise<SendingStatusView | null>;
+  /** Resolves to the profile labels by id, for the banner's no-resume text. */
+  profileLabels?: Promise<Record<string, string>>;
 }) {
   return (
     <UnsavedChangesProvider>
@@ -52,7 +55,7 @@ export function AppShell({
           </header>
           {sending && (
             <Suspense fallback={null}>
-              <SendingBanner sending={sending} />
+              <SendingBanner sending={sending} labels={profileLabels} />
             </Suspense>
           )}
           <div className="flex-1 p-4 md:p-6">{children}</div>

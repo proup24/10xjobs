@@ -10,6 +10,7 @@ import { useJobDecisions } from '@/components/matches/use-job-decisions';
 import type { Labels } from '@/lib/matches/checks';
 import type { MatchedJob, MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
+import type { EmailEnv } from '@/lib/posts/email-reason';
 import type {
   JunkRow,
   PostDetails,
@@ -150,6 +151,7 @@ export function PostsView({
   userId,
   selected,
   details,
+  emailEnv,
 }: {
   /** Grouped qualified post roles of the last 7 days, post-search profiles only. */
   qualified: MatchedJob[];
@@ -173,6 +175,8 @@ export function PostsView({
   selected: MatchRow[] | null;
   /** The open post's details; the post section renders them. */
   details: PostDetails | null;
+  /** The sending facts the page loaded once (Gmail, the kill switch, recent sends). */
+  emailEnv?: EmailEnv;
 }) {
   const router = useRouter();
   const now = new Date(nowIso);
@@ -248,6 +252,7 @@ export function PostsView({
               )}
               showProfiles={state.profile === 'all'}
               profileLabels={profileLabels}
+              emailEnv={emailEnv}
             />
           </li>
         ))}
@@ -268,6 +273,10 @@ export function PostsView({
   const own = selected?.filter((r) => r.profileId === state.profile) ?? [];
   const detailRows = own.length ? own : (selected ?? []);
   const backHref = href({ ...state, job: null });
+  // The open role's profiles, first-ranked first (its rows are best-first).
+  const openProfileIds = [
+    ...new Set((selected ?? []).map((r) => r.profileId).filter(Boolean)),
+  ] as string[];
   const rescue = state.job
     ? rescueControl({
         jobId: state.job,
@@ -301,6 +310,9 @@ export function PostsView({
         userId={userId}
         backHref={backHref}
         actions={rescue}
+        emailEnv={emailEnv}
+        profileIds={openProfileIds}
+        profileLabels={profileLabels}
         onDecideJob={
           decidableRescue ? decideJob(visible.map((i) => i.jobId)) : undefined
         }
@@ -333,7 +345,15 @@ export function PostsView({
           details || rescue ? (
             <>
               {rescue}
-              {details && <PostSection details={details} now={now} />}
+              {details && (
+                <PostSection
+                  details={details}
+                  now={now}
+                  emailEnv={emailEnv}
+                  profileIds={openProfileIds}
+                  profileLabels={profileLabels}
+                />
+              )}
             </>
           ) : undefined
         }

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { normalizeAddress } from '@xjobs/email';
 import {
   DISMISS_REASON_LABELS,
   type DismissReason,
@@ -25,6 +26,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { EmailMark, EmailRecord } from '@/lib/applications/emails';
 import type { DecisionRow } from '@/lib/applications/load';
 import {
   APP_STATUSES,
@@ -40,6 +42,7 @@ import type { MatchRow } from '@/lib/matches/group';
 import type { JobPosting } from '@/lib/matches/postings';
 import type { SaveResult } from '@/lib/setup/save-result';
 import { cn } from '@/lib/utils';
+import { EmailRecordSection } from './email-record';
 import { DecisionRowLink, decisionTitle, dismissReason } from './decision-row';
 
 const STATUS_LABELS: Record<AppStatus, string> = {
@@ -265,6 +268,9 @@ export function ApplicationsView({
   profileLabels,
   selected,
   postings,
+  emails = {},
+  email: openEmail = null,
+  blockedAddresses = [],
 }: {
   /** Every decision of the user, newest first. */
   decisions: DecisionRow[];
@@ -277,6 +283,12 @@ export function ApplicationsView({
   selected: MatchRow[] | null;
   /** The postings merged into the open job; empty without one. */
   postings: JobPosting[];
+  /** Which jobs have a sent (or maybe-sent) email, by job id: the list badges. */
+  emails?: Record<string, EmailMark>;
+  /** The open job's email in full; null without one. */
+  email?: EmailRecord | null;
+  /** The user's blocked addresses, normalized. */
+  blockedAddresses?: string[];
 }) {
   const router = useRouter();
   const now = new Date(nowIso);
@@ -355,14 +367,27 @@ export function ApplicationsView({
       </div>
     );
   else {
+    const email = openEmail?.jobId === open.jobId ? openEmail : null;
     const actions = (
-      <DecisionActions
-        key={`${open.jobId}:${open.status}`}
-        row={open}
-        now={now}
-        onSave={save(open)}
-        onClear={clear(open)}
-      />
+      <>
+        {email && (
+          <EmailRecordSection
+            key={open.jobId}
+            email={email}
+            blocked={blockedAddresses.includes(
+              normalizeAddress(email.toAddress) ?? '',
+            )}
+            now={now}
+          />
+        )}
+        <DecisionActions
+          key={`${open.jobId}:${open.status}`}
+          row={open}
+          now={now}
+          onSave={save(open)}
+          onClear={clear(open)}
+        />
+      </>
     );
     detail =
       selected && selected.length > 0 ? (
@@ -427,6 +452,7 @@ export function ApplicationsView({
                     row={row}
                     href={href({ job: row.jobId })}
                     selected={row.jobId === state.job}
+                    email={emails[row.jobId] ?? null}
                     now={now}
                   />
                 </li>

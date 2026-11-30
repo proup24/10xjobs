@@ -17,6 +17,7 @@ export class MemorySendingStatusRepository extends SendingStatusRepository {
       hasLinkedin: s.hasLinkedin ?? false,
       sends: s.sends ?? { last24h: 0, prior7d: 0 },
       noResume: s.noResume ?? [],
+      everOn: s.everOn ?? false,
     };
   }
 }

@@ -46,6 +46,7 @@ describe('memory sending status repository', () => {
         noResume: (s.profiles ?? [])
           .filter((p) => p.state === 'published' && !p.resume && p.pending)
           .map((p) => ({ profileId: randomUUID(), label: p.position })),
+        everOn: s.everOn ?? false,
       });
       return id;
     },

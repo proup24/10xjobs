@@ -148,6 +148,8 @@ export type SendingStatusView = {
   missing: Array<'name' | 'linkedin'>;
   /** The engine's kill switch: false means nothing sends anywhere. */
   sendingOn: boolean;
+  /** The kill switch was ever on: a role seen before that is never emailed. */
+  everOn: boolean;
   /** Set while paused by the burst guard. */
   burst: { last24h: number; usualDaily: number } | null;
   /** Published profiles without a resume that a held email is waiting on. */

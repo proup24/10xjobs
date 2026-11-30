@@ -33,9 +33,15 @@ describe('SendingStatusService', () => {
       pausedReason: null,
       missing: ['name', 'linkedin'],
       sendingOn: false,
+      everOn: false,
       burst: null,
       noResume: [],
     });
+  });
+
+  it('reports whether sending was ever switched on', async () => {
+    reads.byUser.set(USER, { everOn: true });
+    expect((await service.status(USER)).everOn).toBe(true);
   });
 
   it('reports the kill switch', async () => {

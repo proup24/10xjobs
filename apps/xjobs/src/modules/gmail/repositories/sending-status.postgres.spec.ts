@@ -62,6 +62,13 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
         .affectedCount()
         .build(),
     );
+    // email_runtime is one global row: each seed sets firstOnAt for the read that follows.
+    await db.execute(
+      db.raw
+        .sql`UPDATE email_runtime SET "firstOnAt" = CASE WHEN ${s.everOn ?? false}::boolean THEN now() END WHERE id = 1`
+        .affectedCount()
+        .build(),
+    );
     if (s.name != null)
       await db.execute(
         db.raw

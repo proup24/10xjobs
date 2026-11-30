@@ -41,6 +41,12 @@ export class SendingStatusResponseDto {
   sendingOn!: boolean;
 
   @ApiProperty({
+    description:
+      'The kill switch was ever on; a role seen before that never emails',
+  })
+  everOn!: boolean;
+
+  @ApiProperty({
     type: () => BurstDto,
     nullable: true,
     description: 'Set while paused by the burst guard',

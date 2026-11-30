@@ -1,0 +1,183 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  EMAIL_HOLD_CODES,
+  emailContextFor,
+  emailReasonText,
+  waitingText,
+} from './email-reason';
+
+const SQL_MIGRATION = resolve(
+  __dirname,
+  '../../../../../libs/database/src/migrations/app/20261130T0210_post_email_block/migration.ts',
+);
+
+describe('emailReasonText', () => {
+  it.each([
+    ['too_old', 'Too old to email'],
+    ['address_today', 'Address already emailed today'],
+    ['address_week', 'Address emailed 5 times this week'],
+    ['daily_cap', 'Daily email limit reached'],
+    ['sending_off', 'Sending is off for everyone'],
+    ['paused', 'Sending paused'],
+    ['burst', 'Sending paused itself'],
+    ['no_gmail', 'Gmail disconnected'],
+    ['missing_name', 'Add your name'],
+    ['missing_linkedin', 'Add your LinkedIn link'],
+    ['blocked_author', 'Author blocked'],
+    ['blocked_address', 'Address blocked'],
+    ['post_emailed', 'Another role of this post is being or was emailed'],
+    ['webhook_sent', 'Sent to your webhook'],
+    ['old_extraction', 'Read by an older version; not emailed'],
+    ['group_pending', 'Another post of this listing is being emailed'],
+  ])('%s', (code, text) => {
+    expect(emailReasonText(code, {})).toBe(text);
+  });
+
+  it.each([
+    'not_sure',
+    'not_qualified',
+    'no_email',
+    'rescued',
+    'group_decided',
+    'something_new',
+  ])('%s says nothing', (code) => {
+    expect(emailReasonText(code, { gmail: 'connected' })).toBeNull();
+  });
+
+  it('not_switched_on depends on Gmail and whether sending was ever on', () => {
+    expect(
+      emailReasonText('not_switched_on', { gmail: 'none', everOn: true }),
+    ).toBe('Not emailing yet: connect Gmail');
+    expect(
+      emailReasonText('not_switched_on', {
+        gmail: 'connected',
+        everOn: false,
+        sendingOn: false,
+      }),
+    ).toBe('Sending is off for everyone');
+    // Once on, a role seen before stays "before", even with the switch off now.
+    for (const sendingOn of [true, false])
+      expect(
+        emailReasonText('not_switched_on', {
+          gmail: 'connected',
+          everOn: true,
+          sendingOn,
+        }),
+      ).toBe('Seen before sending was switched on');
+    expect(
+      emailReasonText('not_switched_on', { gmail: 'connected', everOn: null }),
+    ).toBeNull();
+    expect(emailReasonText('not_switched_on', { gmail: null })).toBeNull();
+  });
+
+  it("email_settled words the role's own send", () => {
+    const t = (settled: { status: string; maybeSent: boolean } | undefined) =>
+      emailReasonText('email_settled', { settled });
+    expect(t({ status: 'failed', maybeSent: true })).toBe(
+      'May have been sent, check Gmail',
+    );
+    expect(t({ status: 'failed', maybeSent: false })).toBe(
+      'Email failed, not sent',
+    );
+    expect(t({ status: 'skipped', maybeSent: false })).toBe('Not emailed');
+    expect(t({ status: 'cancelled', maybeSent: false })).toBe('Not emailed');
+    expect(t({ status: 'sent', maybeSent: false })).toBeNull();
+    expect(t(undefined)).toBeNull();
+  });
+
+  it('same_role names the date; no_resume names the profile', () => {
+    expect(emailReasonText('same_role', {})).toBe(
+      'Same role emailed to this address recently',
+    );
+    expect(emailReasonText('same_role', { sentOn: 'Nov 9' })).toBe(
+      'Same role emailed to this address on Nov 9',
+    );
+    expect(emailReasonText('no_resume', { profileLabel: 'Go' })).toBe(
+      'Go has no resume',
+    );
+    expect(emailReasonText('no_resume', {})).toBe('A profile has no resume');
+  });
+});
+
+describe('waitingText', () => {
+  it('prefixes a hold code and skips a never-code', () => {
+    expect(waitingText('daily_cap', {})).toBe(
+      'Waiting: Daily email limit reached',
+    );
+    expect(waitingText('too_old', {})).toBeNull();
+    expect(waitingText(null, {})).toBeNull();
+  });
+});
+
+describe('hold codes', () => {
+  it('match email_block_is_hold in the migration', () => {
+    const source = readFileSync(SQL_MIGRATION, 'utf8');
+    const body =
+      /FUNCTION public\.email_block_is_hold[\s\S]*?code IN \(([^)]*)\)/.exec(
+        source,
+      )?.[1];
+    expect(body).toBeDefined();
+    const sql = [...(body as string).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect([...EMAIL_HOLD_CODES].sort()).toEqual(sql.sort());
+  });
+});
+
+describe('emailContextFor', () => {
+  const env = {
+    gmail: 'connected' as const,
+    sendingOn: true,
+    everOn: true,
+    noResume: [
+      { profileId: 'p2', label: 'Rust' },
+      { profileId: 'p3', label: 'Ops' },
+    ],
+    sends: [
+      { toNormalized: 'b@x.test', sentAt: '2026-11-20T10:00:00Z' },
+      { toNormalized: 'a@x.test', sentAt: '2026-11-18T10:00:00Z' },
+    ],
+    settled: [
+      { jobId: 'j1', status: 'skipped', maybeSent: false },
+      { jobId: 'j1', status: 'failed', maybeSent: true },
+      { jobId: 'j2', status: 'failed', maybeSent: false },
+    ],
+  };
+  it("names the first of the role's profiles that has no resume", () => {
+    const label = (profileIds: string[], profileLabels = {}) =>
+      emailContextFor(env, { profileIds, profileLabels }).profileLabel;
+    // The first profile has a resume: the second, which has none, is named.
+    expect(label(['p1', 'p2'], { p1: 'Go', p2: 'Rust web' })).toBe('Rust web');
+    expect(label(['p1', 'p3', 'p2'])).toBe('Ops');
+    // None of the role's profiles is on the list: no name.
+    expect(label(['p1'], { p1: 'Go' })).toBeUndefined();
+    expect(label([])).toBeUndefined();
+  });
+  it("passes on everOn and the role's own send, the most telling one first", () => {
+    const o = { profileIds: [], profileLabels: {} };
+    expect(emailContextFor(env, o).everOn).toBe(true);
+    expect(emailContextFor(env, { ...o, jobId: 'j1' }).settled).toEqual({
+      status: 'failed',
+      maybeSent: true,
+    });
+    expect(emailContextFor(env, { ...o, jobId: 'j2' }).settled).toEqual({
+      status: 'failed',
+      maybeSent: false,
+    });
+    expect(emailContextFor(env, { ...o, jobId: 'j9' }).settled).toBeUndefined();
+    expect(emailContextFor(env, o).settled).toBeUndefined();
+  });
+  it('gives a date only for a known address, matched as the SQL normalizes it', () => {
+    const o = { profileIds: [], profileLabels: {} };
+    expect(emailContextFor(env, { ...o, address: ' A@x.test ' }).sentOn).toBe(
+      'Nov 18',
+    );
+    expect(
+      emailContextFor(env, { ...o, address: 'a+jobs@X.test' }).sentOn,
+    ).toBe('Nov 18');
+    expect(emailContextFor(env, o).sentOn).toBeUndefined();
+    expect(
+      emailContextFor(env, { ...o, address: 'c@x.test' }).sentOn,
+    ).toBeUndefined();
+  });
+});
