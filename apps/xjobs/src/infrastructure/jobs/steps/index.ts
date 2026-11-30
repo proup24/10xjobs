@@ -3,3 +3,4 @@ export * from './collect';
 export * from './process';
 export * from './match';
 export * from './webhook';
+export * from './email';

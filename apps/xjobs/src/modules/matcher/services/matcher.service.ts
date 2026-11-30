@@ -18,6 +18,8 @@ export type MatchOutcome =
       qualified: number;
       /** Webhook deliveries created by this decision, to hand to the webhook queue. */
       deliveryIds: string[];
+      /** Email rows created by this decision (qualified post roles), for the email queue. */
+      emailIds: string[];
     };
 
 /** Clock token; defaults to Date.now. Tests provide their own. */
@@ -77,7 +79,13 @@ export class MatcherService {
         ? listed.filter((p) => p.postSearch)
         : listed;
     if (profiles.length === 0)
-      return { status: 'matched', profiles: 0, qualified: 0, deliveryIds: [] };
+      return {
+        status: 'matched',
+        profiles: 0,
+        qualified: 0,
+        deliveryIds: [],
+        emailIds: [],
+      };
     const ctx = await this.loadContext();
     const rows: StoredMatch[] = profiles.map((profile) => ({
       ...decide(job, profile, ctx),
@@ -89,12 +97,13 @@ export class MatcherService {
       profileVersion: profile.matchVersion,
       eligibilityVersion: profile.eligibilityVersion,
     }));
-    const { deliveryIds } = await this.repo.upsertMatches(rows);
+    const { deliveryIds, emailIds } = await this.repo.upsertMatches(rows);
     return {
       status: 'matched',
       profiles: rows.length,
       qualified: rows.filter((r) => r.outcome === 'qualified').length,
       deliveryIds,
+      emailIds,
     };
   }
 

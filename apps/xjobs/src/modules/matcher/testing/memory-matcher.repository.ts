@@ -35,6 +35,7 @@ export class MemoryMatcherRepository extends MatcherRepository {
   upserts: StoredMatch[][] = [];
   /** The delivery ids `upsertMatches` reports; a test seeds them. */
   deliveryIds: string[] = [];
+  emailIds: string[] = [];
 
   loadCandidate(jobId: string): Promise<MatchCandidate | null> {
     return Promise.resolve(this.candidates.get(jobId) ?? null);
@@ -75,7 +76,9 @@ export class MemoryMatcherRepository extends MatcherRepository {
     return Promise.resolve(this.context);
   }
 
-  upsertMatches(rows: StoredMatch[]): Promise<{ deliveryIds: string[] }> {
+  upsertMatches(
+    rows: StoredMatch[],
+  ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
     this.upserts.push(rows);
     for (const r of rows) {
       this.rows = this.rows.filter(
@@ -83,7 +86,10 @@ export class MemoryMatcherRepository extends MatcherRepository {
       );
       this.rows.push({ ...r, matcherVersion: MATCHER_VERSION });
     }
-    return Promise.resolve({ deliveryIds: this.deliveryIds });
+    return Promise.resolve({
+      deliveryIds: this.deliveryIds,
+      emailIds: this.emailIds,
+    });
   }
 
   async listStaleJobs(limit: number): Promise<string[]> {

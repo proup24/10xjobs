@@ -52,7 +52,11 @@ export type EmailSendResult =
 
 export interface EmailSendOutcome {
   result: EmailSendResult;
-  /** The user whose next due row may go now; null when the row is still waiting or gone. */
+  /**
+   * The row's user, whose next due row may go now: set after a Gmail outcome, a retry, a skip
+   * or a hold (the worker chains `nextDue` after `sent`, `retry`, `failed`, `skipped` and
+   * `held`); null for `busy`, `gone` and `none`. Set after `uncertain` too, but never chained.
+   */
   userId: string | null;
 }
 
@@ -104,8 +108,8 @@ export class EmailSendService {
    */
   async send(id: string): Promise<EmailSendOutcome> {
     const claim = await this.repo.claim(id, this.gate.on());
-    if (claim.result === 'skipped')
-      return { result: 'skipped', userId: claim.userId };
+    if (claim.result === 'skipped' || claim.result === 'held')
+      return { result: claim.result, userId: claim.userId };
     if (claim.result !== 'sending')
       return { result: claim.result, userId: null };
     const userId = claim.userId;
@@ -320,7 +324,7 @@ export class EmailSendService {
       `Email ${input.id} (user ${input.userId}): no usable Gmail (${why}), held`,
     );
     await this.write('holdNoGmail', () => this.repo.holdNoGmail(input.id));
-    return { result: 'held', userId: null };
+    return { result: 'held', userId: input.userId };
   }
 
   private async fail(

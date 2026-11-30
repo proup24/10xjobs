@@ -165,7 +165,7 @@ describe('EmailSendService.send', () => {
 
   it('gate off: held, nothing sent', async () => {
     const { repo, gmail, google, service } = await setup({ on: false });
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(row(repo).status).toBe('pending');
     expect(row(repo).attempts).toBe(0);
     expect(gmail.calls).toHaveLength(0);
@@ -259,7 +259,7 @@ describe('EmailSendService.send', () => {
   it('refresh invalid_grant: held via holdNoGmail, connection revoked, no Gmail call', async () => {
     const { repo, connections, google, gmail, service } = await setup();
     google.results = [{ ok: false, kind: 'invalid_grant', status: 400 }];
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(row(repo)).toMatchObject({ status: 'pending', attempts: 0 });
     expect(row(repo).heldNoGmail).toBe(1);
     expect((await connections.get(USER))?.status).toBe('revoked');
@@ -270,7 +270,7 @@ describe('EmailSendService.send', () => {
     const { repo, connections, gmail, service } = await setup();
     await connections.delete(USER);
     const mark = vi.spyOn(connections, 'markRevoked');
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(row(repo).heldNoGmail).toBe(1);
     expect(mark).not.toHaveBeenCalled();
     expect(gmail.calls).toHaveLength(0);
@@ -279,7 +279,7 @@ describe('EmailSendService.send', () => {
   it('refresh refused, stored token undecryptable: connection revoked, then held', async () => {
     const { repo, connections, google, gmail, service } = await setup();
     connections.rows.get(USER)!.refreshTokenCiphertext = 'not-a-ciphertext';
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(row(repo).heldNoGmail).toBe(1);
     expect((await connections.get(USER))?.status).toBe('revoked');
     expect(google.calls).toBe(0);
@@ -290,7 +290,7 @@ describe('EmailSendService.send', () => {
     const { repo, connections, gmail, service } = await setup({
       gmailConfig: null,
     });
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(row(repo).heldNoGmail).toBe(1);
     expect((await connections.get(USER))?.status).toBe('connected');
     expect(gmail.calls).toHaveLength(0);
@@ -322,13 +322,13 @@ describe('EmailSendService.send', () => {
       { ok: false, kind: 'invalid_grant', status: 401 },
       { ok: false, kind: 'invalid_grant', status: 401 },
     ];
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(row(repo).heldNoGmail).toBe(1);
     expect((await connections.get(USER))?.status).toBe('revoked');
     expect(gmail.calls).toHaveLength(2);
     // The revoked connection is not refreshed again.
     now = row(repo).dueAt;
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(google.calls).toBe(2);
     expect(gmail.calls).toHaveLength(2);
   });
@@ -344,7 +344,7 @@ describe('EmailSendService.send', () => {
       },
       { ok: false, kind: 'invalid_grant', status: 400 },
     ];
-    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
     expect(row(repo).heldNoGmail).toBe(1);
     expect((await connections.get(USER))?.status).toBe('revoked');
     expect(gmail.calls).toHaveLength(1);

@@ -1,13 +1,13 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import type { ConfigService } from '@nestjs/config';
-import { GmailModule } from './gmail.module';
+import { GmailCoreModule } from './gmail-core.module';
 import { GMAIL_CONFIG } from './google/google-oauth.client';
 
 type Factory = { provide: unknown; useFactory: (c: ConfigService) => unknown };
 
 function configFactory(): Factory['useFactory'] {
   const providers: unknown[] =
-    Reflect.getMetadata(MODULE_METADATA.PROVIDERS, GmailModule) ?? [];
+    Reflect.getMetadata(MODULE_METADATA.PROVIDERS, GmailCoreModule) ?? [];
   const provider = providers.find(
     (p): p is Factory =>
       typeof p === 'object' &&

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseModule } from 'src/database';
-import { GmailModule } from 'src/modules/gmail';
+import { GmailCoreModule } from 'src/modules/gmail';
 import { StorageModule } from 'src/modules/storage';
 import {
   EmailSendsRepository,
@@ -21,7 +21,7 @@ type EmailEnv = {
 
 /** Sends the users' application emails from their Gmail: gate, claim, one send. */
 @Module({
-  imports: [DatabaseModule, GmailModule, StorageModule],
+  imports: [DatabaseModule, GmailCoreModule, StorageModule],
   providers: [
     { provide: EmailSendsRepository, useClass: PrismaEmailSendsRepository },
     {

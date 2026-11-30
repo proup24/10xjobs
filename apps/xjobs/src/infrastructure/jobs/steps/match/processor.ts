@@ -15,6 +15,9 @@ const jobPayload = z.object({
 /** What the matcher needs of the webhook queue. */
 export type WebhookEnqueuer = { enqueue(deliveryId: string): Promise<void> };
 
+/** What the matcher needs of the email queue. */
+export type EmailEnqueuer = { enqueue(emailId: string): Promise<void> };
+
 const logger = new Logger('MatchProcessor');
 
 export interface MatchJobDeps {
@@ -23,6 +26,7 @@ export interface MatchJobDeps {
   searches: Pick<ProfileSearchSync, 'applyPending'>;
   queue: Pick<MatchQueue, 'enqueue'>;
   webhooks: WebhookEnqueuer;
+  emails: EmailEnqueuer;
 }
 
 /** Runs one job of the `match` queue: a job to match, or a sweep. */
@@ -37,7 +41,7 @@ export async function processMatchJob(
     const outcome = await deps.service.matchJob(payload.data.jobId, {
       force: payload.data.force,
     });
-    if (outcome.status === 'matched')
+    if (outcome.status === 'matched') {
       for (const id of outcome.deliveryIds) {
         // The delivery row is stored; the webhook sweeper picks it up if this enqueue fails.
         try {
@@ -48,6 +52,15 @@ export async function processMatchJob(
           );
         }
       }
+      for (const id of outcome.emailIds) {
+        // The email row is stored; the email sweeper picks it up if this enqueue fails.
+        try {
+          await deps.emails.enqueue(id);
+        } catch {
+          logger.warn(`Email ${id} was not enqueued; the sweep covers it`);
+        }
+      }
+    }
     return outcome;
   }
   if (job.name === MATCH_SWEEP_JOB) {

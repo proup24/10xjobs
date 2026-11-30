@@ -17,7 +17,10 @@ Design: `docs/superpowers/specs/2026-11-29-send-email-design.md` ("The rules", "
    | 3    | Validate the template, fill `{role}`, `{name}`, `{linkedin}` with `renderTemplate`, and check the rendered text (not empty, within the lengths, a one-line subject; a brace in a value such as `Engineer {Remote}` is text and goes out as written). Download the resume (`RESUMES_BUCKET`), get an access token, `buildMime`, and send. |
    | 4    | Record the outcome (below). The stored subject and body are exactly those in the MIME.                                                                                                                                                                                                                                                   |
 
-   `send` returns `{ result, userId }`, `result` one of `sent`, `retry`, `failed`, `uncertain`, `skipped`, `held`, `busy`, `gone`, `none`. `userId` is set after a Gmail outcome, a retry or a skip, so the caller can chain the user's next due row (`nextDue`); it is null for the rest.
+   `send` returns `{ result, userId }`, `result` one of `sent`, `retry`, `failed`, `uncertain`, `skipped`, `held`, `busy`, `gone`, `none`. `userId` is set after a Gmail outcome, a retry, a skip or a hold, so the caller can chain the user's next due row (`nextDue`); it is null for `busy`, `gone` and `none`. The email worker chains after `sent`, `retry`, `failed`, `skipped` and `held`, never after `uncertain` (the row stays `sending`, so the user's next claim is busy until recovery).
+
+4. **Queue and worker.** The matcher's transaction calls `email_enqueue_match` right before `webhook_enqueue_match` for each stored qualified match (lock order: email lock, row, webhook lock) and returns the new row ids as `emailIds`; the match step queues each on the BullMQ `email` queue (job id = the email id, one BullMQ attempt: the SQL owns retries). A failed enqueue is logged with the id only; the sweep covers it. The `email` worker (`WORKER_ROLE=email`, also in `all`) runs two jobs at a time (the claim's per-user lock serializes one user's sends) and chains the user's `nextDue` after `sent`, `retry`, `failed`, `skipped` and `held`.
+5. **Sweep.** Every 60 s, registered only with `XJOBS_RUN_SCHEDULES=1`: `gate.sync()`, `recoverStuck()`, `sweepSettle()`, `sweepEnqueue(200)`, then `listDue(200)` and each id queued. The webhook deliveries the email SQL creates (`emailed`, `not_emailed`) are picked up by the webhook worker's own sweep, which lists every due pending delivery whatever its trigger.
 
 ## Outcomes
 
@@ -52,6 +55,7 @@ The retry bound: an automatic row retries only while the retry time is before th
 - `repositories/email-sends.repository.ts`: the calls to the SQL functions, `loadForSend` and `syncRuntime`. `testing/memory-email-sends.repository.ts` is the in-memory fake (its claim models the not-due, busy, kill switch and sending steps; `nextClaim` forces the rest).
 - `config/email.config.ts`: `EMAIL_CONFIG`, the delays and windows above and the sweep's cadence.
 - The Gmail token cache, send call and MIME live in `src/modules/gmail`.
+- The queue and worker: `src/infrastructure/jobs/steps/email` (`EmailQueue`, `processEmailJob`) and `src/infrastructure/worker/email.service.ts`; the sweep's scheduler is `syncEmailSweepScheduler` in `worker/scheduler.ts`.
 
 ## Verification
 
