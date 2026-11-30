@@ -125,7 +125,7 @@ git commit -m "feat(db): board switch column, switch on-times, sees and may-act 
 
 - Create: `libs/database/src/migrations/app/<ts>_channel_switch_gates/` (rawSql only, `invariantId: 'channel-switch-gates'`)
 - Modify: `refs/db.json`, `database.types.ts`
-- Test: `apps/db-tests/src/email-queue.db.spec.ts`, `post-email-block.db.spec.ts`, `match-details.db.spec.ts`, and `webhooks-rpcs.db.spec.ts` (covers `webhook_enqueue_match`)
+- Test: `apps/db-tests/src/email-queue.db.spec.ts`, `post-email-block.db.spec.ts`, `match-details.db.spec.ts`, and `webhooks.db.spec.ts` (covers `webhook_enqueue_match`)
 
 **Interfaces:**
 
@@ -141,7 +141,7 @@ git commit -m "feat(db): board switch column, switch on-times, sees and may-act 
 
 - [ ] **Step 2: Run and confirm they fail**
 
-Run: `pnpm db:test -- src/email-queue.db.spec.ts src/post-email-block.db.spec.ts src/match-details.db.spec.ts src/webhooks-rpcs.db.spec.ts`
+Run: `pnpm db:test -- src/email-queue.db.spec.ts src/post-email-block.db.spec.ts src/match-details.db.spec.ts src/webhooks.db.spec.ts`
 Expected: the new tests FAIL; the existing ones pass.
 
 - [ ] **Step 3: Write the migration**
