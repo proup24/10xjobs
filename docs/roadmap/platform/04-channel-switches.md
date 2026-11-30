@@ -4,6 +4,10 @@ Status: Built, both PRs open and stacked (#178, then the board switch on top of 
 
 Spec: [job board switch](../../superpowers/specs/2026-11-30-job-board-switch-design.md).
 
+## Intent
+
+Switching a source on shows its earlier matches but never sends for them: a revealed match never emails or fires a webhook.
+
 ## Goal
 
 A profile can turn each source on or off: the LinkedIn job board, Indeed, and posts. A source that is off sends no email or webhook, shows no matches in the views, and (for the board) runs no searches for that profile. Turning it back on brings the matches back at once.
@@ -35,7 +39,14 @@ A revealed post role shows no email reason, because `not_qualified` maps to null
 
 ## Rollout checks
 
-On dev after PR 1 and PR 2 deploy:
+After PR 1 (#178) deploys on dev:
+
+- Every profile has `boardSearch = true` with `boardSearchOnAt`.
+- Within about an hour the sweep gives post roles rows for profiles with post search off, and no `email_sends` or `webhook_deliveries` row is created for them.
+- The owner's matches and posts pages are unchanged.
+- Dev's two Indeed-off profiles show no change (no Indeed-only qualified match on 2026-11-30).
+
+After PR 2 deploys on dev:
 
 - The owner's builders and per-tick run counts are unchanged.
 - On a test profile, board off: its builders on the three board channels are released, matches show only Indeed (and jobs also on Indeed), and no LinkedIn webhook follows the next tick.
