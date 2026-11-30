@@ -51,6 +51,7 @@ import {
   type PostEvalReport,
   summarizePosts,
 } from 'src/modules/processor/golden/posts/score-posts';
+import { emailGateEvalLine } from 'src/modules/processor/services/email-gate';
 import { createClaudeExtractionModel } from 'src/modules/processor/models/claude-extraction.model';
 import {
   claudeBin,
@@ -299,6 +300,9 @@ async function runPosts(
   const pass = selected ? subsetRunOk(run) : postRunPasses(report, run);
   if (selected) console.log('\nsubset run: bars not computed');
   else printPosts({ ...report, pass });
+  console.log(
+    `\n${emailGateEvalLine({ pass, subset: Boolean(selected) }, config.extractionModel)}`,
+  );
   const failed = run.scores.filter((s) => s.failed).length;
   if (failed)
     console.log(`\n${failed} posts failed to generate (see failures)`);

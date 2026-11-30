@@ -39,3 +39,9 @@ export {
   hasClaudeCredential,
   NO_CLAUDE_CREDENTIAL,
 } from './models/claude/startup';
+export {
+  emailGateEvalLine,
+  emailGateFields,
+  emailGateKey,
+  emailSendingOn,
+} from './services/email-gate';
