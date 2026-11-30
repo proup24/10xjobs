@@ -201,6 +201,12 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     return matchId;
   }
 
+  /** `loadPayloadInput`, null for a delivery that has no payload input (a skip included). */
+  async function loadMatch(deliveryId: string) {
+    const loaded = await repo.loadPayloadInput(deliveryId);
+    return loaded && 'input' in loaded ? loaded : null;
+  }
+
   /** A user, a published profile, a job with facts, and a qualified match; returns their ids. */
   async function seedMatch() {
     const userId = await seedUser();
@@ -230,7 +236,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         .build(),
     );
 
-    const loaded = await repo.loadPayloadInput(deliveryId);
+    const loaded = await loadMatch(deliveryId);
     expect(loaded?.outcome).toBe('qualified');
     const input = loaded?.input;
     expect(input?.profile).toEqual({
@@ -349,7 +355,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         .affectedCount()
         .build(),
     );
-    const input = (await repo.loadPayloadInput(deliveryId))?.input;
+    const input = (await loadMatch(deliveryId))?.input;
     expect(input?.job).toMatchObject({ id: job.jobId, kind: 'post_role' });
     expect(input?.post).toEqual({
       url: 'https://www.linkedin.com/posts/olga-1',
@@ -384,7 +390,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         .affectedCount()
         .build(),
     );
-    const input = (await repo.loadPayloadInput(deliveryId))?.input;
+    const input = (await loadMatch(deliveryId))?.input;
     expect(input?.job.kind).toBe('job');
     expect(input?.post).toBeNull();
   });
@@ -963,9 +969,10 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       const id = randomUUID();
       await db.execute(
         db.raw.sql`INSERT INTO webhook_deliveries
-            (id, "userId", "webhookId", kind, "profileId", "jobId", "matchId", "trigger", status)
+            (id, "userId", "webhookId", kind, "profileId", "jobId", "matchId", "trigger", status,
+             "nextAttemptAt")
           VALUES (${id}::uuid, ${userId}::uuid, ${webhookId}::uuid, 'match', ${profileId}::uuid,
-            ${a.jobId}::uuid, ${matchA}::uuid, 'decision', 'pending')`
+            ${a.jobId}::uuid, ${matchA}::uuid, 'decision', 'pending', ${ago(1000).toISOString()}::timestamptz)`
           .affectedCount()
           .build(),
       );
@@ -1032,9 +1039,11 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       const onB = randomUUID();
       await db.execute(
         db.raw.sql`INSERT INTO webhook_deliveries
-            (id, "userId", "webhookId", kind, "profileId", "jobId", "matchId", "trigger", status)
+            (id, "userId", "webhookId", kind, "profileId", "jobId", "matchId", "trigger", status,
+             "nextAttemptAt")
           VALUES (${onB}::uuid, ${s.userId}::uuid, ${webhookId as string}::uuid, 'match',
-            ${s.profileId}::uuid, ${b.jobId}::uuid, ${matchB}::uuid, 'decision', 'pending')`
+            ${s.profileId}::uuid, ${b.jobId}::uuid, ${matchB}::uuid, 'decision', 'pending',
+            ${ago(1000).toISOString()}::timestamptz)`
           .affectedCount()
           .build(),
       );
@@ -1075,7 +1084,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
           .build(),
       );
       await mergeAndSweep(s.a.jobId, b.jobId);
-      expect((await repo.loadPayloadInput(s.id))?.input.job.id).toBe(b.jobId);
+      expect((await loadMatch(s.id))?.input.job.id).toBe(b.jobId);
     });
 
     it('follows the merge chain to its root', async () => {
@@ -1085,7 +1094,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       const matchD = await seedMatchRow(s.userId, s.profileId, d);
       await mergeAndSweep(s.a.jobId, b.jobId);
       await mergeAndSweep(b.jobId, d.jobId);
-      const loaded = await repo.loadPayloadInput(s.id);
+      const loaded = await loadMatch(s.id);
       expect(loaded?.input.match?.id).toBe(matchD);
       expect(loaded?.input.job.id).toBe(d.jobId);
     });
@@ -1095,7 +1104,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       const b = await seedJob('Job B');
       await seedMatchRow(s.userId, s.profileId, b, 'rejected');
       await mergeAndSweep(s.a.jobId, b.jobId);
-      expect((await repo.loadPayloadInput(s.id))?.outcome).toBe('rejected');
+      expect((await loadMatch(s.id))?.outcome).toBe('rejected');
     });
 
     it('is null when the root has no match for the profile', async () => {
@@ -1173,7 +1182,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     it('an emailed delivery carries the email and its match', async () => {
       const s = await seedMatch();
       const id = await seedEmailDelivery(s, { status: 'sent' }, 'emailed');
-      const loaded = await repo.loadPayloadInput(id);
+      const loaded = await loadMatch(id);
       expect(loaded?.input.match).toMatchObject({
         id: s.matchId,
         trigger: 'emailed',
@@ -1187,6 +1196,48 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       expect(loaded?.input.notEmailed).toBeNull();
     });
 
+    it('a delivery whose email_sends row is gone is skipped, never sent', async () => {
+      for (const trigger of ['emailed', 'not_emailed'] as const) {
+        const s = await seedMatch();
+        const id = await seedEmailDelivery(
+          s,
+          trigger === 'emailed' ? { status: 'sent' } : { status: 'failed' },
+          trigger,
+        );
+        await db.execute(
+          db.raw.sql`DELETE FROM email_sends WHERE "userId" = ${s.userId}::uuid`
+            .affectedCount()
+            .build(),
+        );
+        expect(await repo.loadPayloadInput(id)).toEqual({
+          skip: 'email deleted',
+        });
+        const sent: string[] = [];
+        const service = new DeliveryService(
+          repo,
+          { webAppUrl: null },
+          async (i) => {
+            sent.push(i.body);
+            return { ok: true, status: 200 };
+          },
+          () => now,
+        );
+        await db.execute(
+          db.raw
+            .sql`UPDATE webhook_deliveries SET "nextAttemptAt" = ${ago(1000).toISOString()}::timestamptz
+            WHERE id = ${id}::uuid`
+            .affectedCount()
+            .build(),
+        );
+        expect((await service.deliver(id)).result).toBe('skipped');
+        expect(sent).toEqual([]);
+        expect(await deliveryRow(id)).toMatchObject({
+          status: 'skipped',
+          lastError: 'email deleted',
+        });
+      }
+    });
+
     it('an emailed hand send with no match has match null', async () => {
       const s = await seedMatch();
       const id = await seedEmailDelivery(
@@ -1195,7 +1246,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         'emailed',
         false,
       );
-      const loaded = await repo.loadPayloadInput(id);
+      const loaded = await loadMatch(id);
       expect(loaded?.input.match).toBeNull();
       expect(loaded?.input.job.id).toBe(s.jobId);
       expect(loaded?.input.email?.source).toBe('hand');
@@ -1217,7 +1268,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
             .build(),
         );
         const id = await seedEmailDelivery(s, send, 'not_emailed');
-        const loaded = await repo.loadPayloadInput(id);
+        const loaded = await loadMatch(id);
         expect(loaded?.input.notEmailed).toEqual({ reason });
         expect(loaded?.input.email).toBeNull();
         expect(loaded?.input.match?.trigger).toBe('not_emailed');

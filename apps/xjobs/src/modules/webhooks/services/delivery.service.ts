@@ -165,6 +165,7 @@ export class DeliveryService {
     }
     const loaded = await this.repo.loadPayloadInput(delivery.id);
     if (!loaded) return { skip: 'match deleted' };
+    if ('skip' in loaded) return loaded;
     // A rematch during a backlog can turn a decision away; never send failing checks as
     // match.qualified. An approved review stays `review`, so its trigger skips this rule.
     // An emailed or not_emailed row reports the email, whatever the match is now.

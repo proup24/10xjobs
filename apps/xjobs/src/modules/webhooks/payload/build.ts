@@ -265,6 +265,28 @@ function postOf(
   };
 }
 
+/**
+ * The trigger, checked against what its shape needs: a decision or review has a match; an
+ * emailed one has its email; a not_emailed one has its reason. A match-less input is only an
+ * emailed (hand send) or not_emailed one. Anything else is a bug, never a fallback.
+ */
+function triggerOf(input: PayloadInput, test: boolean): WebhookTrigger {
+  const { match } = input;
+  const trigger =
+    match?.trigger ??
+    (input.email ? 'emailed' : input.notEmailed ? 'not_emailed' : null);
+  if (trigger === null) throw new Error('payload input has no match or email');
+  if (test && trigger !== 'decision')
+    throw new Error('a test payload needs a decision match');
+  if ((trigger === 'decision' || trigger === 'review') && !match)
+    throw new Error(`a ${trigger} payload needs its match`);
+  if (trigger === 'emailed' && !input.email)
+    throw new Error('an emailed payload needs its email');
+  if (trigger === 'not_emailed' && !input.notEmailed)
+    throw new Error('a not_emailed payload needs its reason');
+  return trigger;
+}
+
 function build(
   test: boolean,
   input: PayloadInput,
@@ -272,8 +294,7 @@ function build(
   ctx: PayloadContext,
 ): WebhookPayloadV1 {
   const { job, match, profile, facts } = input;
-  const trigger: WebhookTrigger =
-    match?.trigger ?? (input.email ? 'emailed' : 'not_emailed');
+  const trigger = triggerOf(input, test);
   const event = test
     ? 'test'
     : trigger === 'emailed'

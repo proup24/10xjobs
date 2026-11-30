@@ -23,7 +23,8 @@ Unverified matches are sent as well. Their payload has `match.unverified: true`,
 The body is built at the first attempt, from the match as it is then:
 
 - If the job was merged into another one before that (and its own match was removed), the delivery is sent with the job it was merged into and your match on that job, unless that profile already has another delivery, not skipped, for a job of the same merged job. Then this one is skipped and only the other is sent, so you never get the same job under two delivery ids.
-- If the match is gone, or a `decision` delivery's match is no longer qualified (a rematch while the delivery waited), nothing is sent and the delivery shows as Skipped.
+- For a `decision` or `review` delivery: if the match is gone, or a `decision` delivery's match is no longer qualified (a rematch while the delivery waited), nothing is sent and the delivery shows as Skipped.
+- An `emailed` or `not_emailed` delivery reports what happened to the email, so it is sent whatever the match is now. It is Skipped only when its email record was deleted.
 
 New qualified matches go out right after the engine decides them. Review approvals and test sends go out on the next sweep, within about 60 s, or sooner when a send to your webhook has just finished.
 
@@ -100,6 +101,7 @@ For a role found in a social post, `job.source` is `social_post` and `post` desc
 }
 ```
 
+- `match` is `null` in two cases only: a `post.applied` for a hand send on a post you rescued from Junk (it has no match), and a `not_emailed` whose match was deleted. Otherwise it is always an object.
 - `trigger` is `decision` (the engine qualified it), `review` (you approved it), `emailed` (the application email was sent; the event is `post.applied`) or `not_emailed` (the email did not go; the event is `match.qualified`).
 - `email` is `null` except for `post.applied`, where it is `{ "address": "<where it went>", "sentAt": "<ISO time>", "source": "auto" | "hand", "threadId": "<Gmail thread id>" | null }`. The address is the one written in the post.
 - `post.notEmailed` is `null` except for a `not_emailed` delivery, where it is `{ "reason": "<code>" }`: the code that stopped the email (the same codes the Social posts page shows), `may_have_been_sent` (the send failed but may have gone out: check your sent mail before applying), or `failed` (the send failed and did not go out). A listing has no `post`, so no `post.notEmailed`.

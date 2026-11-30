@@ -418,4 +418,46 @@ describe('settled emails', () => {
     expect(p.email).toBeNull();
     expect(p.post?.notEmailed).toEqual({ reason: 'may_have_been_sent' });
   });
+
+  it('never falls back: a shape without what its trigger needs throws', () => {
+    const role = { job: postRole(), post };
+    // decision/review without a match
+    expect(() =>
+      buildMatchPayload(input({ ...role, match: null }), labels, ctx),
+    ).toThrow();
+    // emailed without the email
+    expect(() =>
+      buildMatchPayload(
+        input({
+          ...role,
+          match: { ...input().match!, trigger: 'emailed' },
+        }),
+        labels,
+        ctx,
+      ),
+    ).toThrow();
+    // not_emailed without its reason
+    expect(() =>
+      buildMatchPayload(
+        input({
+          ...role,
+          match: { ...input().match!, trigger: 'not_emailed' },
+        }),
+        labels,
+        ctx,
+      ),
+    ).toThrow();
+    // the one documented null match besides a hand send: not_emailed with its reason
+    expect(
+      buildMatchPayload(
+        input({ ...role, match: null, notEmailed: { reason: 'failed' } }),
+        labels,
+        ctx,
+      ),
+    ).toMatchObject({
+      event: 'match.qualified',
+      trigger: 'not_emailed',
+      match: null,
+    });
+  });
 });

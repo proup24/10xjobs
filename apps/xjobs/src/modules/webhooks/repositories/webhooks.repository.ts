@@ -68,7 +68,9 @@ export abstract class WebhooksRepository {
    * delivery of the profile (not skipped) has a job with that root. null when the delivery is
    * gone, there is no such match, or that other delivery sends the job.
    */
-  abstract loadPayloadInput(deliveryId: string): Promise<LoadedMatch | null>;
+  abstract loadPayloadInput(
+    deliveryId: string,
+  ): Promise<LoadedMatch | { skip: string } | null>;
   /** The code to label lookups the check wording needs, cached for 10 minutes. */
   abstract loadLabels(): Promise<Labels>;
   /** The user's most recently decided qualified listing match, for a test delivery's sample. */
@@ -275,7 +277,9 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
     return this.database.db;
   }
 
-  async loadPayloadInput(deliveryId: string): Promise<LoadedMatch | null> {
+  async loadPayloadInput(
+    deliveryId: string,
+  ): Promise<LoadedMatch | { skip: string } | null> {
     const { raw } = this.db;
     // The match is the delivery's own, or, once that was deleted, the profile's match on the
     // root of the job's merge chain (mergedIntoId followed at most 10 steps, as in
@@ -337,6 +341,14 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
         })
         .build(),
     );
+    // An emailed or not_emailed row whose email_sends row was deleted (emailSendId set null)
+    // has nothing to report.
+    if (
+      row &&
+      (row.trigger === 'emailed' || row.trigger === 'not_emailed') &&
+      row.emailStatus === null
+    )
+      return { skip: 'email deleted' };
     return row
       ? {
           input: toInput(row, row.trigger as WebhookTrigger, row),
