@@ -33,13 +33,18 @@ const COPY: Record<SearchSwitchKey, { label: string; description: string }> = {
   },
 };
 
-type Props = { profileId: string; view: SearchSwitchView };
+type Props = {
+  profileId: string;
+  view: SearchSwitchView;
+  /** Called with the shown state each time it changes, including a revert. */
+  onEnabledChange?: (key: SearchSwitchKey, enabled: boolean) => void;
+};
 
 /**
  * Turns one search switch on or off for a profile. Optimistic: the switch flips at once
  * and reverts, with a toast, when the engine refuses or fails.
  */
-export function SearchSwitch({ profileId, view }: Props) {
+export function SearchSwitch({ profileId, view, onEnabledChange }: Props) {
   const id = useId();
   const [enabled, setEnabled] = useState(view.enabled);
   const [, startTransition] = useTransition();
@@ -65,6 +70,7 @@ export function SearchSwitch({ profileId, view }: Props) {
 
   function change(next: boolean) {
     setEnabled(next);
+    onEnabledChange?.(view.key, next);
     startTransition(async () => {
       let result: SearchSwitchResult = { status: 'failed' };
       try {
@@ -77,6 +83,7 @@ export function SearchSwitch({ profileId, view }: Props) {
         return;
       }
       setEnabled(!next);
+      onEnabledChange?.(view.key, !next);
       notifySaveFailed();
     });
   }
