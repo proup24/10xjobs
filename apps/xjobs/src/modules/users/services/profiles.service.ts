@@ -520,11 +520,20 @@ export class ProfilesService {
 }
 
 /** The searches a switch would add; 0 for a profile not complete enough to search (a draft mid-setup). */
-function searchCount(sw: SearchSwitch, input: QuerySearchProfileInput): number {
+function searchCount(
+  sw: SearchSwitch,
+  profileId: string,
+  input: QuerySearchProfileInput,
+): number {
   try {
     return sw.recipes(input).length;
   } catch (error) {
-    if (error instanceof BadRequestException) return 0;
+    if (error instanceof BadRequestException) {
+      switchLogger.debug(
+        `No searches for switch=${sw.key} profile=${profileId}: ${describeError(error)}`,
+      );
+      return 0;
+    }
     throw error;
   }
 }
@@ -539,7 +548,7 @@ function switchView(
   return {
     key: sw.key,
     enabled,
-    searches: searchCount(sw, input),
+    searches: searchCount(sw, profile.id, input),
     pausedUntil:
       sw.key === 'posts' && enabled && budget?.reached
         ? budget.nextDayStart.toISOString()
