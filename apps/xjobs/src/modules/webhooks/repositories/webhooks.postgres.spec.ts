@@ -63,7 +63,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     await db2?.close();
   });
   beforeEach(async () => {
-    await sql`TRUNCATE webhook_callbacks, webhook_deliveries, webhooks, job_matches, job_facts, profile_skills, profiles, job_extractions, normalized_jobs CASCADE`;
+    await sql`TRUNCATE webhook_callbacks, webhook_deliveries, webhooks, job_matches, job_facts, profile_skills, profiles, job_extractions, normalized_job_sources, normalized_jobs, normalized_versions, raw_item_sightings, raw_item_versions, raw_items, collection_batches, search_segment_runs CASCADE`;
   });
 
   /** A signed-up user; returns its id. */
@@ -172,7 +172,71 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         .affectedCount()
         .build(),
     );
+    await seedBoardSighting(job.id);
     return { jobId: job.id, extractionId: extraction.id };
+  }
+
+  /** One LINKEDIN_JOB_BOARD raw item linked to the job: the channel the board switch covers. */
+  async function seedBoardSighting(jobId: string): Promise<void> {
+    const channel = 'LINKEDIN_JOB_BOARD';
+    const item = await db.orm.public.RawItem.create({
+      channel,
+      sourceKey: randomUUID(),
+      kind: 'job',
+      firstSeenAt: t0,
+      lastSeenAt: t0,
+      latestVersionId: null,
+    } as never);
+    const run = await db.orm.public.SearchSegmentRun.create({
+      channel,
+      segmentKey: 'k',
+      segmentHash: randomUUID(),
+      queryIds: [],
+      windowStart: t0,
+      windowEnd: new Date(t0.getTime() + 3_600_000),
+      startedAt: t0,
+      finishedAt: t0,
+      status: 'succeeded',
+      fetched: 0,
+      costMicroUsd: null,
+      capped: false,
+      truncatedQueryIds: [],
+      perQuery: {},
+      error: null,
+    } as never);
+    const batch = await db.orm.public.CollectionBatch.create({
+      channel,
+      segmentRunId: run.id,
+      storageKey: `${channel}/x/${run.id}.json`,
+      formatVersion: 1,
+      observedAt: t0,
+      itemCount: 1,
+      actor: 'harvestapi',
+      apifyRunId: null,
+      status: 'ingested',
+    } as never);
+    const version = await db.orm.public.RawItemVersion.create({
+      rawItemId: item.id,
+      contentHash: randomUUID(),
+      payload: {},
+      firstBatchId: batch.id,
+      firstSeenAt: t0,
+      lastSeenAt: t0,
+    } as never);
+    const normalized = await db.orm.public.NormalizedVersion.create({
+      rawVersionId: version.id,
+      normalizerVersion: 1,
+      status: 'valid',
+      reason: null,
+      record: {},
+      jobKey: randomUUID(),
+    } as never);
+    await db.orm.public.NormalizedJobSource.create({
+      jobId,
+      rawItemId: item.id,
+      normalizedVersionId: normalized.id,
+      linkedAt: t0,
+    } as never);
   }
 
   /** The profile's match on the job, `qualified` unless `outcome` says otherwise; returns its id. */
@@ -710,6 +774,45 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     expect(await repo.listDue(due, 200)).toEqual([b]);
     expect(await repo.claim(b, due)).toEqual({ skipped: true, webhookId });
     expect((await deliveryRow(b))?.status).toBe('skipped');
+  });
+
+  describe('a match delivery whose profile no longer sees its job', () => {
+    async function seen(profileId: string): Promise<boolean> {
+      const [row] = await db.query(
+        db.raw
+          .sql`SELECT public.profile_sees_job(${profileId}::uuid, d."jobId") AS seen
+          FROM webhook_deliveries d WHERE d."profileId" = ${profileId}::uuid LIMIT 1`
+          .returnsRow({ seen: BOOL })
+          .build(),
+      );
+      return row?.seen as boolean;
+    }
+
+    it('claim skips a match delivery whose channel was turned off', async () => {
+      const userId = await seedUser();
+      const webhookId = await seedWebhook(userId);
+      const id = await seedMatchDelivery(userId, webhookId, ago(1000));
+      const profileId = profiles.get(userId) as string;
+      expect(await seen(profileId)).toBe(true);
+      await sql`UPDATE profiles SET "boardSearch" = false`;
+      expect(await seen(profileId)).toBe(false);
+
+      expect(await repo.claim(id, now)).toEqual({ skipped: true, webhookId });
+      expect((await deliveryRow(id))?.status).toBe('skipped');
+    });
+
+    it('claim still sends a test delivery with every switch off', async () => {
+      const userId = await seedUser();
+      const webhookId = await seedWebhook(userId);
+      await seedProfile(userId);
+      await sql`UPDATE profiles SET "boardSearch" = false, "postSearch" = false, "indeedSearch" = false`;
+      const id = await seedTestDelivery(userId, webhookId, ago(1000));
+
+      expect(await repo.claim(id, now)).toMatchObject({
+        delivery: { id, kind: 'test' },
+      });
+      expect((await deliveryRow(id))?.status).toBe('sending');
+    });
   });
 
   it('a delivery whose webhook was deleted mid-send ends quietly', async () => {

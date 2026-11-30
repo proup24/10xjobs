@@ -467,7 +467,19 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
           .build(),
       );
       if (!row || row.status !== 'pending') return null;
-      if (!webhook || !webhook.enabled) {
+      // A match row whose profile no longer sees the job (its channel was turned off since the
+      // enqueue) is skipped like a disabled webhook's. A test row has no job and always goes.
+      let sees = true;
+      if (webhook?.enabled && row.kind === 'match') {
+        const [seen] = await tx.query(
+          raw.sql`SELECT public.profile_sees_job(d."profileId", d."jobId") AS sees
+            FROM webhook_deliveries d WHERE d.id = ${deliveryId}::uuid`
+            .returnsRow({ sees: BOOL })
+            .build(),
+        );
+        sees = seen?.sees === true;
+      }
+      if (!webhook || !webhook.enabled || !sees) {
         await tx.query(
           raw.sql`UPDATE webhook_deliveries SET status = 'skipped', "updatedAt" = ${at}::timestamptz
             WHERE id = ${deliveryId}::uuid RETURNING id`
