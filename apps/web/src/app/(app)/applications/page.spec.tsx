@@ -16,6 +16,18 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }));
 vi.mock('@/lib/applications/load', () => ({ loadDecisions: async () => [] }));
+vi.mock('@/lib/engine/server', () => ({
+  engineClient: async () => ({ gmailStatus: async () => ({}) }),
+}));
+vi.mock('@/lib/applications/emails', async (orig) => ({
+  ...(await orig<object>()),
+  loadEmailMarks: async () => new Map(),
+  loadEmail: async () => null,
+}));
+vi.mock('@/lib/preferences/sending', async (orig) => ({
+  ...(await orig<object>()),
+  loadBlockedAddresses: async () => [],
+}));
 vi.mock('@/lib/matches/postings', () => ({ loadPostings: async () => null }));
 vi.mock('../preferences/data', () => ({
   preferenceProfiles: async () => ({ items: [], labels: {} }),
