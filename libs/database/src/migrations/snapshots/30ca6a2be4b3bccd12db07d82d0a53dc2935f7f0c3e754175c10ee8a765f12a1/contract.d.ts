@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'dd384545282ef158560ec9be4d808ead8fb4f55f137bbe53a6d2078bd5566a58'>;
+  StorageHashBase<'30ca6a2be4b3bccd12db07d82d0a53dc2935f7f0c3e754175c10ee8a765f12a1'>;
 export type ExecutionHash =
   ExecutionHashBase<'2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94'>;
 export type ProfileHash =
@@ -1242,21 +1242,17 @@ export namespace Models {
   export type public_Profile = {
     acceptedCurrencies: FieldOutputTypes['public']['Profile']['acceptedCurrencies'];
     acceptsAnyCurrency: FieldOutputTypes['public']['Profile']['acceptsAnyCurrency'];
-    boardSearch: FieldOutputTypes['public']['Profile']['boardSearch'];
-    boardSearchOnAt: FieldOutputTypes['public']['Profile']['boardSearchOnAt'];
     contractTypes: FieldOutputTypes['public']['Profile']['contractTypes'];
     createdAt: FieldOutputTypes['public']['Profile']['createdAt'];
     engagements: FieldOutputTypes['public']['Profile']['engagements'];
     id: FieldOutputTypes['public']['Profile']['id'];
     indeedSearch: FieldOutputTypes['public']['Profile']['indeedSearch'];
-    indeedSearchOnAt: FieldOutputTypes['public']['Profile']['indeedSearchOnAt'];
     languages: FieldOutputTypes['public']['Profile']['languages'];
     locations: FieldOutputTypes['public']['Profile']['locations'];
     matchVersion: FieldOutputTypes['public']['Profile']['matchVersion'];
     noticePeriodDays: FieldOutputTypes['public']['Profile']['noticePeriodDays'];
     position: FieldOutputTypes['public']['Profile']['position'];
     postSearch: FieldOutputTypes['public']['Profile']['postSearch'];
-    postSearchOnAt: FieldOutputTypes['public']['Profile']['postSearchOnAt'];
     prefilterCheckedVersion: FieldOutputTypes['public']['Profile']['prefilterCheckedVersion'];
     publishedAt: FieldOutputTypes['public']['Profile']['publishedAt'];
     resumeFilename: FieldOutputTypes['public']['Profile']['resumeFilename'];
@@ -2731,6 +2727,12 @@ type ContractBase = Omit<
                   readonly name: 'email_sends_userId_idx_a489d58a';
                   readonly prefix: 'email_sends_userId_idx';
                   readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'email_sends_userId_jobId_idx_e8678b5c';
+                  readonly prefix: 'email_sends_userId_jobId_idx';
+                  readonly columns: readonly ['userId', 'jobId'];
                   readonly unique: false;
                 },
                 {
@@ -5849,23 +5851,6 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
-                readonly boardSearch: {
-                  readonly dataType: 'pg/bool';
-                  readonly codecId: 'pg/bool@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
-                  };
-                  readonly many: false;
-                };
-                readonly boardSearchOnAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
                 readonly contractTypes: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -5900,13 +5885,6 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
-                  readonly many: false;
-                };
-                readonly indeedSearchOnAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly languages: {
@@ -5951,13 +5929,6 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
-                  readonly many: false;
-                };
-                readonly postSearchOnAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly prefilterCheckedVersion: {
@@ -11546,18 +11517,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
-              readonly boardSearch: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
-              };
-              readonly boardSearchOnAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
               readonly contractTypes: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -11584,14 +11543,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
-              readonly indeedSearchOnAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
               readonly languages: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
@@ -11615,14 +11566,6 @@ type ContractBase = Omit<
               readonly postSearch: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
-              };
-              readonly postSearchOnAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
               };
               readonly prefilterCheckedVersion: {
                 readonly nullable: true;
@@ -11764,21 +11707,17 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly acceptedCurrencies: { readonly column: 'acceptedCurrencies' };
                 readonly acceptsAnyCurrency: { readonly column: 'acceptsAnyCurrency' };
-                readonly boardSearch: { readonly column: 'boardSearch' };
-                readonly boardSearchOnAt: { readonly column: 'boardSearchOnAt' };
                 readonly contractTypes: { readonly column: 'contractTypes' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly engagements: { readonly column: 'engagements' };
                 readonly id: { readonly column: 'id' };
                 readonly indeedSearch: { readonly column: 'indeedSearch' };
-                readonly indeedSearchOnAt: { readonly column: 'indeedSearchOnAt' };
                 readonly languages: { readonly column: 'languages' };
                 readonly locations: { readonly column: 'locations' };
                 readonly matchVersion: { readonly column: 'matchVersion' };
                 readonly noticePeriodDays: { readonly column: 'noticePeriodDays' };
                 readonly position: { readonly column: 'position' };
                 readonly postSearch: { readonly column: 'postSearch' };
-                readonly postSearchOnAt: { readonly column: 'postSearchOnAt' };
                 readonly prefilterCheckedVersion: { readonly column: 'prefilterCheckedVersion' };
                 readonly publishedAt: { readonly column: 'publishedAt' };
                 readonly resumeFilename: { readonly column: 'resumeFilename' };

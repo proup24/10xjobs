@@ -52,6 +52,9 @@ vi.mock('@/lib/posts/email-env', () => ({
     settled: [],
   }),
 }));
+vi.mock('@/lib/posts/hand-send', () => ({
+  loadHandEmail: async () => null,
+}));
 vi.mock('../actions', () => ({
   decideReviewAction: vi.fn(),
   decideJobAction: vi.fn(),

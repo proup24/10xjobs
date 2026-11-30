@@ -383,6 +383,8 @@ model EmailSend {
   @@index([userId, postJobId], where: sql`status IN ('pending','sending','sent')`, unique: true, name: "email_sends_live_post")
   @@index([userId, toNormalized, sentAt])
   @@index([userId, sentAt])
+  // The posts page reads a job's newest hand send.
+  @@index([userId, jobId])
   @@index([status, dueAt])
   @@map("email_sends")
   @@rls

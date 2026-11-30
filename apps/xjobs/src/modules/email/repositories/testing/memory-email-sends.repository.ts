@@ -120,6 +120,13 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
     }
     if (forced && forced.result !== 'sending')
       return answer(forced.result, forced.reason);
+    // As email_claim: with the kill switch off a hand row is skipped (never held), an
+    // automatic row held.
+    if (!sendingOn && r.source === 'hand') {
+      r.status = 'skipped';
+      r.reason = 'sending_off';
+      return answer('skipped', 'sending_off');
+    }
     if (!sendingOn) {
       r.dueAt = new Date(now.getTime() + 60_000);
       return answer('held', 'sending_off');
