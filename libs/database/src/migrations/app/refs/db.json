@@ -55,6 +55,7 @@
     "email-sending-setup",
     "email-sends-functions",
     "post-email-block",
-    "email-queue"
+    "email-queue",
+    "email-hand-send"
   ]
 }

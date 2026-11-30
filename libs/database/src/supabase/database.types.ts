@@ -2940,9 +2940,39 @@ export type Database = {
         Returns: string[];
       };
       email_enqueue_match: { Args: { p_match_id: string }; Returns: string };
+      email_hand_block: {
+        Args: {
+          p_address: string;
+          p_job: string;
+          p_profile: string;
+          p_title: string;
+          p_user: string;
+        };
+        Returns: string;
+      };
+      email_hand_cancel: { Args: { p_id: string }; Returns: boolean };
+      email_hand_options: { Args: { p_job: string }; Returns: Json };
+      email_hand_rescued: {
+        Args: { p_job: string; p_user: string };
+        Returns: boolean;
+      };
+      email_hand_send: {
+        Args: {
+          p_address: string;
+          p_job: string;
+          p_profile: string;
+          p_title: string;
+        };
+        Returns: Json;
+      };
       email_hold_no_gmail: { Args: { p_id: string }; Returns: undefined };
       email_list_due: { Args: { p_limit: number }; Returns: string[] };
       email_next_due: { Args: { p_user: string }; Returns: string };
+      email_post_address_as_written: {
+        Args: { p_address: string; p_job: string };
+        Returns: string;
+      };
+      email_post_addresses: { Args: { p_job: string }; Returns: string[] };
       email_post_lock_key: {
         Args: { p_post: string; p_user: string };
         Returns: number;

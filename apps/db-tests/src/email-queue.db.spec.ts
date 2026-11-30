@@ -372,7 +372,7 @@ describe('email_claim', () => {
     expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
   });
 
-  it('held: a hand row (its rules come with the hand send)', async () => {
+  it('skipped: a hand row runs the hand rules (its address is not in the post text), no delivery', async () => {
     const e = await seedHooked();
     const id = await seedSend(e, {
       to: e.address,
@@ -384,9 +384,15 @@ describe('email_claim', () => {
     const r = await withSendingOn(async (c) => ({
       claim: await claim(c, id),
       row: await rowOf(c, id),
+      deliveries: await deliveriesOf(c, e.role.jobId),
     }));
-    expect(r.claim.result).toBe('held');
-    expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'not_in_post' });
+    expect(r.row).toMatchObject({
+      status: 'skipped',
+      reason: 'not_in_post',
+      attempts: 0,
+    });
+    expect(r.deliveries).toEqual([]);
   });
 
   it('skipped: an address blocked after enqueue, with a not_emailed delivery', async () => {

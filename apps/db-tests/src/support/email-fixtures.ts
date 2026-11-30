@@ -134,6 +134,8 @@ export async function seedEmailable(
     title?: string;
     /** More roles of the same post (no match on them). */
     siblings?: string[];
+    /** The post's text (seedPost's default otherwise). */
+    descriptionText?: string;
   } = {},
 ): Promise<Emailable & { siblings: SeededJob[] }> {
   const address = opts.email ?? 'jobs@acme.test';
@@ -167,6 +169,7 @@ export async function seedEmailable(
       ...siblingKeys.map((k) => ({ roleKey: k, email: address })),
     ],
     sources: [postDetail({ authorKey: 'profile:poster' })],
+    descriptionText: opts.descriptionText,
   });
   const role = await seedPostRole(post, 'role');
   await postedAt(role.jobId);
