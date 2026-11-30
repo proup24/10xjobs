@@ -172,12 +172,12 @@ git commit -am "feat(db): switch gates on emails, webhooks and match_details"
 
 **Interfaces:**
 
-- Consumes: `public.profile_sees_job`.
+- Consumes: `public.profile_job_may_act`.
 - Produces: `claim` returns `{ skipped: true, webhookId }` for a pending `match` delivery whose profile no longer sees its job (same shape as the disabled-webhook skip).
 
 - [ ] **Step 1: Failing test** `claim skips a match delivery whose channel was turned off` — enqueue a delivery, set `boardSearch = false`, `claim` → `{ skipped: true }` and the row is `skipped`. And `claim still sends a test delivery with every switch off`.
 - [ ] **Step 2: Run** `npx nx test xjobs -- src/modules/webhooks/repositories/webhooks.postgres.spec.ts` (needs the disposable test DB, see the processor_test recipe) — Expected: FAIL.
-- [ ] **Step 3: Implement**: after the `webhook.enabled` check, for `row.kind === 'match'` read `public.profile_sees_job("profileId", "jobId")` of the delivery and skip like the disabled path when false. Memory repository: same rule, reading a `sees(profileId, jobId)` predicate the fake is given.
+- [ ] **Step 3: Implement**: after the `webhook.enabled` check, for `row.kind === 'match'` read `public.profile_job_may_act("profileId", "jobId")` of the delivery (the spec re-checks pending deliveries the same way as emails; `trigger = 'emailed'` deliveries are exempt) and skip like the disabled path when false. Memory repository: same rule, reading a `mayAct(profileId, jobId)` predicate the fake is given.
 - [ ] **Step 4: Run** — Expected: PASS.
 - [ ] **Step 5: Commit** `fix(webhooks): skip a match delivery once its channel is off`
 
