@@ -14,7 +14,7 @@ export interface SendInput {
   body: string;
   secret: string;
   deliveryId: string;
-  event: 'match.qualified' | 'test';
+  event: 'match.qualified' | 'post.applied' | 'test';
   now: Date;
 }
 

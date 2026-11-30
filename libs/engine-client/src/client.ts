@@ -146,6 +146,12 @@ export type SendingStatusView = {
   pausedReason: 'user' | 'burst' | null;
   /** Placeholders a template of the user's uses that have no value yet. */
   missing: Array<'name' | 'linkedin'>;
+  /** The engine's kill switch: false means nothing sends anywhere. */
+  sendingOn: boolean;
+  /** Set while paused by the burst guard. */
+  burst: { last24h: number; usualDaily: number } | null;
+  /** Published profiles without a resume that a held email is waiting on. */
+  noResume: Array<{ profileId: string; label: string }>;
 };
 /** The 400 messages `gmailFinish` can carry in `invalid`. */
 export type GmailFinishRefusal =

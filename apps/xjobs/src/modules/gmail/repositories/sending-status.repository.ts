@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { isBlank } from '@xjobs/email';
 import { DatabaseService } from 'src/database';
 
 const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 const BOOL = 'pg/bool@1';
+const INT = 'pg/int4@1';
 
 /** What the sending status reads about a user, in one round trip. */
 export interface SendingStatusInputs {
@@ -12,7 +14,12 @@ export interface SendingStatusInputs {
   /** The user's stored templates (user-wide and per profile); empty when none. */
   templates: Array<{ subject: string; body: string }>;
   name: string | null;
+  /** The user's primary LinkedIn contact (else the oldest) has a non-blank value. */
   hasLinkedin: boolean;
+  /** Counted sends (sent, or failed and maybe sent): the last 24 h and the 7 days before. */
+  sends: { last24h: number; prior7d: number };
+  /** Published profiles without a resume that a pending email is waiting on. */
+  noResume: Array<{ profileId: string; label: string }>;
 }
 
 /** Reads behind `GET /api/me/sending`. */
@@ -44,9 +51,38 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         .returnsRow({ name: TEXT })
         .build(),
     );
+    // The rule of post_email_block: the primary LinkedIn contact, else the oldest.
     const linkedin = await db.query(
-      raw.sql`SELECT id FROM contacts WHERE "userId" = ${userId}::uuid AND kind = 'linkedin' LIMIT 1`
-        .returnsRow({ id: UUID })
+      raw.sql`SELECT value FROM contacts WHERE "userId" = ${userId}::uuid AND kind = 'linkedin'
+        ORDER BY "isPrimary" DESC, "createdAt", id LIMIT 1`
+        .returnsRow({ value: TEXT })
+        .build(),
+    );
+    // As the burst guard (email_burst_trips): the last 24 h count only from resumedAt when that
+    // is within them (GREATEST ignores a null). The predicate of email_counted_sends, inline: that function is not callable by roles
+    // other than its owner.
+    const [counts] = await db.query(
+      raw.sql`SELECT
+          count(*) FILTER (WHERE COALESCE("sentAt", "claimedAt") > GREATEST(
+              now() - interval '24 hours',
+              (SELECT "resumedAt" FROM email_settings WHERE "userId" = ${userId}::uuid)))::int AS last24h,
+          count(*) FILTER (WHERE COALESCE("sentAt", "claimedAt") > now() - interval '8 days'
+                             AND COALESCE("sentAt", "claimedAt") <= now() - interval '24 hours')::int AS prior7d
+        FROM email_sends
+        WHERE "userId" = ${userId}::uuid
+          AND (status = 'sent' OR (status = 'failed' AND "maybeSent"))`
+        .returnsRow({ last24h: INT, prior7d: INT })
+        .build(),
+    );
+    const noResume = await db.query(
+      raw.sql`SELECT p.id, COALESCE(k.label, p.position) AS label
+        FROM profiles p
+        LEFT JOIN role_kinds k ON k.code = p.position
+        WHERE p."userId" = ${userId}::uuid AND p.state = 'published' AND p."resumeKey" IS NULL
+          AND EXISTS (SELECT 1 FROM email_sends s
+                       WHERE s."userId" = p."userId" AND s."profileId" = p.id AND s.status = 'pending')
+        ORDER BY p."createdAt", p.id`
+        .returnsRow({ id: UUID, label: TEXT })
         .build(),
     );
     return {
@@ -58,7 +94,15 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         body: t.body as string,
       })),
       name: (user?.name as string | null | undefined) ?? null,
-      hasLinkedin: linkedin.length > 0,
+      hasLinkedin: !isBlank(linkedin[0]?.value as string | undefined),
+      sends: {
+        last24h: (counts?.last24h as number | undefined) ?? 0,
+        prior7d: (counts?.prior7d as number | undefined) ?? 0,
+      },
+      noResume: noResume.map((r) => ({
+        profileId: r.id as string,
+        label: r.label as string,
+      })),
     };
   }
 }

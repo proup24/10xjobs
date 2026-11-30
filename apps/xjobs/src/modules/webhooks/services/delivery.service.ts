@@ -9,7 +9,7 @@ import {
   type DeliveryTarget,
   WebhooksRepository,
 } from '../repositories/webhooks.repository';
-import { send } from '../sender/send';
+import { send, type SendInput } from '../sender/send';
 
 /** What the delivery step reads from the environment. */
 export interface WebhookSettings {
@@ -51,6 +51,13 @@ function hostOf(url: string): string {
   } catch {
     return 'invalid url';
   }
+}
+
+/** The event header: the stored body's own event (`post.applied`), else `match.qualified`. */
+function eventOf(kind: 'match' | 'test', payload: unknown): SendInput['event'] {
+  if (kind === 'test') return 'test';
+  const event = (payload as { event?: unknown } | null)?.event;
+  return event === 'post.applied' ? 'post.applied' : 'match.qualified';
 }
 
 /** Sends one webhook delivery and records the outcome on its row. */
@@ -119,7 +126,7 @@ export class DeliveryService {
       body: JSON.stringify(payload),
       secret: webhook.secret,
       deliveryId: delivery.id,
-      event: delivery.kind === 'test' ? 'test' : 'match.qualified',
+      event: eventOf(delivery.kind, payload),
       now: this.now(),
     });
     if (result.ok) {
@@ -158,10 +165,12 @@ export class DeliveryService {
     }
     const loaded = await this.repo.loadPayloadInput(delivery.id);
     if (!loaded) return { skip: 'match deleted' };
+    if ('skip' in loaded) return loaded;
     // A rematch during a backlog can turn a decision away; never send failing checks as
     // match.qualified. An approved review stays `review`, so its trigger skips this rule.
+    // An emailed or not_emailed row reports the email, whatever the match is now.
     if (
-      loaded.input.match.trigger === 'decision' &&
+      loaded.input.match?.trigger === 'decision' &&
       loaded.outcome !== 'qualified'
     )
       return { skip: 'match no longer qualified' };

@@ -27,6 +27,16 @@ The status is `{ status, address, connectedAt, expiresAt }`, with `status` one o
 
 `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GMAIL_TOKEN_KEY` (base64 of 32 bytes) and `GMAIL_OAUTH_REDIRECT_URL` (the web app's `/api/gmail/callback`) are set together or not at all; `GMAIL_TESTING_MODE` is optional. See `.env.example`.
 
+## Sending status
+
+`GET /api/me/sending` (`SendingController`, `SendingStatusService`) feeds the web banner: the Gmail status, `paused` and `pausedReason`, `missing` template values (`name`, `linkedin`; the LinkedIn value is the primary contact, else the oldest, as in `post_email_block`), and:
+
+- `sendingOn`: the kill switch, `emailSendingOn(EMAIL_SENDING_KEY, PROCESSOR_EXTRACTION_MODEL)` from the processor module (the `SENDING_ON` provider in `GmailCoreModule`; this module never imports the email module, which imports it).
+- `burst`: set only while paused with reason `burst`: `last24h` counted sends and `usualDaily`, the 7 days before those 24 hours divided by 7, rounded up. Counted sends are `sent`, or `failed` with `maybeSent`, by `COALESCE("sentAt","claimedAt")`; the repository inlines the `email_counted_sends` predicate.
+- `noResume`: published profiles without a resume that a pending email waits on (`email_sends.profileId`), with the role kind label.
+
+`EMAIL_SENDING_KEY` is empty by default (see `.env.example` for how to get it).
+
 ## Code map
 
 - `services/gmail-connection.service.ts`: `GmailConnectionService` (`start`, `finish`, `status`, `disconnect`, `configured`), `GmailStatus`. The clock is injectable (`GMAIL_CLOCK`).

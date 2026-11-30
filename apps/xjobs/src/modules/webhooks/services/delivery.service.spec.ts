@@ -231,7 +231,7 @@ describe('DeliveryService', () => {
     const s = setup(200);
     const id = s.add();
     const review = input(id);
-    review.match.trigger = 'review';
+    review.match!.trigger = 'review';
     s.repo.inputs.set(id, review);
     s.repo.outcomes.set(id, 'review');
     expect(await s.deliver(id)).toBe('delivered');
@@ -462,5 +462,52 @@ describe('DeliveryService', () => {
     expect((await s.service.deliver(id)).result).toBe('retry');
     // Left sending; recoverStuck returns it.
     expect(s.row(id).status).toBe('sending');
+  });
+
+  it('an emailed delivery sends post.applied, a not_emailed one match.qualified', async () => {
+    const s = setup(200);
+    const role = (over: Partial<PayloadInput>): PayloadInput => ({
+      ...input('jr'),
+      post: { url: null, sources: [], howToApply: null },
+      ...over,
+      job: { ...input('jr').job, kind: 'post_role' },
+    });
+    const a = s.add({ id: 'em' });
+    s.repo.inputs.set(
+      a,
+      role({
+        match: null,
+        email: {
+          address: 'jobs@acme.test',
+          sentAt: t0,
+          source: 'hand',
+          threadId: null,
+        },
+      }),
+    );
+    const b = s.add({ id: 'ne' });
+    s.repo.inputs.set(
+      b,
+      role({
+        match: { ...input().match!, trigger: 'not_emailed' },
+        notEmailed: { reason: 'failed' },
+      }),
+    );
+    // The match was re-decided since: a not_emailed row is still sent.
+    s.repo.outcomes.set(b, 'rejected');
+    expect(await s.deliver(a)).toBe('delivered');
+    expect(await s.deliver(b)).toBe('delivered');
+    expect(s.sent.map((x) => x.event)).toEqual([
+      'post.applied',
+      'match.qualified',
+    ]);
+    expect(JSON.parse(s.sent[0].body)).toMatchObject({
+      event: 'post.applied',
+      match: null,
+    });
+    expect(JSON.parse(s.sent[1].body)).toMatchObject({
+      event: 'match.qualified',
+      post: { notEmailed: { reason: 'failed' } },
+    });
   });
 });

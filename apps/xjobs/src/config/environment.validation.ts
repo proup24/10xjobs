@@ -71,6 +71,14 @@ const gmailShape = {
   GMAIL_OAUTH_REDIRECT_URL: z.url().optional(),
 };
 
+/**
+ * The email kill switch: sending is on only when this equals the key a passing post eval
+ * prints for the configured extraction model (`emailGateKey`). Unset or different is off.
+ */
+const emailSendingShape = {
+  EMAIL_SENDING_KEY: z.string().optional(),
+};
+
 function requireGmailComplete(
   env: Partial<Record<(typeof GMAIL_REQUIRED)[number], string>>,
   ctx: z.RefinementCtx,
@@ -257,9 +265,10 @@ export const processorEnvironmentSchema = z.object(processorEnvironmentShape);
  * `WORKER_ROLE=processor` runs the processor (needs `CLAUDE_CODE_OAUTH_TOKEN`
  * or `ANTHROPIC_API_KEY`),
  * `WORKER_ROLE=match` runs the matcher,
- * `WORKER_ROLE=webhook` sends the webhook deliveries, and
+ * `WORKER_ROLE=webhook` sends the webhook deliveries,
+ * `WORKER_ROLE=email` sends the application emails, and
  * `WORKER_ROLE=all` runs the infrastructure, ingest and every channel's
- * collection worker, the matcher and the webhook sender in one process, plus the processor whenever
+ * collection worker, the matcher, the webhook sender and the email sender in one process, plus the processor whenever
  * one of those credentials is set. Otherwise `WORKER_CHANNEL` unset runs the
  * infrastructure worker, and a channel runs that channel's collection job.
  * Collection needs an Apify token. An unknown role or
@@ -272,13 +281,14 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
     ...storageEnvironmentShape,
     ...webAppShape,
     ...gmailShape,
+    ...emailSendingShape,
     /** In development, each collection worker runs one collection at startup. */
     NODE_ENV: z.enum(EnvironmentType).default(EnvironmentType.development),
     APIFY_TOKEN: z.string().min(1).optional(),
     ...collectionBudgetShape,
     WORKER_CHANNEL: z.enum(Channel).optional(),
     WORKER_ROLE: z
-      .enum(['ingest', 'processor', 'match', 'webhook', 'all'])
+      .enum(['ingest', 'processor', 'match', 'webhook', 'email', 'all'])
       .optional(),
     /**
      * Registers the workers' cron and sweep schedulers. Set only on the hosted
@@ -330,6 +340,7 @@ export const environmentSchema = databaseEnvironmentSchema
     ...storageEnvironmentShape,
     ...webAppShape,
     ...gmailShape,
+    ...emailSendingShape,
     /** Apify API token for the collectors. Optional so the API boots without collection. */
     APIFY_TOKEN: z.string().min(1).optional(),
     ...collectionBudgetShape,

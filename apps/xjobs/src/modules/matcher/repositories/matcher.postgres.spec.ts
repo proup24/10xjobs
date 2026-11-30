@@ -348,6 +348,8 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     verdictConfidence?: string | null;
     processingStatus?: string;
     postSources?: unknown;
+    /** The role's howToApply.email in its post's extraction. */
+    contactEmail?: string;
   }
 
   /** Two sources: a plain post by Jane, and Sam's share of an original by Acme. */
@@ -411,7 +413,13 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       promptHash: 'p',
       decisionModel: null,
       extractionModel: 'e',
-      data: {} as never,
+      data: (spec.contactEmail
+        ? {
+            roles: [
+              { roleKey: 'r1', howToApply: { email: spec.contactEmail } },
+            ],
+          }
+        : {}) as never,
       needsReview: false,
       docType: 'post',
       verdict: 'hiring',
@@ -1071,7 +1079,10 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     });
 
     it('accepts an empty list', async () => {
-      expect(await repo.upsertMatches([])).toEqual({ deliveryIds: [] });
+      expect(await repo.upsertMatches([])).toEqual({
+        deliveryIds: [],
+        emailIds: [],
+      });
     });
   });
 
@@ -1114,7 +1125,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const out = await repo.upsertMatches([
         row(p, j, { outcome: 'rejected' }),
       ]);
-      expect(out).toEqual({ deliveryIds: [] });
+      expect(out).toEqual({ deliveryIds: [], emailIds: [] });
       expect(await deliveries()).toHaveLength(0);
     });
 
@@ -1125,6 +1136,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       );
       expect(await repo.upsertMatches([row(p, j)])).toEqual({
         deliveryIds: [],
+        emailIds: [],
       });
       expect(await deliveries()).toHaveLength(1);
     });
@@ -1140,8 +1152,70 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
       expect(await repo.upsertMatches([row(p, j)])).toEqual({
         deliveryIds: [],
+        emailIds: [],
       });
       expect(await deliveries()).toHaveLength(1);
+    });
+  });
+
+  describe('upsertMatches and email rows', () => {
+    // email_runtime is one row: switched on once (firstOnAt) but off now, so a new row is held
+    // (sending_off) and nothing in this file could send.
+    beforeEach(async () => {
+      await sql`TRUNCATE email_sends, gmail_connections CASCADE`;
+      await sql`UPDATE email_runtime SET "sendingOn" = false, "firstOnAt" = now() - interval '30 days' WHERE id = 1`;
+    });
+    afterAll(async () => {
+      await sql`TRUNCATE email_sends, gmail_connections CASCADE`;
+      await sql`UPDATE email_runtime SET "sendingOn" = false, "firstOnAt" = NULL WHERE id = 1`;
+    });
+
+    async function connect(userId: string) {
+      await db.execute(
+        db.raw
+          .sql`INSERT INTO gmail_connections
+              ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", "expiresAt",
+               status, "sendingSince", "createdAt", "updatedAt")
+            VALUES (${userId}::uuid, 'me@gmail.test', 'not-a-token', '{}', now() - interval '30 days',
+              now() + interval '6 days', 'connected', now() - interval '30 days', now(), now())`
+          .affectedCount()
+          .build(),
+      );
+    }
+    const emailRows = () => db.orm.public.EmailSend.where({}).all();
+
+    it('a qualified post role match gets its email row, and returns its id', async () => {
+      const p = await profile({ postSearch: true });
+      await connect(p.userId);
+      const r = await roleJob({ contactEmail: 'jobs@acme.test' });
+      const { emailIds } = await repo.upsertMatches([row(p, r)]);
+      const rows = await emailRows();
+      expect(rows).toHaveLength(1);
+      expect(emailIds).toEqual([rows[0]!.id]);
+      expect(rows[0]).toMatchObject({
+        userId: p.userId,
+        jobId: r.id,
+        status: 'pending',
+        source: 'auto',
+      });
+      // The same decision again creates no second row.
+      expect((await repo.upsertMatches([row(p, r)])).emailIds).toEqual([]);
+      expect(await emailRows()).toHaveLength(1);
+    });
+
+    it('no email row for a listing, a rejected role, or a role with no contact email', async () => {
+      const p = await profile({ postSearch: true });
+      await connect(p.userId);
+      const listing = await job();
+      const rejected = await roleJob({ contactEmail: 'jobs@acme.test' });
+      const noEmail = await roleJob();
+      const out = await repo.upsertMatches([
+        row(p, listing),
+        row(p, rejected, { outcome: 'rejected' }),
+        row(p, noEmail),
+      ]);
+      expect(out.emailIds).toEqual([]);
+      expect(await emailRows()).toHaveLength(0);
     });
   });
 

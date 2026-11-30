@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { processMatchJob } from './processor';
 
@@ -9,6 +10,7 @@ function deps() {
         profiles: 2,
         qualified: 2,
         deliveryIds: ['d1', 'd2'],
+        emailIds: ['e1', 'e2'],
       })),
     },
     repo: {
@@ -20,6 +22,7 @@ function deps() {
     },
     queue: { enqueue: vi.fn(async () => undefined) },
     webhooks: { enqueue: vi.fn(async (_id: string) => undefined) },
+    emails: { enqueue: vi.fn(async (_id: string) => undefined) },
   };
 }
 const job = (name: string, data: unknown = {}) => ({ name, data });
@@ -53,6 +56,28 @@ describe('processMatchJob', () => {
       processMatchJob(job('match-job', { jobId: 'j1' }), d as never),
     ).resolves.toMatchObject({ status: 'matched' });
     expect(d.webhooks.enqueue.mock.calls).toEqual([['d1'], ['d2']]);
+  });
+
+  it('enqueues each email id', async () => {
+    const d = deps();
+    await processMatchJob(job('match-job', { jobId: 'j1' }), d as never);
+    expect(d.emails.enqueue.mock.calls).toEqual([['e1'], ['e2']]);
+  });
+
+  it("a failed email enqueue is logged with its id only and doesn't fail the match job", async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const d = deps();
+    d.emails.enqueue.mockRejectedValueOnce(new Error('redis down at host-x'));
+    await expect(
+      processMatchJob(job('match-job', { jobId: 'j1' }), d as never),
+    ).resolves.toMatchObject({ status: 'matched' });
+    expect(d.emails.enqueue.mock.calls).toEqual([['e1'], ['e2']]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('e1');
+    expect(String(warn.mock.calls[0][0])).not.toContain('host-x');
+    warn.mockRestore();
   });
 
   it('refuses an invalid payload', async () => {

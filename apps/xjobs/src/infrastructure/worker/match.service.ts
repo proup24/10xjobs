@@ -13,6 +13,7 @@ import {
   processRatesJob,
 } from 'src/infrastructure/jobs/steps/rates';
 import { WebhookQueue } from 'src/infrastructure/jobs/steps/webhook';
+import { EmailQueue } from 'src/infrastructure/jobs/steps/email';
 import { MatcherRepository, MatcherService } from 'src/modules/matcher';
 import { RatesService } from 'src/modules/rates';
 import { ProfileSearchSync } from 'src/modules/users';
@@ -36,6 +37,7 @@ export class MatchWorkerService {
     private readonly searches: ProfileSearchSync,
     private readonly matchQueue: MatchQueue,
     private readonly webhookQueue: WebhookQueue,
+    private readonly emailQueue: EmailQueue,
     private readonly rates: RatesService,
     @Inject(RUN_SCHEDULES) private readonly runSchedules: boolean,
   ) {}
@@ -53,6 +55,7 @@ export class MatchWorkerService {
           searches: this.searches,
           queue: this.matchQueue,
           webhooks: this.webhookQueue,
+          emails: this.emailQueue,
         });
         if (bullJob.name === 'sweep')
           this.logger.log(`Match sweep: ${JSON.stringify(result)}`);

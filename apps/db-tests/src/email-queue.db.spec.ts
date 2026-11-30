@@ -735,6 +735,41 @@ describe('outcomes', () => {
     expect(r.ahead).toBe(true);
   });
 
+  it('email_record_engine_retry gives the attempt back: pending in a minute, error kept, claimedAt cleared', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(`SELECT public.email_record_engine_retry($1, $2)`, [
+        id,
+        'x'.repeat(300),
+      ]);
+      const { rows } = await c.query<{ due: boolean }>(
+        `SELECT abs(extract(epoch FROM "dueAt" - (now() + interval '1 minute'))) < 0.001 AS due
+           FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      // A row that is not sending is left alone.
+      await c.query(`SELECT public.email_record_engine_retry($1, 'again')`, [
+        id,
+      ]);
+      return {
+        row: await rowOf(c, id),
+        due: rows[0].due,
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.row).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      claimedAt: null,
+      maybeSent: false,
+    });
+    expect(r.row.lastError).toBe('x'.repeat(200));
+    expect(r.due).toBe(true);
+    expect(r.deliveries).toEqual([]);
+  });
+
   it('a settled row gets no delivery while the webhook is off', async () => {
     const e = await seedHooked();
     await sql(
@@ -1419,6 +1454,7 @@ describe('grants', () => {
     'email_record_sent(uuid, text, text, text, text, text, jsonb)',
     'email_record_failure(uuid, text, timestamptz)',
     'email_hold_no_gmail(uuid)',
+    'email_record_engine_retry(uuid, text)',
     'email_settle_webhook(uuid)',
     'email_recover_stuck()',
     'email_sweep_enqueue(integer)',

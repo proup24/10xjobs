@@ -22,6 +22,7 @@ describe('MatcherController', () => {
       profiles: 1,
       qualified: 1,
       deliveryIds: [] as string[],
+      emailIds: [] as string[],
     }));
     const result = await controller(
       { matchJob },
@@ -33,6 +34,7 @@ describe('MatcherController', () => {
       profiles: 1,
       qualified: 1,
       deliveryIds: [],
+      emailIds: [],
       matches: rows,
     });
   });

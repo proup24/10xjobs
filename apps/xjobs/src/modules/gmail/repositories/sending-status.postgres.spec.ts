@@ -40,7 +40,8 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
   });
   beforeEach(async () => {
     await db.execute(
-      db.raw.sql`TRUNCATE email_settings, email_templates, contacts`
+      db.raw
+        .sql`TRUNCATE email_sends, email_settings, email_templates, contacts, profiles, normalized_jobs CASCADE`
         .affectedCount()
         .build(),
     );
@@ -71,8 +72,10 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
     if (s.settings)
       await db.execute(
         db.raw
-          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "createdAt", "updatedAt")
-            VALUES (${userId}::uuid, ${s.settings.paused}::boolean, NULLIF(${s.settings.pausedReason ?? ''}::text, ''), now(), now())`
+          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "resumedAt", "createdAt", "updatedAt")
+            VALUES (${userId}::uuid, ${s.settings.paused}::boolean, NULLIF(${s.settings.pausedReason ?? ''}::text, ''),
+              CASE WHEN ${s.settings.resumedHoursAgo ?? -1}::int >= 0
+                   THEN now() - make_interval(hours => ${s.settings.resumedHoursAgo ?? 0}::int) END, now(), now())`
           .affectedCount()
           .build(),
       );
@@ -84,6 +87,66 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
           .affectedCount()
           .build(),
       );
+    for (const c of s.contacts ?? [])
+      await db.execute(
+        db.raw
+          .sql`INSERT INTO contacts (id, "userId", kind, value, "isPrimary", "createdAt", "updatedAt")
+            VALUES (gen_random_uuid(), ${userId}::uuid, 'linkedin', ${c.value}::text, ${c.isPrimary}::boolean,
+              now() - make_interval(days => ${c.ageDays}::int), now())`
+          .affectedCount()
+          .build(),
+      );
+    if (s.sends?.length || s.profiles?.length) {
+      const insertSend = async (
+        status: string,
+        maybeSent: boolean,
+        ageHours: number,
+        profileId: string,
+      ) => {
+        const jobId = randomUUID();
+        await db.execute(
+          db.raw.sql`INSERT INTO normalized_jobs
+              (id, "jobKey", kind, status, "postingUrl", "descriptionText", closed, "fieldSources",
+               "firstSeenAt", "lastSeenAt", "postedAt", "normalizerVersion", "postSources")
+            VALUES (${jobId}::uuid, ${`test:post:${jobId}`}, 'post', 'active',
+              ${`https://www.linkedin.com/posts/${jobId}`}, 'x', false, '{}'::jsonb,
+              now(), now(), now(), 1, '{"sources":[]}'::jsonb)`
+            .affectedCount()
+            .build(),
+        );
+        await db.execute(
+          db.raw.sql`INSERT INTO email_sends
+              (id, "userId", "profileId", "jobId", "postJobId", source, status, "maybeSent", "toAddress",
+               "toNormalized", "sentAt", "claimedAt", "dueAt", "createdAt", "updatedAt")
+            VALUES (gen_random_uuid(), ${userId}::uuid, NULLIF(${profileId}::text, '')::uuid, ${jobId}::uuid, ${jobId}::uuid,
+              'auto', ${status}::text, ${maybeSent}::boolean, 'a@b.test', 'a@b.test',
+              CASE WHEN ${status}::text = 'sent' THEN now() - make_interval(hours => ${ageHours}::int) END,
+              now() - make_interval(hours => ${ageHours}::int), now(), now(), now())`
+            .affectedCount()
+            .build(),
+        );
+      };
+      for (const e of s.sends ?? [])
+        await insertSend(e.status, e.maybeSent ?? false, e.ageHours, '');
+      for (const p of s.profiles ?? []) {
+        const profileId = randomUUID();
+        await db.execute(
+          db.raw.sql`INSERT INTO profiles
+              (id, "userId", position, "yearsOfExperience", "timezoneCurrent", "timezoneMin", "timezoneMax",
+               engagements, seniorities, "noticePeriodDays", "contractTypes", locations, languages,
+               state, "publishedAt", "resumeKey", "resumeFilename", "createdAt", "updatedAt")
+            VALUES (${profileId}::uuid, ${userId}::uuid, ${p.position}::text, 6, 60, -60, 180,
+              '{employee}', '{senior}', 30, '{full_time}',
+              '{"remote":[{"kind":"region","code":"EMEA"}],"hybrid":[],"onsite":[]}'::jsonb, '[{"lang":"en","level":"fluent"}]'::jsonb,
+              ${p.state}::text, now(),
+              NULLIF(${p.resume ? `${userId}/${profileId}/resume.pdf` : ''}::text, ''),
+              NULLIF(${p.resume ? 'cv.pdf' : ''}::text, ''), now(), now())`
+            .affectedCount()
+            .build(),
+        );
+        if (p.pending) await insertSend('pending', false, 0, profileId);
+      }
+    }
     if (s.linkedin)
       await db.execute(
         db.raw

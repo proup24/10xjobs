@@ -159,11 +159,11 @@ describe('planSteps', () => {
 describe('real history', () => {
   const appDir = path.resolve(__dirname, '../migrations/app');
 
-  it('real history from empty: every step ≤ 8, last is db, all 56 covered', () => {
+  it('real history from empty: every step ≤ 8, last is db, all 57 covered', () => {
     const edges = loadEdges(appDir);
     const dbRef = loadDbRef(appDir);
     const steps = planSteps(edges, dbRef, null);
-    expect(dbRef.invariants).toHaveLength(56);
+    expect(dbRef.invariants).toHaveLength(57);
     expect(steps.some((s) => s.oversized)).toBe(false);
     for (const s of steps)
       expect(s.newInvariants.length).toBeLessThanOrEqual(8);

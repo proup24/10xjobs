@@ -3,6 +3,7 @@ import { channelJobsConfig } from 'src/infrastructure/jobs/steps/collect';
 import { SWEEP_JOB } from 'src/infrastructure/jobs/steps/ingest/queue.service';
 import { MATCH_SWEEP_JOB } from 'src/infrastructure/jobs/steps/match';
 import { WEBHOOK_SWEEP_JOB } from 'src/infrastructure/jobs/steps/webhook';
+import { EMAIL_SWEEP_JOB } from 'src/infrastructure/jobs/steps/email';
 import {
   AUTO_SILENCE_JOB,
   PROCESS_SWEEP_JOB,
@@ -11,6 +12,7 @@ import { RATES_REFRESH_JOB } from 'src/infrastructure/jobs/steps/rates';
 import {
   syncAutoSilenceScheduler,
   syncCollectionScheduler,
+  syncEmailSweepScheduler,
   syncMatchSweepScheduler,
   syncWebhookSweepScheduler,
   syncProcessSweepScheduler,
@@ -114,12 +116,28 @@ describe('syncSweepScheduler', () => {
   });
 });
 
+describe('syncEmailSweepScheduler', () => {
+  it('sweeps the email rows every minute', async () => {
+    const q = {
+      upsertJobScheduler: vi.fn(async () => undefined),
+      removeJobScheduler: vi.fn(async () => true),
+    };
+    expect(await syncEmailSweepScheduler(q as never, true)).toBe('scheduled');
+    expect(q.upsertJobScheduler).toHaveBeenCalledWith(
+      'sweep',
+      { every: 60_000 },
+      { name: 'sweep', opts: { attempts: 1 } },
+    );
+  });
+});
+
 it('removes every scheduler when schedules are off', async () => {
   for (const [sync, id] of [
     [syncSweepScheduler, SWEEP_JOB],
     [syncProcessSweepScheduler, PROCESS_SWEEP_JOB],
     [syncMatchSweepScheduler, MATCH_SWEEP_JOB],
     [syncWebhookSweepScheduler, WEBHOOK_SWEEP_JOB],
+    [syncEmailSweepScheduler, EMAIL_SWEEP_JOB],
     [syncRatesRefreshScheduler, RATES_REFRESH_JOB],
     [syncAutoSilenceScheduler, AUTO_SILENCE_JOB],
   ] as const) {

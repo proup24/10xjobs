@@ -56,6 +56,7 @@
     "email-sends-functions",
     "post-email-block",
     "email-queue",
-    "email-hand-send"
+    "email-hand-send",
+    "email-engine-retry"
   ]
 }

@@ -6,10 +6,12 @@ import {
 } from 'src/config';
 import { EnvironmentType } from 'src/common/enums';
 import { DatabaseModule } from 'src/database';
+import { EmailModule } from 'src/modules/email';
 import { JobsModule } from 'src/infrastructure/jobs/jobs.module';
 import { MatchQueue } from 'src/infrastructure/jobs/steps/match';
 import { ProcessQueue } from 'src/infrastructure/jobs/steps/process';
 import { WebhookQueue } from 'src/infrastructure/jobs/steps/webhook';
+import { EmailQueue } from 'src/infrastructure/jobs/steps/email';
 import { RedisSettingsModule } from 'src/infrastructure/redis/settings.module';
 import { FactsModule } from 'src/modules/facts';
 import { IngestModule } from 'src/modules/ingest';
@@ -26,6 +28,7 @@ import { IngestWorkerService } from './ingest.service';
 import { MatchWorkerService } from './match.service';
 import { ProcessorWorkerService } from './processor.service';
 import { WebhookWorkerService } from './webhook.service';
+import { EmailWorkerService } from './email.service';
 import { WorkerRuntimeService } from './runtime.service';
 import { COLLECT_ON_START, RUN_SCHEDULES } from './scheduler';
 import { WorkerService } from './worker.service';
@@ -54,6 +57,7 @@ import { WorkerService } from './worker.service';
     RatesModule,
     StorageModule,
     WebhooksModule,
+    EmailModule,
     ProfileSearchModule,
   ],
   providers: [
@@ -82,6 +86,8 @@ import { WorkerService } from './worker.service';
     MatchWorkerService,
     WebhookQueue,
     WebhookWorkerService,
+    EmailQueue,
+    EmailWorkerService,
     InfrastructureWorkerService,
   ],
 })

@@ -320,6 +320,12 @@ describe('worker process configuration', () => {
     ).toMatchObject({ WORKER_ROLE: 'webhook' });
   });
 
+  it('runs the email worker without keys', () => {
+    expect(
+      validateWorkerProcessEnvironment({ ...worker, WORKER_ROLE: 'email' }),
+    ).toMatchObject({ WORKER_ROLE: 'email' });
+  });
+
   it('refuses an unknown worker role', () => {
     expect(() =>
       validateWorkerProcessEnvironment({ ...worker, WORKER_ROLE: 'other' }),

@@ -1,0 +1,9 @@
+{
+  "from": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e",
+  "to": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e",
+  "providedInvariants": [
+    "email-engine-retry"
+  ],
+  "createdAt": "2026-11-30T05:14:37.127Z",
+  "migrationHash": "653b21669993dfc1db1f2d803786cd7e23859870dd34fcb11d98d82eac637b89"
+}

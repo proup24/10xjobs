@@ -75,6 +75,7 @@ const everyWorker = [
   'match',
   'rates',
   'webhook',
+  'email',
   'collect-linkedin-job-board',
   'collect-linkedin-posts',
   'collect-indeed',

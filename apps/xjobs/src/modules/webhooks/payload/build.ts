@@ -4,14 +4,24 @@ import { WEBHOOK_CONFIG } from '../config/webhooks.config';
 /** What the payload is built from: one delivery's match, profile and job, as read from the database. */
 export interface PayloadInput {
   profile: { id: string; position: string };
+  /** Null only for an `emailed` delivery with no match (a hand send for a Junk role). */
   match: {
     id: string;
     /** `job_matches.checks`, as stored. */
     checks: unknown;
     unverified: boolean;
     stackScore: number | null;
-    trigger: 'decision' | 'review';
-  };
+    trigger: WebhookTrigger;
+  } | null;
+  /** The sent email of an `emailed` delivery (`email_sends`); unset or null otherwise. */
+  email?: {
+    address: string;
+    sentAt: Date;
+    source: 'auto' | 'hand';
+    threadId: string | null;
+  } | null;
+  /** Why a `not_emailed` delivery's email did not go; unset or null otherwise. */
+  notEmailed?: { reason: string } | null;
   job: {
     id: string;
     /** `normalized_jobs.kind`: a listing, or a role named in a social post. */
@@ -38,6 +48,8 @@ export interface PayloadInput {
   } | null;
 }
 
+export type WebhookTrigger = 'decision' | 'review' | 'emailed' | 'not_emailed';
+
 export interface PayloadContext {
   deliveryId: string;
   createdAt: Date;
@@ -47,11 +59,12 @@ export interface PayloadContext {
 
 export interface WebhookPayloadV1 {
   version: 1;
-  event: 'match.qualified' | 'test';
+  event: 'match.qualified' | 'post.applied' | 'test';
   deliveryId: string;
   createdAt: string;
   profile: { id: string; position: string; label: string | null };
-  trigger: 'decision' | 'review';
+  trigger: WebhookTrigger;
+  /** Null only for a `post.applied` of a hand send that has no match. */
   match: {
     id: string;
     unverified: boolean;
@@ -61,7 +74,14 @@ export interface WebhookPayloadV1 {
       outcome: 'pass' | 'fail' | 'unknown';
       summary: string;
     }[];
-  };
+  } | null;
+  /** The email sent for a `post.applied`; null in every other payload. */
+  email: {
+    address: string;
+    sentAt: string;
+    source: 'auto' | 'hand';
+    threadId: string | null;
+  } | null;
   job: {
     id: string;
     /** Where the job was found: a job board listing, or a role named in a social post. */
@@ -95,6 +115,8 @@ export interface WebhookPayloadV1 {
     howToApply: { kinds: string[]; email: string | null; links: string[] };
     /** Always false: a rescued post sends no webhook. */
     rescued: false;
+    /** Why the application email did not go (trigger `not_emailed`); null otherwise. */
+    notEmailed: { reason: string } | null;
   } | null;
   links: { match: string | null };
 }
@@ -215,7 +237,7 @@ function person(v: unknown): PostPerson | null {
  */
 function postOf(
   post: NonNullable<PayloadInput['post']>,
-): WebhookPayloadV1['post'] {
+): NonNullable<WebhookPayloadV1['post']> {
   let author: PostPerson | null = null;
   const sharers: PostPerson[] = [];
   for (const s of Array.isArray(post.sources) ? post.sources : []) {
@@ -239,16 +261,45 @@ function postOf(
       links: strings(how.links),
     },
     rescued: false,
+    notEmailed: null,
   };
 }
 
+/**
+ * The trigger, checked against what its shape needs: a decision or review has a match; an
+ * emailed one has its email; a not_emailed one has its reason. A match-less input is only an
+ * emailed (hand send) or not_emailed one. Anything else is a bug, never a fallback.
+ */
+function triggerOf(input: PayloadInput, test: boolean): WebhookTrigger {
+  const { match } = input;
+  const trigger =
+    match?.trigger ??
+    (input.email ? 'emailed' : input.notEmailed ? 'not_emailed' : null);
+  if (trigger === null) throw new Error('payload input has no match or email');
+  if (test && trigger !== 'decision')
+    throw new Error('a test payload needs a decision match');
+  if ((trigger === 'decision' || trigger === 'review') && !match)
+    throw new Error(`a ${trigger} payload needs its match`);
+  if (trigger === 'emailed' && !input.email)
+    throw new Error('an emailed payload needs its email');
+  if (trigger === 'not_emailed' && !input.notEmailed)
+    throw new Error('a not_emailed payload needs its reason');
+  return trigger;
+}
+
 function build(
-  event: WebhookPayloadV1['event'],
+  test: boolean,
   input: PayloadInput,
   labels: Labels,
   ctx: PayloadContext,
 ): WebhookPayloadV1 {
   const { job, match, profile, facts } = input;
+  const trigger = triggerOf(input, test);
+  const event = test
+    ? 'test'
+    : trigger === 'emailed'
+      ? 'post.applied'
+      : 'match.qualified';
   let description = job.descriptionText?.slice(
     0,
     WEBHOOK_CONFIG.maxDescriptionChars,
@@ -268,8 +319,8 @@ function build(
         labels.positions.find((o) => o.value === profile.position)?.label ??
         null,
     },
-    trigger: match.trigger,
-    match: {
+    trigger,
+    match: match && {
       id: match.id,
       unverified: match.unverified,
       stackScore: match.stackScore,
@@ -279,6 +330,14 @@ function build(
         summary: text,
       })),
     },
+    email: input.email
+      ? {
+          address: input.email.address,
+          sentAt: input.email.sentAt.toISOString(),
+          source: input.email.source,
+          threadId: input.email.threadId,
+        }
+      : null,
     job: {
       id: job.id,
       source: job.kind === 'post_role' ? 'social_post' : 'job_board',
@@ -298,7 +357,12 @@ function build(
     },
     post:
       job.kind === 'post_role'
-        ? postOf(input.post ?? { url: null, sources: null, howToApply: null })
+        ? {
+            ...postOf(
+              input.post ?? { url: null, sources: null, howToApply: null },
+            ),
+            notEmailed: input.notEmailed ?? null,
+          }
         : null,
     links: {
       // A post role opens on the Social posts page; a listing on the job board.
@@ -309,13 +373,13 @@ function build(
   };
 }
 
-/** The `match.qualified` body, snapshotted at a delivery's first send attempt. */
+/** The `match.qualified` (or, for an `emailed` delivery, `post.applied`) body, snapshotted at a delivery's first send attempt. */
 export function buildMatchPayload(
   input: PayloadInput,
   labels: Labels,
   ctx: PayloadContext,
 ): WebhookPayloadV1 {
-  return build('match.qualified', input, labels, ctx);
+  return build(false, input, labels, ctx);
 }
 
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -379,5 +443,5 @@ export function buildTestPayload(
   labels: Labels,
   ctx: PayloadContext,
 ): WebhookPayloadV1 {
-  return build('test', sample ?? EXAMPLE_INPUT, labels, ctx);
+  return build(true, sample ?? EXAMPLE_INPUT, labels, ctx);
 }

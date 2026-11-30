@@ -110,7 +110,9 @@ export class MemoryWebhooksRepository extends WebhooksRepository {
     return delivery;
   }
 
-  loadPayloadInput(deliveryId: string): Promise<LoadedMatch | null> {
+  loadPayloadInput(
+    deliveryId: string,
+  ): Promise<LoadedMatch | { skip: string } | null> {
     const d = this.deliveries.get(deliveryId);
     // A stand-in is refused when another live match delivery of the profile has the same root.
     if (d?.matchId === null && d.jobId) {

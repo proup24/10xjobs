@@ -186,6 +186,7 @@ describe('MatcherService', () => {
       profiles: 0,
       qualified: 0,
       deliveryIds: [],
+      emailIds: [],
     });
     const forced = await service.matchJob('job-1', { force: true });
     expect(forced).toMatchObject({ status: 'matched', profiles: 2 });
@@ -250,14 +251,17 @@ describe('MatcherService', () => {
       profiles: 2,
       qualified: stored.filter((r) => r.outcome === 'qualified').length,
       deliveryIds: [],
+      emailIds: [],
     });
   });
 
   it('returns the delivery ids the repository reports', async () => {
     const { repo, service } = setup();
     repo.deliveryIds = ['d1'];
+    repo.emailIds = ['e1'];
     expect(await service.matchJob('job-1')).toMatchObject({
       deliveryIds: ['d1'],
+      emailIds: ['e1'],
     });
   });
 

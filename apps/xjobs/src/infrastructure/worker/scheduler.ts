@@ -16,6 +16,8 @@ import {
 } from 'src/infrastructure/jobs/steps/process';
 import { RATES_REFRESH_JOB } from 'src/infrastructure/jobs/steps/rates';
 import { WEBHOOK_SWEEP_JOB } from 'src/infrastructure/jobs/steps/webhook';
+import { EMAIL_SWEEP_JOB } from 'src/infrastructure/jobs/steps/email';
+import { EMAIL_CONFIG } from 'src/modules/email';
 import { ingestConfig } from 'src/modules/ingest';
 import { RATES_REFRESH } from 'src/modules/rates';
 import { WEBHOOK_CONFIG } from 'src/modules/webhooks';
@@ -113,6 +115,23 @@ export async function syncWebhookSweepScheduler(
     WEBHOOK_SWEEP_JOB,
     { every: WEBHOOK_CONFIG.sweep.everyMs },
     { name: WEBHOOK_SWEEP_JOB, opts: { attempts: 1 } },
+  );
+  return 'scheduled';
+}
+
+/** Syncs the kill switch, recovers, settles and re-enqueues email rows on an interval; idempotent. */
+export async function syncEmailSweepScheduler(
+  queue: SchedulerQueue,
+  run: boolean,
+): Promise<'scheduled' | 'removed'> {
+  if (!run) {
+    await queue.removeJobScheduler(EMAIL_SWEEP_JOB);
+    return 'removed';
+  }
+  await queue.upsertJobScheduler(
+    EMAIL_SWEEP_JOB,
+    { every: EMAIL_CONFIG.sweep.everyMs },
+    { name: EMAIL_SWEEP_JOB, opts: { attempts: 1 } },
   );
   return 'scheduled';
 }

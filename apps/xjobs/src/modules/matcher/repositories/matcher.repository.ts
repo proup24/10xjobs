@@ -104,12 +104,13 @@ export abstract class MatcherRepository {
   }): Promise<MatchProfile[]>;
   abstract loadContext(): Promise<MatchContext>;
   /**
-   * Stores the decisions. For each qualified row it also asks the database for a webhook
-   * delivery, in the same transaction, and returns the ids of the deliveries created.
+   * Stores the decisions. For each qualified row it also asks the database for an email row
+   * (a post role: email_enqueue_match) and then a webhook delivery, in the same transaction,
+   * and returns the ids of the email rows and deliveries created.
    */
   abstract upsertMatches(
     rows: StoredMatch[],
-  ): Promise<{ deliveryIds: string[] }>;
+  ): Promise<{ deliveryIds: string[]; emailIds: string[] }>;
   /**
    * Matchable jobs whose facts are stale (so building them may change them),
    * or whose open facts have a stale or missing row for a published profile.
@@ -404,9 +405,12 @@ export class PrismaMatcherRepository extends MatcherRepository {
   }
 
   /** `decidedAt` moves only when the outcome changes. */
-  async upsertMatches(rows: StoredMatch[]): Promise<{ deliveryIds: string[] }> {
+  async upsertMatches(
+    rows: StoredMatch[],
+  ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
     const deliveryIds: string[] = [];
-    if (rows.length === 0) return { deliveryIds };
+    const emailIds: string[] = [];
+    if (rows.length === 0) return { deliveryIds, emailIds };
     await this.db.transaction(async (tx) => {
       for (const r of rows) {
         const [stored] = await tx.query(
@@ -438,6 +442,16 @@ export class PrismaMatcherRepository extends MatcherRepository {
             .build(),
         );
         if (r.outcome !== 'qualified' || !stored) continue;
+        // The email row first: lock order email lock -> email row -> webhook lock (migration
+        // 20261130T0246_email_queue), so the webhook rule sees the pending email. Nothing else
+        // may take a lock between these two calls.
+        const [email] = await tx.query(
+          tx.raw
+            .sql`SELECT email_enqueue_match(${stored.id as string}::uuid) AS id`
+            .returnsRow({ id: UUID })
+            .build(),
+        );
+        if (email?.id) emailIds.push(email.id as string);
         const [delivery] = await tx.query(
           tx.raw
             .sql`SELECT webhook_enqueue_match(${stored.id as string}::uuid, 'decision') AS id`
@@ -447,7 +461,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
         if (delivery?.id) deliveryIds.push(delivery.id as string);
       }
     });
-    return { deliveryIds };
+    return { deliveryIds, emailIds };
   }
 
   async listStaleJobs(limit: number): Promise<string[]> {

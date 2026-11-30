@@ -28,6 +28,9 @@ const paused: SendingStatusView = {
   paused: true,
   pausedReason: 'user',
   missing: [],
+  sendingOn: true,
+  burst: null,
+  noResume: [],
 };
 
 describe('SendingBanner', () => {

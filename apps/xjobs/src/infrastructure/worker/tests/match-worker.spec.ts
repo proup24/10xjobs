@@ -36,6 +36,8 @@ function setup(opts: {
     {} as never,
     {} as never,
     {} as never,
+    // The email queue.
+    {} as never,
     rates as never,
     opts.runSchedules,
   );

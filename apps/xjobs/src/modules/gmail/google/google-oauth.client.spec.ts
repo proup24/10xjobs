@@ -138,4 +138,58 @@ describe('GoogleOAuthClient', () => {
     expect(err).toBeInstanceOf(GoogleOAuthError);
     expect(err.message).not.toContain('rt-secret');
   });
+
+  describe('refreshAccessToken', () => {
+    it('refreshes and computes the expiry', async () => {
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValue(
+          json(200, { access_token: 'at-1', expires_in: 3599 }),
+        );
+      const before = Date.now();
+      const r = await new GoogleOAuthClient(config, fetchFn).refreshAccessToken(
+        'rt',
+      );
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.accessToken).toBe('at-1');
+      expect(r.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 3599_000);
+      const [url, init] = fetchFn.mock.calls[0];
+      expect(url).toBe('https://oauth2.googleapis.com/token');
+      const body = new URLSearchParams(init.body);
+      expect(body.get('grant_type')).toBe('refresh_token');
+      expect(body.get('refresh_token')).toBe('rt');
+      expect(body.get('client_id')).toBe(config.clientId);
+    });
+
+    it.each([
+      [400, { error: 'invalid_grant' }, 'invalid_grant'],
+      [400, { error: 'invalid_client' }, 'refused'],
+      [401, { error: 'invalid_client' }, 'refused'],
+      [429, {}, 'transient'],
+      [503, {}, 'transient'],
+    ])('maps HTTP %i %j to %s', async (status, body, kind) => {
+      const client = new GoogleOAuthClient(
+        config,
+        vi.fn().mockResolvedValue(json(status, body)),
+      );
+      await expect(client.refreshAccessToken('rt')).resolves.toEqual({
+        ok: false,
+        kind,
+        status,
+      });
+    });
+
+    it('maps a network error to transient with no status', async () => {
+      const client = new GoogleOAuthClient(
+        config,
+        vi.fn().mockRejectedValue(new Error('down')),
+      );
+      await expect(client.refreshAccessToken('rt')).resolves.toEqual({
+        ok: false,
+        kind: 'transient',
+        status: null,
+      });
+    });
+  });
 });
