@@ -13,7 +13,7 @@ A delivery is created for a profile and a job when all of these hold:
 
 A role named in a LinkedIn post (a social post on the Social posts page) is sent like a listing, with these extra rules:
 
-- A post whose role states a contact email is not sent while it shows Email pending. Its delivery is created once the email settles (sent, or apply by hand with the reason), which comes with automatic emails in a later release. Until then such posts send nothing.
+- A post whose role states a contact email is not sent while it shows Email pending. Its delivery is created once the email settles: when the email is sent or can't be. A sent email gives a `post.applied` event; an email that was skipped, failed or may have gone out gives `match.qualified` with the reason in `post.notEmailed` (apply by hand). Hand sends settle the same way, for the profile the email was written for.
 - A post you rescued from Junk or Disqualified sends nothing, nor does a role found later in a post you rescued from Junk.
 - A post you already marked (Applied, Not for me, Expired), on it or on a linked copy of the same job, sends nothing.
 - Only post roles first seen and first decided after social post webhooks shipped are sent: nothing older is backfilled, even when a post search turned off and on again decides them anew.
@@ -29,7 +29,8 @@ New qualified matches go out right after the engine decides them. Review approva
 
 There are two events:
 
-- `match.qualified`: a new qualified match.
+- `match.qualified`: a new qualified match. For a post role whose email did not go, it also carries `post.notEmailed` (see below).
+- `post.applied`: the engine or you sent the application email for a post role. It carries `email`. `match` is `null` when the email was a hand send for a post that has no match (one you rescued from Junk).
 - `test`: sent when you press "Send test". It carries a sample job from your latest qualified listing (never a social post), or a fixed example if you have none. The webhook must be on, and you can send one test every 10 seconds. A test is not held back by failing deliveries (see Hold-back) and doesn't count toward auto-disable: its success or failure doesn't change the failure count.
 
 ## Request
@@ -39,7 +40,7 @@ There are two events:
 | Header                | Value                                                                                     |
 | --------------------- | ----------------------------------------------------------------------------------------- |
 | `X-10xjobs-Delivery`  | The delivery id. The same on every retry of one delivery.                                 |
-| `X-10xjobs-Event`     | `match.qualified` or `test`.                                                              |
+| `X-10xjobs-Event`     | `match.qualified`, `post.applied` or `test`.                                              |
 | `X-10xjobs-Timestamp` | Unix seconds when this attempt was sent.                                                  |
 | `X-10xjobs-Signature` | `v1=` followed by the hex HMAC-SHA256 of `${timestamp}.${rawBody}`, keyed by your secret. |
 
@@ -59,6 +60,7 @@ There are two events:
     "stackScore": 0.72,
     "reasons": [{ "check": "location", "outcome": "pass", "summary": "Remote in Europe fits your remote places" }]
   },
+  "email": null,
   "job": {
     "id": "...",
     "source": "job_board",
@@ -91,13 +93,16 @@ For a role found in a social post, `job.source` is `social_post` and `post` desc
     "author": { "name": "Olga Original", "url": "https://www.linkedin.com/in/olga" },
     "sharers": [{ "name": "Sam Sharer", "url": "https://www.linkedin.com/in/sam" }],
     "howToApply": { "kinds": ["external_link"], "email": null, "links": ["https://acme.example/apply"] },
-    "rescued": false
+    "rescued": false,
+    "notEmailed": null
   },
   "links": { "match": "https://<app>/posts?job=<job id>" }
 }
 ```
 
-- `trigger` is `decision` (the engine qualified it) or `review` (you approved it).
+- `trigger` is `decision` (the engine qualified it), `review` (you approved it), `emailed` (the application email was sent; the event is `post.applied`) or `not_emailed` (the email did not go; the event is `match.qualified`).
+- `email` is `null` except for `post.applied`, where it is `{ "address": "<where it went>", "sentAt": "<ISO time>", "source": "auto" | "hand", "threadId": "<Gmail thread id>" | null }`. The address is the one written in the post.
+- `post.notEmailed` is `null` except for a `not_emailed` delivery, where it is `{ "reason": "<code>" }`: the code that stopped the email (the same codes the Social posts page shows), `may_have_been_sent` (the send failed but may have gone out: check your sent mail before applying), or `failed` (the send failed and did not go out). A listing has no `post`, so no `post.notEmailed`.
 - `job.source` is `job_board` for a listing and `social_post` for a role named in a LinkedIn post. `post` is `null` for a listing.
 - `post.author` is who wrote the post (for a share, the original's author), or `null` when unknown. `post.sharers` lists who shared it, oldest first, and is empty for a post seen only first-hand. `post.howToApply.kinds` holds what the post asks for (`email`, `external_link`, `linkedin_job`, `connect_dm_comment` or `unstated`); `email` is the stated contact address or `null`; `links` are the apply links it gives. `post.rescued` is always `false`: a rescued post is never sent.
 - A post role's facts (`locations`, `seniority`, ...) come from the post and are `null` when it does not state them, which is common.
@@ -105,6 +110,7 @@ For a role found in a social post, `job.source` is `social_post` and `post` desc
 - `links.match` opens the job in the 10xjobs web app: `<web app address>/?job=<job.id>` for a listing, `<web app address>/posts?job=<job.id>` for a social post. It is `null` when the engine has no web app address configured (`WEB_APP_URL`).
 - `description` is the listing text (for a social post, the post text the role was read from), cut at 20 000 characters.
 - The body is built once, at the first attempt, and every retry sends the same bytes.
+- `email` and `post.notEmailed` were added within version 1 (`email: null` and `post.notEmailed: null` in every other payload), and so were the `post.applied` event and the two triggers. A `post.applied` or `not_emailed` delivery is built from the email's outcome, so it is sent even when the match has since been decided differently.
 - New fields can appear within version 1. A removed or renamed field bumps `version`.
 
 ## Verify the signature

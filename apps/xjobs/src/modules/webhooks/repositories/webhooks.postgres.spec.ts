@@ -402,13 +402,13 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         .build(),
     );
     const sample = await repo.latestQualifiedForUser(s.userId);
-    expect(sample?.match.id).toBe(s.matchId);
+    expect(sample?.match?.id).toBe(s.matchId);
     expect(sample?.post).toBeNull();
   });
 
   it('samples the latest qualified match of a user', async () => {
     const s = await seedMatch();
-    expect((await repo.latestQualifiedForUser(s.userId))?.match.id).toBe(
+    expect((await repo.latestQualifiedForUser(s.userId))?.match?.id).toBe(
       s.matchId,
     );
     expect(await repo.latestQualifiedForUser(randomUUID())).toBeNull();
@@ -1086,7 +1086,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       await mergeAndSweep(s.a.jobId, b.jobId);
       await mergeAndSweep(b.jobId, d.jobId);
       const loaded = await repo.loadPayloadInput(s.id);
-      expect(loaded?.input.match.id).toBe(matchD);
+      expect(loaded?.input.match?.id).toBe(matchD);
       expect(loaded?.input.job.id).toBe(d.jobId);
     });
 
@@ -1127,6 +1127,101 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     expect(await repo.loadPayloadInput(id)).toMatchObject({
       outcome: 'rejected',
       input: { match: { id: s.matchId } },
+    });
+  });
+
+  describe('settled emails', () => {
+    async function seedEmailDelivery(
+      s: Awaited<ReturnType<typeof seedMatch>>,
+      send: {
+        source?: string;
+        status: string;
+        reason?: string | null;
+        maybeSent?: boolean;
+      },
+      trigger: 'emailed' | 'not_emailed',
+      withMatch = true,
+    ) {
+      const webhookId = await seedWebhook(s.userId);
+      const emailId = randomUUID();
+      await db.execute(
+        db.raw.sql`INSERT INTO email_sends
+            (id, "userId", "profileId", "jobId", "postJobId", "matchId", source, status,
+             "toAddress", "toNormalized", reason, "maybeSent", "gmailThreadId", "sentAt")
+          VALUES (${emailId}::uuid, ${s.userId}::uuid, ${s.profileId}::uuid, ${s.jobId}::uuid,
+            ${s.jobId}::uuid, NULLIF(${withMatch ? s.matchId : ''}::text, '')::uuid, ${send.source ?? 'auto'},
+            ${send.status}, 'Jobs@Acme.test', 'jobs@acme.test', NULLIF(${send.reason ?? ''}::text, ''),
+            ${send.maybeSent ?? false}::boolean, 'th1',
+            CASE WHEN ${send.status} = 'sent' THEN now() END)`
+          .affectedCount()
+          .build(),
+      );
+      const id = randomUUID();
+      await db.execute(
+        db.raw.sql`INSERT INTO webhook_deliveries
+            (id, "userId", "webhookId", kind, "profileId", "jobId", "matchId", "trigger",
+             "emailSendId", status)
+          VALUES (${id}::uuid, ${s.userId}::uuid, ${webhookId}::uuid, 'match',
+            ${s.profileId}::uuid, ${s.jobId}::uuid, NULLIF(${withMatch ? s.matchId : ''}::text, '')::uuid,
+            ${trigger}, ${emailId}::uuid, 'pending')`
+          .affectedCount()
+          .build(),
+      );
+      return id;
+    }
+
+    it('an emailed delivery carries the email and its match', async () => {
+      const s = await seedMatch();
+      const id = await seedEmailDelivery(s, { status: 'sent' }, 'emailed');
+      const loaded = await repo.loadPayloadInput(id);
+      expect(loaded?.input.match).toMatchObject({
+        id: s.matchId,
+        trigger: 'emailed',
+      });
+      expect(loaded?.input.email).toMatchObject({
+        address: 'Jobs@Acme.test',
+        source: 'auto',
+        threadId: 'th1',
+      });
+      expect(loaded?.input.email?.sentAt).toBeInstanceOf(Date);
+      expect(loaded?.input.notEmailed).toBeNull();
+    });
+
+    it('an emailed hand send with no match has match null', async () => {
+      const s = await seedMatch();
+      const id = await seedEmailDelivery(
+        s,
+        { status: 'sent', source: 'hand' },
+        'emailed',
+        false,
+      );
+      const loaded = await repo.loadPayloadInput(id);
+      expect(loaded?.input.match).toBeNull();
+      expect(loaded?.input.job.id).toBe(s.jobId);
+      expect(loaded?.input.email?.source).toBe('hand');
+    });
+
+    it('a not_emailed delivery is loaded although its match is now rejected', async () => {
+      const reasons = [
+        [{ status: 'skipped', reason: 'no_resume' }, 'no_resume'],
+        [{ status: 'failed', maybeSent: true }, 'may_have_been_sent'],
+        [{ status: 'failed', maybeSent: false }, 'failed'],
+      ] as const;
+      for (const [send, reason] of reasons) {
+        // One delivery per (profile, job), so each case has its own match.
+        const s = await seedMatch();
+        await db.execute(
+          db.raw
+            .sql`UPDATE job_matches SET outcome = 'rejected' WHERE id = ${s.matchId}::uuid`
+            .affectedCount()
+            .build(),
+        );
+        const id = await seedEmailDelivery(s, send, 'not_emailed');
+        const loaded = await repo.loadPayloadInput(id);
+        expect(loaded?.input.notEmailed).toEqual({ reason });
+        expect(loaded?.input.email).toBeNull();
+        expect(loaded?.input.match?.trigger).toBe('not_emailed');
+      }
     });
   });
 });

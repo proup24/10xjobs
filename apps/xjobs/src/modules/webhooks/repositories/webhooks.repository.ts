@@ -3,7 +3,7 @@ import { DatabaseService } from 'src/database';
 import type { DatabaseTransaction } from '@xjobs/database';
 import type { Labels } from '@xjobs/database/matches';
 import { WEBHOOK_CONFIG } from '../config/webhooks.config';
-import type { PayloadInput } from '../payload/build';
+import type { PayloadInput, WebhookTrigger } from '../payload/build';
 
 /** A delivery claimed for one send: its status is now `sending`, `attempts` counts this one. */
 export interface ClaimedDelivery {
@@ -195,16 +195,50 @@ const INPUT_ROW = {
 
 type Row = Record<keyof typeof INPUT_ROW, unknown>;
 
-function toInput(r: Row, trigger: 'decision' | 'review'): PayloadInput {
+/** What the settled email adds to a row (`email_sends`), null columns when there is none. */
+const EMAIL_ROW = {
+  emailAddress: TEXT,
+  emailSentAt: TIMESTAMPTZ,
+  emailSource: TEXT,
+  emailThreadId: TEXT,
+  emailStatus: TEXT,
+  emailReason: TEXT,
+  emailMaybeSent: BOOL,
+} as const;
+
+type EmailRow = Record<keyof typeof EMAIL_ROW, unknown>;
+
+/** The `post.notEmailed.reason`: the block code of a skip, else why a failed send is in doubt or not. */
+function notEmailedReason(r: EmailRow): string {
+  if (r.emailStatus === 'skipped')
+    return (r.emailReason as string | null) ?? 'failed';
+  return r.emailMaybeSent === true ? 'may_have_been_sent' : 'failed';
+}
+
+function toInput(r: Row, trigger: WebhookTrigger, e?: EmailRow): PayloadInput {
   return {
     profile: { id: r.profileId as string, position: r.position as string },
-    match: {
-      id: r.matchId as string,
-      checks: r.checks,
-      unverified: r.unverified as boolean,
-      stackScore: r.stackScore === null ? null : Number(r.stackScore),
-      trigger,
-    },
+    match:
+      r.matchId === null || r.matchId === undefined
+        ? null
+        : {
+            id: r.matchId as string,
+            checks: r.checks,
+            unverified: r.unverified as boolean,
+            stackScore: r.stackScore === null ? null : Number(r.stackScore),
+            trigger,
+          },
+    email:
+      trigger === 'emailed' && e
+        ? {
+            address: e.emailAddress as string,
+            sentAt: e.emailSentAt as Date,
+            source: e.emailSource === 'hand' ? 'hand' : 'auto',
+            threadId: (e.emailThreadId as string | null) ?? null,
+          }
+        : null,
+    notEmailed:
+      trigger === 'not_emailed' && e ? { reason: notEmailedReason(e) } : null,
     job: {
       id: r.jobId as string,
       kind: r.kind === 'post_role' ? 'post_role' : 'job',
@@ -250,7 +284,7 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
     // same root: that one sends the job, and two delivery ids would defeat the receiver's dedupe.
     const [row] = await this.db.query(
       raw.sql`WITH RECURSIVE dl AS (
-          SELECT "trigger", "matchId", "profileId", "jobId" FROM webhook_deliveries
+          SELECT "trigger", "matchId", "profileId", "jobId", "emailSendId" FROM webhook_deliveries
           WHERE id = ${deliveryId}::uuid AND kind = 'match'
         ), chain AS (
           SELECT j.id, j."mergedIntoId", 0 AS depth
@@ -274,24 +308,40 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
         ), root AS (
           SELECT id FROM chain ORDER BY depth DESC LIMIT 1
         )
-        SELECT dl."trigger", m.outcome, ${inputColumns(raw)}
+        SELECT dl."trigger", m.outcome, ${inputColumns(raw)},
+          es."toAddress" AS "emailAddress", es."sentAt" AS "emailSentAt",
+          es.source AS "emailSource", es."gmailThreadId" AS "emailThreadId",
+          es.status AS "emailStatus", es.reason AS "emailReason",
+          es."maybeSent" AS "emailMaybeSent"
         FROM dl
-        JOIN job_matches m ON m.id = COALESCE(dl."matchId", (
+        -- An emailed or not_emailed row reports its email: its own match only (no stand-in),
+        -- possibly none, whatever that match's outcome is now.
+        LEFT JOIN job_matches m ON m.id = CASE
+          WHEN dl."trigger" IN ('emailed', 'not_emailed') THEN dl."matchId"
+          ELSE COALESCE(dl."matchId", (
           SELECT r.id FROM job_matches r
           WHERE r."profileId" = dl."profileId" AND r."jobId" = (SELECT id FROM root)
             -- Each other chain's last node (no next) is its root.
             AND NOT EXISTS (SELECT 1 FROM others
-              WHERE others."mergedIntoId" IS NULL AND others.id = (SELECT id FROM root))))
-        JOIN profiles p ON p.id = m."profileId"
-        JOIN normalized_jobs j ON j.id = m."jobId"
-        ${inputJoins(raw)}`
-        .returnsRow({ trigger: TEXT, outcome: TEXT, ...INPUT_ROW })
+              WHERE others."mergedIntoId" IS NULL AND others.id = (SELECT id FROM root)))) END
+        JOIN profiles p ON p.id = COALESCE(m."profileId", dl."profileId")
+        JOIN normalized_jobs j ON j.id = COALESCE(m."jobId", dl."jobId")
+        LEFT JOIN email_sends es ON es.id = dl."emailSendId"
+        ${inputJoins(raw)}
+        WHERE m.id IS NOT NULL OR dl."trigger" IN ('emailed', 'not_emailed')`
+        .returnsRow({
+          trigger: TEXT,
+          outcome: TEXT,
+          ...INPUT_ROW,
+          ...EMAIL_ROW,
+        })
         .build(),
     );
     return row
       ? {
-          input: toInput(row, row.trigger as 'decision' | 'review'),
-          outcome: row.outcome as LoadedMatch['outcome'],
+          input: toInput(row, row.trigger as WebhookTrigger, row),
+          outcome:
+            (row.outcome as LoadedMatch['outcome'] | null) ?? 'qualified',
         }
       : null;
   }

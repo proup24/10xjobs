@@ -91,6 +91,7 @@ describe('buildMatchPayload', () => {
       'profile',
       'trigger',
       'match',
+      'email',
       'job',
       'post',
       'links',
@@ -101,7 +102,7 @@ describe('buildMatchPayload', () => {
       position: 'backend_engineer',
       label: 'Backend engineer',
     });
-    expect(p.match.reasons).toEqual([
+    expect(p.match?.reasons).toEqual([
       { check: 'seniority', outcome: 'pass', summary: 'Senior is wanted' },
       { check: 'stack', outcome: 'fail', summary: 'Too little overlap' },
     ]);
@@ -188,6 +189,7 @@ describe('buildMatchPayload', () => {
         links: ['https://acme.test/apply'],
       },
       rescued: false,
+      notEmailed: null,
     });
   });
 
@@ -210,6 +212,7 @@ describe('buildMatchPayload', () => {
       sharers: [],
       howToApply: { kinds: [], email: null, links: [] },
       rescued: false,
+      notEmailed: null,
     });
   });
 
@@ -326,5 +329,93 @@ describe('buildMatchPayload edge cases', () => {
       ctx,
     );
     expect(p.job.description).toBe('x'.repeat(max - 1));
+  });
+});
+
+describe('settled emails', () => {
+  const post = {
+    url: 'https://www.linkedin.com/posts/1',
+    sources: [],
+    howToApply: null,
+  };
+  const postRole = () => ({ ...input().job, kind: 'post_role' as const });
+  const sent = {
+    address: 'jobs@acme.test',
+    sentAt: new Date('2026-11-16T12:00:00Z'),
+    source: 'auto' as const,
+    threadId: 'th1',
+  };
+
+  it('every old payload has email null and post.notEmailed null', () => {
+    const listing = buildMatchPayload(input(), labels, ctx);
+    expect(listing.event).toBe('match.qualified');
+    expect(listing.email).toBeNull();
+    expect(listing.post).toBeNull();
+    const role = buildMatchPayload(
+      input({ job: postRole(), post }),
+      labels,
+      ctx,
+    );
+    expect(role.event).toBe('match.qualified');
+    expect(role.email).toBeNull();
+    expect(role.post?.notEmailed).toBeNull();
+    expect(buildTestPayload(null, labels, ctx).email).toBeNull();
+  });
+
+  it('an emailed delivery is post.applied with the email', () => {
+    const p = buildMatchPayload(
+      input({
+        job: postRole(),
+        post,
+        email: sent,
+        match: { ...input().match!, trigger: 'emailed' },
+      }),
+      labels,
+      ctx,
+    );
+    expect(p.event).toBe('post.applied');
+    expect(p.trigger).toBe('emailed');
+    expect(p.email).toEqual({
+      address: 'jobs@acme.test',
+      sentAt: '2026-11-16T12:00:00.000Z',
+      source: 'auto',
+      threadId: 'th1',
+    });
+    expect(p.match?.id).toBe('m1');
+    expect(p.post?.notEmailed).toBeNull();
+  });
+
+  it('a hand send with no match has match null', () => {
+    const p = buildMatchPayload(
+      input({
+        job: postRole(),
+        post,
+        match: null,
+        email: { ...sent, source: 'hand', threadId: null },
+      }),
+      labels,
+      ctx,
+    );
+    expect(p.event).toBe('post.applied');
+    expect(p.trigger).toBe('emailed');
+    expect(p.match).toBeNull();
+    expect(p.email).toMatchObject({ source: 'hand', threadId: null });
+  });
+
+  it('a not_emailed delivery is match.qualified with the reason', () => {
+    const p = buildMatchPayload(
+      input({
+        job: postRole(),
+        post,
+        notEmailed: { reason: 'may_have_been_sent' },
+        match: { ...input().match!, trigger: 'not_emailed' },
+      }),
+      labels,
+      ctx,
+    );
+    expect(p.event).toBe('match.qualified');
+    expect(p.trigger).toBe('not_emailed');
+    expect(p.email).toBeNull();
+    expect(p.post?.notEmailed).toEqual({ reason: 'may_have_been_sent' });
   });
 });
