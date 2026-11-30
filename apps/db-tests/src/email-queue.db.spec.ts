@@ -373,7 +373,14 @@ describe('email_claim', () => {
   });
 
   it('skipped: a hand row runs the hand rules (its address is not in the post text), no delivery', async () => {
+    // Relies on seedEmailable's default post text ('We are hiring'), which has no address.
     const e = await seedHooked();
+    // A live rescue of the role, so the claim reaches the hand rules (not not_rescued).
+    await sql(
+      `INSERT INTO public.post_rescues ("userId", "jobId", origin, snapshot)
+       VALUES ($1, $2, 'disqualified', '{}'::jsonb)`,
+      [e.user.id, e.role.jobId],
+    );
     const id = await seedSend(e, {
       to: e.address,
       ago: '1 second',

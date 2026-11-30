@@ -633,6 +633,87 @@ describe('email_claim of a hand row', () => {
   });
 });
 
+describe('email_claim of a hand row: the rescue and the age', () => {
+  const claimOn = async (c: pg.Client, id: string, sendingOn: boolean) =>
+    (
+      await c.query<{ result: string; reason: string | null }>(
+        `SELECT * FROM public.email_claim($1, $2)`,
+        [id, sendingOn],
+      )
+    ).rows[0];
+
+  /** A sent-by-hand pending row of e's, created `ago` before now and due a second ago. */
+  const handRow = async (c: pg.Client, e: Emailable, ago: string) => {
+    const sent = await handSend(c, e.user.id, sendArgs(e));
+    if (!sent.ok) throw new Error('send refused');
+    await c.query(
+      `UPDATE public.email_sends
+          SET "createdAt" = now() - $2::interval, "dueAt" = now() - interval '1 second'
+        WHERE id = $1`,
+      [sent.id, ago],
+    );
+    return sent.id;
+  };
+
+  const deliveries = async (c: pg.Client, id: string) =>
+    (
+      await c.query(
+        `SELECT 1 FROM public.webhook_deliveries WHERE "emailSendId" = $1`,
+        [id],
+      )
+    ).rows.length;
+
+  it('an undone rescue skips the row with not_rescued, and no webhook', async () => {
+    const e = await seedRescuedRole();
+    const r = await withSendingOn(async (c) => {
+      const id = await handRow(c, e, '10 seconds');
+      await c.query(
+        `UPDATE public.post_rescues SET "undoneAt" = now() WHERE "userId" = $1`,
+        [e.user.id],
+      );
+      return {
+        claim: await claimOn(c, id, true),
+        row: (await sendsOf(c, e.user.id))[0],
+        deliveries: await deliveries(c, id),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'not_rescued' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'not_rescued' });
+    expect(r.deliveries).toBe(0);
+  });
+
+  it('created over 24 hours ago: skipped too_old, with sending on or off', async () => {
+    const e = await seedRescuedRole();
+    const run = (sendingOn: boolean) =>
+      withSendingOn(async (c) => {
+        const id = await handRow(c, e, '25 hours');
+        return {
+          claim: await claimOn(c, id, sendingOn),
+          row: (await sendsOf(c, e.user.id))[0],
+          deliveries: await deliveries(c, id),
+        };
+      });
+    for (const r of [await run(true), await run(false)]) {
+      expect(r.claim).toEqual({ result: 'skipped', reason: 'too_old' });
+      expect(r.row).toMatchObject({ status: 'skipped', reason: 'too_old' });
+      expect(r.deliveries).toBe(0);
+    }
+  });
+
+  it('created an hour ago with sending off: held, pending', async () => {
+    const e = await seedRescuedRole();
+    const r = await withSendingOn(async (c) => {
+      const id = await handRow(c, e, '1 hour');
+      return {
+        claim: await claimOn(c, id, false),
+        row: (await sendsOf(c, e.user.id))[0],
+      };
+    });
+    expect(r.claim).toEqual({ result: 'held', reason: 'sending_off' });
+    expect(r.row.status).toBe('pending');
+  });
+});
+
 describe('hand send grants', () => {
   it('the client RPCs are for signed-in users; email_hand_block is engine-only', async () => {
     const fns = [

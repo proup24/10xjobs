@@ -381,10 +381,19 @@ $function$;
 REVOKE EXECUTE ON FUNCTION public.email_hand_cancel(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.email_hand_cancel(uuid) TO authenticated;`;
 
-// email_claim (20261130T0246_email_queue) with the hand branch: a hand row runs email_hand_block
-// on its job, address, profile and title; a code skips it with that code (no webhook: a skipped
-// hand row settles none), else the burst guard and the send, as for an automatic row. Every other
-// step, and the lock order (email_settings row -> email:<user>:<post> -> the row), is unchanged.
+// email_claim (20261130T0246_email_queue) with the hand branch. The decision, in this order:
+//   1. none     the row is not pending, or not due yet (unchanged)
+//   2. busy     another row of the user is sending (unchanged)
+//   2b. hand    created over 24 hours ago -> skipped too_old, even while the kill switch is off
+//               (a hand send never goes out more than 24 hours after the user asked)
+//   3. held     the engine's kill switch is off (unchanged)
+//   4. hand     the rescue was undone -> skipped not_rescued; else email_hand_block: a code ->
+//               skipped with it (no hold for a hand send)
+//      auto     unchanged
+//   5. held     the burst guard trips (unchanged)
+//   6. sending  (unchanged)
+// A skipped hand row settles no webhook (email_settle_webhook creates none for it). The lock
+// order (email_settings row -> email:<user>:<post> -> the row) is unchanged.
 const emailClaim = String.raw`CREATE OR REPLACE FUNCTION public.email_claim(p_id uuid, p_sending_on boolean)
  RETURNS TABLE(result text, reason text)
  LANGUAGE plpgsql
@@ -430,6 +439,14 @@ BEGIN
     RETURN;
   END IF;
 
+  -- 2b. A hand row the user asked for over 24 hours ago never goes out, kill switch or not.
+  IF r.source = 'hand' AND now() > r."createdAt" + interval '24 hours' THEN
+    UPDATE public.email_sends s SET status = 'skipped', reason = 'too_old', "updatedAt" = now()
+     WHERE s.id = r.id;
+    RETURN QUERY SELECT 'skipped'::text, 'too_old'::text;
+    RETURN;
+  END IF;
+
   -- 3. The engine's kill switch.
   IF NOT COALESCE(p_sending_on, false) THEN
     UPDATE public.email_sends s SET "dueAt" = now() + interval '1 minute', "updatedAt" = now()
@@ -440,6 +457,13 @@ BEGIN
 
   -- 4. The row's rules.
   IF r.source = 'hand' THEN
+    -- The rescue the send overrides must still be live: undone, nothing goes out.
+    IF NOT public.email_hand_rescued(r."userId", r."jobId") THEN
+      UPDATE public.email_sends s SET status = 'skipped', reason = 'not_rescued', "updatedAt" = now()
+       WHERE s.id = r.id;
+      RETURN QUERY SELECT 'skipped'::text, 'not_rescued'::text;
+      RETURN;
+    END IF;
     -- A hand send's rules (email_hand_block); a code skips the row. No hold for a hand send, and
     -- email_settle_webhook settles nothing for a skipped hand row, so no webhook either.
     v_code := public.email_hand_block(r."userId", r."jobId", r."toAddress", r."profileId",
