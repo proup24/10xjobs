@@ -6,12 +6,15 @@ import { SendingBanner } from './sending-banner';
 
 afterEach(cleanup);
 
-const renderBanner = async (p: Promise<SendingStatusView | null>) => {
+const renderBanner = async (
+  p: Promise<SendingStatusView | null>,
+  labels?: Promise<Record<string, string>>,
+) => {
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
       <Suspense fallback="loading">
-        <SendingBanner sending={p} />
+        <SendingBanner sending={p} labels={labels} />
       </Suspense>,
     );
   });
@@ -50,5 +53,25 @@ describe('SendingBanner', () => {
     const { container } = await renderBanner(Promise.resolve(ok));
     expect(screen.queryByText('loading')).toBeNull();
     expect(container.textContent).toBe('');
+  });
+  it('shows sending off with no link', async () => {
+    await renderBanner(Promise.resolve({ ...paused, sendingOn: false }));
+    expect(
+      await screen.findByText('Sending is off for everyone.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+  it('names the missing-resume profile by the web label', async () => {
+    const view = {
+      ...paused,
+      paused: false,
+      pausedReason: null,
+      noResume: [{ profileId: 'p1', label: 'Engine label' }],
+    };
+    await renderBanner(Promise.resolve(view), Promise.resolve({ p1: 'Web' }));
+    expect(await screen.findByText('Web has no resume.')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Add resume' }).getAttribute('href'),
+    ).toBe('/preferences/profiles/p1/resume');
   });
 });
