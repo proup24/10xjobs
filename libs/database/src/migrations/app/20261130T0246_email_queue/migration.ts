@@ -67,6 +67,26 @@ END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_burst_trips(uuid) FROM PUBLIC, anon, authenticated;`;
 
+// The advisory lock key of a user's emails about one post. Lock order (every path that writes
+// an email_sends row and may then create a webhook delivery takes them in this order, so none
+// waits on another in a cycle):
+//   email_settings row (the claim only) -> email:<user>:<post> -> the email_sends row ->
+//   webhook:<profile>:<root> (webhook_enqueue_match, email_settle_webhook).
+// The matcher's transaction goes email lock -> insert -> webhook lock for each match, over many
+// matches; a settling path that updated a row before taking the email lock could wait on the
+// batch's webhook lock while the batch's next insert for the same post waits on that row. The
+// single-row paths wait for the email lock; the sweeps try it and leave a busy row to the next
+// sweep, so they never hold one post's lock while waiting for another's.
+const emailPostLockKey = String.raw`CREATE OR REPLACE FUNCTION public.email_post_lock_key(p_user uuid, p_post uuid)
+ RETURNS bigint
+ LANGUAGE sql
+ IMMUTABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT hashtextextended('email:' || p_user || ':' || p_post, 0);
+$function$;
+REVOKE EXECUTE ON FUNCTION public.email_post_lock_key(uuid, uuid) FROM PUBLIC, anon, authenticated;`;
+
 // A pending automatic row for the match's role when the role is Email pending (post_email_block
 // null or a hold): due now, or in a minute when held. The profile is the one the email would use
 // (email_profile_for) and the match that profile's; the address is the post's as written; the
@@ -101,7 +121,7 @@ BEGIN
     RETURN NULL;
   END IF;
   -- The next statement takes a fresh snapshot, so a waiter sees the row the holder committed.
-  PERFORM pg_advisory_xact_lock(hashtextextended('email:' || v_user || ':' || v_post, 0));
+  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
   v_code := public.post_email_block(v_user, v_job);
   IF v_code IS NOT NULL AND NOT public.email_block_is_hold(v_code) THEN
     RETURN NULL;
@@ -130,13 +150,16 @@ END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_enqueue_match(uuid) FROM PUBLIC, anon, authenticated;`;
 
-// The delivery an email settled into, created once (a delivery with this emailSendId already
-// there means nothing to do): 'emailed' for a sent row (hand sends too); 'not_emailed' for a
-// failed automatic row, or an automatic row skipped for any reason but a rescue or a decision
-// (the user acted on it). A hand row that fails or is cancelled gets none. Gates as
+// The deliveries an email settled into, created once each (one already there for this email
+// and profile means nothing to do). 'emailed' for a sent row (hand sends too), on the row's
+// profile. 'not_emailed' for a failed automatic row, or an automatic row skipped for any reason
+// but a rescue or a decision (the user acted on it): one per profile whose match webhook was
+// held, the row's own and every other published profile qualified for the role, each with that
+// profile's match. A hand row that fails or is cancelled gets none. Gates per profile, as
 // webhook_enqueue_match's: the user's webhook is on, the job was first seen since it was turned
-// on, and the profile has no match delivery on a job with the same merge root. Returns the new
-// delivery's id, or null.
+// on, and the profile has no match delivery on a job with the same merge root. The caller holds
+// the post's email lock; the webhook locks go in profile order. Returns the row's own profile's
+// new delivery id (else another new one), or null.
 const emailSettleWebhook = String.raw`CREATE OR REPLACE FUNCTION public.email_settle_webhook(p_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -145,10 +168,12 @@ const emailSettleWebhook = String.raw`CREATE OR REPLACE FUNCTION public.email_se
 AS $function$
 DECLARE
   r public.email_sends%ROWTYPE;
+  t record;
   v_trigger text;
   v_root uuid;
   v_next uuid;
   v_id uuid;
+  v_first uuid;
 BEGIN
   SELECT * INTO r FROM public.email_sends s WHERE s.id = p_id;
   IF NOT FOUND THEN
@@ -163,40 +188,69 @@ BEGIN
   IF v_trigger IS NULL THEN
     RETURN NULL;
   END IF;
-  -- The root of the job's merge chain, at most 10 steps, and webhook_enqueue_match's lock, so
-  -- the two never both create a delivery for one (profile, root).
+  -- The root of the job's merge chain, at most 10 steps.
   v_root := r."jobId";
   FOR i IN 1..10 LOOP
     SELECT j."mergedIntoId" INTO v_next FROM public.normalized_jobs j WHERE j.id = v_root;
     EXIT WHEN v_next IS NULL;
     v_root := v_next;
   END LOOP;
-  PERFORM pg_advisory_xact_lock(hashtextextended('webhook:' || r."profileId" || ':' || v_root, 0));
-  IF EXISTS (SELECT 1 FROM public.webhook_deliveries d WHERE d."emailSendId" = p_id) THEN
-    RETURN NULL;
-  END IF;
-  INSERT INTO public.webhook_deliveries
-    ("userId", "webhookId", kind, "profileId", "jobId", "matchId", trigger, "emailSendId", status,
-     attempts, "nextAttemptAt")
-  SELECT r."userId", w.id, 'match', r."profileId", r."jobId", r."matchId", v_trigger, r.id,
-         'pending', 0, now()
-    FROM public.webhooks w
-    JOIN public.normalized_jobs j ON j.id = r."jobId"
-   WHERE w."userId" = r."userId" AND w.enabled
-     AND j."firstSeenAt" >= w."enabledSince"
-     AND NOT EXISTS (
-       WITH RECURSIVE chain (job, next, depth) AS (
-         SELECT dj.id, dj."mergedIntoId", 0
-           FROM public.webhook_deliveries d JOIN public.normalized_jobs dj ON dj.id = d."jobId"
-          WHERE d.kind = 'match' AND d."profileId" = r."profileId"
-         UNION ALL
-         SELECT n.id, n."mergedIntoId", c.depth + 1
-           FROM chain c JOIN public.normalized_jobs n ON n.id = c.next
-          WHERE c.depth < 10)
-       SELECT 1 FROM chain WHERE chain.next IS NULL AND chain.job = v_root)
-  ON CONFLICT DO NOTHING
-  RETURNING id INTO v_id;
-  RETURN v_id;
+  FOR t IN
+    SELECT x.profile, x.match FROM (
+      SELECT r."profileId" AS profile, r."matchId" AS match
+      UNION ALL
+      -- Other published profiles qualified for the role (match_details' reviewChoice, as in
+      -- email_profile_for); not for an emailed role.
+      SELECT m."profileId", m.id
+        FROM public.job_matches m
+        JOIN public.profiles pr ON pr.id = m."profileId" AND pr.state = 'published'
+        LEFT JOIN LATERAL (
+          SELECT rv.choice
+            FROM (SELECT rv.choice, rv.rule, rv.field, rv."createdAt", rv."profileVersion"
+                    FROM public.match_reviews rv
+                   WHERE rv."matchId" = m.id AND rv."userId" = m."userId"
+                   ORDER BY rv."createdAt" DESC, rv.id DESC
+                   LIMIT 1) rv
+           WHERE m.outcome = 'review' AND rv.rule = m."reviewRule" AND rv.field = m."reviewField"
+             AND rv."createdAt" >= m."decidedAt"
+             AND rv."profileVersion" = m."profileVersion") d ON true
+       WHERE v_trigger = 'not_emailed'
+         AND m."userId" = r."userId" AND m."jobId" = r."jobId" AND m."profileId" <> r."profileId"
+         AND COALESCE(d.choice, m.outcome) = 'qualified') x
+     ORDER BY x.profile
+  LOOP
+    -- webhook_enqueue_match's lock, so the two never both create a delivery for one
+    -- (profile, root).
+    PERFORM pg_advisory_xact_lock(hashtextextended('webhook:' || t.profile || ':' || v_root, 0));
+    CONTINUE WHEN EXISTS (SELECT 1 FROM public.webhook_deliveries d
+                           WHERE d."emailSendId" = p_id AND d."profileId" = t.profile);
+    v_id := NULL;
+    INSERT INTO public.webhook_deliveries
+      ("userId", "webhookId", kind, "profileId", "jobId", "matchId", trigger, "emailSendId",
+       status, attempts, "nextAttemptAt")
+    SELECT r."userId", w.id, 'match', t.profile, r."jobId", t.match, v_trigger, r.id,
+           'pending', 0, now()
+      FROM public.webhooks w
+      JOIN public.normalized_jobs j ON j.id = r."jobId"
+     WHERE w."userId" = r."userId" AND w.enabled
+       AND j."firstSeenAt" >= w."enabledSince"
+       AND NOT EXISTS (
+         WITH RECURSIVE chain (job, next, depth) AS (
+           SELECT dj.id, dj."mergedIntoId", 0
+             FROM public.webhook_deliveries d JOIN public.normalized_jobs dj ON dj.id = d."jobId"
+            WHERE d.kind = 'match' AND d."profileId" = t.profile
+           UNION ALL
+           SELECT n.id, n."mergedIntoId", c.depth + 1
+             FROM chain c JOIN public.normalized_jobs n ON n.id = c.next
+            WHERE c.depth < 10)
+         SELECT 1 FROM chain WHERE chain.next IS NULL AND chain.job = v_root)
+    ON CONFLICT DO NOTHING
+    RETURNING id INTO v_id;
+    IF v_id IS NOT NULL AND (v_first IS NULL OR t.profile = r."profileId") THEN
+      v_first := v_id;
+    END IF;
+  END LOOP;
+  RETURN v_first;
 END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_settle_webhook(uuid) FROM PUBLIC, anon, authenticated;`;
@@ -226,6 +280,7 @@ AS $function$
 #variable_conflict use_column
 DECLARE
   v_user uuid;
+  v_post uuid;
   r public.email_sends%ROWTYPE;
   v_code text;
   v_posted timestamptz;
@@ -236,14 +291,16 @@ DECLARE
   v_seniority text;
   v_stack text[];
 BEGIN
-  SELECT s."userId" INTO v_user FROM public.email_sends s WHERE s.id = p_id;
+  SELECT s."userId", s."postJobId" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;
   IF NOT FOUND THEN
     RETURN QUERY SELECT 'none'::text, NULL::text;
     RETURN;
   END IF;
-  -- One send at a time per user: every claim of the user's rows waits on this lock.
+  -- One send at a time per user: every claim of the user's rows waits on this lock. Then the
+  -- post's email lock before the row (email_post_lock_key's lock order).
   INSERT INTO public.email_settings ("userId") VALUES (v_user) ON CONFLICT ("userId") DO NOTHING;
   PERFORM 1 FROM public.email_settings s WHERE s."userId" = v_user FOR UPDATE;
+  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
   SELECT * INTO r FROM public.email_sends s WHERE s.id = p_id FOR UPDATE;
 
   -- 1. Not pending or not due.
@@ -344,7 +401,14 @@ AS $function$
 DECLARE
   v_user uuid;
   v_job uuid;
+  v_post uuid;
 BEGIN
+  SELECT s."userId", s."postJobId" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  -- The post's email lock before the row (email_post_lock_key's lock order).
+  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
   UPDATE public.email_sends s
      SET status = 'sent', subject = p_subject, body = p_body, "attachmentFilename" = p_filename,
          "gmailMessageId" = p_message_id, "gmailThreadId" = p_thread_id, "matchReasons" = p_reasons,
@@ -372,7 +436,16 @@ const emailRecordFailure = String.raw`CREATE OR REPLACE FUNCTION public.email_re
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+DECLARE
+  v_user uuid;
+  v_post uuid;
 BEGIN
+  SELECT s."userId", s."postJobId" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  -- The post's email lock before the row (email_post_lock_key's lock order).
+  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
   IF p_retry_at IS NOT NULL THEN
     UPDATE public.email_sends s
        SET status = 'pending', "dueAt" = p_retry_at, "lastError" = left(p_error, 200),
@@ -417,20 +490,22 @@ const emailRecoverStuck = String.raw`CREATE OR REPLACE FUNCTION public.email_rec
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_id uuid;
+  c record;
   v_n int := 0;
 BEGIN
-  FOR v_id IN
-    SELECT s.id FROM public.email_sends s
+  -- Per row: try the post's email lock (a busy post waits for the next sweep), then the row.
+  FOR c IN
+    SELECT s.id, s."userId", s."postJobId" FROM public.email_sends s
      WHERE s.status = 'sending' AND s."claimedAt" < now() - interval '5 minutes'
      ORDER BY s."claimedAt", s.id
-       FOR UPDATE SKIP LOCKED
   LOOP
+    CONTINUE WHEN NOT pg_try_advisory_xact_lock(public.email_post_lock_key(c."userId", c."postJobId"));
     UPDATE public.email_sends s
        SET status = 'failed', "maybeSent" = true, "lastError" = 'may have been sent, check Gmail',
            "updatedAt" = now()
-     WHERE s.id = v_id;
-    PERFORM public.email_settle_webhook(v_id);
+     WHERE s.id = c.id AND s.status = 'sending' AND s."claimedAt" < now() - interval '5 minutes';
+    CONTINUE WHEN NOT FOUND;
+    PERFORM public.email_settle_webhook(c.id);
     v_n := v_n + 1;
   END LOOP;
   RETURN v_n;
@@ -449,11 +524,13 @@ const emailSweepEnqueue = String.raw`CREATE OR REPLACE FUNCTION public.email_swe
 AS $function$
 DECLARE
   v_match uuid;
+  v_user uuid;
+  v_post uuid;
   v_n int := 0;
 BEGIN
-  FOR v_match IN
-    SELECT c.id FROM (
-      SELECT DISTINCT ON (m."userId", m."jobId") m.id, m."createdAt"
+  FOR v_match, v_user, v_post IN
+    SELECT c.id, c."userId", c."parentJobId" FROM (
+      SELECT DISTINCT ON (m."userId", m."jobId") m.id, m."createdAt", m."userId", j."parentJobId"
         FROM public.job_matches m
         JOIN public.normalized_jobs j ON j.id = m."jobId" AND j.kind = 'post_role'
         JOIN public.gmail_connections g ON g."userId" = m."userId"
@@ -467,6 +544,8 @@ BEGIN
      ORDER BY c."createdAt", c.id
      LIMIT p_limit
   LOOP
+    -- A post another transaction holds waits for the next sweep (email_post_lock_key).
+    CONTINUE WHEN NOT pg_try_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
     IF public.email_enqueue_match(v_match) IS NOT NULL THEN
       v_n := v_n + 1;
     END IF;
@@ -490,14 +569,17 @@ DECLARE
   v_code text;
   v_n int := 0;
 BEGIN
+  -- Per row: try the post's email lock (a busy post waits for the next sweep), then the row.
   FOR r IN
-    SELECT s.id, s."userId", s."jobId", j."postedAt"
+    SELECT s.id, s."userId", s."jobId", s."postJobId", j."postedAt"
       FROM public.email_sends s
       JOIN public.normalized_jobs j ON j.id = s."jobId"
      WHERE s.status = 'pending' AND s.source = 'auto'
      ORDER BY s."dueAt", s.id
-       FOR UPDATE OF s SKIP LOCKED
   LOOP
+    CONTINUE WHEN NOT pg_try_advisory_xact_lock(public.email_post_lock_key(r."userId", r."postJobId"));
+    PERFORM 1 FROM public.email_sends s WHERE s.id = r.id AND s.status = 'pending' FOR UPDATE;
+    CONTINUE WHEN NOT FOUND;
     v_code := public.post_email_block(r."userId", r."jobId");
     IF v_code IS NULL OR public.email_block_is_hold(v_code) THEN
       IF r."postedAt" IS NULL OR r."postedAt" <= now() - interval '3 days' THEN
@@ -637,6 +719,7 @@ export default class M extends Migration<Start, End> {
         execute: [
           { description: 'create email_counted_sends', sql: emailCountedSends },
           { description: 'create email_burst_trips', sql: emailBurstTrips },
+          { description: 'create email_post_lock_key', sql: emailPostLockKey },
           { description: 'create email_enqueue_match', sql: emailEnqueueMatch },
           {
             description: 'create email_settle_webhook',

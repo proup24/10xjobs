@@ -2943,6 +2943,10 @@ export type Database = {
       email_hold_no_gmail: { Args: { p_id: string }; Returns: undefined };
       email_list_due: { Args: { p_limit: number }; Returns: string[] };
       email_next_due: { Args: { p_user: string }; Returns: string };
+      email_post_lock_key: {
+        Args: { p_post: string; p_user: string };
+        Returns: number;
+      };
       email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
       email_profile_for: {
         Args: { p_job: string; p_user: string };

@@ -11,7 +11,9 @@ import {
 } from './support/email-fixtures.js';
 import {
   cleanupDetailedJobs,
+  publishProfile,
   seedMatchOn,
+  seedProfile,
   seedPost,
   seedPostRole,
   seedWebhook,
@@ -735,6 +737,147 @@ describe('outcomes', () => {
   });
 });
 
+describe('settled webhooks with two qualified profiles', () => {
+  /** e plus a second published profile qualified for the same role. */
+  const seedTwoProfiles = async () => {
+    const e = await seedHooked();
+    const second = await seedProfile(e.user.id);
+    await publishProfile(second);
+    const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
+      outcome: 'qualified',
+    });
+    return { e, second, secondMatch };
+  };
+
+  it('a skipped row creates one not_emailed delivery per qualified profile, once', async () => {
+    const { e, second, secondMatch } = await seedTwoProfiles();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, $2)`,
+        [e.user.id, e.address],
+      );
+      await claim(c, id);
+      const again = (
+        await c.query<{ id: string | null }>(
+          `SELECT public.email_settle_webhook($1) AS id`,
+          [id],
+        )
+      ).rows[0].id;
+      return { id, again, deliveries: await deliveriesOf(c, e.role.jobId) };
+    });
+    expect(r.again).toBeNull();
+    expect(r.deliveries).toHaveLength(2);
+    expect(r.deliveries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          trigger: 'not_emailed',
+          emailSendId: r.id,
+          profileId: e.profileId,
+          matchId: e.matchId,
+        }),
+        expect.objectContaining({
+          trigger: 'not_emailed',
+          emailSendId: r.id,
+          profileId: second,
+          matchId: secondMatch,
+        }),
+      ]),
+    );
+  });
+
+  it('a sent row creates one emailed delivery, for its own profile', async () => {
+    const { e } = await seedTwoProfiles();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [id],
+      );
+      return { id, deliveries: await deliveriesOf(c, e.role.jobId) };
+    });
+    expect(r.deliveries).toMatchObject([
+      { trigger: 'emailed', emailSendId: r.id, profileId: e.profileId },
+    ]);
+  });
+});
+
+describe('lock order', () => {
+  it('a send recorded while a match batch holds the post and a webhook lock waits instead of deadlocking', async () => {
+    const { e, second } = await (async () => {
+      const e = await seedHooked();
+      const second = await seedProfile(e.user.id);
+      await publishProfile(second);
+      await seedMatchOn(e.user.id, second, e.role, { outcome: 'qualified' });
+      return { e, second };
+    })();
+    const id = await seedSend(e, {
+      to: e.address,
+      ago: '10 seconds',
+      status: 'sending',
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+    const outcome = await withCatalog((batch) =>
+      withCatalog(async (sender) => {
+        const senderPid = (
+          await sender.query<{ pid: number }>(`SELECT pg_backend_pid() AS pid`)
+        ).rows[0].pid;
+        // The match batch: the role's first profile match took the post's email lock and its
+        // webhook lock (email_enqueue_match, then webhook_enqueue_match).
+        await batch.query('BEGIN');
+        await batch.query(
+          `SELECT pg_advisory_xact_lock(hashtextextended('email:' || $1 || ':' || $2, 0))`,
+          [e.user.id, e.post.jobId],
+        );
+        await batch.query(
+          `SELECT pg_advisory_xact_lock(hashtextextended('webhook:' || $1 || ':' || $2, 0))`,
+          [e.profileId, e.role.jobId],
+        );
+        // The engine records the send meanwhile.
+        await sender.query('BEGIN');
+        const recorded = sender
+          .query(
+            `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+            [id],
+          )
+          .then(
+            () => null,
+            (error: { code?: string }) => error.code ?? 'error',
+          );
+        // Wait until the sender is blocked on a lock.
+        for (let i = 0; i < 100; i += 1) {
+          const { rows } = await batch.query<{ waiting: boolean }>(
+            `SELECT wait_event_type = 'Lock' AS waiting FROM pg_stat_activity WHERE pid = $1`,
+            [senderPid],
+          );
+          if (rows[0]?.waiting) break;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        // The batch's second profile match on the same role: its enqueue inserts for the post.
+        const inserted = await batch
+          .query(
+            `INSERT INTO public.email_sends
+               ("userId", "profileId", "jobId", "postJobId", source, "toAddress", "toNormalized")
+             VALUES ($1, $2, $3, $4, 'auto', $5, $5)
+             ON CONFLICT DO NOTHING`,
+            [e.user.id, second, e.role.jobId, e.post.jobId, e.address],
+          )
+          .then(
+            () => null,
+            (error: { code?: string }) => error.code ?? 'error',
+          );
+        await batch.query('ROLLBACK');
+        const sent = await recorded;
+        await sender.query('ROLLBACK');
+        return { inserted, sent };
+      }),
+    );
+    // No deadlock (40P01) on either side.
+    expect(outcome).toEqual({ inserted: null, sent: null });
+  });
+});
+
 describe('email_recover_stuck', () => {
   it('a 6-minute-old sending row becomes failed and maybe sent with one not_emailed delivery; a second run does nothing', async () => {
     const e = await seedHooked();
@@ -768,6 +911,42 @@ describe('email_recover_stuck', () => {
     expect(r.deliveries).toMatchObject([
       { trigger: 'not_emailed', emailSendId: r.id },
     ]);
+  });
+
+  it('a send recorded after recovery is sent, with the single not_emailed delivery kept', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `UPDATE public.email_sends SET "claimedAt" = now() - interval '6 minutes' WHERE id = $1`,
+        [id],
+      );
+      await c.query(`SELECT public.email_recover_stuck()`);
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [id],
+      );
+      const decision = (
+        await c.query(
+          `SELECT status, source FROM public.job_decisions WHERE "userId" = $1 AND "jobId" = $2`,
+          [e.user.id, e.role.jobId],
+        )
+      ).rows;
+      return {
+        id,
+        row: await rowOf(c, id),
+        decision,
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.row).toMatchObject({ status: 'sent', maybeSent: false });
+    expect(r.decision).toEqual([{ status: 'applied', source: 'email' }]);
+    expect(r.deliveries).toHaveLength(1);
+    expect(r.deliveries[0]).toMatchObject({
+      trigger: 'not_emailed',
+      emailSendId: r.id,
+    });
   });
 
   it('leaves a 4-minute-old sending row', async () => {
@@ -915,6 +1094,7 @@ describe('grants', () => {
     'email_next_due(uuid)',
     'email_counted_sends(uuid, timestamptz, timestamptz)',
     'email_burst_trips(uuid)',
+    'email_post_lock_key(uuid, uuid)',
   ];
 
   it('every function is engine-only, runs as its owner, with an empty search_path', async () => {
