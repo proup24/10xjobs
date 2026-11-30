@@ -4,7 +4,15 @@ import { revalidatePath } from 'next/cache';
 import { clearDecision, saveDecision } from '@/lib/applications/decide';
 import { saveReport } from '@/lib/matches/report';
 import { saveReview } from '@/lib/matches/review';
+import {
+  cancelHandSend,
+  handSend,
+  loadHandOptions,
+  type HandOptions,
+  type HandSendResult,
+} from '@/lib/posts/hand-send';
 import { saveRescue, undoRescue } from '@/lib/posts/rescue';
+import { loadSendingStatus } from '@/lib/sending/status';
 import { FAILED, type SaveResult } from '@/lib/setup/save-result';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -77,4 +85,43 @@ export async function undoRescueAction(jobId: unknown): Promise<SaveResult> {
   const result = await undoRescue(supabase, jobId);
   if (result.status === 'saved') revalidatePath('/posts');
   return result;
+}
+
+/**
+ * What "Also email" offers in the rescue confirmation: null (the option is not shown) unless the
+ * user has a connected Gmail, the post may be rescued by them and the database has options.
+ */
+export async function loadHandOptionsAction(
+  jobId: unknown,
+): Promise<HandOptions | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims.sub) return null;
+  const status = await loadSendingStatus();
+  if (status?.gmail.status !== 'connected') return null;
+  const options = await loadHandOptions(supabase, jobId);
+  return options && options.addresses.length > 0 ? options : null;
+}
+
+/**
+ * Queues the signed-in user's hand email about a post they have rescued, due in 30 seconds. The
+ * database reads the user from the session and refuses (with a code) what the rules stop.
+ */
+export async function handSendAction(input: unknown): Promise<HandSendResult> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims.sub) return { ok: false, reason: 'failed' };
+  const result = await handSend(supabase, input);
+  if (result.ok) revalidatePath('/posts');
+  return result;
+}
+
+/** Cancels the signed-in user's pending hand email (Undo); false when it is too late. */
+export async function cancelHandSendAction(id: unknown): Promise<boolean> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims.sub) return false;
+  const cancelled = await cancelHandSend(supabase, id);
+  if (cancelled) revalidatePath('/posts');
+  return cancelled;
 }

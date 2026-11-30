@@ -15,6 +15,7 @@ import {
   loadRescues,
 } from '@/lib/posts/load';
 import { loadEmailEnv } from '@/lib/posts/email-env';
+import { loadHandEmail } from '@/lib/posts/hand-send';
 import { failedReasons, toListRow } from '@/lib/posts/lists';
 import { readPostsViewState } from '@/lib/posts/view-state';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -96,6 +97,7 @@ export default async function Page({
     selectedRead,
     details,
     emailEnv,
+    handEmail,
   ] = await Promise.all([
     listReads,
     extrasRead,
@@ -111,6 +113,7 @@ export default async function Page({
         ),
     loadPostDetails(supabase, asked.job),
     loadEmailEnv(supabase, userId, now),
+    asked.job ? loadHandEmail(supabase, userId, asked.job) : null,
   ]);
   const rescued = new Set(rescues.map((r) => r.jobId));
   // On Matches, the open job's qualified rows (a review row moved to Matches included), or all
@@ -166,6 +169,7 @@ export default async function Page({
       selected={selected}
       details={details}
       emailEnv={emailEnv}
+      handEmail={handEmail}
     />
   );
 }

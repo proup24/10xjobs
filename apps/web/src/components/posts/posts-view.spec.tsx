@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupByJob, type MatchRow } from '@/lib/matches/group';
 import type {
   JunkRow,
@@ -25,6 +25,7 @@ import {
 } from '@/components/matches/test-fixtures';
 import {
   decideJobAction,
+  loadHandOptionsAction,
   rescuePostAction,
   undoRescueAction,
 } from '@/app/(app)/actions';
@@ -41,12 +42,19 @@ vi.mock('@/app/(app)/actions', () => ({
   reportMismatchAction: vi.fn(),
   rescuePostAction: vi.fn(),
   undoRescueAction: vi.fn(),
+  loadHandOptionsAction: vi.fn(),
+  handSendAction: vi.fn(),
+  cancelHandSendAction: vi.fn(),
 }));
 vi.mock('@/app/(app)/preferences/actions', () => ({
   blockAuthorAction: vi.fn(),
   unblockAuthorAction: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+beforeEach(() => {
+  vi.mocked(loadHandOptionsAction).mockResolvedValue(null);
+});
 
 afterEach(cleanup);
 
@@ -151,6 +159,11 @@ function renderView(
     junk?: JunkRow[];
     extras?: Record<string, PostExtras>;
     emailEnv?: EmailEnv;
+    handEmail?: {
+      status: string;
+      maybeSent: boolean;
+      reason: string | null;
+    } | null;
   } = {},
 ) {
   render(
@@ -179,6 +192,7 @@ function renderView(
       selected={open.selected ?? null}
       details={open.details ?? null}
       emailEnv={open.emailEnv}
+      handEmail={open.handEmail}
     />,
   );
 }
@@ -587,6 +601,57 @@ describe('PostsView', () => {
       expect(screen.queryByRole('button', { name: 'Rescue' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Undo rescue' }));
       await waitFor(() => expect(undoRescueAction).toHaveBeenCalledWith('r1'));
+    });
+
+    describe('the hand email of a rescued post', () => {
+      const rescued = (
+        handEmail: Parameters<typeof renderView>[1] extends infer O
+          ? O extends { handEmail?: infer H }
+            ? H
+            : never
+          : never,
+      ) =>
+        renderView(
+          { list: 'matches', job: 'r1' },
+          {
+            selected: [
+              post({ jobId: 'r1', title: 'Rescued role', outcome: 'rejected' }),
+            ],
+            details: detailsOf({
+              jobId: 'r1',
+              rescue: { origin: 'disqualified' },
+            }),
+            handEmail,
+          },
+        );
+      const article = () => within(screen.getByRole('article'));
+
+      it.each([
+        [
+          { status: 'pending', maybeSent: false, reason: null },
+          'Emailing soon',
+        ],
+        [{ status: 'sent', maybeSent: false, reason: null }, 'Emailed by hand'],
+        [
+          { status: 'skipped', maybeSent: false, reason: 'address_today' },
+          'Not sent: Address already emailed today',
+        ],
+        [
+          { status: 'failed', maybeSent: true, reason: null },
+          'May have been sent, check Gmail',
+        ],
+      ])('says %j', (handEmail, text) => {
+        rescued(handEmail);
+        expect(article().getByText(text)).toBeTruthy();
+      });
+
+      it('says nothing for a cancelled or missing email', () => {
+        rescued({ status: 'cancelled', maybeSent: false, reason: null });
+        expect(article().queryByText(/Emailing|Emailed|Not sent/)).toBeNull();
+        cleanup();
+        rescued(null);
+        expect(article().queryByText(/Emailing|Emailed|Not sent/)).toBeNull();
+      });
     });
   });
 });

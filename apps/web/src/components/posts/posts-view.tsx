@@ -11,6 +11,7 @@ import type { Labels } from '@/lib/matches/checks';
 import type { MatchedJob, MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
 import type { EmailEnv } from '@/lib/posts/email-reason';
+import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
 import type {
   JunkRow,
   PostDetails,
@@ -152,6 +153,7 @@ export function PostsView({
   selected,
   details,
   emailEnv,
+  handEmail,
 }: {
   /** Grouped qualified post roles of the last 7 days, post-search profiles only. */
   qualified: MatchedJob[];
@@ -177,6 +179,8 @@ export function PostsView({
   details: PostDetails | null;
   /** The sending facts the page loaded once (Gmail, the kill switch, recent sends). */
   emailEnv?: EmailEnv;
+  /** The open job's newest hand email (rescued posts); null or absent when it has none. */
+  handEmail?: HandEmail | null;
 }) {
   const router = useRouter();
   const now = new Date(nowIso);
@@ -287,6 +291,17 @@ export function PostsView({
         closeHref: backHref,
       })
     : null;
+  // The rescue buttons, and under them what became of the post's hand email.
+  const handText = handEmail ? handEmailText(handEmail) : null;
+  const rescueArea =
+    rescue || handText ? (
+      <>
+        {rescue}
+        {handText && (
+          <p className="text-sm text-muted-foreground">{handText}</p>
+        )}
+      </>
+    ) : null;
   // A live rescue with no decision is decided like any match, match rows or none (a Junk
   // rescue has none).
   const openRescue = state.job
@@ -309,7 +324,7 @@ export function PostsView({
         now={now}
         userId={userId}
         backHref={backHref}
-        actions={rescue}
+        actions={rescueArea}
         emailEnv={emailEnv}
         profileIds={openProfileIds}
         profileLabels={profileLabels}
@@ -342,9 +357,9 @@ export function PostsView({
         onReport={reportMismatchAction}
         postings={[]}
         actions={
-          details || rescue ? (
+          details || rescueArea ? (
             <>
-              {rescue}
+              {rescueArea}
               {details && (
                 <PostSection
                   details={details}
