@@ -14,6 +14,8 @@ export interface SendingStatus {
   missing: Array<'name' | 'linkedin'>;
   /** The engine's kill switch: false means nothing sends anywhere. */
   sendingOn: boolean;
+  /** The kill switch was ever on (email_runtime.firstOnAt set). */
+  everOn: boolean;
   /** Set while paused by the burst guard: sends in the last 24 h and the usual day. */
   burst: { last24h: number; usualDaily: number } | null;
   /** Published profiles without a resume that a held email is waiting on. */
@@ -52,6 +54,7 @@ export class SendingStatusService {
       pausedReason: inputs.paused ? inputs.pausedReason : null,
       missing,
       sendingOn: this.sendingOn(),
+      everOn: inputs.everOn,
       burst:
         inputs.paused && inputs.pausedReason === 'burst'
           ? {

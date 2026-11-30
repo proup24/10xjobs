@@ -76,6 +76,7 @@ describe('GET /api/me/sending', () => {
       pausedReason: null,
       missing: ['name', 'linkedin'],
       sendingOn: false,
+      everOn: false,
       burst: null,
       noResume: [],
     });
