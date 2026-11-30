@@ -139,7 +139,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     await sql`TRUNCATE query_search_builder, profiles CASCADE`;
   });
 
-  it("detachChannel drops only that channel's links and counts", async () => {
+  it("detachChannels drops only those channels' links and counts", async () => {
     const [first, second] = [await profile(), await profile()];
     const board = [
       toRecipe({
@@ -158,8 +158,8 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     await repo.attach(first, [...board, ...posts]);
     await repo.attach(second, posts);
 
-    expect(await repo.detachChannel(first, Channel.LINKEDIN_POSTS)).toBe(1);
-    expect(await repo.detachChannel(first, Channel.LINKEDIN_POSTS)).toBe(0);
+    expect(await repo.detachChannels(first, [Channel.LINKEDIN_POSTS])).toBe(1);
+    expect(await repo.detachChannels(first, [Channel.LINKEDIN_POSTS])).toBe(0);
 
     const rows = await db.orm.public.QuerySearchBuilder.all();
     const byChannel = (channel: Channel) =>
@@ -178,12 +178,48 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     }).all();
     expect(links).toHaveLength(1);
 
-    expect(await repo.detachChannel(second, Channel.LINKEDIN_POSTS)).toBe(1);
+    expect(await repo.detachChannels(second, [Channel.LINKEDIN_POSTS])).toBe(1);
     expect(
       (await db.orm.public.QuerySearchBuilder.all()).find(
         (row) => row.channel === Channel.LINKEDIN_POSTS,
       ),
     ).toMatchObject({ associatedProfiles: 0, isActive: false });
+  });
+
+  it('detachChannels releases every board channel in one call', async () => {
+    const id = await profile();
+    const board = (channel: Channel) =>
+      toRecipe({
+        channel,
+        position: input.position,
+        location: 'emea',
+        experience: 'senior',
+        type: Arrangement.remote,
+        technologies: ['nestjs'],
+        domain: SkillDomain.backend,
+        languages: input.languages,
+      });
+    await repo.attach(id, [
+      board(Channel.LINKEDIN_JOB_BOARD),
+      board(Channel.LINKEDIN_JOB_BOARD_CHEAP),
+      board(Channel.LINKEDIN_JOB_BOARD_BEBITY),
+      ...postRecipes(input),
+    ]);
+    expect(
+      await repo.detachChannels(id, [
+        Channel.LINKEDIN_JOB_BOARD,
+        Channel.LINKEDIN_JOB_BOARD_CHEAP,
+        Channel.LINKEDIN_JOB_BOARD_BEBITY,
+      ]),
+    ).toBe(3);
+    expect(await repo.detachChannels(id, [])).toBe(0);
+    const links = await db.orm.public.ProfileQuerySearchBuilder.where({
+      profileId: id,
+    }).all();
+    const kept = await db.orm.public.QuerySearchBuilder.where((row) =>
+      row.id.in(links.map((link) => link.queryId)),
+    ).all();
+    expect(kept.map((row) => row.channel)).toEqual([Channel.LINKEDIN_POSTS]);
   });
 
   const ashby = (location: string) =>
@@ -211,7 +247,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
 
     const result = await repo.replace(id, [b, c], {
       searchesVersion: 3,
-      switches: { postSearch: false, indeedSearch: false },
+      switches: { boardSearch: true, postSearch: false, indeedSearch: false },
     });
 
     expect(result).toEqual({
@@ -243,7 +279,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     expect(
       await repo.replace(id, [a], {
         searchesVersion: 5,
-        switches: { postSearch: false, indeedSearch: false },
+        switches: { boardSearch: true, postSearch: false, indeedSearch: false },
       }),
     ).toEqual({
       created: 0,
@@ -267,7 +303,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     const id = await profile();
     await repo.replace(id, [ashby('emea')], {
       searchesVersion: 7,
-      switches: { postSearch: false, indeedSearch: false },
+      switches: { boardSearch: true, postSearch: false, indeedSearch: false },
     });
     expect(
       (await db.orm.public.Profile.where({ id }).first())!.searchesVersion,
@@ -282,7 +318,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
 
     const result = await repo.replace(id, [a, b], {
       searchesVersion: 2,
-      switches: { postSearch: false, indeedSearch: false },
+      switches: { boardSearch: true, postSearch: false, indeedSearch: false },
     });
 
     expect(result.released).toBe(0);
@@ -311,7 +347,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     expect(
       await repo.replace(id, [b], {
         searchesVersion: 4,
-        switches: { postSearch: false, indeedSearch: false },
+        switches: { boardSearch: true, postSearch: false, indeedSearch: false },
       }),
     ).toEqual({
       created: 0,
@@ -351,7 +387,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     expect(
       await repo.replace(id, [b], {
         searchesVersion: 4,
-        switches: { postSearch: false, indeedSearch: false },
+        switches: { boardSearch: true, postSearch: false, indeedSearch: false },
       }),
     ).toEqual({
       created: 0,
@@ -394,7 +430,11 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
       expect(
         await repo.replace(id, [b], {
           searchesVersion: 4,
-          switches: { postSearch: false, indeedSearch: false },
+          switches: {
+            boardSearch: true,
+            postSearch: false,
+            indeedSearch: false,
+          },
         }),
       ).toMatchObject({ skipped: 'switch_changed' });
     } finally {
@@ -407,6 +447,71 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     const row = (await db.orm.public.Profile.where({ id }).first())!;
     expect(row.searchesVersion).toBeNull();
     expect(row.indeedSearch).toBe(false);
+  });
+
+  it('skips when boardSearch moved since the read', async () => {
+    const id = await profile();
+    const [a, b] = [ashby('emea'), ashby('paris')];
+    await repo.attach(id, [a]);
+    await db.execute(
+      db.raw
+        .sql`UPDATE profiles SET "boardSearch" = false WHERE id = ${id}::uuid`
+        .affectedCount()
+        .build(),
+    );
+    expect(
+      await repo.replace(id, [b], {
+        searchesVersion: 4,
+        switches: { boardSearch: true, postSearch: false, indeedSearch: false },
+      }),
+    ).toEqual({
+      created: 0,
+      existing: 0,
+      released: 0,
+      skipped: 'switch_changed',
+    });
+    expect(await builderOf(b)).toBeNull();
+  });
+
+  it('a board flip during a swap skips it as switch_changed', async () => {
+    const id = await profile();
+    const [a, b] = [ashby('emea'), ashby('paris')];
+    await repo.attach(id, [a]);
+    const suffix = id.replaceAll('-', '');
+    const fn = `test_flip_board_search_${suffix}`;
+    const trigger = `test_flip_board_search_${suffix}`;
+    // The switch flips the flag inside the swap, after its early check.
+    await ddl(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW."profileId" = '${id}'::uuid THEN
+          UPDATE profiles SET "boardSearch" = NOT "boardSearch" WHERE id = NEW."profileId";
+        END IF;
+        RETURN NEW;
+      END $$`);
+    try {
+      await ddl(
+        `CREATE TRIGGER ${trigger} AFTER INSERT ON profile_query_search_builders FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
+      );
+      expect(
+        await repo.replace(id, [b], {
+          searchesVersion: 4,
+          switches: {
+            boardSearch: true,
+            postSearch: false,
+            indeedSearch: false,
+          },
+        }),
+      ).toMatchObject({ skipped: 'switch_changed' });
+    } finally {
+      await ddl(
+        `DROP TRIGGER IF EXISTS ${trigger} ON profile_query_search_builders`,
+      );
+      await ddl(`DROP FUNCTION IF EXISTS ${fn}()`);
+    }
+    expect(await builderOf(b)).toBeNull();
+    const row = (await db.orm.public.Profile.where({ id }).first())!;
+    expect(row.searchesVersion).toBeNull();
+    expect(row.boardSearch).toBe(true);
   });
 
   it('a running swap does not block an edit of the profile', async () => {
@@ -480,7 +585,11 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
       expect(
         await repo.replace(id, [b], {
           searchesVersion: 4,
-          switches: { postSearch: false, indeedSearch: false },
+          switches: {
+            boardSearch: true,
+            postSearch: false,
+            indeedSearch: false,
+          },
         }),
       ).toEqual({
         created: 0,
@@ -528,11 +637,19 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
       await Promise.all([
         repo.replace(id, round % 2 ? second : first, {
           searchesVersion: round,
-          switches: { postSearch: false, indeedSearch: false },
+          switches: {
+            boardSearch: true,
+            postSearch: false,
+            indeedSearch: false,
+          },
         }),
         other.replace(id, round % 2 ? first : second, {
           searchesVersion: round,
-          switches: { postSearch: false, indeedSearch: false },
+          switches: {
+            boardSearch: true,
+            postSearch: false,
+            indeedSearch: false,
+          },
         }),
       ]);
 

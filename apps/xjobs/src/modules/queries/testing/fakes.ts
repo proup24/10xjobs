@@ -88,9 +88,14 @@ export class FakeQuerySearchRepository extends QuerySearchRepository {
     return mine.length;
   }
 
-  async detachChannel(profileId: string, channel: Channel): Promise<number> {
+  async detachChannels(
+    profileId: string,
+    channels: readonly Channel[],
+  ): Promise<number> {
     const onChannel = new Set(
-      this.rows.filter((row) => row.channel === channel).map((row) => row.id),
+      this.rows
+        .filter((row) => (channels as readonly string[]).includes(row.channel))
+        .map((row) => row.id),
     );
     const mine = this.links.filter(
       (link) => link.profileId === profileId && onChannel.has(link.queryId),
@@ -143,7 +148,7 @@ export class FakeQuerySearchRepository extends QuerySearchRepository {
   searchesVersions = new Map<string, number>();
   /** Profile ids that exist and are published; `releaseAndDelete` removes them. */
   published = new Set<string>();
-  /** Profile id → stored search switches; a profile not listed has them all off. */
+  /** Profile id → stored search switches; a profile not listed has the defaults (board only). */
   switches = new Map<string, SwitchFlags>();
 
   async replace(
@@ -155,10 +160,12 @@ export class FakeQuerySearchRepository extends QuerySearchRepository {
     if (!this.published.has(profileId))
       return { ...nothing, skipped: 'not_published' };
     const stored = this.switches.get(profileId) ?? {
+      boardSearch: true,
       postSearch: false,
       indeedSearch: false,
     };
     if (
+      stored.boardSearch !== expected.switches.boardSearch ||
       stored.postSearch !== expected.switches.postSearch ||
       stored.indeedSearch !== expected.switches.indeedSearch
     )

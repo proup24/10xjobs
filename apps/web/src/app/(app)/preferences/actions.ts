@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isSearchableTech } from '@xjobs/database/enums';
-import type { SearchSwitchKey } from '@xjobs/engine-client';
+import { SEARCH_SWITCH_KEYS, type SearchSwitchKey } from '@xjobs/engine-client';
 import {
   deleteProfile,
   hrefAfterDelete,
@@ -115,7 +115,7 @@ export async function setSearchSwitchAction(
 ): Promise<SearchSwitchResult> {
   if (
     !isProfileId(profileId) ||
-    (key !== 'posts' && key !== 'indeed') ||
+    !SEARCH_SWITCH_KEYS.includes(key) ||
     typeof enabled !== 'boolean'
   )
     return { status: 'failed' };

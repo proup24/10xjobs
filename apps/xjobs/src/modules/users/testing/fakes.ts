@@ -182,6 +182,7 @@ export class FakeProfilesRepository extends ProfilesRepository {
     const profile = await this.findById(userId, profileId);
     if (profile?.state !== ProfileState.draft) return null;
     const asRead =
+      profile.boardSearch === switches.boardSearch &&
       profile.postSearch === switches.postSearch &&
       profile.indeedSearch === switches.indeedSearch;
     return Object.assign(profile, {

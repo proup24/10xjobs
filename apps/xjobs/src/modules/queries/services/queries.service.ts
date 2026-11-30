@@ -1,24 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Channel } from 'src/common/enums';
 import type { QuerySearchBuilderRow } from 'src/database';
-import { QUERY_SEARCH_RECIPE_VERSION, toRecipe } from '../builders';
-import { roleWords } from '../builders/role-words';
-import { technologySets } from '../sets/technology';
+import { boardRecipes } from '../board';
+import { QUERY_SEARCH_RECIPE_VERSION } from '../builders';
 import { QuerySearchRepository } from '../repositories/queries.repository';
 import {
   switchesInEffect,
   type SearchSwitch,
   type SwitchFlags,
 } from '../switches';
-import {
-  assertHasLocations,
-  assertHasSeniorities,
-  assertHasSkills,
-  dedupeByHash,
-  dedupeBySearch,
-  locationCombinations,
-  normalizeProfile,
-} from '../steps';
 import type {
   QuerySearchProfileInput,
   QuerySearchRecipe,
@@ -31,20 +21,9 @@ import type {
 export class QuerySearchService {
   constructor(private readonly builders: QuerySearchRepository) {}
 
-  /**
-   * Turns a profile into its search recipes: one per `arrangement × channel ×
-   * location × technology × seniority`. Each step is a pure function in `../steps`.
-   */
+  /** The profile's job board recipes (`boardRecipes`), whatever its switches. */
   expand(input: QuerySearchProfileInput): QuerySearchRecipe[] {
-    const profile = normalizeProfile(input);
-    assertHasLocations(profile);
-    assertHasSeniorities(profile);
-    assertHasSkills(profile);
-    const roles = roleWords(profile.position, profile.languages);
-    const combinations = locationCombinations(profile, (channel) =>
-      technologySets(profile.skills, channel, roles),
-    );
-    return dedupeBySearch(dedupeByHash(combinations.map(toRecipe)));
+    return boardRecipes(input);
   }
 
   /**
@@ -54,26 +33,20 @@ export class QuerySearchService {
   generate(
     profileId: string,
     input: QuerySearchProfileInput,
-    flags?: SwitchFlags,
+    flags: SwitchFlags,
   ): Promise<QuerySearchAttachResult> {
     return this.builders.attach(profileId, this.recipesFor(input, flags));
   }
 
   /**
-   * Every recipe a profile's searches consist of: its board recipes, then the
-   * recipes of each switch in effect, in registry order. No flags means board
-   * recipes only.
+   * Every recipe a profile's searches consist of: the recipes of each switch
+   * in effect, in registry order. Every switch off means none.
    */
   recipesFor(
     input: QuerySearchProfileInput,
-    flags?: SwitchFlags,
+    flags: SwitchFlags,
   ): QuerySearchRecipe[] {
-    return [
-      ...this.expand(input),
-      ...(flags
-        ? switchesInEffect(flags).flatMap((sw) => sw.recipes(input))
-        : []),
-    ];
+    return switchesInEffect(flags).flatMap((sw) => sw.recipes(input));
   }
 
   /**
@@ -102,9 +75,12 @@ export class QuerySearchService {
     return this.builders.attach(profileId, sw.recipes(input));
   }
 
-  /** Releases the profile's builders of one channel; other channels stay attached. */
-  detachChannel(profileId: string, channel: Channel): Promise<number> {
-    return this.builders.detachChannel(profileId, channel);
+  /** Releases the profile's builders of these channels (a switch's); other channels stay attached. */
+  detachChannels(
+    profileId: string,
+    channels: readonly Channel[],
+  ): Promise<number> {
+    return this.builders.detachChannels(profileId, channels);
   }
 
   /** Releases every builder the profile uses: each loses one associated profile, inactive at 0. */

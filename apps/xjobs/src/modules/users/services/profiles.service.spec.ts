@@ -5,7 +5,12 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { Engagement, Seniority, SkillDomain } from 'src/common/enums';
+import {
+  Engagement,
+  Seniority,
+  SkillDomain,
+  isLinkedinJobBoard,
+} from 'src/common/enums';
 import {
   ELIGIBILITY_REQUIRED,
   PROFILE_PUBLISHED,
@@ -113,6 +118,7 @@ describe('ProfilesService', () => {
       const row = await setSwitch(...args);
       if (row)
         querySearches.switches.set(row.id, {
+          boardSearch: row.boardSearch,
           postSearch: row.postSearch,
           indeedSearch: row.indeedSearch,
         });
@@ -556,7 +562,7 @@ describe('ProfilesService', () => {
         failed: 0,
         skipped: 0,
         retired: old,
-        switchesOn: { posts: 0, indeed: 0 },
+        switchesOn: { board: 1, posts: 0, indeed: 0 },
       });
       expect(new Set(linkedVersions(id))).toEqual(
         new Set([QUERY_SEARCH_RECIPE_VERSION]),
@@ -583,7 +589,7 @@ describe('ProfilesService', () => {
         failed: 0,
         skipped: 0,
         retired: 0,
-        switchesOn: { posts: 0, indeed: 0 },
+        switchesOn: { board: 1, posts: 0, indeed: 0 },
       });
       expect(querySearches.rows).toHaveLength(rows);
       expect(querySearches.links).toHaveLength(links);
@@ -596,7 +602,7 @@ describe('ProfilesService', () => {
         failed: 0,
         skipped: 0,
         retired: 0,
-        switchesOn: { posts: 0, indeed: 0 },
+        switchesOn: { board: 0, posts: 0, indeed: 0 },
       });
       expect(linkedVersions(id)).toEqual([]);
     });
@@ -658,11 +664,34 @@ describe('ProfilesService', () => {
     const switchOnPosts = async (id: string) => {
       const row = (await profiles.findById(userId, id))!;
       row.postSearch = true;
-      querySearches.switches.set(id, { postSearch: true, indeedSearch: false });
+      querySearches.switches.set(id, {
+        boardSearch: row.boardSearch,
+        postSearch: true,
+        indeedSearch: false,
+      });
     };
     const flags = async (id: string) => {
       const row = (await profiles.findById(userId, id))!;
-      return { postSearch: row.postSearch, indeedSearch: row.indeedSearch };
+      return {
+        boardSearch: row.boardSearch,
+        postSearch: row.postSearch,
+        indeedSearch: row.indeedSearch,
+      };
+    };
+    const linkedBoard = (id: string) =>
+      querySearches.links.filter((link) => {
+        const channel = querySearches.rows.find(
+          (row) => row.id === link.queryId,
+        )?.channel;
+        return (
+          link.profileId === id && !!channel && isLinkedinJobBoard(channel)
+        );
+      });
+    const BOARD_VIEW = {
+      key: 'board',
+      enabled: true,
+      searches: expect.any(Number),
+      pausedUntil: null,
     };
 
     it('publish attaches post recipes for any user with postSearch on', async () => {
@@ -674,9 +703,10 @@ describe('ProfilesService', () => {
       expect((await profiles.findById(userId, id))?.searchesVersion).toBe(0);
     });
 
-    it('with the real registry lists posts and indeed', async () => {
+    it('with the real registry lists board, posts and indeed', async () => {
       const { id } = await createOwner();
       await expect(service.searchSwitches(userId, id)).resolves.toEqual([
+        BOARD_VIEW,
         { key: 'posts', enabled: false, searches: 4, pausedUntil: null },
         { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
       ]);
@@ -703,14 +733,15 @@ describe('ProfilesService', () => {
         await hidden.publish(userId, id);
         expect(await hidden.regeneratePublished()).toMatchObject({
           skipped: 0,
-          switchesOn: { posts: 1, indeed: 0 },
+          switchesOn: { board: 1, posts: 1, indeed: 0 },
         });
         expect(linkedPosts(id)).toHaveLength(4);
       });
 
-      it('lists only the indeed switch', async () => {
+      it('lists only the board and indeed switches', async () => {
         const { id } = await createOwner();
         await expect(hidden.searchSwitches(userId, id)).resolves.toEqual([
+          BOARD_VIEW,
           { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
         ]);
       });
@@ -719,7 +750,7 @@ describe('ProfilesService', () => {
         const { id } = await createOwner();
         await hidden.publish(userId, id);
         const attach = vi.spyOn(QuerySearchService.prototype, 'attachSwitch');
-        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannel');
+        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannels');
         try {
           await expect(
             hidden.setSearchSwitch(userId, id, 'indeed', true),
@@ -727,10 +758,10 @@ describe('ProfilesService', () => {
           expect(attach).toHaveBeenCalledTimes(1);
           expect(attach.mock.calls[0][1]).toMatchObject({
             key: 'indeed',
-            channel: Channel.INDEED,
+            channels: [Channel.INDEED],
           });
           await hidden.setSearchSwitch(userId, id, 'indeed', false);
-          expect(detach).toHaveBeenCalledWith(id, Channel.INDEED);
+          expect(detach).toHaveBeenCalledWith(id, [Channel.INDEED]);
           expect((await flags(id)).indeedSearch).toBe(false);
         } finally {
           attach.mockRestore();
@@ -752,6 +783,7 @@ describe('ProfilesService', () => {
           attach.mockRestore();
         }
         expect(await flags(id)).toEqual({
+          boardSearch: true,
           postSearch: false,
           indeedSearch: false,
         });
@@ -762,7 +794,7 @@ describe('ProfilesService', () => {
         const { id } = await createOwner();
         await switchOnPosts(id);
         await hidden.publish(userId, id);
-        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannel');
+        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannels');
         try {
           await expect(
             hidden.setSearchSwitch(userId, id, 'posts', false),
@@ -804,6 +836,8 @@ describe('ProfilesService', () => {
       });
 
       describe('pausedUntil', () => {
+        const postsView = (views: { key: string; pausedUntil: unknown }[]) =>
+          views.find((view) => view.key === 'posts')!;
         const turnOn = async (id: string) =>
           profiles.setSwitch(userId, id, 'postSearch', true);
 
@@ -812,14 +846,14 @@ describe('ProfilesService', () => {
           open = openWith(budget);
           const { id } = await createOwner();
           await turnOn(id);
-          const [view] = await open.searchSwitches(userId, id);
+          const view = postsView(await open.searchSwitches(userId, id));
           expect(view.pausedUntil).toBe(NEXT_DAY.toISOString());
         });
 
         it('is null while the budget is not reached', async () => {
           const { id } = await createOwner();
           await turnOn(id);
-          const [view] = await open.searchSwitches(userId, id);
+          const view = postsView(await open.searchSwitches(userId, id));
           expect(view.pausedUntil).toBeNull();
         });
 
@@ -827,7 +861,7 @@ describe('ProfilesService', () => {
           budget = fakeBudget(true);
           open = openWith(budget);
           const { id } = await createOwner();
-          const [view] = await open.searchSwitches(userId, id);
+          const view = postsView(await open.searchSwitches(userId, id));
           expect(view.pausedUntil).toBeNull();
           expect(budget.today).not.toHaveBeenCalled();
         });
@@ -873,7 +907,7 @@ describe('ProfilesService', () => {
           try {
             const { id } = await createOwner();
             await turnOn(id);
-            const [view] = await open.searchSwitches(userId, id);
+            const view = postsView(await open.searchSwitches(userId, id));
             expect(view.pausedUntil).toBeNull();
             expect(warn).toHaveBeenCalledTimes(1);
           } finally {
@@ -897,6 +931,7 @@ describe('ProfilesService', () => {
       it('lists only available switches, in registry order', async () => {
         const { id } = await createOwner();
         await expect(open.searchSwitches(userId, id)).resolves.toEqual([
+          BOARD_VIEW,
           { key: 'posts', enabled: false, searches: 4, pausedUntil: null },
           { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
         ]);
@@ -1001,7 +1036,7 @@ describe('ProfilesService', () => {
         await open.publish(userId, id);
         await open.setSearchSwitch(userId, id, 'posts', true);
         const spy = vi
-          .spyOn(QuerySearchService.prototype, 'detachChannel')
+          .spyOn(QuerySearchService.prototype, 'detachChannels')
           .mockRejectedValueOnce(new Error('detach failed'));
         try {
           await expect(
@@ -1029,12 +1064,12 @@ describe('ProfilesService', () => {
           SEARCH_SWITCHES.map((sw) => ({
             ...sw,
             available: true,
-            channel: sw.key === 'indeed' ? null : sw.channel,
+            channels: sw.key === 'indeed' ? [] : sw.channels,
           })),
         );
         const { id } = await createOwner();
         await noChannel.publish(userId, id);
-        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannel');
+        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannels');
         try {
           await noChannel.setSearchSwitch(userId, id, 'indeed', true);
           await expect(
@@ -1057,15 +1092,74 @@ describe('ProfilesService', () => {
         );
         const { id } = await createOwner();
         await indeedOpen.publish(userId, id);
-        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannel');
+        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannels');
         try {
           await indeedOpen.setSearchSwitch(userId, id, 'indeed', true);
           await indeedOpen.setSearchSwitch(userId, id, 'indeed', false);
           expect(detach).toHaveBeenCalledTimes(1);
-          expect(detach).toHaveBeenCalledWith(id, Channel.INDEED);
+          expect(detach).toHaveBeenCalledWith(id, [Channel.INDEED]);
         } finally {
           detach.mockRestore();
         }
+      });
+
+      it('turning the board off detaches all three board channels', async () => {
+        const { id } = await createOwner();
+        await open.publish(userId, id);
+        await open.setSearchSwitch(userId, id, 'posts', true);
+        expect(linkedBoard(id).length).toBeGreaterThan(0);
+        const detach = vi.spyOn(QuerySearchService.prototype, 'detachChannels');
+        try {
+          await expect(
+            open.setSearchSwitch(userId, id, 'board', false),
+          ).resolves.toMatchObject({ key: 'board', enabled: false });
+          expect(detach).toHaveBeenCalledWith(id, [
+            Channel.LINKEDIN_JOB_BOARD,
+            Channel.LINKEDIN_JOB_BOARD_CHEAP,
+            Channel.LINKEDIN_JOB_BOARD_BEBITY,
+          ]);
+        } finally {
+          detach.mockRestore();
+        }
+        expect(linkedBoard(id)).toHaveLength(0);
+        expect(linkedPosts(id)).toHaveLength(4);
+        expect((await flags(id)).boardSearch).toBe(false);
+      });
+
+      it('turning it on attaches board recipes', async () => {
+        const { id } = await createOwner();
+        await open.setSearchSwitch(userId, id, 'board', false);
+        await open.setSearchSwitch(userId, id, 'posts', true);
+        await open.publish(userId, id);
+        expect(linkedBoard(id)).toHaveLength(0);
+        const view = await open.setSearchSwitch(userId, id, 'board', true);
+        expect(view).toMatchObject({ key: 'board', enabled: true });
+        expect(linkedBoard(id).length).toBeGreaterThan(0);
+        expect(linkedBoard(id)).toHaveLength(view.searches);
+        expect(linkedPosts(id)).toHaveLength(4);
+      });
+
+      it('searchSwitches lists board first with its search count', async () => {
+        const { id } = await createOwner();
+        await open.publish(userId, id);
+        const [first] = await open.searchSwitches(userId, id);
+        expect(first).toEqual({
+          key: 'board',
+          enabled: true,
+          searches: linkedBoard(id).length,
+          pausedUntil: null,
+        });
+        expect(first.searches).toBeGreaterThan(0);
+      });
+
+      it('publish with the board off attaches no board builders', async () => {
+        const { id } = await createOwner();
+        await open.setSearchSwitch(userId, id, 'board', false);
+        await open.setSearchSwitch(userId, id, 'posts', true);
+        await open.publish(userId, id);
+        expect(linkedBoard(id)).toHaveLength(0);
+        expect(linkedPosts(id)).toHaveLength(4);
+        expect((await profiles.findById(userId, id))?.searchesVersion).toBe(0);
       });
 
       it('reports how many searches the profile would get', async () => {
@@ -1082,6 +1176,7 @@ describe('ProfilesService', () => {
           [skill('nodejs', 8)],
         );
         await expect(open.searchSwitches(userId, english.id)).resolves.toEqual([
+          BOARD_VIEW,
           { key: 'posts', enabled: false, searches: 0, pausedUntil: null },
           { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
         ]);

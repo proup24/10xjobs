@@ -38,7 +38,7 @@ async function main(): Promise<void> {
         `${failed} profiles failed and ${skipped} were skipped (unpublished or a search switch moved meanwhile); their builders did not change. Run it again.`,
       );
     logger.log(
-      `Switches on: posts ${switchesOn.posts}, indeed ${switchesOn.indeed}`,
+      `Switches on: board ${switchesOn.board}, posts ${switchesOn.posts}, indeed ${switchesOn.indeed}`,
     );
     if (failed > 0) process.exitCode = 1;
   } finally {

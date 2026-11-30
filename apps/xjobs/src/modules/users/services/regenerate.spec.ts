@@ -45,7 +45,7 @@ describe('regeneratePublished', () => {
       failed: 0,
       skipped: 0,
       retired: 3,
-      switchesOn: { posts: 0, indeed: 0 },
+      switchesOn: { board: 0, posts: 0, indeed: 0 },
     });
   });
 
@@ -185,7 +185,7 @@ describe('regeneratePublished', () => {
 
   it('counts switches on per key', async () => {
     const locations = { remote: [], hybrid: [], onsite: [] };
-    const off = { postSearch: false, indeedSearch: false };
+    const off = { boardSearch: false, postSearch: false, indeedSearch: false };
     const published = [
       { id: 'p1', locations, ...off, postSearch: true },
       { id: 'p2', locations, ...off },
@@ -220,9 +220,12 @@ describe('regeneratePublished', () => {
       },
       () => ({}) as never,
     );
-    expect(result.switchesOn.posts).toBe(1);
-    expect(result.switchesOn.indeed).toBe(0);
-    expect(flagsSeen[0]).toEqual({ postSearch: true, indeedSearch: false });
+    expect(result.switchesOn).toEqual({ board: 0, posts: 1, indeed: 0 });
+    expect(flagsSeen[0]).toEqual({
+      boardSearch: false,
+      postSearch: true,
+      indeedSearch: false,
+    });
     expect(expected).toEqual(flagsSeen);
   });
 });

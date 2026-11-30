@@ -480,8 +480,8 @@ export class ProfilesService {
     if (profile.state === ProfileState.published) {
       try {
         if (enabled) await this.querySearch.attachSwitch(profile.id, sw, input);
-        else if (sw.channel)
-          await this.querySearch.detachChannel(profile.id, sw.channel);
+        else if (sw.channels.length)
+          await this.querySearch.detachChannels(profile.id, sw.channels);
       } catch (error) {
         // Keep the flag true to the builders: put it back before failing.
         await this.profiles.setSwitch(userId, profileId, sw.column, previous);

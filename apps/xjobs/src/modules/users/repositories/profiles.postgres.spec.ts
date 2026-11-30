@@ -146,6 +146,7 @@ describe.skipIf(!url)('profiles repository in PostgreSQL', () => {
         '2026-01-01T00:00:00Z',
       );
       const published = await repo.publish(userId, id, new Date(), 4, {
+        boardSearch: true,
         postSearch: false,
         indeedSearch: false,
       });
@@ -169,6 +170,7 @@ describe.skipIf(!url)('profiles repository in PostgreSQL', () => {
           .build(),
       );
       const published = await repo.publish(userId, id, new Date(), 4, {
+        boardSearch: true,
         postSearch: false,
         indeedSearch: false,
       });
@@ -196,6 +198,31 @@ describe.skipIf(!url)('profiles repository in PostgreSQL', () => {
           .build(),
       );
       const published = await repo.publish(userId, id, new Date(), 4, {
+        boardSearch: true,
+        postSearch: false,
+        indeedSearch: false,
+      });
+      expect(published).toMatchObject({
+        state: 'published',
+        searchesVersion: null,
+      });
+    });
+
+    it('publish leaves searchesVersion null when boardSearch moved', async () => {
+      const { id, userId } = await profile(
+        'draft',
+        4,
+        null,
+        '2026-01-01T00:00:00Z',
+      );
+      await db.execute(
+        db.raw
+          .sql`UPDATE profiles SET "boardSearch" = false WHERE id = ${id}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      const published = await repo.publish(userId, id, new Date(), 4, {
+        boardSearch: true,
         postSearch: false,
         indeedSearch: false,
       });
@@ -219,6 +246,7 @@ describe.skipIf(!url)('profiles repository in PostgreSQL', () => {
           .build(),
       );
       const published = await repo.publish(userId, id, new Date(), 4, {
+        boardSearch: true,
         postSearch: true,
         indeedSearch: true,
       });
@@ -234,18 +262,21 @@ describe.skipIf(!url)('profiles repository in PostgreSQL', () => {
       );
       expect(
         await repo.publish(randomUUID(), id, new Date(), 0, {
+          boardSearch: true,
           postSearch: false,
           indeedSearch: false,
         }),
       ).toBeNull();
       expect(
         await repo.publish(userId, id, new Date(), 0, {
+          boardSearch: true,
           postSearch: false,
           indeedSearch: false,
         }),
       ).not.toBeNull();
       expect(
         await repo.publish(userId, id, new Date(), 0, {
+          boardSearch: true,
           postSearch: false,
           indeedSearch: false,
         }),

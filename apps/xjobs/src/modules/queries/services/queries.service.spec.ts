@@ -15,6 +15,8 @@ import { SEARCH_SWITCHES } from '../switches';
 
 const postsSwitch = SEARCH_SWITCHES.find((sw) => sw.key === 'posts')!;
 const indeedSwitch = SEARCH_SWITCHES.find((sw) => sw.key === 'indeed')!;
+/** The board alone: the default switches of a new profile. */
+const BOARD = { boardSearch: true, postSearch: false, indeedSearch: false };
 
 // These specs cover every channel's builder, inactive ones included.
 vi.mock('src/common/enums', async (importOriginal) =>
@@ -233,11 +235,11 @@ describe('QuerySearchService', () => {
   describe('generate', () => {
     it('creates shared builders once, then reuses them', async () => {
       const { service, repository, profileId } = await setup();
-      expect(await service.generate(profileId, profile)).toEqual({
+      expect(await service.generate(profileId, profile, BOARD)).toEqual({
         created: 30,
         existing: 0,
       });
-      expect(await service.generate(profileId, profile)).toEqual({
+      expect(await service.generate(profileId, profile, BOARD)).toEqual({
         created: 0,
         existing: 30,
       });
@@ -257,8 +259,8 @@ describe('QuerySearchService', () => {
 
     it('shares one builder between profiles with the same recipe and counts both', async () => {
       const { service, repository, profileId } = await setup();
-      await service.generate(profileId, profile);
-      expect(await service.generate('profile-2', profile)).toEqual({
+      await service.generate(profileId, profile, BOARD);
+      expect(await service.generate('profile-2', profile, BOARD)).toEqual({
         created: 0,
         existing: 30,
       });
@@ -269,15 +271,15 @@ describe('QuerySearchService', () => {
 
     it('is idempotent: attaching twice adds no link and counts nothing twice', async () => {
       const { service, repository, profileId } = await setup();
-      await service.generate(profileId, profile);
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
+      await service.generate(profileId, profile, BOARD);
       expect(repository.links).toHaveLength(30);
       expect(new Set(counts(repository))).toEqual(new Set([1]));
     });
 
     it('never links a soft-deleted builder again', async () => {
       const { service, repository, profileId } = await setup();
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
       const [retired] = repository.rows;
       await service.softDelete(retired.id);
       expect(retired).toMatchObject({
@@ -285,7 +287,7 @@ describe('QuerySearchService', () => {
         isActive: false,
         associatedProfiles: 0,
       });
-      await service.generate('profile-2', profile);
+      await service.generate('profile-2', profile, BOARD);
       expect(repository.links.some((link) => link.queryId === retired.id)).toBe(
         false,
       );
@@ -303,8 +305,8 @@ describe('QuerySearchService', () => {
   describe('detach', () => {
     it('takes one associated profile off each shared builder, inactive only at 0', async () => {
       const { service, repository, profileId } = await setup();
-      await service.generate(profileId, profile);
-      await service.generate('profile-2', profile);
+      await service.generate(profileId, profile, BOARD);
+      await service.generate('profile-2', profile, BOARD);
       expect(await service.detach(profileId)).toBe(30);
       expect(new Set(counts(repository))).toEqual(new Set([1]));
       expect(repository.rows.every((row) => row.isActive)).toBe(true);
@@ -319,10 +321,12 @@ describe('QuerySearchService', () => {
     it('recipesFor is what generate attaches', async () => {
       const { service, repository, profileId } = await setup();
       const recipes = service.recipesFor(profile, {
+        boardSearch: true,
         postSearch: true,
         indeedSearch: false,
       });
       await service.generate(profileId, profile, {
+        boardSearch: true,
         postSearch: true,
         indeedSearch: false,
       });
@@ -334,11 +338,11 @@ describe('QuerySearchService', () => {
     it('replace swaps to the new recipes and records the version', async () => {
       const { service, repository, profileId } = await setup();
       repository.published.add(profileId);
-      const all = service.recipesFor(profile);
-      await service.generate(profileId, profile);
+      const all = service.recipesFor(profile, BOARD);
+      await service.generate(profileId, profile, BOARD);
       const result = await service.replace(profileId, all.slice(0, 5), {
         searchesVersion: 4,
-        switches: { postSearch: false, indeedSearch: false },
+        switches: { boardSearch: true, postSearch: false, indeedSearch: false },
       });
       expect(result.released).toBe(all.length - 5);
       expect(repository.links).toHaveLength(5);
@@ -349,10 +353,14 @@ describe('QuerySearchService', () => {
       const { service, repository, profileId } = await setup();
       const result = await service.replace(
         profileId,
-        service.recipesFor(profile),
+        service.recipesFor(profile, BOARD),
         {
           searchesVersion: 4,
-          switches: { postSearch: false, indeedSearch: false },
+          switches: {
+            boardSearch: true,
+            postSearch: false,
+            indeedSearch: false,
+          },
         },
       );
       expect(result).toEqual({
@@ -370,14 +378,15 @@ describe('QuerySearchService', () => {
       const { service, repository, profileId } = await setup();
       repository.published.add(profileId);
       repository.switches.set(profileId, {
+        boardSearch: true,
         postSearch: true,
         indeedSearch: false,
       });
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
       const links = repository.links.length;
       const result = await service.replace(profileId, [], {
         searchesVersion: 4,
-        switches: { postSearch: false, indeedSearch: false },
+        switches: { boardSearch: true, postSearch: false, indeedSearch: false },
       });
       expect(result.skipped).toBe('switch_changed');
       expect(repository.links).toHaveLength(links);
@@ -386,7 +395,7 @@ describe('QuerySearchService', () => {
 
     it('releaseAndDelete releases the builders of a published profile only', async () => {
       const { service, repository, profileId } = await setup();
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
       expect(await service.releaseAndDelete(profileId)).toBe(false);
       expect(repository.links.length).toBeGreaterThan(0);
       repository.published.add(profileId);
@@ -399,10 +408,12 @@ describe('QuerySearchService', () => {
     it('recipesFor adds post recipes when postSearch is on', () => {
       const service = new QuerySearchService(new FakeQuerySearchRepository());
       const board = service.recipesFor(profile, {
+        boardSearch: true,
         postSearch: false,
         indeedSearch: false,
       });
       const withPosts = service.recipesFor(profile, {
+        boardSearch: true,
         postSearch: true,
         indeedSearch: false,
       });
@@ -414,32 +425,72 @@ describe('QuerySearchService', () => {
       );
     });
 
-    it('recipesFor with no flags is board recipes only', () => {
+    it('recipesFor with only the board on is board recipes only', () => {
       const service = new QuerySearchService(new FakeQuerySearchRepository());
-      const recipes = service.recipesFor(profile);
+      const recipes = service.recipesFor(profile, BOARD);
       expect(recipes).toEqual(service.expand(profile));
       expect(recipes.some((r) => r.channel === Channel.LINKEDIN_POSTS)).toBe(
         false,
       );
     });
 
-    it('recipesFor with indeedSearch on adds nothing yet', () => {
+    it('recipesFor with the board off has no board recipes', () => {
+      const service = new QuerySearchService(new FakeQuerySearchRepository());
+      const recipes = service.recipesFor(profile, {
+        boardSearch: false,
+        postSearch: true,
+        indeedSearch: false,
+      });
+      expect(recipes.length).toBeGreaterThan(0);
+      expect(recipes.every((r) => r.channel === Channel.LINKEDIN_POSTS)).toBe(
+        true,
+      );
+    });
+
+    it('recipesFor with every switch off is empty', () => {
       const service = new QuerySearchService(new FakeQuerySearchRepository());
       expect(
-        service.recipesFor(profile, { postSearch: false, indeedSearch: true }),
-      ).toEqual(service.expand(profile));
+        service.recipesFor(profile, {
+          boardSearch: false,
+          postSearch: false,
+          indeedSearch: false,
+        }),
+      ).toEqual([]);
+    });
+
+    it('detachChannels releases every listed channel in one call', async () => {
+      const { service, repository, profileId } = await setup();
+      await service.generate(profileId, profile, {
+        boardSearch: true,
+        postSearch: true,
+        indeedSearch: false,
+      });
+      const channelOf = (queryId: string) =>
+        repository.rows.find((row) => row.id === queryId)!.channel;
+      const onBoard = repository.links.filter((link) =>
+        isLinkedinJobBoard(channelOf(link.queryId)),
+      ).length;
+      expect(onBoard).toBeGreaterThan(0);
+      const board = SEARCH_SWITCHES.find((sw) => sw.key === 'board')!;
+      expect(await service.detachChannels(profileId, board.channels)).toBe(
+        onBoard,
+      );
+      const left = repository.links.map((link) => channelOf(link.queryId));
+      expect(left.some((channel) => isLinkedinJobBoard(channel))).toBe(false);
+      expect(left).toContain(Channel.LINKEDIN_POSTS);
     });
 
     it('replace changes nothing when indeedSearch moved since the read', async () => {
       const { service, repository, profileId } = await setup();
       repository.published.add(profileId);
       repository.switches.set(profileId, {
+        boardSearch: true,
         postSearch: false,
         indeedSearch: true,
       });
       const result = await service.replace(profileId, service.expand(profile), {
         searchesVersion: 4,
-        switches: { postSearch: false, indeedSearch: false },
+        switches: { boardSearch: true, postSearch: false, indeedSearch: false },
       });
       expect(result.skipped).toBe('switch_changed');
       expect(repository.links).toHaveLength(0);
@@ -449,12 +500,13 @@ describe('QuerySearchService', () => {
   describe('posts', () => {
     it('generate attaches post recipes only with postSearch on', async () => {
       const { service, repository, profileId } = await setup();
-      const board = await service.generate(profileId, profile);
+      const board = await service.generate(profileId, profile, BOARD);
       const posts = () =>
         repository.rows.filter((row) => row.channel === Channel.LINKEDIN_POSTS);
       expect(board.created).toBe(30);
       expect(posts()).toHaveLength(0);
       const withPosts = await service.generate(profileId, profile, {
+        boardSearch: true,
         postSearch: true,
         indeedSearch: false,
       });
@@ -482,7 +534,11 @@ describe('QuerySearchService', () => {
       expect(
         await service.attachSwitch(profileId, indeedSwitch, profile),
       ).toEqual({ created: 0, existing: 0 });
-      const flags = { postSearch: false, indeedSearch: true };
+      const flags = {
+        boardSearch: true,
+        postSearch: false,
+        indeedSearch: true,
+      };
       expect(service.recipesFor(profile, flags)).toHaveLength(30);
       expect(await service.generate(profileId, profile, flags)).toEqual({
         created: 30,
@@ -493,14 +549,15 @@ describe('QuerySearchService', () => {
       ).toBe(false);
     });
 
-    it('detachChannel leaves other channels attached', async () => {
+    it('detachChannels leaves other channels attached', async () => {
       const { service, repository, profileId } = await setup();
       await service.generate(profileId, profile, {
+        boardSearch: true,
         postSearch: true,
         indeedSearch: false,
       });
       expect(
-        await service.detachChannel(profileId, Channel.LINKEDIN_POSTS),
+        await service.detachChannels(profileId, [Channel.LINKEDIN_POSTS]),
       ).toBe(1);
       const posts = repository.rows.find(
         (row) => row.channel === Channel.LINKEDIN_POSTS,
@@ -518,7 +575,7 @@ describe('QuerySearchService', () => {
   describe('list', () => {
     it('lists the builders of a profile and filters by channel', async () => {
       const { service, userId, profileId } = await setup();
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
       expect(await service.list(userId, profileId)).toHaveLength(30);
       const posts = await service.list(userId, profileId, Channel.ASHBY);
       expect(posts).toHaveLength(9);
@@ -527,7 +584,7 @@ describe('QuerySearchService', () => {
 
     it("404s another user's profile", async () => {
       const { service, profileId } = await setup();
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
       await expect(service.list('user-2', profileId)).rejects.toBeInstanceOf(
         NotFoundException,
       );
@@ -535,7 +592,7 @@ describe('QuerySearchService', () => {
 
     it('hides soft-deleted builders', async () => {
       const { service, repository, userId, profileId } = await setup();
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
       await service.softDelete(repository.rows[0].id);
       expect(await service.list(userId, profileId)).toHaveLength(29);
     });
@@ -543,7 +600,7 @@ describe('QuerySearchService', () => {
   describe('listActive', () => {
     it("returns a channel's active, non-deleted builders across profiles, oldest first", async () => {
       const { service, repository, profileId } = await setup();
-      await service.generate(profileId, profile);
+      await service.generate(profileId, profile, BOARD);
       const ashby = repository.rows.filter(
         (row) => row.channel === Channel.ASHBY,
       );

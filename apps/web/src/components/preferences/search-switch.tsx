@@ -16,6 +16,11 @@ import {
 import { Switch } from '@/components/ui/switch';
 
 const COPY: Record<SearchSwitchKey, { label: string; description: string }> = {
+  board: {
+    label: 'Search the LinkedIn job board',
+    description:
+      "Searches LinkedIn's job board for this profile's technologies, places and seniority.",
+  },
   posts: {
     label: 'Search LinkedIn posts',
     description:
