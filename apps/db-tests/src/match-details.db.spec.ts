@@ -1082,7 +1082,9 @@ describe("match_details' seen filter matches profile_sees_job", () => {
     await publishProfile(profile);
     // Every channel mix a job can have, listings and post roles alike (a post role with a
     // board source never happens, but the filter must still agree with the helper).
-    const mixes: Array<Parameters<typeof seedDetailedJob>[0]['channels']> = [
+    const mixes: NonNullable<
+      NonNullable<Parameters<typeof seedDetailedJob>[0]>['channels']
+    >[] = [
       ['LINKEDIN_JOB_BOARD'],
       ['LINKEDIN_JOB_BOARD_CHEAP'],
       ['LINKEDIN_JOB_BOARD_BEBITY'],
@@ -1131,9 +1133,7 @@ describe("match_details' seen filter matches profile_sees_job", () => {
       p_details: false,
     });
     if (rpcError) throw new Error(rpcError.message);
-    const shown = (data as Array<{ jobId: string }>)
-      .map((r) => r.jobId)
-      .sort();
+    const shown = (data as Array<{ jobId: string }>).map((r) => r.jobId).sort();
     const seen = await withCatalog(async (c) => {
       const { rows } = await c.query<{ id: string }>(
         `SELECT id FROM unnest($2::uuid[]) id WHERE public.profile_sees_job($1, id)`,
