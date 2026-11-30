@@ -3,7 +3,12 @@ import type { SendingStatusRepository } from './sending-status.repository';
 
 /** What a Postgres or memory implementation must do; each case seeds through `seed`. */
 export interface SendingStatusSeed {
-  settings?: { paused: boolean; pausedReason: 'user' | 'burst' | null };
+  settings?: {
+    paused: boolean;
+    pausedReason: 'user' | 'burst' | null;
+    /** Hours since the owner last resumed sending, when they did. */
+    resumedHoursAgo?: number;
+  };
   templates?: Array<{ subject: string; body: string }>;
   name?: string | null;
   linkedin?: boolean;
@@ -149,5 +154,29 @@ export function sendingStatusContract(
     expect(rows).toHaveLength(1);
     expect(rows[0].profileId).toEqual(expect.any(String));
     expect(rows[0].label).toEqual(expect.any(String));
+  });
+
+  it('counts the last 24 hours only from resumedAt when that is within them', async () => {
+    const resumed = await seed({
+      settings: { paused: false, pausedReason: null, resumedHoursAgo: 3 },
+      sends: [
+        { status: 'sent', ageHours: 1 },
+        { status: 'sent', ageHours: 2 },
+        { status: 'sent', ageHours: 5 },
+        { status: 'sent', ageHours: 30 },
+      ],
+    });
+    expect((await getRepo().read(resumed)).sends).toEqual({
+      last24h: 2,
+      prior7d: 1,
+    });
+    const oldResume = await seed({
+      settings: { paused: false, pausedReason: null, resumedHoursAgo: 48 },
+      sends: [
+        { status: 'sent', ageHours: 1 },
+        { status: 'sent', ageHours: 5 },
+      ],
+    });
+    expect((await getRepo().read(oldResume)).sends.last24h).toBe(2);
   });
 }

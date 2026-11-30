@@ -57,11 +57,14 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         .returnsRow({ value: TEXT })
         .build(),
     );
-    // The predicate of email_counted_sends, inline: that function is not callable by roles
+    // As the burst guard (email_burst_trips): the last 24 h count only from resumedAt when that
+    // is within them (GREATEST ignores a null). The predicate of email_counted_sends, inline: that function is not callable by roles
     // other than its owner.
     const [counts] = await db.query(
       raw.sql`SELECT
-          count(*) FILTER (WHERE COALESCE("sentAt", "claimedAt") > now() - interval '24 hours')::int AS last24h,
+          count(*) FILTER (WHERE COALESCE("sentAt", "claimedAt") > GREATEST(
+              now() - interval '24 hours',
+              (SELECT "resumedAt" FROM email_settings WHERE "userId" = ${userId}::uuid)))::int AS last24h,
           count(*) FILTER (WHERE COALESCE("sentAt", "claimedAt") > now() - interval '8 days'
                              AND COALESCE("sentAt", "claimedAt") <= now() - interval '24 hours')::int AS prior7d
         FROM email_sends

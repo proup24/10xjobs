@@ -43,5 +43,7 @@ export {
   emailGateEvalLine,
   emailGateFields,
   emailGateKey,
+  emailGateSettingsFrom,
+  type EmailGateSettings,
   emailSendingOn,
 } from './services/email-gate';

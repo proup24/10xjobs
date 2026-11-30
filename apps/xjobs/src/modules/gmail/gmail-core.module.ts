@@ -17,7 +17,7 @@ import {
 } from './repositories/sending-status.repository';
 import { GmailAccessTokens } from './services/gmail-access-tokens.service';
 import { GmailConnectionService } from './services/gmail-connection.service';
-import { emailSendingOn } from 'src/modules/processor';
+import { emailGateSettingsFrom, emailSendingOn } from 'src/modules/processor';
 import {
   SENDING_ON,
   SendingStatusService,
@@ -66,15 +66,9 @@ type GmailEnv = Parameters<typeof gmailConfig>[0];
     {
       provide: SENDING_ON,
       inject: [ConfigService],
-      useFactory: (
-        config: ConfigService<{
-          EMAIL_SENDING_KEY?: string;
-          PROCESSOR_EXTRACTION_MODEL: string;
-        }>,
-      ): (() => boolean) => {
-        const key = config.get('EMAIL_SENDING_KEY', { infer: true });
-        const model = config.get('PROCESSOR_EXTRACTION_MODEL', { infer: true });
-        return () => emailSendingOn(key, model as string);
+      useFactory: (config: ConfigService): (() => boolean) => {
+        const { sendingKey, extractionModel } = emailGateSettingsFrom(config);
+        return () => emailSendingOn(sendingKey, extractionModel);
       },
     },
     SendingStatusService,

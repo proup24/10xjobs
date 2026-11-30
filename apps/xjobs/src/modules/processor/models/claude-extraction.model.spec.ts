@@ -182,7 +182,10 @@ describe('ClaudeExtractionModel', () => {
       'max turns: no StructuredOutput call in 1 request',
     );
     expect(error.retryErrors).toEqual([]);
-    expect(error.meta?.turns).toMatchObject({ textReplies: 1, enforceNudges: 1 });
+    expect(error.meta?.turns).toMatchObject({
+      textReplies: 1,
+      enforceNudges: 1,
+    });
   });
 
   it('maps a request error to ModelRequestError', async () => {

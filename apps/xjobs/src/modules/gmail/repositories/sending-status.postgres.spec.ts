@@ -72,8 +72,10 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
     if (s.settings)
       await db.execute(
         db.raw
-          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "createdAt", "updatedAt")
-            VALUES (${userId}::uuid, ${s.settings.paused}::boolean, NULLIF(${s.settings.pausedReason ?? ''}::text, ''), now(), now())`
+          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "resumedAt", "createdAt", "updatedAt")
+            VALUES (${userId}::uuid, ${s.settings.paused}::boolean, NULLIF(${s.settings.pausedReason ?? ''}::text, ''),
+              CASE WHEN ${s.settings.resumedHoursAgo ?? -1}::int >= 0
+                   THEN now() - make_interval(hours => ${s.settings.resumedHoursAgo ?? 0}::int) END, now(), now())`
           .affectedCount()
           .build(),
       );

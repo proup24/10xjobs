@@ -7,10 +7,7 @@
   "expected": {
     "openings": [
       {
-        "arrangements": [
-          "onsite",
-          "hybrid"
-        ],
+        "arrangements": ["onsite", "hybrid"],
         "places": [],
         "placeStrictness": "unstated"
       }

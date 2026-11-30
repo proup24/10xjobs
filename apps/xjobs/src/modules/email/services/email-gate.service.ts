@@ -1,12 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { emailGateFields, emailSendingOn } from 'src/modules/processor';
+import {
+  type EmailGateSettings,
+  emailGateFields,
+  emailSendingOn,
+} from 'src/modules/processor';
 import { EmailSendsRepository } from '../repositories/email-sends.repository';
 
-/** What the kill switch is read from: `EMAIL_SENDING_KEY` and `PROCESSOR_EXTRACTION_MODEL`. */
-export interface EmailGateSettings {
-  sendingKey: string | undefined;
-  extractionModel: string;
-}
+export type { EmailGateSettings };
 export const EMAIL_GATE_SETTINGS = Symbol('EMAIL_GATE_SETTINGS');
 
 /** The engine's kill switch: on only when the env key matches the current gate key. */

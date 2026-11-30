@@ -64,9 +64,9 @@ describe('checkPosition', () => {
       });
     });
     it('tech_lead at lead seniority rejects an ai_training job on position', () => {
-      expect(
-        checkPosition(leadRole('ai_training', 'lead'), lead).outcome,
-      ).toBe('fail');
+      expect(checkPosition(leadRole('ai_training', 'lead'), lead).outcome).toBe(
+        'fail',
+      );
     });
     it('tech_lead still fails on senior fullstack_engineer', () => {
       expect(

@@ -37,7 +37,10 @@ describe('memory sending status repository', () => {
               ?.value.trim() ?? '') !== ''
           : s.linkedin,
         sends: {
-          last24h: counted(s, (h) => h < 24),
+          last24h: counted(
+            s,
+            (h) => h < Math.min(24, s.settings?.resumedHoursAgo ?? 24),
+          ),
           prior7d: counted(s, (h) => h >= 24 && h < 24 * 8),
         },
         noResume: (s.profiles ?? [])

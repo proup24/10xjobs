@@ -15,6 +15,22 @@ export function emailGateFields(extractionModel: string): {
   };
 }
 
+/** What the kill switch is read from: `EMAIL_SENDING_KEY` and `PROCESSOR_EXTRACTION_MODEL`. */
+export interface EmailGateSettings {
+  sendingKey: string | undefined;
+  extractionModel: string;
+}
+
+/** The one place the two env values are read, for every module that needs the switch. */
+export function emailGateSettingsFrom(config: {
+  get(key: 'EMAIL_SENDING_KEY' | 'PROCESSOR_EXTRACTION_MODEL'): unknown;
+}): EmailGateSettings {
+  return {
+    sendingKey: config.get('EMAIL_SENDING_KEY') as string | undefined,
+    extractionModel: config.get('PROCESSOR_EXTRACTION_MODEL') as string,
+  };
+}
+
 /** The `EMAIL_SENDING_KEY` value a passing post eval prints for this model. */
 export function emailGateKey(extractionModel: string): string {
   const f = emailGateFields(extractionModel);
