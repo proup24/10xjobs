@@ -1,0 +1,43 @@
+# 04: Channel switches
+
+Status: Built, both PRs open and stacked (#178, then the board switch on top of it). Rollout checks pending.
+
+Spec: [job board switch](../../superpowers/specs/2026-11-30-job-board-switch-design.md).
+
+## Goal
+
+A profile can turn each source on or off: the LinkedIn job board, Indeed, and posts. A source that is off sends no email or webhook, shows no matches in the views, and (for the board) runs no searches for that profile. Turning it back on brings the matches back at once.
+
+## What exists
+
+PR 1 (#178):
+
+- Switch on-times, plus helpers that say whether a profile sees a job and may act on it.
+- Gates on emails, webhooks and the views (`match_details`, `post_details`, `job_postings`).
+- The webhook claim re-checks with `profile_job_may_act`. Emailed deliveries are exempt.
+- The matcher decides post roles for every profile, whatever its switches.
+- Paused searches count only matches the profile sees. The Applications and webhook pages read unseen rows too.
+
+PR 2 (stacked on PR 1):
+
+- The board switch in the registry: the three LinkedIn board actors move together.
+- Detach and attach, and publish, sync and regenerate all honor it.
+- A profile may have every switch off. Sync releases its builders. Publish still needs a complete profile.
+- A preferences switch ("Search the LinkedIn job board"), a "no searches" notice, and a matches page empty state when the board and Indeed are off on every published profile.
+
+## Accepted gap
+
+A job already decided and qualified that later gains a source from a channel that is on does not fire then. For example, Indeed finds it while Indeed is off, then the board finds it. Nothing re-decides an unchanged row. The match still shows in the views. Re-firing on a new source is its own slice if it matters.
+
+## Follow-up
+
+A revealed post role shows no email reason, because `not_qualified` maps to null. A distinct code such as `not_switched_on` would fix it.
+
+## Rollout checks
+
+On dev after PR 1 and PR 2 deploy:
+
+- The owner's builders and per-tick run counts are unchanged.
+- On a test profile, board off: its builders on the three board channels are released, matches show only Indeed (and jobs also on Indeed), and no LinkedIn webhook follows the next tick.
+- Board on: LinkedIn matches are back at once with no webhook for them. A LinkedIn job first seen afterwards fires one.
+- Posts on: old post matches are shown, with no email for them.
