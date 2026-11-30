@@ -4,6 +4,7 @@ import {
   PostLinks,
   type DecideJob,
 } from '@/components/matches/match-detail';
+import type { EmailEnv } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
 import { NotSure, VERDICTS, reasonText } from './post-row';
 import { PostSection, postParts } from './post-section';
@@ -44,6 +45,9 @@ export function PostDetail({
   backHref,
   actions,
   onDecideJob,
+  emailEnv,
+  profileIds,
+  profileLabels,
 }: {
   details: PostDetails;
   now: Date;
@@ -53,6 +57,9 @@ export function PostDetail({
   actions?: React.ReactNode;
   /** Marks a rescued post applied, not for me or expired; the buttons show only with it. */
   onDecideJob?: DecideJob;
+  emailEnv?: EmailEnv;
+  profileIds?: string[];
+  profileLabels?: Record<string, string>;
 }) {
   const { author } = postParts(details.sources);
   const shown = shownVerdict(details);
@@ -79,7 +86,13 @@ export function PostDetail({
       />
       {onDecideJob && <JobDecision onDecideJob={onDecideJob} />}
       {actions}
-      <PostSection details={details} now={now} />
+      <PostSection
+        details={details}
+        now={now}
+        emailEnv={emailEnv}
+        profileIds={profileIds}
+        profileLabels={profileLabels}
+      />
     </article>
   );
 }

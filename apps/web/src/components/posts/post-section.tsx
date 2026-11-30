@@ -2,6 +2,14 @@ import { BlockAuthorButton } from './block-author-button';
 import { Badge } from '@/components/ui/badge';
 import { TextLink } from '@/components/ui/text';
 import { timeAgo } from '@/lib/matches/freshness';
+import {
+  NO_EMAIL_ENV,
+  emailContextFor,
+  emailReasonText,
+  waitingText,
+  type EmailEnv,
+  type EmailReasonContext,
+} from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
 import { isHttpUrl } from '@/lib/setup/answers';
 
@@ -114,14 +122,24 @@ function PersonLink({ p }: { p: Person | null }) {
 function HowToApply({
   how,
   emailPending,
+  emailReason,
+  emailCtx,
 }: {
   how: Record<string, unknown>;
   emailPending: boolean;
+  /** The block code of the role's email, when the engine gave one. */
+  emailReason: string | null;
+  emailCtx: EmailReasonContext;
 }) {
   const kinds = strings(how.kinds);
   const email = kinds.includes('email') ? str(how.email) : null;
   const links = strings(how.links);
   const dm = kinds.includes('connect_dm_comment');
+  const why = emailPending
+    ? waitingText(emailReason, emailCtx)
+    : emailReason
+      ? emailReasonText(emailReason, emailCtx)
+      : null;
   return (
     <Section title="How to apply">
       {email || links.length > 0 || dm ? (
@@ -130,6 +148,7 @@ function HowToApply({
             <li className="flex flex-wrap items-center gap-2">
               <span className="break-all">{email}</span>
               {emailPending && <Badge variant="secondary">Email pending</Badge>}
+              {why && <span className="text-muted-foreground">{why}</span>}
             </li>
           )}
           {links.map((l) => (
@@ -159,9 +178,17 @@ function HowToApply({
 export function PostSection({
   details,
   now,
+  emailEnv = NO_EMAIL_ENV,
+  profileIds = [],
+  profileLabels = {},
 }: {
   details: PostDetails;
   now: Date;
+  /** The page's sending facts, for why the email waits or was not sent. */
+  emailEnv?: EmailEnv;
+  /** The role's profiles, first-ranked first, and the web's label for each. */
+  profileIds?: string[];
+  profileLabels?: Record<string, string>;
 }) {
   const { author, text, sharers } = postParts(details.sources);
   const how = isObject(details.howToApply) ? details.howToApply : null;
@@ -175,7 +202,16 @@ export function PostSection({
       )}
 
       {how && (
-        <HowToApply how={how} emailPending={Boolean(details.emailPending)} />
+        <HowToApply
+          how={how}
+          emailPending={Boolean(details.emailPending)}
+          emailReason={details.emailReason ?? null}
+          emailCtx={emailContextFor(emailEnv, {
+            profileIds,
+            profileLabels,
+            address: str(how.email),
+          })}
+        />
       )}
 
       <Section title="The author">

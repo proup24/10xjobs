@@ -122,6 +122,25 @@ describe('PostSection', () => {
     expect(screen.queryByText('Email pending')).toBeNull();
   });
 
+  it('says why the email waits or was not sent', () => {
+    const { rerender } = render(
+      <PostSection
+        details={details({ emailReason: 'burst' })}
+        now={new Date(NOW)}
+      />,
+    );
+    expect(screen.getByText('Email pending')).toBeTruthy();
+    expect(screen.getByText('Waiting: Sending paused itself')).toBeTruthy();
+    rerender(
+      <PostSection
+        details={details({ emailPending: false, emailReason: 'too_old' })}
+        now={new Date(NOW)}
+      />,
+    );
+    expect(screen.getByText('Too old to email')).toBeTruthy();
+    expect(screen.queryByText(/Waiting/)).toBeNull();
+  });
+
   it('links the author and the sharer to their profiles', () => {
     render(<PostSection details={details()} now={new Date(NOW)} />);
     expect(

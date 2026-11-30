@@ -148,6 +148,7 @@ function renderView(
     details?: PostDetails | null;
     rescues?: RescueRow[];
     junk?: JunkRow[];
+    extras?: Record<string, PostExtras>;
   } = {},
 ) {
   render(
@@ -157,7 +158,7 @@ function renderView(
       rejected={groupByJob(REJECTED)}
       junk={open.junk ?? JUNK}
       rescues={open.rescues ?? RESCUES}
-      extras={EXTRAS}
+      extras={open.extras ?? EXTRAS}
       failedReasons={{
         r1: { [P1]: 'job seniority junior is below yours' },
         d1: { [P1]: 'job seniority intern is below yours' },
@@ -202,6 +203,26 @@ describe('PostsView', () => {
     expect(within(r1).getByText('Rescued')).toBeTruthy();
     expect(within(r1).getByText('DM the author')).toBeTruthy();
     expect(within(r1).queryByText('Email pending')).toBeNull();
+  });
+
+  it('says why a held post waits, and why a never-emailed one is not', () => {
+    renderView(
+      {},
+      {
+        extras: {
+          ...EXTRAS,
+          q1: { ...EXTRAS.q1, emailReason: 'daily_cap' },
+          r1: { ...EXTRAS.r1, emailPending: false, emailReason: 'too_old' },
+        },
+      },
+    );
+    const [q1, r1] = rowsOf('Matches');
+    expect(within(q1).getByText('Email pending')).toBeTruthy();
+    expect(
+      within(q1).getByText('Waiting: Daily email limit reached'),
+    ).toBeTruthy();
+    expect(within(r1).getByText('Too old to email')).toBeTruthy();
+    expect(within(r1).queryByText(/Waiting/)).toBeNull();
   });
 
   it('lists a rescued job that is also rejected only in Matches', () => {
