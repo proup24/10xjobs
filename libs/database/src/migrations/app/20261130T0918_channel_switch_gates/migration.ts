@@ -35,9 +35,11 @@ import {
 // Hand sends (email_hand_send, source 'hand') and their webhooks are the user's own act: no gate.
 //
 // The three helpers of 20261130T0858_channel_switches are replaced, same logic, as plpgsql:
-// match_details calls profile_sees_job once per row, and a non-inlined sql function plans its
-// query on every call; plpgsql keeps the plans for the session (job_link_group's note). On
-// local, 132 light rows went from about 250 ms to about 65 ms.
+// post_details and job_postings call profile_sees_job per row, and a non-inlined sql function
+// plans its query on every call; plpgsql keeps the plans for the session (job_link_group's
+// note). match_details doesn't call it: it reads the same answer from its own channels array
+// and the profile row, set-based: on local, 1000 seen rows cost about 120 ms with the helper and
+// 40 ms without it, the same as with p_seen_only false.
 
 const switchHelpers = String.raw`CREATE OR REPLACE FUNCTION public.job_switch_first_seen(p_job uuid, p_switch text)
  RETURNS timestamptz
@@ -74,14 +76,15 @@ BEGIN
   IF NOT FOUND THEN
     RETURN false;
   END IF;
-  -- A null on either side is false (IF treats null as false).
+  -- A null on either side is false (IF treats null as false). Posts first: one primary key
+  -- read answers a post role, before the source scans of the board and Indeed.
+  IF p."postSearch" AND public.job_switch_first_seen(p_job, 'posts') IS NOT NULL THEN
+    RETURN true;
+  END IF;
   IF p."boardSearch" AND public.job_switch_first_seen(p_job, 'board') IS NOT NULL THEN
     RETURN true;
   END IF;
   IF p."indeedSearch" AND public.job_switch_first_seen(p_job, 'indeed') IS NOT NULL THEN
-    RETURN true;
-  END IF;
-  IF p."postSearch" AND public.job_switch_first_seen(p_job, 'posts') IS NOT NULL THEN
     RETURN true;
   END IF;
   RETURN false;
@@ -104,14 +107,15 @@ BEGIN
   IF NOT FOUND THEN
     RETURN false;
   END IF;
-  -- A null on-time or first sighting is false (IF treats null as false).
+  -- A null on-time or first sighting is false (IF treats null as false). Posts first, as in
+  -- profile_sees_job.
+  IF p."postSearch" AND p."postSearchOnAt" <= public.job_switch_first_seen(p_job, 'posts') THEN
+    RETURN true;
+  END IF;
   IF p."boardSearch" AND p."boardSearchOnAt" <= public.job_switch_first_seen(p_job, 'board') THEN
     RETURN true;
   END IF;
   IF p."indeedSearch" AND p."indeedSearchOnAt" <= public.job_switch_first_seen(p_job, 'indeed') THEN
-    RETURN true;
-  END IF;
-  IF p."postSearch" AND p."postSearchOnAt" <= public.job_switch_first_seen(p_job, 'posts') THEN
     RETURN true;
   END IF;
   RETURN false;
@@ -476,12 +480,7 @@ SELECT
   j.closed OR COALESCE(f.closed, false) OR (j."expiresAt" IS NOT NULL AND j."expiresAt" <= now()),
   j."postingUrl", j."applyUrl", j."posterName", j."posterProfileUrl", j."posterType",
   CASE WHEN p_details THEN j."descriptionText" END,
-  ARRAY(
-    SELECT DISTINCT r.channel::text
-      FROM public.normalized_job_sources s
-      JOIN public.raw_items r ON r.id = s."rawItemId"
-     WHERE s."jobId" = j.id
-     ORDER BY 1),
+  ch.channels,
   v."viewedAt",
   -- The job's combined facts; null when it has none yet.
   CASE WHEN f."jobId" IS NULL THEN NULL
@@ -651,6 +650,14 @@ JOIN public.normalized_jobs j ON j.id = m."jobId"
 LEFT JOIN public.job_facts f ON f."jobId" = m."jobId"
 LEFT JOIN public.job_views v ON v."jobId" = m."jobId" AND v."userId" = (SELECT auth.uid())
 LEFT JOIN public.job_decisions jd ON jd."jobId" = m."jobId" AND jd."userId" = (SELECT auth.uid())
+LEFT JOIN public.profiles pr ON pr.id = m."profileId"
+CROSS JOIN LATERAL (
+  SELECT ARRAY(
+    SELECT DISTINCT r.channel::text
+      FROM public.normalized_job_sources s
+      JOIN public.raw_items r ON r.id = s."rawItemId"
+     WHERE s."jobId" = j.id
+     ORDER BY 1) AS channels) ch
 CROSS JOIN LATERAL (
   SELECT dd.d->'position' AS "position", dd.d->'seniority' AS "seniority", dd.d->'yearsRequired' AS "yearsRequired", dd.d->'arrangement' AS "arrangement", dd.d->'openings' AS "openings", dd.d->'contractType' AS "contractType", dd.d->'engagement' AS "engagement", dd.d->'contractMonths' AS "contractMonths", dd.d->'salary' AS "salary", dd.d->'techStack' AS "techStack", dd.d->'requiredLanguages' AS "requiredLanguages", dd.d->'workAuthorization' AS "workAuthorization"
   FROM (SELECT f.facts || '{}'::jsonb AS d OFFSET 0) dd
@@ -684,8 +691,14 @@ WHERE m."userId" = (SELECT auth.uid())
   -- Listings by default; a post role needs p_kind => 'post_role', or null for both.
   AND (p_kind IS NULL OR j.kind = p_kind)
   -- Only jobs the profile sees (a channel that found the job is on for it); Applications passes
-  -- false, so a job the user acted on stays there whatever the switches.
-  AND (NOT p_seen_only OR public.profile_sees_job(m."profileId", m."jobId"))
+  -- false, so a job the user acted on stays there whatever the switches. profile_sees_job's
+  -- answer, set-based from the channels above: a post role is the posts switch's, a raw item
+  -- of a board actor the board switch's, an INDEED one the Indeed switch's.
+  AND (NOT p_seen_only OR COALESCE(
+         (pr."postSearch" AND j.kind = 'post_role')
+         OR (pr."boardSearch"
+             AND ch.channels && ARRAY['LINKEDIN_JOB_BOARD','LINKEDIN_JOB_BOARD_CHEAP','LINKEDIN_JOB_BOARD_BEBITY'])
+         OR (pr."indeedSearch" AND 'INDEED' = ANY (ch.channels)), false))
 $function$;
 REVOKE EXECUTE ON FUNCTION public.match_details(uuid, text, timestamptz, uuid, boolean, text, boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.match_details(uuid, text, timestamptz, uuid, boolean, text, boolean) TO authenticated;`;

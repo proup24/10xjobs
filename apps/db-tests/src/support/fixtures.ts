@@ -181,6 +181,7 @@ export async function seedJobMatch(userId: string): Promise<string> {
 
 type Channel =
   | 'LINKEDIN_JOB_BOARD'
+  | 'LINKEDIN_JOB_BOARD_CHEAP'
   | 'LINKEDIN_JOB_BOARD_BEBITY'
   | 'LINKEDIN_POSTS'
   | 'INDEED'

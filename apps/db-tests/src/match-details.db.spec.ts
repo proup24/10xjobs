@@ -1070,3 +1070,77 @@ describe('match_details and the channel switches', () => {
     expect(await ids({ p_seen_only: true })).toEqual([]);
   });
 });
+
+describe("match_details' seen filter matches profile_sees_job", () => {
+  let e: TestUser;
+  let profile: string;
+  const jobs: string[] = [];
+
+  beforeAll(async () => {
+    e = await createTestUser();
+    profile = await seedProfile(e.id);
+    await publishProfile(profile);
+    // Every channel mix a job can have, listings and post roles alike (a post role with a
+    // board source never happens, but the filter must still agree with the helper).
+    const mixes: Array<Parameters<typeof seedDetailedJob>[0]['channels']> = [
+      ['LINKEDIN_JOB_BOARD'],
+      ['LINKEDIN_JOB_BOARD_CHEAP'],
+      ['LINKEDIN_JOB_BOARD_BEBITY'],
+      ['INDEED'],
+      ['LINKEDIN_JOB_BOARD', 'INDEED'],
+      ['LINKEDIN_POSTS'],
+      ['GREEN_HOUSE'],
+      [],
+    ];
+    const post = await seedDetailedJob({ channels: [] });
+    for (const role of [false, true])
+      for (const channels of mixes) {
+        // A role is created after its parent, so cleanup deletes it first.
+        const job = await seedDetailedJob({ channels });
+        if (role) {
+          const { error } = await admin()
+            .from('normalized_jobs')
+            .update({ kind: 'post_role', parentJobId: post.jobId })
+            .eq('id', job.jobId);
+          if (error) throw new Error(error.message);
+        }
+        await seedMatchOn(e.id, profile, job);
+        jobs.push(job.jobId);
+      }
+  });
+
+  const combos = [false, true].flatMap((boardSearch) =>
+    [false, true].flatMap((indeedSearch) =>
+      [false, true].map((postSearch) => ({
+        boardSearch,
+        indeedSearch,
+        postSearch,
+      })),
+    ),
+  );
+
+  it.each(combos)('with %o', async (switches) => {
+    const { error } = await admin()
+      .from('profiles')
+      .update(switches)
+      .eq('id', profile);
+    if (error) throw new Error(error.message);
+    const { data, error: rpcError } = await e.client.rpc('match_details', {
+      p_profile_id: profile,
+      p_kind: null,
+      p_details: false,
+    });
+    if (rpcError) throw new Error(rpcError.message);
+    const shown = (data as Array<{ jobId: string }>)
+      .map((r) => r.jobId)
+      .sort();
+    const seen = await withCatalog(async (c) => {
+      const { rows } = await c.query<{ id: string }>(
+        `SELECT id FROM unnest($2::uuid[]) id WHERE public.profile_sees_job($1, id)`,
+        [profile, jobs],
+      );
+      return rows.map((r) => r.id).sort();
+    });
+    expect(shown).toEqual(seen);
+  });
+});
