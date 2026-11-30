@@ -9,9 +9,7 @@ import { restsOn, type Check, type MatchProfile } from './types';
  * `ai_training` (gig work, matched only by its own position) are left out, and `unstated` is not a kind. `tech_lead` itself passes by the exact-kind rule.
  */
 const LEAD_PASS_KINDS: ReadonlySet<string> = new Set(
-  Object.keys(POSITION_TITLES).filter(
-    (k) => k !== 'engineering_manager' && k !== 'ai_training',
-  ),
+  Object.keys(POSITION_TITLES).filter((k) => k !== 'engineering_manager' && k !== 'ai_training'),
 );
 
 /**

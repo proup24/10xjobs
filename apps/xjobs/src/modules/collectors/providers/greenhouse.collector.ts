@@ -32,10 +32,7 @@ export class GreenhouseCollector {
   ) {}
 
   async collect(segment: SegmentSearch): Promise<SegmentResult> {
-    const found = await this.discovery.search(
-      segment,
-      GreenhouseCollector.config,
-    );
+    const found = await this.discovery.search(segment, GreenhouseCollector.config);
     return withPostings(found, (url) => this.postings.fetch(url), this.logger);
   }
 }

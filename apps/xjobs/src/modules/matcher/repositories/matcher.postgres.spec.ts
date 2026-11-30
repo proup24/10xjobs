@@ -1172,7 +1172,8 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     async function connect(userId: string) {
       await db.execute(
-        db.raw.sql`INSERT INTO gmail_connections
+        db.raw
+          .sql`INSERT INTO gmail_connections
               ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", "expiresAt",
                status, "sendingSince", "createdAt", "updatedAt")
             VALUES (${userId}::uuid, 'me@gmail.test', 'not-a-token', '{}', now() - interval '30 days',
