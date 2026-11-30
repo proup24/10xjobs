@@ -1,0 +1,9 @@
+{
+  "from": "bd836d74c735cbf79c896bbf58155d9b8f61c66f084951cf1a40ff4049639e46",
+  "to": "0a54d92152ce40d9a4b5f39d74cda376c8f28a119e29c73cf5853eec25abdf6d",
+  "providedInvariants": [
+    "email-sends-functions"
+  ],
+  "createdAt": "2026-11-30T01:55:32.641Z",
+  "migrationHash": "257ea189048cb532bf0d320e81effdd58fcb16d2fa9d8026f373ae4a03fd565e"
+}

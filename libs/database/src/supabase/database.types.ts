@@ -441,6 +441,142 @@ export type Database = {
         };
         Relationships: [];
       };
+      email_sends: {
+        Row: {
+          attachmentFilename: string | null;
+          attempts: number;
+          body: string | null;
+          claimedAt: string | null;
+          createdAt: string;
+          dueAt: string;
+          gmailMessageId: string | null;
+          gmailThreadId: string | null;
+          id: string;
+          jobId: string;
+          lastError: string | null;
+          mainStack: string[];
+          matchId: string | null;
+          matchReasons: Json | null;
+          maybeSent: boolean;
+          postJobId: string;
+          profileId: string;
+          reason: string | null;
+          roleKind: string | null;
+          roleTitle: string | null;
+          seniority: string | null;
+          sentAt: string | null;
+          source: string;
+          status: string;
+          subject: string | null;
+          titleKey: string | null;
+          toAddress: string;
+          toNormalized: string;
+          updatedAt: string;
+          userId: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attachmentFilename?: string | null;
+          attempts?: number;
+          body?: string | null;
+          claimedAt?: string | null;
+          createdAt?: string;
+          dueAt?: string;
+          gmailMessageId?: string | null;
+          gmailThreadId?: string | null;
+          id?: string;
+          jobId: string;
+          lastError?: string | null;
+          mainStack?: string[];
+          matchId?: string | null;
+          matchReasons?: Json | null;
+          maybeSent?: boolean;
+          postJobId: string;
+          profileId: string;
+          reason?: string | null;
+          roleKind?: string | null;
+          roleTitle?: string | null;
+          seniority?: string | null;
+          sentAt?: string | null;
+          source: string;
+          status?: string;
+          subject?: string | null;
+          titleKey?: string | null;
+          toAddress: string;
+          toNormalized: string;
+          updatedAt?: string;
+          userId: string;
+        };
+        Update: {
+          attachmentFilename?: string | null;
+          attempts?: number;
+          body?: string | null;
+          claimedAt?: string | null;
+          createdAt?: string;
+          dueAt?: string;
+          gmailMessageId?: string | null;
+          gmailThreadId?: string | null;
+          id?: string;
+          jobId?: string;
+          lastError?: string | null;
+          mainStack?: string[];
+          matchId?: string | null;
+          matchReasons?: Json | null;
+          maybeSent?: boolean;
+          postJobId?: string;
+          profileId?: string;
+          reason?: string | null;
+          roleKind?: string | null;
+          roleTitle?: string | null;
+          seniority?: string | null;
+          sentAt?: string | null;
+          source?: string;
+          status?: string;
+          subject?: string | null;
+          titleKey?: string | null;
+          toAddress?: string;
+          toNormalized?: string;
+          updatedAt?: string;
+          userId?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'email_sends_jobId_fkey';
+            columns: ['jobId'];
+            isOneToOne: false;
+            referencedRelation: 'normalized_jobs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'email_sends_matchId_fkey';
+            columns: ['matchId'];
+            isOneToOne: false;
+            referencedRelation: 'job_matches';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'email_sends_postJobId_fkey';
+            columns: ['postJobId'];
+            isOneToOne: false;
+            referencedRelation: 'normalized_jobs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'email_sends_profileId_userId_fkey';
+            columns: ['profileId', 'userId'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id', 'userId'];
+          },
+          {
+            foreignKeyName: 'email_sends_userId_fkey';
+            columns: ['userId'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       email_settings: {
         Row: {
           createdAt: string;
@@ -2777,11 +2913,34 @@ export type Database = {
         Returns: string;
       };
       email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
+      email_role_facts: {
+        Args: { p_job: string };
+        Returns: {
+          mainStack: string[];
+          roleKind: string;
+          seniority: string;
+          title: string;
+        }[];
+      };
+      email_same_role: {
+        Args: {
+          a_kind: string;
+          a_seniority: string;
+          a_stack: string[];
+          a_title_key: string;
+          b_kind: string;
+          b_seniority: string;
+          b_stack: string[];
+          b_title_key: string;
+        };
+        Returns: boolean;
+      };
       email_sending_on: { Args: Record<PropertyKey, never>; Returns: boolean };
       email_template_valid: {
         Args: { body: string; subject: string };
         Returns: boolean;
       };
+      email_title_key: { Args: { p_title: string }; Returns: string };
       end_expired_sessions: {
         Args: Record<PropertyKey, never>;
         Returns: number;
