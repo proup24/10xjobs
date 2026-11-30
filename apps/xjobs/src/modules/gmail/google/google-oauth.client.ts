@@ -14,6 +14,14 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const TIMEOUT_MS = 15_000;
 
+export type RefreshResult =
+  | { ok: true; accessToken: string; expiresAt: Date }
+  | {
+      ok: false;
+      kind: 'invalid_grant' | 'transient' | 'refused';
+      status: number | null;
+    };
+
 /** A Google OAuth call failed. The message carries the HTTP status and Google's `error` field only. */
 export class GoogleOAuthError extends Error {
   constructor(
@@ -129,5 +137,59 @@ export class GoogleOAuthClient {
     });
     if (res.ok || res.status === 400) return;
     throw await googleError(res);
+  }
+
+  /**
+   * Trades a refresh token for an access token. Never throws: `invalid_grant` means Google
+   * revoked the token, `transient` (429, 5xx, network, a malformed answer) is worth a retry,
+   * anything else is `refused`.
+   */
+  async refreshAccessToken(refreshToken: string): Promise<RefreshResult> {
+    let res: Response;
+    try {
+      res = await this.fetchFn(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          refresh_token: refreshToken,
+          grant_type: 'refresh_token',
+          client_id: this.config.clientId,
+          client_secret: this.config.clientSecret,
+        }).toString(),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch {
+      return { ok: false, kind: 'transient', status: null };
+    }
+    if (res.ok) {
+      try {
+        const body = (await res.json()) as {
+          access_token?: unknown;
+          expires_in?: unknown;
+        };
+        if (typeof body.access_token === 'string' && body.access_token) {
+          const seconds =
+            typeof body.expires_in === 'number' && body.expires_in > 0
+              ? body.expires_in
+              : 3600;
+          return {
+            ok: true,
+            accessToken: body.access_token,
+            expiresAt: new Date(Date.now() + seconds * 1000),
+          };
+        }
+      } catch {
+        // Falls through to transient.
+      }
+      return { ok: false, kind: 'transient', status: res.status };
+    }
+    if (res.status === 429 || res.status >= 500)
+      return { ok: false, kind: 'transient', status: res.status };
+    const error = await googleError(res);
+    return {
+      ok: false,
+      kind: error.googleError === 'invalid_grant' ? 'invalid_grant' : 'refused',
+      status: res.status,
+    };
   }
 }

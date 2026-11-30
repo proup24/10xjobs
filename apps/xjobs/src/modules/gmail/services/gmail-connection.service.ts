@@ -122,12 +122,27 @@ export class GmailConnectionService {
 
     const { refreshToken } = grant;
     const address = grant.email ? normalizeAddress(grant.email) : null;
-    if (!grant.scopes.includes(SEND_SCOPE))
+    const scopeNames = grant.scopes.join(' ') || 'none';
+    if (!grant.scopes.includes(SEND_SCOPE)) {
+      this.logger.warn(
+        `Gmail connect refused (send_not_granted): user ${userId}, granted scopes: ${scopeNames}`,
+      );
       throw await this.refuseGrant('send_not_granted', userId, refreshToken);
-    if (!refreshToken) throw refuse('no_refresh_token');
-    if (!address)
+    }
+    if (!refreshToken) {
+      this.logger.warn(
+        `Gmail connect refused (no_refresh_token): user ${userId}, granted scopes: ${scopeNames}`,
+      );
+      throw refuse('no_refresh_token');
+    }
+    if (!address) {
+      this.logger.warn(
+        `Gmail connect refused (no_email): user ${userId}, granted scopes: ${scopeNames}`,
+      );
       throw await this.refuseGrant('no_email', userId, refreshToken);
+    }
 
+    await this.revokeReplaced(userId, address, config);
     const connectedAt = this.now();
     await this.repo.upsert({
       userId,
@@ -139,7 +154,32 @@ export class GmailConnectionService {
         ? new Date(connectedAt.getTime() + TESTING_TOKEN_TTL_MS)
         : null,
     });
+    this.logger.log(
+      `Gmail connected: user ${userId}, granted scopes: ${scopeNames}`,
+    );
     return this.status(userId);
+  }
+
+  /**
+   * Connecting a different Google account first gives the old account's token back, so it
+   * does not linger. Same account: no revoke (Google would drop the new token with it).
+   */
+  private async revokeReplaced(
+    userId: string,
+    address: string,
+    config: GmailConfig,
+  ): Promise<void> {
+    const old = await this.repo.get(userId);
+    if (!old || old.status === 'revoked' || old.address === address) return;
+    try {
+      await this.tryRevoke(
+        decryptToken(old.refreshTokenCiphertext, config.tokenKey),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Stored Gmail token could not be decrypted: ${errorKind(error)}`,
+      );
+    }
   }
 
   /** The user's connection as the web app sees it; needs no Gmail env. */

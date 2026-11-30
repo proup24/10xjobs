@@ -288,6 +288,71 @@ describe('GmailConnectionService', () => {
     expect(repo.rows.get(USER)?.address).toBe('second@gmail.com');
   });
 
+  it('revokes the old account token before the upsert when the address differs', async () => {
+    const { repo, google, service } = setup();
+    await service.finish(USER, CODE, await stateFrom(service));
+    const order: string[] = [];
+    const revoke = google.revoke.bind(google);
+    google.revoke = async (t) => {
+      order.push('revoke');
+      return revoke(t);
+    };
+    const upsert = repo.upsert.bind(repo);
+    repo.upsert = async (c) => {
+      order.push('upsert');
+      return upsert(c);
+    };
+    google.result = {
+      refreshToken: `${REFRESH}-2`,
+      scopes: [SEND],
+      email: 'second@gmail.com',
+    };
+    await service.finish(USER, CODE, await stateFrom(service));
+    expect(order).toEqual(['revoke', 'upsert']);
+    expect(google.revoked).toEqual([REFRESH]);
+  });
+
+  it('does not revoke when the same address reconnects', async () => {
+    const { google, service } = setup();
+    await service.finish(USER, CODE, await stateFrom(service));
+    google.result = {
+      refreshToken: `${REFRESH}-2`,
+      scopes: [SEND],
+      email: 'ME@gmail.com',
+    };
+    await service.finish(USER, CODE, await stateFrom(service));
+    expect(google.revoked).toEqual([]);
+  });
+
+  it('still connects the new account when revoking the old token fails', async () => {
+    const { repo, google, service } = setup();
+    await service.finish(USER, CODE, await stateFrom(service));
+    google.revokeError = new GoogleOAuthError(500, null);
+    google.result = {
+      refreshToken: `${REFRESH}-2`,
+      scopes: [SEND],
+      email: 'second@gmail.com',
+    };
+    await service.finish(USER, CODE, await stateFrom(service));
+    expect(repo.rows.get(USER)?.address).toBe('second@gmail.com');
+  });
+
+  it('logs the granted scope names on connect and on refusal, never a token', async () => {
+    const { google, service } = setup();
+    const start = logged.length;
+    await service.finish(USER, CODE, await stateFrom(service));
+    google.result = {
+      refreshToken: null,
+      scopes: ['openid', 'email'],
+      email: 'a@b.co',
+    };
+    await refusal(service.finish(USER, CODE, await stateFrom(service)));
+    const mine = logged.slice(start).join('\n');
+    expect(mine).toContain(SEND);
+    expect(mine).toContain('granted scopes: openid email');
+    expect(mine).not.toContain(REFRESH);
+  });
+
   it('reports none, connected, expired and revoked', async () => {
     const { repo, service, clock } = setup();
     expect(await service.status(USER)).toEqual({

@@ -7,6 +7,7 @@ import {
 import { DatabaseModule } from 'src/database';
 import { GmailController } from './gmail.controller';
 import { SendingController } from './sending.controller';
+import { GmailSendClient } from './google/gmail-send.client';
 import { GMAIL_CONFIG, GoogleOAuthClient } from './google/google-oauth.client';
 import {
   GmailConnectionsRepository,
@@ -16,6 +17,7 @@ import {
   PrismaSendingStatusRepository,
   SendingStatusRepository,
 } from './repositories/sending-status.repository';
+import { GmailAccessTokens } from './services/gmail-access-tokens.service';
 import { GmailConnectionService } from './services/gmail-connection.service';
 import { SendingStatusService } from './services/sending-status.service';
 
@@ -48,6 +50,8 @@ type GmailEnv = Parameters<typeof gmailConfig>[0];
         }),
     },
     GoogleOAuthClient,
+    GmailSendClient,
+    GmailAccessTokens,
     {
       provide: GmailConnectionsRepository,
       useClass: PrismaGmailConnectionsRepository,
@@ -59,6 +63,11 @@ type GmailEnv = Parameters<typeof gmailConfig>[0];
     },
     SendingStatusService,
   ],
-  exports: [GmailConnectionService, GmailConnectionsRepository],
+  exports: [
+    GmailConnectionService,
+    GmailConnectionsRepository,
+    GmailAccessTokens,
+    GmailSendClient,
+  ],
 })
 export class GmailModule {}

@@ -1,6 +1,10 @@
 export { GmailController } from './gmail.controller';
 export { GmailModule } from './gmail.module';
+export { GmailSendClient, type SendResult } from './google/gmail-send.client';
+export { buildMime, type MimeMessage } from './google/mime';
+export { GmailAccessTokens } from './services/gmail-access-tokens.service';
 export {
+  type RefreshResult,
   GoogleOAuthClient,
   GoogleOAuthError,
   GMAIL_CONFIG,
