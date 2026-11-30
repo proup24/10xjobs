@@ -133,6 +133,16 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
             ? hoursBefore(30 * 24)
             : null,
     } as never);
+    // The switches are on, long before any fixture job was first seen (the insert trigger would
+    // stamp the on-times now, and the may-act gate refuses jobs first seen earlier).
+    await exec(
+      db.raw
+        .sql`UPDATE profiles SET "postSearch" = true WHERE id = ${profile.id}::uuid`,
+    );
+    await exec(
+      db.raw
+        .sql`UPDATE profiles SET "boardSearchOnAt" = timestamptz '2000-01-01', "postSearchOnAt" = timestamptz '2000-01-01' WHERE id = ${profile.id}::uuid`,
+    );
     return profile.id;
   }
 
