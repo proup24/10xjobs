@@ -27,7 +27,7 @@ describe('emailReasonText', () => {
     ['missing_linkedin', 'Add your LinkedIn link'],
     ['blocked_author', 'Author blocked'],
     ['blocked_address', 'Address blocked'],
-    ['post_emailed', 'Another role of this post was emailed'],
+    ['post_emailed', 'Another role of this post is being or was emailed'],
     ['webhook_sent', 'Sent to your webhook'],
     ['old_extraction', 'Read by an older version; not emailed'],
     ['group_pending', 'Another post of this listing is being emailed'],
@@ -41,28 +41,50 @@ describe('emailReasonText', () => {
     'no_email',
     'rescued',
     'group_decided',
-    'email_settled',
     'something_new',
   ])('%s says nothing', (code) => {
     expect(emailReasonText(code, { gmail: 'connected' })).toBeNull();
   });
 
-  it('not_switched_on depends on Gmail and the kill switch', () => {
-    expect(emailReasonText('not_switched_on', { gmail: 'none' })).toBe(
-      'Not emailing yet: connect Gmail',
-    );
+  it('not_switched_on depends on Gmail and whether sending was ever on', () => {
+    expect(
+      emailReasonText('not_switched_on', { gmail: 'none', everOn: true }),
+    ).toBe('Not emailing yet: connect Gmail');
     expect(
       emailReasonText('not_switched_on', {
         gmail: 'connected',
+        everOn: false,
         sendingOn: false,
       }),
     ).toBe('Sending is off for everyone');
+    // Once on, a role seen before stays "before", even with the switch off now.
+    for (const sendingOn of [true, false])
+      expect(
+        emailReasonText('not_switched_on', {
+          gmail: 'connected',
+          everOn: true,
+          sendingOn,
+        }),
+      ).toBe('Seen before sending was switched on');
     expect(
-      emailReasonText('not_switched_on', {
-        gmail: 'connected',
-        sendingOn: true,
-      }),
-    ).toBe('Seen before sending was switched on');
+      emailReasonText('not_switched_on', { gmail: 'connected', everOn: null }),
+    ).toBeNull();
+    expect(emailReasonText('not_switched_on', { gmail: null })).toBeNull();
+  });
+
+  it("email_settled words the role's own send", () => {
+    const t = (settled: { status: string; maybeSent: boolean } | undefined) =>
+      emailReasonText('email_settled', { settled });
+    expect(t({ status: 'failed', maybeSent: true })).toBe(
+      'May have been sent, check Gmail',
+    );
+    expect(t({ status: 'failed', maybeSent: false })).toBe(
+      'Email failed, not sent',
+    );
+    expect(t({ status: 'skipped', maybeSent: false })).toBe('Not emailed');
+    expect(t({ status: 'cancelled', maybeSent: false })).toBe('Not emailed');
+    expect(t({ status: 'sent', maybeSent: false })).toBeNull();
+    expect(t(undefined)).toBeNull();
   });
 
   it('same_role names the date; no_resume names the profile', () => {
@@ -75,6 +97,7 @@ describe('emailReasonText', () => {
     expect(emailReasonText('no_resume', { profileLabel: 'Go' })).toBe(
       'Go has no resume',
     );
+    expect(emailReasonText('no_resume', {})).toBe('A profile has no resume');
   });
 });
 
@@ -105,21 +128,44 @@ describe('emailContextFor', () => {
   const env = {
     gmail: 'connected' as const,
     sendingOn: true,
-    noResume: [{ profileId: 'p2', label: 'Rust' }],
+    everOn: true,
+    noResume: [
+      { profileId: 'p2', label: 'Rust' },
+      { profileId: 'p3', label: 'Ops' },
+    ],
     sends: [
       { toNormalized: 'b@x.test', sentAt: '2026-11-20T10:00:00Z' },
       { toNormalized: 'a@x.test', sentAt: '2026-11-18T10:00:00Z' },
     ],
+    settled: [
+      { jobId: 'j1', status: 'skipped', maybeSent: false },
+      { jobId: 'j1', status: 'failed', maybeSent: true },
+      { jobId: 'j2', status: 'failed', maybeSent: false },
+    ],
   };
-  it('uses the first profile label, else the held one', () => {
-    expect(
-      emailContextFor(env, { profileIds: ['p1'], profileLabels: { p1: 'Go' } })
-        .profileLabel,
-    ).toBe('Go');
-    expect(
-      emailContextFor(env, { profileIds: ['p2'], profileLabels: {} })
-        .profileLabel,
-    ).toBe('Rust');
+  it("names the first of the role's profiles that has no resume", () => {
+    const label = (profileIds: string[], profileLabels = {}) =>
+      emailContextFor(env, { profileIds, profileLabels }).profileLabel;
+    // The first profile has a resume: the second, which has none, is named.
+    expect(label(['p1', 'p2'], { p1: 'Go', p2: 'Rust web' })).toBe('Rust web');
+    expect(label(['p1', 'p3', 'p2'])).toBe('Ops');
+    // None of the role's profiles is on the list: no name.
+    expect(label(['p1'], { p1: 'Go' })).toBeUndefined();
+    expect(label([])).toBeUndefined();
+  });
+  it("passes on everOn and the role's own send, the most telling one first", () => {
+    const o = { profileIds: [], profileLabels: {} };
+    expect(emailContextFor(env, o).everOn).toBe(true);
+    expect(emailContextFor(env, { ...o, jobId: 'j1' }).settled).toEqual({
+      status: 'failed',
+      maybeSent: true,
+    });
+    expect(emailContextFor(env, { ...o, jobId: 'j2' }).settled).toEqual({
+      status: 'failed',
+      maybeSent: false,
+    });
+    expect(emailContextFor(env, { ...o, jobId: 'j9' }).settled).toBeUndefined();
+    expect(emailContextFor(env, o).settled).toBeUndefined();
   });
   it('gives a date only for a known address, matched as the SQL normalizes it', () => {
     const o = { profileIds: [], profileLabels: {} };

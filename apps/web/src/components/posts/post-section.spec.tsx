@@ -3,6 +3,7 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { blockAuthorAction } from '@/app/(app)/preferences/actions';
+import { NO_EMAIL_ENV } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
 import { NOW, hoursAgo } from '@/components/matches/test-fixtures';
 import { PostDetail } from './post-detail';
@@ -139,6 +140,48 @@ describe('PostSection', () => {
     );
     expect(screen.getByText('Too old to email')).toBeTruthy();
     expect(screen.queryByText(/Waiting/)).toBeNull();
+  });
+
+  it.each([
+    ['failed', true, 'May have been sent, check Gmail'],
+    ['failed', false, 'Email failed, not sent'],
+    ['skipped', false, 'Not emailed'],
+    ['cancelled', false, 'Not emailed'],
+  ])(
+    "words the role's own settled email (%s, maybe sent %s)",
+    (status, maybeSent, text) => {
+      render(
+        <PostSection
+          details={details({
+            emailPending: false,
+            emailReason: 'email_settled',
+          })}
+          now={new Date(NOW)}
+          emailEnv={{
+            ...NO_EMAIL_ENV,
+            settled: [
+              { jobId: 'OTHER', status: 'sent', maybeSent: false },
+              { jobId: 'R1', status, maybeSent },
+            ],
+          }}
+        />,
+      );
+      expect(screen.getByText(text)).toBeTruthy();
+    },
+  );
+
+  it('says nothing more for a sent own email', () => {
+    render(
+      <PostSection
+        details={details({ emailPending: false, emailReason: 'email_settled' })}
+        now={new Date(NOW)}
+        emailEnv={{
+          ...NO_EMAIL_ENV,
+          settled: [{ jobId: 'R1', status: 'sent', maybeSent: false }],
+        }}
+      />,
+    );
+    expect(screen.queryByText(/Not emailed|not sent|May have/)).toBeNull();
   });
 
   it('links the author and the sharer to their profiles', () => {

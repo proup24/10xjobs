@@ -92,6 +92,7 @@ export function PostRow({
   const reason = list === 'disqualified' ? failedReason : null;
   const code = extras?.emailReason ?? null;
   const emailCtx = emailContextFor(emailEnv, {
+    jobId: item.jobId,
     profileIds: item.profileIds,
     profileLabels,
   });

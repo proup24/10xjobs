@@ -46,8 +46,10 @@ vi.mock('@/lib/posts/email-env', () => ({
   loadEmailEnv: async () => ({
     gmail: null,
     sendingOn: null,
+    everOn: null,
     noResume: [],
     sends: [],
+    settled: [],
   }),
 }));
 vi.mock('../actions', () => ({

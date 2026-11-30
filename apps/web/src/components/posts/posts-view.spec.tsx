@@ -15,6 +15,7 @@ import type {
   RescueRow,
 } from '@/lib/posts/load';
 import type { PostsViewState } from '@/lib/posts/view-state';
+import { NO_EMAIL_ENV, type EmailEnv } from '@/lib/posts/email-reason';
 import {
   NOW,
   P1,
@@ -149,6 +150,7 @@ function renderView(
     rescues?: RescueRow[];
     junk?: JunkRow[];
     extras?: Record<string, PostExtras>;
+    emailEnv?: EmailEnv;
   } = {},
 ) {
   render(
@@ -176,6 +178,7 @@ function renderView(
       userId="u1"
       selected={open.selected ?? null}
       details={open.details ?? null}
+      emailEnv={open.emailEnv}
     />,
   );
 }
@@ -223,6 +226,61 @@ describe('PostsView', () => {
     ).toBeTruthy();
     expect(within(r1).getByText('Too old to email')).toBeTruthy();
     expect(within(r1).queryByText(/Waiting/)).toBeNull();
+  });
+
+  it.each([
+    ['failed', true, 'May have been sent, check Gmail'],
+    ['failed', false, 'Email failed, not sent'],
+    ['skipped', false, 'Not emailed'],
+    ['cancelled', false, 'Not emailed'],
+  ])(
+    'says what became of a settled email (%s, maybe sent %s)',
+    (status, maybeSent, text) => {
+      renderView(
+        {},
+        {
+          extras: {
+            ...EXTRAS,
+            q1: {
+              ...EXTRAS.q1,
+              emailPending: false,
+              emailReason: 'email_settled',
+            },
+          },
+          emailEnv: {
+            ...NO_EMAIL_ENV,
+            settled: [
+              { jobId: 'r1', status: 'sent', maybeSent: false },
+              { jobId: 'q1', status, maybeSent },
+            ],
+          },
+        },
+      );
+      const [q1] = rowsOf('Matches');
+      expect(within(q1).getByText(text)).toBeTruthy();
+    },
+  );
+
+  it('says nothing more for a sent email', () => {
+    renderView(
+      {},
+      {
+        extras: {
+          ...EXTRAS,
+          q1: {
+            ...EXTRAS.q1,
+            emailPending: false,
+            emailReason: 'email_settled',
+          },
+        },
+        emailEnv: {
+          ...NO_EMAIL_ENV,
+          settled: [{ jobId: 'q1', status: 'sent', maybeSent: false }],
+        },
+      },
+    );
+    const [q1] = rowsOf('Matches');
+    expect(within(q1).queryByText(/emailed|sent/i)).toBeNull();
   });
 
   it('lists a rescued job that is also rejected only in Matches', () => {

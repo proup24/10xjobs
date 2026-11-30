@@ -207,6 +207,7 @@ export function PostSection({
           emailPending={Boolean(details.emailPending)}
           emailReason={details.emailReason ?? null}
           emailCtx={emailContextFor(emailEnv, {
+            jobId: details.jobId,
             profileIds,
             profileLabels,
             address: str(how.email),
