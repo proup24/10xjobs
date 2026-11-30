@@ -16,7 +16,7 @@ const TEXT = 'pg/text@1';
  * seen in the last 7 days, with no decision, decided at or before
  * `at − hours`; the list of `match_details` and the web page; a post role
  * counts unless it is Email pending or has a live rescue, of itself or of
- * its post) and none of the
+ * its post; only a match the profile sees, as `match_details` hides the rest) and none of the
  * six activity signals falls in `(at − hours, at]`: a decision of any status,
  * a job view, a review choice, a webhook callback, a resume, or a
  * published profile's `publishedAt`. A waiting match implies a published
@@ -55,7 +55,10 @@ export function pausedUsersCte(raw: Raw, at: Date, hours: number): Cte {
                          OR (j."expiresAt" IS NOT NULL AND j."expiresAt" <= w."at"))
                 AND NOT EXISTS (
                   SELECT 1 FROM public.job_decisions d
-                   WHERE d."userId" = m."userId" AND d."jobId" = m."jobId"))
+                   WHERE d."userId" = m."userId" AND d."jobId" = m."jobId")
+                -- match_details' seen filter: a match the profile doesn't see (its channels'
+                -- switches are off, e.g. a posts-off profile's post roles) is not in the list.
+                AND public.profile_sees_job(m."profileId", m."jobId"))
        AND (u."searchesResumedAt" > w."since" AND u."searchesResumedAt" <= w."at") IS NOT TRUE
        AND NOT EXISTS (
              SELECT 1 FROM public.job_decisions d

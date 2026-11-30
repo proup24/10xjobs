@@ -49,7 +49,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
   beforeEach(async () => {
     await exec(
       db.raw
-        .sql`TRUNCATE post_rescues, job_views, match_reviews, webhook_callbacks, webhook_deliveries, webhooks, job_decisions, job_matches, profile_query_search_builders, query_search_builder, profiles, job_extractions, normalized_jobs CASCADE`,
+        .sql`TRUNCATE post_rescues, job_views, match_reviews, webhook_callbacks, webhook_deliveries, webhooks, job_decisions, job_matches, profile_query_search_builders, query_search_builder, profiles, job_extractions, normalized_job_sources, normalized_jobs, normalized_versions, raw_item_sightings, raw_item_versions, raw_items, collection_batches, search_segment_runs CASCADE`,
     );
     await exec(
       db.raw
@@ -268,6 +268,8 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
         currentExtractionId: post.id,
       });
     }
+    // A listing is found by the job board, so the profile sees it while the board is on.
+    if (!postRole) await seedBoardSighting(job.id);
     if (over.factsClosed !== undefined)
       await exec(
         db.raw.sql`INSERT INTO job_facts
@@ -276,6 +278,69 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
             ${over.factsClosed}::boolean, now(), now(), now())`,
       );
     return { jobId: job.id, extractionId: extraction.id };
+  }
+
+  /** One LINKEDIN_JOB_BOARD raw item linked to the job: the channel the board switch covers. */
+  async function seedBoardSighting(jobId: string): Promise<void> {
+    const seen = hoursBefore(20 * 24);
+    const item = await db.orm.public.RawItem.create({
+      channel: BOARD,
+      sourceKey: randomUUID(),
+      kind: 'job',
+      firstSeenAt: seen,
+      lastSeenAt: seen,
+      latestVersionId: null,
+    } as never);
+    const run = await db.orm.public.SearchSegmentRun.create({
+      channel: BOARD,
+      segmentKey: 'k',
+      segmentHash: randomUUID(),
+      queryIds: [],
+      windowStart: seen,
+      windowEnd: new Date(seen.getTime() + 3_600_000),
+      startedAt: seen,
+      finishedAt: seen,
+      status: 'succeeded',
+      fetched: 0,
+      costMicroUsd: null,
+      capped: false,
+      truncatedQueryIds: [],
+      perQuery: {},
+      error: null,
+    } as never);
+    const batch = await db.orm.public.CollectionBatch.create({
+      channel: BOARD,
+      segmentRunId: run.id,
+      storageKey: `${BOARD}/x/${run.id}.json`,
+      formatVersion: 1,
+      observedAt: seen,
+      itemCount: 1,
+      actor: 'harvestapi',
+      apifyRunId: null,
+      status: 'ingested',
+    } as never);
+    const version = await db.orm.public.RawItemVersion.create({
+      rawItemId: item.id,
+      contentHash: randomUUID(),
+      payload: {},
+      firstBatchId: batch.id,
+      firstSeenAt: seen,
+      lastSeenAt: seen,
+    } as never);
+    const normalized = await db.orm.public.NormalizedVersion.create({
+      rawVersionId: version.id,
+      normalizerVersion: 1,
+      status: 'valid',
+      reason: null,
+      record: {},
+      jobKey: randomUUID(),
+    } as never);
+    await db.orm.public.NormalizedJobSource.create({
+      jobId,
+      rawItemId: item.id,
+      normalizedVersionId: normalized.id,
+      linkedAt: seen,
+    } as never);
   }
 
   async function seedMatch(
@@ -463,6 +528,31 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
     expect(await paused()).toEqual([builderId]);
     expect((await repo.userState(userId, at, H)).paused).toBe(true);
+  });
+
+  // match_details hides what the profile doesn't see; the sweep gives a posts-off profile its
+  // post-role rows, but nothing in them waits for the user.
+  it('does not count a qualified post role hidden by post search off as waiting', async () => {
+    const userId = await seedUser();
+    const profileId = await seedProfile(userId);
+    await link(profileId, await seedBuilder());
+    const role = await seedJob({ postRole: true });
+    await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
+    await exec(
+      db.raw
+        .sql`UPDATE profiles SET "postSearch" = false WHERE id = ${profileId}::uuid`,
+    );
+    expect(await paused()).toEqual([]);
+    expect((await repo.userState(userId, at, H)).paused).toBe(false);
+  });
+
+  it('does not count a listing hidden by the board switch off as waiting', async () => {
+    const u = await waitingUser(25);
+    await exec(
+      db.raw
+        .sql`UPDATE profiles SET "boardSearch" = false WHERE id = ${u.profileId}::uuid`,
+    );
+    expect(await paused()).toEqual([]);
   });
 
   it('does not pause a user whose only waiting match is Email pending', async () => {
