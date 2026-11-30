@@ -5,6 +5,7 @@ import {
   type DismissReason,
 } from '@xjobs/database/enums';
 import { Badge } from '@/components/ui/badge';
+import type { EmailMark } from '@/lib/applications/emails';
 import type { DecisionRow } from '@/lib/applications/load';
 import { timeAgo } from '@/lib/matches/freshness';
 import { channelBadges } from '@/lib/matches/sources';
@@ -45,14 +46,14 @@ export function DecisionRowLink({
   href,
   selected,
   now,
-  emailed = false,
+  email = null,
 }: {
   row: DecisionRow;
   href: string;
   selected: boolean;
   now: Date;
-  /** True when an email was sent for the job. */
-  emailed?: boolean;
+  /** The job's sent (or maybe-sent) email; null when none. */
+  email?: EmailMark | null;
 }) {
   const meta = [row.companyName, row.location].filter(Boolean).join(' · ');
   return (
@@ -70,7 +71,11 @@ export function DecisionRowLink({
       </div>
       {meta && <p className="text-muted-foreground">{meta}</p>}
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        {emailed && <Badge variant="outline">Emailed</Badge>}
+        {email && (
+          <Badge variant="outline">
+            {email.maybeSent ? 'May have been sent' : 'Emailed'}
+          </Badge>
+        )}
         {isSocialPost(row) && <Badge variant="outline">Social post</Badge>}
         {channelBadges(row.channels ?? []).map((text) => (
           <Badge key={text} variant="outline">

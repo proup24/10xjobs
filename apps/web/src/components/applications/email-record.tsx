@@ -5,7 +5,11 @@ import { toast } from 'sonner';
 import { blockAddress } from '@/app/(app)/preferences/sending/actions';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { gmailThreadUrl, type EmailRecord } from '@/lib/applications/emails';
+import {
+  gmailThreadUrl,
+  isGmailThreadId,
+  type EmailRecord,
+} from '@/lib/applications/emails';
 import { timeAgo } from '@/lib/matches/freshness';
 
 const BLOCK_FAILED = "Couldn't block this address. Try again.";
@@ -92,7 +96,7 @@ export function EmailRecordSection({
         )}
       </dl>
       <div className="flex flex-wrap gap-2">
-        {email.threadId && email.fromAddress && (
+        {isGmailThreadId(email.threadId) && email.fromAddress && (
           <a
             href={gmailThreadUrl(email.fromAddress, email.threadId)}
             target="_blank"

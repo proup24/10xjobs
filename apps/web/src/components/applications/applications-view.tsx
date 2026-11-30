@@ -26,7 +26,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { EmailRecord } from '@/lib/applications/emails';
+import type { EmailMark, EmailRecord } from '@/lib/applications/emails';
 import type { DecisionRow } from '@/lib/applications/load';
 import {
   APP_STATUSES,
@@ -269,6 +269,7 @@ export function ApplicationsView({
   selected,
   postings,
   emails = {},
+  email: openEmail = null,
   blockedAddresses = [],
 }: {
   /** Every decision of the user, newest first. */
@@ -282,8 +283,10 @@ export function ApplicationsView({
   selected: MatchRow[] | null;
   /** The postings merged into the open job; empty without one. */
   postings: JobPosting[];
-  /** The email sent for a job, by job id. */
-  emails?: Record<string, EmailRecord>;
+  /** Which jobs have a sent (or maybe-sent) email, by job id: the list badges. */
+  emails?: Record<string, EmailMark>;
+  /** The open job's email in full; null without one. */
+  email?: EmailRecord | null;
   /** The user's blocked addresses, normalized. */
   blockedAddresses?: string[];
 }) {
@@ -364,7 +367,7 @@ export function ApplicationsView({
       </div>
     );
   else {
-    const email = emails[open.jobId];
+    const email = openEmail?.jobId === open.jobId ? openEmail : null;
     const actions = (
       <>
         {email && (
@@ -449,7 +452,7 @@ export function ApplicationsView({
                     row={row}
                     href={href({ job: row.jobId })}
                     selected={row.jobId === state.job}
-                    emailed={row.jobId in emails}
+                    email={emails[row.jobId] ?? null}
                     now={now}
                   />
                 </li>

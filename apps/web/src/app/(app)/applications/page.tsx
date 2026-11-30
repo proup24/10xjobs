@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { ApplicationsView } from '@/components/applications/applications-view';
-import { loadEmails } from '@/lib/applications/emails';
+import { loadEmail, loadEmailMarks } from '@/lib/applications/emails';
 import { loadDecisions } from '@/lib/applications/load';
 import { readAppView } from '@/lib/applications/view-state';
 import { loadMatch } from '@/lib/matches/load';
@@ -56,16 +56,30 @@ export default async function Page({
       : UUID.test(view.job)
         ? loadMatch(supabase, view.job, null, null)
         : Promise.resolve([]);
-  const [decisions, lists, profiles, selected, postings, emails, blocked] =
-    await Promise.all([
-      loadDecisions(supabase),
-      preferenceLists(),
-      preferenceProfiles(),
-      selectedRead,
-      loadPostings(supabase, view.job),
-      gmailAddress().then((from) => loadEmails(supabase, from)),
-      loadBlockedAddresses(supabase),
-    ]);
+  // Every email's jobId and maybeSent for the list badges; the full record (subject, body) only
+  // for the open job.
+  const openJob = view.job !== null && UUID.test(view.job) ? view.job : null;
+  const [
+    decisions,
+    lists,
+    profiles,
+    selected,
+    postings,
+    emails,
+    email,
+    blocked,
+  ] = await Promise.all([
+    loadDecisions(supabase),
+    preferenceLists(),
+    preferenceProfiles(),
+    selectedRead,
+    loadPostings(supabase, view.job),
+    loadEmailMarks(supabase),
+    openJob
+      ? gmailAddress().then((from) => loadEmail(supabase, openJob, from))
+      : Promise.resolve(null),
+    loadBlockedAddresses(supabase),
+  ]);
 
   return (
     <ApplicationsView
@@ -90,6 +104,7 @@ export default async function Page({
       selected={selected}
       postings={postings}
       emails={Object.fromEntries(emails)}
+      email={email}
       blockedAddresses={blocked.map((b) => b.address)}
     />
   );

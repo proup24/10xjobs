@@ -4,6 +4,7 @@ import { loadError } from '@/lib/setup/load';
 
 /** One email the engine sent (or may have sent) for a job, as the Applications page shows it. */
 export type EmailRecord = {
+  jobId: string;
   source: 'auto' | 'hand';
   toAddress: string;
   /** Null for a maybe-sent row: it may not have gone out. */
@@ -18,41 +19,72 @@ export type EmailRecord = {
   maybeSent: boolean;
 };
 
+/** What the list row needs of a job's email: that one went, or may have. */
+export type EmailMark = { maybeSent: boolean };
+
+/** Sent, or failed and maybe sent: the rows the user may have to look up in Gmail. */
+const SENT_OR_MAYBE = 'status.eq.sent,and(status.eq.failed,maybeSent.eq.true)';
+
+/** A Gmail thread id is hex; anything else is never put in a link. */
+export const isGmailThreadId = (id: string | null | undefined): id is string =>
+  !!id && /^[0-9a-f]+$/i.test(id);
+
 /** The Gmail link to a sent thread, opened as the sending account. */
 export const gmailThreadUrl = (fromAddress: string, threadId: string): string =>
   `https://mail.google.com/mail/?authuser=${encodeURIComponent(fromAddress)}#all/${threadId}`;
 
 /**
- * The user's sent emails (and sends that may have gone out) by job, newest first so the
- * newest wins when a job has more than one. RLS limits the read to the user's own rows.
+ * Which jobs have a sent email (or a send that may have gone out), for the list badges: only
+ * jobId and maybeSent, newest first so the newest wins when a job has more than one (as in
+ * `loadEmail`). RLS limits the read to the user's own rows.
  */
-export async function loadEmails(
+export async function loadEmailMarks(
   supabase: SupabaseClient<Database>,
+): Promise<Map<string, EmailMark>> {
+  const r = await supabase
+    .from('email_sends')
+    .select('jobId, maybeSent')
+    .or(SENT_OR_MAYBE)
+    .order('claimedAt', { ascending: false, nullsFirst: false });
+  if (r.error) throw loadError('email sends read', r.error);
+  const out = new Map<string, EmailMark>();
+  for (const row of r.data ?? [])
+    if (!out.has(row.jobId)) out.set(row.jobId, { maybeSent: row.maybeSent });
+  return out;
+}
+
+/**
+ * The open job's newest sent (or maybe-sent) email in full; null when it has none. RLS limits
+ * the read to the user's own rows.
+ */
+export async function loadEmail(
+  supabase: SupabaseClient<Database>,
+  jobId: string,
   fromAddress: string | null,
-): Promise<Map<string, EmailRecord>> {
+): Promise<EmailRecord | null> {
   const r = await supabase
     .from('email_sends')
     .select(
       'jobId, source, status, toAddress, sentAt, claimedAt, subject, body, attachmentFilename, gmailThreadId, maybeSent',
     )
-    .or('status.eq.sent,and(status.eq.failed,maybeSent.eq.true)')
-    .order('claimedAt', { ascending: false, nullsFirst: false });
-  if (r.error) throw loadError('email sends read', r.error);
-  const out = new Map<string, EmailRecord>();
-  for (const row of r.data ?? []) {
-    if (out.has(row.jobId)) continue;
-    out.set(row.jobId, {
-      source: row.source === 'hand' ? 'hand' : 'auto',
-      toAddress: row.toAddress,
-      sentAt: row.sentAt,
-      claimedAt: row.claimedAt,
-      subject: row.subject,
-      body: row.body,
-      attachmentFilename: row.attachmentFilename,
-      threadId: row.gmailThreadId,
-      fromAddress,
-      maybeSent: row.maybeSent,
-    });
-  }
-  return out;
+    .eq('jobId', jobId)
+    .or(SENT_OR_MAYBE)
+    .order('claimedAt', { ascending: false, nullsFirst: false })
+    .limit(1);
+  if (r.error) throw loadError('email send read', r.error);
+  const row = r.data?.[0];
+  if (!row) return null;
+  return {
+    jobId: row.jobId,
+    source: row.source === 'hand' ? 'hand' : 'auto',
+    toAddress: row.toAddress,
+    sentAt: row.sentAt,
+    claimedAt: row.claimedAt,
+    subject: row.subject,
+    body: row.body,
+    attachmentFilename: row.attachmentFilename,
+    threadId: row.gmailThreadId,
+    fromAddress,
+    maybeSent: row.maybeSent,
+  };
 }
