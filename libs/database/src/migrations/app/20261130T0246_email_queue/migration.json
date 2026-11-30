@@ -3,5 +3,5 @@
   "to": "2ca1f02a659d009525703ba6c1edfec4e23caa93f7535e76f415ca2f8f095f82",
   "providedInvariants": ["email-queue"],
   "createdAt": "2026-11-30T02:46:45.700Z",
-  "migrationHash": "3be6b893cded9469e786f881a3051fab0eeffd59a3cdaed2d8320934197153b8"
+  "migrationHash": "6cf5628db952a06184ae587ec729224e0151be690665fe75c7f36a447f644279"
 }

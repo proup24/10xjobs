@@ -151,15 +151,21 @@ $function$;
 REVOKE EXECUTE ON FUNCTION public.email_enqueue_match(uuid) FROM PUBLIC, anon, authenticated;`;
 
 // The deliveries an email settled into, created once each (one already there for this email
-// and profile means nothing to do). 'emailed' for a sent row (hand sends too), on the row's
-// profile. 'not_emailed' for a failed automatic row, or an automatic row skipped for any reason
-// but a rescue or a decision (the user acted on it): one per profile whose match webhook was
-// held, the row's own and every other published profile qualified for the role, each with that
-// profile's match. A hand row that fails or is cancelled gets none. Gates per profile, as
-// webhook_enqueue_match's: the user's webhook is on, the job was first seen since it was turned
-// on, and the profile has no match delivery on a job with the same merge root. The caller holds
-// the post's email lock; the webhook locks go in profile order. Returns the row's own profile's
-// new delivery id (else another new one), or null.
+// and profile means nothing to do). 'emailed' (post.applied) for a sent row (hand sends too), on
+// the row's profile. 'not_emailed' (match.qualified) for a failed automatic row, or an automatic
+// row skipped for a reason that leaves the role one to apply to by hand: never for a rescue or a
+// decision (the user acted on it), a role no longer qualified or no longer a sure hiring one
+// (not_qualified, not_sure: the receiver would act on a wrong job), or one whose match webhook
+// already went out or whose own email is settled (webhook_sent, email_settled). One per profile
+// whose match webhook was held: every published profile qualified for the role now (the row's
+// own included only when it still is), each with its own match. A hand row that fails or is
+// cancelled gets none, nor does a row whose profile was deleted (for 'emailed').
+// Gates per profile, webhook_enqueue_match's for a post role: the profile is published, the job
+// was first seen since it was published and since post_webhooks_since() (and, for not_emailed,
+// the match was created since then), the user's webhook is on and the job was first seen since
+// it was turned on, and the profile has no match delivery on a job with the same merge root. The
+// caller holds the post's email lock; the webhook locks go in profile order. Returns the row's
+// own profile's new delivery id (else another new one), or null.
 const emailSettleWebhook = String.raw`CREATE OR REPLACE FUNCTION public.email_settle_webhook(p_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -183,7 +189,8 @@ BEGIN
     WHEN r.status = 'sent' THEN 'emailed'
     WHEN r.source = 'auto' AND r.status = 'failed' THEN 'not_emailed'
     WHEN r.source = 'auto' AND r.status = 'skipped'
-         AND COALESCE(r.reason, '') NOT IN ('rescued', 'group_decided') THEN 'not_emailed'
+         AND COALESCE(r.reason, '') NOT IN ('rescued', 'group_decided', 'not_qualified', 'not_sure',
+                                            'webhook_sent', 'email_settled') THEN 'not_emailed'
   END;
   IF v_trigger IS NULL THEN
     RETURN NULL;
@@ -197,13 +204,21 @@ BEGIN
   END LOOP;
   FOR t IN
     SELECT x.profile, x.match FROM (
-      SELECT r."profileId" AS profile, r."matchId" AS match
+      -- emailed: the row's profile, while it exists and is published.
+      SELECT pr.id AS profile, r."matchId" AS match
+        FROM public.profiles pr
+        JOIN public.normalized_jobs j ON j.id = r."jobId"
+       WHERE v_trigger = 'emailed' AND pr.id = r."profileId" AND pr.state = 'published'
+         AND j."firstSeenAt" >= pr."publishedAt"
+         AND j."firstSeenAt" >= public.post_webhooks_since()
       UNION ALL
-      -- Other published profiles qualified for the role (match_details' reviewChoice, as in
-      -- email_profile_for); not for an emailed role.
-      SELECT m."profileId", m.id
+      -- not_emailed: every published profile qualified for the role now (match_details'
+      -- reviewChoice, as in email_profile_for), with its match.
+      SELECT q.profile, q.match FROM (
+      SELECT DISTINCT ON (m."profileId") m."profileId" AS profile, m.id AS match
         FROM public.job_matches m
         JOIN public.profiles pr ON pr.id = m."profileId" AND pr.state = 'published'
+        JOIN public.normalized_jobs j ON j.id = m."jobId"
         LEFT JOIN LATERAL (
           SELECT rv.choice
             FROM (SELECT rv.choice, rv.rule, rv.field, rv."createdAt", rv."profileVersion"
@@ -215,8 +230,12 @@ BEGIN
              AND rv."createdAt" >= m."decidedAt"
              AND rv."profileVersion" = m."profileVersion") d ON true
        WHERE v_trigger = 'not_emailed'
-         AND m."userId" = r."userId" AND m."jobId" = r."jobId" AND m."profileId" <> r."profileId"
-         AND COALESCE(d.choice, m.outcome) = 'qualified') x
+         AND m."userId" = r."userId" AND m."jobId" = r."jobId"
+         AND COALESCE(d.choice, m.outcome) = 'qualified'
+         AND j."firstSeenAt" >= pr."publishedAt"
+         AND m."createdAt" >= public.post_webhooks_since()
+         AND j."firstSeenAt" >= public.post_webhooks_since()
+       ORDER BY m."profileId", m."createdAt", m.id) q) x
      ORDER BY x.profile
   LOOP
     -- webhook_enqueue_match's lock, so the two never both create a delivery for one
@@ -389,7 +408,9 @@ REVOKE EXECUTE ON FUNCTION public.email_claim(uuid, boolean) FROM PUBLIC, anon, 
 
 // A send Gmail accepted, in one transaction: the content and ids as sent, an applied decision
 // on the role (an earlier decision stays), and the 'emailed' delivery. A row recovered as maybe
-// sent in the meantime is recorded as sent too (it did go out). Any other row is left.
+// sent in the meantime is recorded as sent too (it did go out). Any other row is left. The
+// delivery is bookkeeping in its own block: an error there is a warning, never a rollback of the
+// sent record and the decision (the email did go out).
 const emailRecordSent = String.raw`CREATE OR REPLACE FUNCTION public.email_record_sent(
   p_id uuid, p_subject text, p_body text, p_filename text, p_message_id text, p_thread_id text,
   p_reasons jsonb)
@@ -421,7 +442,12 @@ BEGIN
   INSERT INTO public.job_decisions ("userId", "jobId", status, source)
   VALUES (v_user, v_job, 'applied', 'email')
   ON CONFLICT ("userId", "jobId") DO NOTHING;
-  PERFORM public.email_settle_webhook(p_id);
+  BEGIN
+    PERFORM public.email_settle_webhook(p_id);
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'email_record_sent: no emailed delivery for email %: % (%)',
+      p_id, SQLERRM, SQLSTATE;
+  END;
 END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_record_sent(uuid, text, text, text, text, text, jsonb)

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { admin } from './support/admin.js';
@@ -33,7 +34,7 @@ const sql = (text: string, params: unknown[] = []) =>
 type Send = {
   id: string;
   userId: string;
-  profileId: string;
+  profileId: string | null;
   jobId: string;
   postJobId: string;
   matchId: string | null;
@@ -756,6 +757,11 @@ describe('settled webhooks with two qualified profiles', () => {
     const e = await seedHooked();
     const second = await seedProfile(e.user.id);
     await publishProfile(second);
+    // Published before the role was first seen (webhook_enqueue_match's publishedAt gate).
+    await sql(
+      `UPDATE public.profiles SET "publishedAt" = now() - interval '1 day' WHERE id = $1`,
+      [second],
+    );
     const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
       outcome: 'qualified',
     });
@@ -813,6 +819,320 @@ describe('settled webhooks with two qualified profiles', () => {
     expect(r.deliveries).toMatchObject([
       { trigger: 'emailed', emailSendId: r.id, profileId: e.profileId },
     ]);
+  });
+});
+
+describe('settled webhooks only for roles still qualified', () => {
+  it('a held row whose match was rejected is skipped not_qualified by the sweep, with no delivery', async () => {
+    const e = await seedHooked();
+    await seedSend(e, { to: e.address, ago: '23 hours' });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const held = (await blockOn(c, e.user.id, e.role.jobId)).block;
+      await c.query(
+        `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+        [e.matchId],
+      );
+      await c.query(`SELECT public.email_sweep_settle()`);
+      return {
+        held,
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.held).toBe('address_today');
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'not_qualified' });
+    expect(r.deliveries).toEqual([]);
+  });
+
+  it.each(['not_sure', 'webhook_sent', 'email_settled'])(
+    'a row skipped %s settles no delivery',
+    async (reason) => {
+      const e = await seedHooked();
+      const r = await withSendingOn(async (c) => {
+        const id = await enqueued(c, e.matchId);
+        await c.query(
+          `UPDATE public.email_sends SET status = 'skipped', reason = $2 WHERE id = $1`,
+          [id, reason],
+        );
+        const settled = (
+          await c.query<{ id: string | null }>(
+            `SELECT public.email_settle_webhook($1) AS id`,
+            [id],
+          )
+        ).rows[0].id;
+        return { settled, deliveries: await deliveriesOf(c, e.role.jobId) };
+      });
+      expect(r.settled).toBeNull();
+      expect(r.deliveries).toEqual([]);
+    },
+  );
+
+  it('a row whose own profile was unpublished settles a delivery for the other qualified profile only', async () => {
+    const e = await seedHooked();
+    const second = await seedProfile(e.user.id);
+    await publishProfile(second);
+    await sql(
+      `UPDATE public.profiles SET "publishedAt" = now() - interval '1 day' WHERE id = $1`,
+      [second],
+    );
+    const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
+      outcome: 'qualified',
+    });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const before = (await rowOf(c, id)).profileId;
+      await c.query(
+        `UPDATE public.profiles SET state = 'draft' WHERE id = $1`,
+        [e.profileId],
+      );
+      await c.query(
+        `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, $2)`,
+        [e.user.id, e.address],
+      );
+      return {
+        before,
+        claim: await claim(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.before).toBe(e.profileId);
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'blocked_address' });
+    expect(r.deliveries).toMatchObject([
+      { trigger: 'not_emailed', profileId: second, matchId: secondMatch },
+    ]);
+  });
+
+  it('a qualified profile published after the role was first seen gets no delivery', async () => {
+    const e = await seedHooked();
+    const late = await seedProfile(e.user.id);
+    await publishProfile(late);
+    await seedMatchOn(e.user.id, late, e.role, { outcome: 'qualified' });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, $2)`,
+        [e.user.id, e.address],
+      );
+      await claim(c, id);
+      return deliveriesOf(c, e.role.jobId);
+    });
+    expect(r).toMatchObject([
+      { trigger: 'not_emailed', profileId: e.profileId, matchId: e.matchId },
+    ]);
+  });
+});
+
+describe('a deleted profile', () => {
+  it('an automatic row whose profile was deleted keeps the row; the claim re-picks the other qualified profile', async () => {
+    const e = await seedHooked();
+    const second = await seedProfile(e.user.id);
+    await publishProfile(second);
+    await sql(
+      `UPDATE public.profiles SET "resumeKey" = 'second.pdf' WHERE id = $1`,
+      [second],
+    );
+    const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
+      outcome: 'qualified',
+    });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(`DELETE FROM public.profiles WHERE id = $1`, [e.profileId]);
+      const orphan = await rowOf(c, id);
+      return { orphan, claim: await claim(c, id), row: await rowOf(c, id) };
+    });
+    expect(r.orphan).toMatchObject({
+      profileId: null,
+      matchId: null,
+      status: 'pending',
+    });
+    expect(r.claim).toEqual({ result: 'sending', reason: null });
+    expect(r.row).toMatchObject({ profileId: second, matchId: secondMatch });
+  });
+
+  it('a settled row with no profile settles no delivery for it, and does not fail', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `UPDATE public.email_sends SET "profileId" = NULL WHERE id = $1`,
+        [id],
+      );
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [id],
+      );
+      return {
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.row.status).toBe('sent');
+    expect(r.deliveries).toEqual([]);
+  });
+});
+
+describe('linked roles of two posts', () => {
+  /** e's role, and another post's role linked to it by an apply-link key, both qualified for e's profile. */
+  const seedLinked = async () => {
+    const e = await seedHooked();
+    const key = `ats:greenhouse:acme:${randomUUID()}`;
+    const other = await seedPost({
+      verdict: 'hiring',
+      roles: [{ roleKey: 'other', email: 'hr@other.test' }],
+    });
+    const otherRole = await seedPostRole(other, 'other', [key]);
+    await sql(
+      `UPDATE public.normalized_jobs SET "linkKeys" = $2, "postedAt" = now() - interval '1 hour'
+        WHERE id = ANY($1::uuid[])`,
+      [[e.role.jobId, otherRole.jobId], [key]],
+    );
+    const otherMatch = await seedMatchOn(e.user.id, e.profileId, otherRole, {
+      outcome: 'qualified',
+    });
+    return { e, otherRole, otherMatch };
+  };
+
+  /**
+   * Both roles enqueued in one transaction (equal createdAt: the id breaks the tie), then the
+   * row the order puts first and the other, with their jobs and matches.
+   */
+  const enqueueBoth = async (
+    c: pg.Client,
+    l: Awaited<ReturnType<typeof seedLinked>>,
+  ) => {
+    const a = {
+      id: await enqueued(c, l.e.matchId),
+      jobId: l.e.role.jobId,
+      matchId: l.e.matchId,
+    };
+    const b = {
+      id: await enqueued(c, l.otherMatch),
+      jobId: l.otherRole.jobId,
+      matchId: l.otherMatch,
+    };
+    const { rows } = await c.query<{ id: string }>(
+      `SELECT id FROM public.email_sends WHERE id = ANY($1::uuid[]) ORDER BY "createdAt", id LIMIT 1`,
+      [[a.id, b.id]],
+    );
+    return rows[0].id === a.id ? [a, b] : [b, a];
+  };
+
+  it('two roles enqueued: exactly one is sendable, the other group_pending, Email pending with no webhook delivery', async () => {
+    const l = await seedLinked();
+    const r = await withSendingOn(async (c) => {
+      const [first, second] = await enqueueBoth(c, l);
+      const hook = (
+        await c.query<{ id: string | null }>(
+          `SELECT public.webhook_enqueue_match($1, 'decision') AS id`,
+          [second.matchId],
+        )
+      ).rows[0].id;
+      return {
+        rows: [
+          (await rowOf(c, first.id)).status,
+          (await rowOf(c, second.id)).status,
+        ],
+        first: await blockOn(c, l.e.user.id, first.jobId),
+        second: await blockOn(c, l.e.user.id, second.jobId),
+        hook,
+        deliveries: await deliveriesOf(c, second.jobId),
+      };
+    });
+    expect(r.rows).toEqual(['pending', 'pending']);
+    expect(r.first).toEqual({ block: null, pending: true, hold: false });
+    expect(r.second).toEqual({
+      block: 'group_pending',
+      pending: true,
+      hold: true,
+    });
+    expect(r.hook).toBeNull();
+    expect(r.deliveries).toEqual([]);
+  });
+
+  it('the first skipped, the second becomes sendable and is claimed', async () => {
+    const l = await seedLinked();
+    const r = await withSendingOn(async (c) => {
+      const [first, second] = await enqueueBoth(c, l);
+      await due(c, second.id);
+      const held = await claim(c, second.id);
+      // Blocks only the first's address.
+      const { rows } = await c.query<{ toAddress: string }>(
+        `SELECT "toAddress" FROM public.email_sends WHERE id = $1`,
+        [first.id],
+      );
+      await c.query(
+        `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, public.normalize_email_address($2))`,
+        [l.e.user.id, rows[0].toAddress],
+      );
+      await due(c, first.id);
+      const skipped = await claim(c, first.id);
+      await due(c, second.id);
+      return {
+        held,
+        skipped,
+        block: (await blockOn(c, l.e.user.id, second.jobId)).block,
+        claim: await claim(c, second.id),
+      };
+    });
+    expect(r.held).toEqual({ result: 'held', reason: 'group_pending' });
+    expect(r.skipped).toEqual({ result: 'skipped', reason: 'blocked_address' });
+    expect(r.block).toBeNull();
+    expect(r.claim).toEqual({ result: 'sending', reason: null });
+  });
+
+  it('the first sent, the second is skipped group_decided with no delivery', async () => {
+    const l = await seedLinked();
+    const r = await withSendingOn(async (c) => {
+      const [first, second] = await enqueueBoth(c, l);
+      await due(c, first.id);
+      await claim(c, first.id);
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [first.id],
+      );
+      await due(c, second.id);
+      return {
+        claim: await claim(c, second.id),
+        deliveries: await deliveriesOf(c, second.jobId),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'group_decided' });
+    expect(r.deliveries).toEqual([]);
+  });
+});
+
+describe('email_record_sent and a failing settle', () => {
+  it('keeps the sent record and the applied decision when the webhook bookkeeping fails', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      // Rolled back with the test's transaction.
+      await c.query(`CREATE FUNCTION public.test_refuse_delivery() RETURNS trigger
+                       LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`);
+      await c.query(`CREATE TRIGGER test_refuse_delivery BEFORE INSERT ON public.webhook_deliveries
+                       FOR EACH ROW EXECUTE FUNCTION public.test_refuse_delivery()`);
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [id],
+      );
+      const decision = (
+        await c.query(
+          `SELECT status, source FROM public.job_decisions WHERE "userId" = $1 AND "jobId" = $2`,
+          [e.user.id, e.role.jobId],
+        )
+      ).rows;
+      return {
+        row: await rowOf(c, id),
+        decision,
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.row.status).toBe('sent');
+    expect(r.decision).toEqual([{ status: 'applied', source: 'email' }]);
+    expect(r.deliveries).toEqual([]);
   });
 });
 
