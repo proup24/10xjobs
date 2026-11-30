@@ -68,6 +68,17 @@ describe('email_settings column grants', () => {
     expect((await settingsOf(a.id))['dailyCap']).toBe(30);
   });
 
+  // The web app saves settings with upsert(..., { onConflict: 'userId' }). PostgREST puts the
+  // conflict key in the DO UPDATE SET list, so this needs the "userId" UPDATE grant. RLS pins
+  // userId to auth.uid() and it is the primary key, so the grant lets a client change nothing.
+  it("an upsert on the userId conflict key (the web app's shape) succeeds", async () => {
+    const up = await a.client
+      .from('email_settings')
+      .upsert({ userId: a.id, dailyCap: 40 }, { onConflict: 'userId' });
+    expect(up.error).toBeNull();
+    expect((await settingsOf(a.id))['dailyCap']).toBe(40);
+  });
+
   it('the pause trigger still stamps pausedAt and pausedReason, then resumedAt and clears the reason', async () => {
     const pause = await a.client
       .from('email_settings')
