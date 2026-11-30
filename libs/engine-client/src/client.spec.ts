@@ -951,6 +951,7 @@ describe('engine client Gmail and sending status', () => {
     paused: false,
     pausedReason: null,
     missing: ['name'],
+    everOn: false,
   };
   const ok = (data: unknown) => json(200, { status: 'success', data });
   const CODE = 'google-auth-code-123';

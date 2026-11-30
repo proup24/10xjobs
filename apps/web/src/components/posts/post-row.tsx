@@ -7,6 +7,14 @@ import { Badge } from '@/components/ui/badge';
 import { stackScoreText } from '@/components/matches/match-row';
 import { arrangementLine } from '@/lib/matches/facts';
 import { isNew, postedAge, timeAgo } from '@/lib/matches/freshness';
+import {
+  NO_EMAIL_ENV,
+  emailContextFor,
+  emailReasonText,
+  isEmailHold,
+  waitingText,
+  type EmailEnv,
+} from '@/lib/posts/email-reason';
 import type { PostExtras, PostListItem } from '@/lib/posts/load';
 import type { PostList } from '@/lib/posts/view-state';
 import { cn } from '@/lib/utils';
@@ -54,6 +62,7 @@ export function PostRow({
   failedReason,
   showProfiles,
   profileLabels,
+  emailEnv = NO_EMAIL_ENV,
 }: {
   item: PostListItem;
   list: PostList;
@@ -65,6 +74,8 @@ export function PostRow({
   failedReason: string | null;
   showProfiles: boolean;
   profileLabels: Record<string, string>;
+  /** The page's sending facts, for the words under Email pending. */
+  emailEnv?: EmailEnv;
 }) {
   const job = item.job;
   const first = job?.rows[0];
@@ -79,6 +90,18 @@ export function PostRow({
     .join(' · ');
   const how = applyWord(extras?.applyKinds);
   const reason = list === 'disqualified' ? failedReason : null;
+  const code = extras?.emailReason ?? null;
+  const emailCtx = emailContextFor(emailEnv, {
+    jobId: item.jobId,
+    profileIds: item.profileIds,
+    profileLabels,
+  });
+  // A hold shows under the Email pending badge; a reason it will not go, on Matches only.
+  const waiting = extras?.emailPending ? waitingText(code, emailCtx) : null;
+  const notEmailed =
+    list === 'matches' && code && !isEmailHold(code)
+      ? emailReasonText(code, emailCtx)
+      : null;
   const age = job
     ? postedAge(job, now)
     : timeAgo(list === 'junk' ? item.firstSeenAt : item.postedAt, now);
@@ -110,6 +133,8 @@ export function PostRow({
         </p>
       )}
       {reason && <p className="text-muted-foreground">{reason}</p>}
+      {waiting && <p className="text-muted-foreground">{waiting}</p>}
+      {notEmailed && <p className="text-muted-foreground">{notEmailed}</p>}
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {extras?.emailPending && (
           <Badge variant="secondary">Email pending</Badge>

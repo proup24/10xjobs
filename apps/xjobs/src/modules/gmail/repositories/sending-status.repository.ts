@@ -20,6 +20,8 @@ export interface SendingStatusInputs {
   sends: { last24h: number; prior7d: number };
   /** Published profiles without a resume that a pending email is waiting on. */
   noResume: Array<{ profileId: string; label: string }>;
+  /** The kill switch was ever on: email_runtime."firstOnAt" is set. */
+  everOn: boolean;
 }
 
 /** Reads behind `GET /api/me/sending`. */
@@ -74,6 +76,11 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         .returnsRow({ last24h: INT, prior7d: INT })
         .build(),
     );
+    const [runtime] = await db.query(
+      raw.sql`SELECT ("firstOnAt" IS NOT NULL) AS "everOn" FROM email_runtime WHERE id = 1`
+        .returnsRow({ everOn: BOOL })
+        .build(),
+    );
     const noResume = await db.query(
       raw.sql`SELECT p.id, COALESCE(k.label, p.position) AS label
         FROM profiles p
@@ -103,6 +110,7 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         profileId: r.id as string,
         label: r.label as string,
       })),
+      everOn: (runtime?.everOn as boolean | undefined) ?? false,
     };
   }
 }

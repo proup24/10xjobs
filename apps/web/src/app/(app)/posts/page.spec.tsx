@@ -42,6 +42,16 @@ vi.mock('@/components/posts/posts-view', () => ({
     return null;
   },
 }));
+vi.mock('@/lib/posts/email-env', () => ({
+  loadEmailEnv: async () => ({
+    gmail: null,
+    sendingOn: null,
+    everOn: null,
+    noResume: [],
+    sends: [],
+    settled: [],
+  }),
+}));
 vi.mock('../actions', () => ({
   decideReviewAction: vi.fn(),
   decideJobAction: vi.fn(),

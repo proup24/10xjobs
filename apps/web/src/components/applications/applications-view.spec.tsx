@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppView } from '@/lib/applications/view-state';
+import type { EmailMark, EmailRecord } from '@/lib/applications/emails';
 import type { JobPosting } from '@/lib/matches/postings';
 import type { DecisionRow } from '@/lib/applications/load';
 import type { MatchRow } from '@/lib/matches/group';
@@ -31,6 +32,8 @@ vi.mock('@/app/(app)/actions', () => ({
   decideJobAction,
   clearJobDecisionAction,
 }));
+const blockAddress = vi.hoisted(() => vi.fn());
+vi.mock('@/app/(app)/preferences/sending/actions', () => ({ blockAddress }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 
@@ -40,6 +43,7 @@ afterEach(() => {
   refresh.mockClear();
   decideJobAction.mockReset();
   clearJobDecisionAction.mockReset();
+  blockAddress.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
 });
@@ -99,6 +103,9 @@ function renderView(
     initial?: Partial<AppView>;
     selected?: MatchRow[] | null;
     postings?: JobPosting[];
+    emails?: Record<string, EmailMark>;
+    email?: EmailRecord | null;
+    blockedAddresses?: string[];
   } = {},
 ) {
   render(
@@ -111,6 +118,9 @@ function renderView(
       profileLabels={{ [P1]: 'Full-stack engineer' }}
       selected={opts.selected ?? null}
       postings={opts.postings ?? []}
+      emails={opts.emails}
+      email={opts.email}
+      blockedAddresses={opts.blockedAddresses}
     />,
   );
 }
@@ -507,5 +517,133 @@ describe('ApplicationsView detail', () => {
       expect(toast.error).toHaveBeenCalledWith("Couldn't save. Try again."),
     );
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+const email = (over: Partial<EmailRecord> = {}): EmailRecord => ({
+  jobId: 'a1',
+  source: 'auto',
+  toAddress: 'Jobs@Acme.com',
+  sentAt: hoursAgo(5),
+  claimedAt: hoursAgo(5),
+  subject: 'Full-stack role',
+  body: 'Hello,\nI saw your post.',
+  attachmentFilename: 'cv.pdf',
+  threadId: '18c2f0a9',
+  fromAddress: 'me@gmail.com',
+  maybeSent: false,
+  ...over,
+});
+
+describe('ApplicationsView emails', () => {
+  const open = (opts: Parameters<typeof renderView>[0]) =>
+    renderView({
+      initial: { job: 'a1' },
+      selected: [],
+      emails: opts?.email
+        ? { a1: { maybeSent: opts.email.maybeSent } }
+        : undefined,
+      ...opts,
+    });
+
+  it('shows a sent email with its address, subject, body and Gmail link', () => {
+    open({ email: email() });
+    expect(screen.getByRole('heading', { name: 'Emailed' })).toBeTruthy();
+    expect(screen.getByText('Jobs@Acme.com')).toBeTruthy();
+    expect(screen.getByText('Full-stack role')).toBeTruthy();
+    const body = screen.getByText(/I saw your post/);
+    expect(body.textContent).toBe('Hello,\nI saw your post.');
+    expect(body.className).toContain('whitespace-pre-wrap');
+    expect(
+      screen.getByRole('link', { name: 'Open in Gmail' }).getAttribute('href'),
+    ).toBe(
+      'https://mail.google.com/mail/?authuser=me%40gmail.com#all/18c2f0a9',
+    );
+  });
+
+  it('says Sent by hand for a hand send', () => {
+    open({ email: email({ source: 'hand' }) });
+    expect(screen.getByRole('heading', { name: 'Sent by hand' })).toBeTruthy();
+  });
+
+  it('shows no email section for a job without one', () => {
+    open({});
+    expect(screen.queryByRole('heading', { name: 'Emailed' })).toBeNull();
+  });
+
+  it('shows a maybe-sent email without a link or body', () => {
+    open({
+      email: email({
+        maybeSent: true,
+        sentAt: null,
+        subject: null,
+        body: null,
+        threadId: null,
+      }),
+    });
+    expect(
+      screen.getByRole('heading', { name: 'May have been sent, check Gmail' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Jobs@Acme.com')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open in Gmail' })).toBeNull();
+  });
+
+  it('blocks the address and then shows Blocked', async () => {
+    blockAddress.mockResolvedValue({ status: 'saved' });
+    open({ email: email() });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Never email this address' }),
+    );
+    await waitFor(() => expect(screen.getByText('Blocked')).toBeTruthy());
+    expect(blockAddress).toHaveBeenCalledWith('Jobs@Acme.com');
+    expect(
+      screen.queryByRole('button', { name: 'Never email this address' }),
+    ).toBeNull();
+  });
+
+  it('keeps the button and toasts when blocking fails', async () => {
+    blockAddress.mockResolvedValue({ status: 'failed' });
+    open({ email: email() });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Never email this address' }),
+    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.queryByText('Blocked')).toBeNull();
+  });
+
+  it('shows Blocked from the start for an already blocked address', () => {
+    open({
+      email: email(),
+      blockedAddresses: ['jobs@acme.com'],
+    });
+    expect(screen.getByText('Blocked')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Never email this address' }),
+    ).toBeNull();
+  });
+
+  it('marks an emailed job in the list', () => {
+    renderView({ emails: { a1: { maybeSent: false } } });
+    const links = within(list('Applied')).getAllByRole('link');
+    expect(links[0].textContent).toContain('Emailed');
+    expect(links[1].textContent).not.toContain('Emailed');
+  });
+
+  it('marks a maybe-sent job as May have been sent in the list', () => {
+    renderView({ emails: { a1: { maybeSent: true } } });
+    const links = within(list('Applied')).getAllByRole('link');
+    expect(links[0].textContent).toContain('May have been sent');
+    expect(links[0].textContent).not.toContain('Emailed');
+  });
+
+  it("shows no email for another job's record", () => {
+    open({ email: email({ jobId: 'other' }) });
+    expect(screen.queryByRole('heading', { name: 'Emailed' })).toBeNull();
+  });
+
+  it('leaves out the Gmail link for a thread id that is not hex', () => {
+    open({ email: email({ threadId: 'thr1/../x' }) });
+    expect(screen.getByRole('heading', { name: 'Emailed' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open in Gmail' })).toBeNull();
   });
 });

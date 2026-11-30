@@ -14,6 +14,7 @@ const view = (over: Partial<SendingStatusView> = {}): SendingStatusView => ({
   pausedReason: null,
   missing: [],
   sendingOn: true,
+  everOn: true,
   burst: null,
   noResume: [],
   ...over,
@@ -86,6 +87,103 @@ describe('bannerFor', () => {
       href: '/preferences/sending',
       action: 'Resume',
     });
+  });
+  it('burst pause uses the engine counts', () => {
+    expect(
+      bannerFor(
+        view({
+          paused: true,
+          pausedReason: 'burst',
+          burst: { last24h: 11, usualDaily: 3 },
+        }),
+        now,
+      ),
+    ).toEqual({
+      text: 'Sending paused itself: 11 emails today against a usual 3. Check Applications, then resume.',
+      href: '/preferences/sending',
+      action: 'Resume',
+    });
+  });
+  it('sending off for everyone has no action', () => {
+    expect(bannerFor(view({ sendingOn: false }), now)).toEqual({
+      text: 'Sending is off for everyone.',
+    });
+  });
+  it('sending off still gives way to a Gmail problem, and beats a pause', () => {
+    expect(
+      bannerFor(view({ sendingOn: false, gmail: gmail('revoked') }), now)?.text,
+    ).toBe('Gmail disconnected.');
+    expect(
+      bannerFor(
+        view({ sendingOn: false, paused: true, pausedReason: 'user' }),
+        now,
+      )?.text,
+    ).toBe('Sending is off for everyone.');
+  });
+  it('sending off shows nothing without Gmail', () => {
+    expect(
+      bannerFor(view({ sendingOn: false, gmail: gmail('none') }), now),
+    ).toBeNull();
+  });
+  it('no resume names the profile and links to its resume', () => {
+    expect(
+      bannerFor(
+        view({ noResume: [{ profileId: 'p1', label: 'Engine label' }] }),
+        now,
+        { p1: 'Backend engineer' },
+      ),
+    ).toEqual({
+      text: 'Backend engineer has no resume.',
+      href: '/preferences/profiles/p1/resume',
+      action: 'Add resume',
+    });
+  });
+  it('no resume falls back to the engine label', () => {
+    expect(
+      bannerFor(
+        view({ noResume: [{ profileId: 'p1', label: 'Backend engineer' }] }),
+        now,
+      )?.text,
+    ).toBe('Backend engineer has no resume.');
+  });
+  it('several profiles without a resume: names the first, counts the rest', () => {
+    expect(
+      bannerFor(
+        view({
+          noResume: [
+            { profileId: 'p1', label: 'Backend engineer' },
+            { profileId: 'p2', label: 'Data engineer' },
+          ],
+        }),
+        now,
+      ),
+    ).toEqual({
+      text: 'Backend engineer and 1 more profile have no resume.',
+      href: '/preferences/profiles/p1/resume',
+      action: 'Add resume',
+    });
+    expect(
+      bannerFor(
+        view({
+          noResume: [
+            { profileId: 'p1', label: 'A' },
+            { profileId: 'p2', label: 'B' },
+            { profileId: 'p3', label: 'C' },
+          ],
+        }),
+        now,
+      )?.text,
+    ).toBe('A and 2 more profiles have no resume.');
+  });
+  it('no resume comes after a user pause and before missing name', () => {
+    const noResume = [{ profileId: 'p1', label: 'A' }];
+    expect(
+      bannerFor(view({ noResume, paused: true, pausedReason: 'user' }), now)
+        ?.text,
+    ).toBe('Sending is paused.');
+    expect(bannerFor(view({ noResume, missing: ['name'] }), now)?.text).toBe(
+      'A has no resume.',
+    );
   });
   it('user pause', () => {
     expect(

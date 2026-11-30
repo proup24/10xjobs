@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
 import { isAdmin } from '@/lib/admin/is-admin';
+import { preferenceProfiles } from '@/app/(app)/preferences/data';
 import { loadSendingStatus } from '@/lib/sending/status';
 import { landingPath } from '@/lib/auth/landing';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -18,8 +19,21 @@ export default async function AppLayout({
   if ((await landingPath(supabase)) === '/setup') redirect('/setup');
   // Not awaited: the menu shows the admin item when the engine answers.
   return (
-    <AppShell admin={isAdmin()} sending={loadSendingStatus()}>
+    <AppShell
+      admin={isAdmin()}
+      sending={loadSendingStatus()}
+      profileLabels={profileLabels()}
+    >
       {children}
     </AppShell>
   );
+}
+
+/** The web's profile labels for the banner; empty when they can't be read (the engine's label is used then). */
+async function profileLabels(): Promise<Record<string, string>> {
+  try {
+    return (await preferenceProfiles()).labels;
+  } catch {
+    return {};
+  }
 }

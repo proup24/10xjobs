@@ -3,6 +3,8 @@ import type { SendingStatusRepository } from './sending-status.repository';
 
 /** What a Postgres or memory implementation must do; each case seeds through `seed`. */
 export interface SendingStatusSeed {
+  /** The kill switch was ever on (email_runtime.firstOnAt set); the row is global. */
+  everOn?: boolean;
   settings?: {
     paused: boolean;
     pausedReason: 'user' | 'burst' | null;
@@ -43,7 +45,15 @@ export function sendingStatusContract(
       hasLinkedin: false,
       sends: { last24h: 0, prior7d: 0 },
       noResume: [],
+      everOn: false,
     });
+  });
+
+  it('reads whether sending was ever switched on', async () => {
+    const on = await seed({ everOn: true });
+    expect((await getRepo().read(on)).everOn).toBe(true);
+    const never = await seed({ everOn: false });
+    expect((await getRepo().read(never)).everOn).toBe(false);
   });
 
   it('reads settings, templates, name and a linkedin contact', async () => {
@@ -61,6 +71,7 @@ export function sendingStatusContract(
       hasLinkedin: true,
       sends: { last24h: 0, prior7d: 0 },
       noResume: [],
+      everOn: false,
     });
   });
 

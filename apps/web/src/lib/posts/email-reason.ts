@@ -1,0 +1,187 @@
+import { normalizeAddress } from '@xjobs/email';
+import { shortDate } from '@/lib/matches/freshness';
+
+/** What the page knows about sending, loaded once per page (never per row). */
+export type EmailReasonContext = {
+  /** The user's Gmail connection; null when the status could not be read. */
+  gmail?: 'none' | 'connected' | 'expired' | 'revoked' | null;
+  /** The engine's kill switch; null when unknown. */
+  sendingOn?: boolean | null;
+  /** The kill switch was ever on (`not_switched_on`); null when unknown. */
+  everOn?: boolean | null;
+  /** The date of the user's matching sent email (`same_role`), already formatted. */
+  sentOn?: string;
+  /** The label of the first of the role's profiles without a resume (`no_resume`). */
+  profileLabel?: string;
+  /** The role's own settled send (`email_settled`), when the page read it. */
+  settled?: { status: string; maybeSent: boolean };
+};
+
+/**
+ * The codes `email_block_is_hold` (the post_email_block migration) answers true for: a role with
+ * one of them is Email pending and may still go. A test keeps this list in step with the SQL.
+ */
+export const EMAIL_HOLD_CODES: readonly string[] = [
+  'sending_off',
+  'paused',
+  'burst',
+  'no_gmail',
+  'no_resume',
+  'missing_name',
+  'missing_linkedin',
+  'address_today',
+  'address_week',
+  'daily_cap',
+  'group_pending',
+];
+
+export const isEmailHold = (code: string | null | undefined): boolean =>
+  code != null && EMAIL_HOLD_CODES.includes(code);
+
+const FIXED: Record<string, string> = {
+  too_old: 'Too old to email',
+  address_today: 'Address already emailed today',
+  address_week: 'Address emailed 5 times this week',
+  daily_cap: 'Daily email limit reached',
+  sending_off: 'Sending is off for everyone',
+  paused: 'Sending paused',
+  burst: 'Sending paused itself',
+  no_gmail: 'Gmail disconnected',
+  missing_name: 'Add your name',
+  missing_linkedin: 'Add your LinkedIn link',
+  blocked_author: 'Author blocked',
+  blocked_address: 'Address blocked',
+  post_emailed: 'Another role of this post is being or was emailed',
+  webhook_sent: 'Sent to your webhook',
+  old_extraction: 'Read by an older version; not emailed',
+  group_pending: 'Another post of this listing is being emailed',
+};
+
+/**
+ * Why a post role is not emailed, as words, from a `post_email_block` code. Null when the page
+ * already says why (not_sure, not_qualified, no_email, rescued, group_decided, and email_settled
+ * for a sent email, which Applications shows) and for any code this does not know: a raw code
+ * is never shown.
+ */
+export function emailReasonText(
+  code: string,
+  ctx: EmailReasonContext = {},
+): string | null {
+  switch (code) {
+    case 'not_switched_on':
+      // Once sending was on, a role seen before stays "before" even with the switch off now.
+      if (ctx.gmail === 'connected')
+        return ctx.everOn === false
+          ? 'Sending is off for everyone'
+          : ctx.everOn === true
+            ? 'Seen before sending was switched on'
+            : null;
+      return ctx.gmail ? 'Not emailing yet: connect Gmail' : null;
+    case 'email_settled': {
+      const s = ctx.settled;
+      if (!s || s.status === 'sent') return null;
+      if (s.status === 'failed')
+        return s.maybeSent
+          ? 'May have been sent, check Gmail'
+          : 'Email failed, not sent';
+      return s.status === 'skipped' || s.status === 'cancelled'
+        ? 'Not emailed'
+        : null;
+    }
+    case 'same_role':
+      return ctx.sentOn
+        ? `Same role emailed to this address on ${ctx.sentOn}`
+        : 'Same role emailed to this address recently';
+    case 'no_resume':
+      return ctx.profileLabel
+        ? `${ctx.profileLabel} has no resume`
+        : 'A profile has no resume';
+    default:
+      return Object.hasOwn(FIXED, code) ? FIXED[code] : null;
+  }
+}
+
+/** The reason words under the Email pending badge: "Waiting: ..." for a hold code, else null. */
+export function waitingText(
+  code: string | null | undefined,
+  ctx: EmailReasonContext,
+): string | null {
+  if (!isEmailHold(code)) return null;
+  const t = emailReasonText(code as string, ctx);
+  return t ? `Waiting: ${t}` : null;
+}
+
+/** The page-wide sending facts the posts page loads once. */
+export type EmailEnv = {
+  gmail: EmailReasonContext['gmail'];
+  sendingOn: boolean | null;
+  /** The kill switch was ever on; null when the status could not be read. */
+  everOn: boolean | null;
+  noResume: { profileId: string; label: string }[];
+  /** The user's counted sends of the last week (sent, or failed and maybe sent), newest first. */
+  sends: { toNormalized: string; sentAt: string }[];
+  /** The user's settled sends of the last week (sent, failed, skipped, cancelled), newest first. */
+  settled: { jobId: string; status: string; maybeSent: boolean }[];
+};
+
+export const NO_EMAIL_ENV: EmailEnv = {
+  gmail: null,
+  sendingOn: null,
+  everOn: null,
+  noResume: [],
+  sends: [],
+  settled: [],
+};
+
+/**
+ * How much a settled send tells the user, most first: a sent or maybe-sent email must never be
+ * hidden behind a later skipped or failed row of the same role.
+ */
+const settledRank = (s: { status: string; maybeSent: boolean }): number =>
+  s.status === 'sent'
+    ? 0
+    : s.status === 'failed' && s.maybeSent
+      ? 1
+      : s.status === 'failed'
+        ? 2
+        : 3;
+
+/**
+ * The context for one role: `jobId` is the role's job; `profileIds` are its profiles,
+ * first-ranked first; `address` is the role's email when the caller knows it (the detail).
+ * Without it no date is shown: a row cannot tell which send blocked it.
+ */
+export function emailContextFor(
+  env: EmailEnv,
+  o: {
+    jobId?: string | null;
+    profileIds: string[];
+    profileLabels: Record<string, string>;
+    address?: string | null;
+  },
+): EmailReasonContext {
+  // The first of the role's profiles that a held email waits on for a resume.
+  const id = o.profileIds.find((p) =>
+    env.noResume.some((n) => n.profileId === p),
+  );
+  const profileLabel = id
+    ? (o.profileLabels[id] ??
+      env.noResume.find((n) => n.profileId === id)?.label)
+    : undefined;
+  const to = o.address ? normalizeAddress(o.address) : null;
+  // The sends are newest first: the first to this address is the most recent.
+  const send = to ? env.sends.find((s) => s.toNormalized === to) : undefined;
+  const own = o.jobId ? env.settled.filter((s) => s.jobId === o.jobId) : [];
+  // Newest first, then the most telling: a stable sort keeps the newest among equals.
+  const settled = [...own].sort((a, b) => settledRank(a) - settledRank(b))[0];
+  return {
+    gmail: env.gmail,
+    sendingOn: env.sendingOn,
+    everOn: env.everOn,
+    profileLabel,
+    sentOn: send ? shortDate(new Date(send.sentAt)) : undefined,
+    settled: settled
+      ? { status: settled.status, maybeSent: settled.maybeSent }
+      : undefined,
+  };
+}
