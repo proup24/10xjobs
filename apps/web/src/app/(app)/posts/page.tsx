@@ -110,7 +110,7 @@ export default async function Page({
           kind,
         ),
     loadPostDetails(supabase, asked.job),
-    loadEmailEnv(supabase, now),
+    loadEmailEnv(supabase, userId, now),
   ]);
   const rescued = new Set(rescues.map((r) => r.jobId));
   // On Matches, the open job's qualified rows (a review row moved to Matches included), or all

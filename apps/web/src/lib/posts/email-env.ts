@@ -15,6 +15,7 @@ const WEEK_MS = 7 * 24 * 3600_000;
  */
 export async function loadEmailEnv(
   supabase: Client,
+  userId: string,
   now: Date,
 ): Promise<EmailEnv> {
   const since = new Date(now.getTime() - WEEK_MS).toISOString();
@@ -23,6 +24,7 @@ export async function loadEmailEnv(
     supabase
       .from('email_sends')
       .select('toNormalized, sentAt, claimedAt, status, maybeSent')
+      .eq('userId', userId)
       .or('status.eq.sent,and(status.eq.failed,maybeSent.eq.true)')
       .gte('createdAt', since)
       .limit(200),

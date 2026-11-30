@@ -66,6 +66,9 @@ describe('emailReasonText', () => {
   });
 
   it('same_role names the date; no_resume names the profile', () => {
+    expect(emailReasonText('same_role', {})).toBe(
+      'Same role emailed to this address recently',
+    );
     expect(emailReasonText('same_role', { sentOn: 'Nov 9' })).toBe(
       'Same role emailed to this address on Nov 9',
     );
@@ -118,11 +121,17 @@ describe('emailContextFor', () => {
         .profileLabel,
     ).toBe('Rust');
   });
-  it('matches the send by address when known, else the newest', () => {
+  it('gives a date only for a known address, matched as the SQL normalizes it', () => {
     const o = { profileIds: [], profileLabels: {} };
     expect(emailContextFor(env, { ...o, address: ' A@x.test ' }).sentOn).toBe(
       'Nov 18',
     );
-    expect(emailContextFor(env, o).sentOn).toBe('Nov 20');
+    expect(
+      emailContextFor(env, { ...o, address: 'a+jobs@X.test' }).sentOn,
+    ).toBe('Nov 18');
+    expect(emailContextFor(env, o).sentOn).toBeUndefined();
+    expect(
+      emailContextFor(env, { ...o, address: 'c@x.test' }).sentOn,
+    ).toBeUndefined();
   });
 });

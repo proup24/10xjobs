@@ -1,3 +1,4 @@
+import { normalizeAddress } from '@xjobs/email';
 import { shortDate } from '@/lib/matches/freshness';
 
 /** What the page knows about sending, loaded once per page (never per row). */
@@ -109,12 +110,10 @@ export const NO_EMAIL_ENV: EmailEnv = {
   sends: [],
 };
 
-/** Lower-cases and trims, as far as the web can tell the address `normalize_email_address` made. */
-const addressKey = (a: string) => a.trim().toLowerCase();
-
 /**
  * The context for one role: `profileIds` are its profiles, first-ranked first; `address` is the
- * role's email when the caller knows it (the detail), else the newest counted send is shown.
+ * role's email when the caller knows it (the detail). Without it no date is
+ * shown: a row cannot tell which send blocked it.
  */
 export function emailContextFor(
   env: EmailEnv,
@@ -130,9 +129,9 @@ export function emailContextFor(
     (first ? o.profileLabels[first] : undefined) ??
     held?.label ??
     env.noResume[0]?.label;
-  const send = o.address
-    ? env.sends.find((s) => s.toNormalized === addressKey(o.address as string))
-    : env.sends[0];
+  const to = o.address ? normalizeAddress(o.address) : null;
+  // The sends are newest first: the first to this address is the most recent.
+  const send = to ? env.sends.find((s) => s.toNormalized === to) : undefined;
   return {
     gmail: env.gmail,
     sendingOn: env.sendingOn,
