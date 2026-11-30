@@ -8,11 +8,26 @@ export type SendResult =
   | { ok: true; messageId: string; threadId: string }
   | {
       ok: false;
-      kind: 'invalid_grant' | 'transient' | 'permanent';
+      kind: 'invalid_grant' | 'transient' | 'permanent' | 'uncertain';
       status: number | null;
     };
 
-/** Gmail's `users.messages.send`. Never throws and never logs; the caller logs the status. */
+/** Errors raised before the request reached Gmail: a retry cannot double-send. */
+const CONNECT_PHASE_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+function neverReachedGmail(error: unknown): boolean {
+  const code = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+  return typeof code === 'string' && CONNECT_PHASE_CODES.has(code);
+}
+
+/**
+ * Gmail's `users.messages.send`. `uncertain` means Gmail may have sent the message (timeout,
+ * dropped socket, a 200 with no id): never retry it blindly. Never throws and never logs; the caller logs the status. */
 @Injectable()
 export class GmailSendClient {
   constructor(
@@ -36,8 +51,12 @@ export class GmailSendClient {
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-    } catch {
-      return { ok: false, kind: 'transient', status: null };
+    } catch (error) {
+      return {
+        ok: false,
+        kind: neverReachedGmail(error) ? 'transient' : 'uncertain',
+        status: null,
+      };
     }
     if (res.ok) {
       try {
@@ -51,8 +70,8 @@ export class GmailSendClient {
       } catch {
         // Falls through.
       }
-      // Accepted but unreadable: a retry could send twice, so do not retry.
-      return { ok: false, kind: 'permanent', status: res.status };
+      // Accepted but unreadable: Gmail may have sent it.
+      return { ok: false, kind: 'uncertain', status: res.status };
     }
     if (res.status === 401)
       return { ok: false, kind: 'invalid_grant', status: 401 };

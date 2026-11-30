@@ -45,22 +45,46 @@ describe('GmailSendClient', () => {
     });
   });
 
-  it('maps a fetch rejection to transient with no status', async () => {
-    const client = new GmailSendClient(
-      vi.fn().mockRejectedValue(new Error('boom')),
-    );
-    await expect(client.send('t', 'r')).resolves.toEqual({
+  const reject = (err: Error) =>
+    new GmailSendClient(vi.fn().mockRejectedValue(err)).send('t', 'r');
+  const withCause = (code: string) => {
+    const e = new TypeError('fetch failed');
+    (e as Error & { cause?: unknown }).cause = { code };
+    return e;
+  };
+
+  it.each([
+    'ECONNREFUSED',
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'UND_ERR_CONNECT_TIMEOUT',
+  ])('maps the connect-phase error %s to transient', async (code) => {
+    await expect(reject(withCause(code))).resolves.toEqual({
       ok: false,
       kind: 'transient',
       status: null,
     });
   });
 
-  it('does not retry a 200 without an id', async () => {
+  it.each([
+    ['ECONNRESET', withCause('ECONNRESET')],
+    ['a socket error', withCause('UND_ERR_SOCKET')],
+    ['an unknown error', new Error('boom')],
+    ['a timeout', new DOMException('timed out', 'TimeoutError')],
+    ['an abort', new DOMException('aborted', 'AbortError')],
+  ])('maps %s to uncertain', async (_name, err) => {
+    await expect(reject(err)).resolves.toEqual({
+      ok: false,
+      kind: 'uncertain',
+      status: null,
+    });
+  });
+
+  it('maps a 200 without an id to uncertain', async () => {
     const client = new GmailSendClient(vi.fn().mockResolvedValue(res(200, {})));
     await expect(client.send('t', 'r')).resolves.toEqual({
       ok: false,
-      kind: 'permanent',
+      kind: 'uncertain',
       status: 200,
     });
   });
