@@ -2912,7 +2912,16 @@ export type Database = {
         Args: { p_profile: Json; p_skills: Json };
         Returns: string;
       };
+      email_block_is_hold: { Args: { code: string }; Returns: boolean };
+      email_default_placeholders: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
       email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
+      email_profile_for: {
+        Args: { p_job: string; p_user: string };
+        Returns: string;
+      };
       email_role_facts: {
         Args: { p_job: string };
         Returns: {
@@ -3046,6 +3055,7 @@ export type Database = {
         Returns: {
           authorRelation: string;
           emailPending: boolean;
+          emailReason: string;
           howToApply: Json;
           jobId: string;
           kind: string;
@@ -3057,6 +3067,10 @@ export type Database = {
           sources: Json;
           verdict: Json;
         }[];
+      };
+      post_email_block: {
+        Args: { p_job: string; p_user: string };
+        Returns: string;
       };
       post_email_pending: {
         Args: { p_job: string; p_user: string };
@@ -3105,6 +3119,7 @@ export type Database = {
           authorName: string;
           authorUrl: string;
           emailPending: boolean;
+          emailReason: string;
           jobId: string;
           rescued: boolean;
         }[];

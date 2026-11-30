@@ -53,6 +53,7 @@
     "email-setup-functions",
     "email-setup-triggers",
     "email-sending-setup",
-    "email-sends-functions"
+    "email-sends-functions",
+    "post-email-block"
   ]
 }

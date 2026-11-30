@@ -12,6 +12,11 @@ import {
   seedProfile,
   type SeededJob,
 } from './support/fixtures.js';
+import {
+  connectGmail,
+  postedAt,
+  withSendingOn,
+} from './support/email-fixtures.js';
 import { withCatalog } from './support/pg.js';
 import {
   cleanupTestUsers,
@@ -24,8 +29,9 @@ afterAll(async () => {
   await cleanupTestUsers();
 });
 
+// With sending switched on (rolled back after): before switch-on nothing is Email pending.
 const pending = (userId: string, jobId: string) =>
-  withCatalog(async (c) => {
+  withSendingOn(async (c) => {
     const { rows } = await c.query<{ pending: boolean }>(
       'select public.post_email_pending($1, $2) as pending',
       [userId, jobId],
@@ -46,7 +52,7 @@ describe('post_email_pending', () => {
   let a: TestUser;
   let profileA: string;
 
-  /** A post with one role of key `role`, and that role's job. */
+  /** A post with one role of key `role`, and that role's job, posted an hour ago. */
   const roleOf = async (opts: {
     email?: string | null;
     confidence?: 'sure' | 'unsure';
@@ -64,13 +70,16 @@ describe('post_email_pending', () => {
         }),
       ],
     });
-    return seedPostRole(post, 'role', opts.linkKeys ?? []);
+    const role = await seedPostRole(post, 'role', opts.linkKeys ?? []);
+    await postedAt(role.jobId);
+    return role;
   };
 
   beforeAll(async () => {
     a = await createTestUser();
     profileA = await seedProfile(a.id);
     await publishProfile(profileA);
+    await connectGmail(a.id);
   });
 
   it('is true for a qualified role of a sure hiring post that states an email', async () => {
@@ -78,6 +87,22 @@ describe('post_email_pending', () => {
     await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
     expect(await contactEmail(role.jobId)).toBe('jobs@acme.test');
     expect(await pending(a.id, role.jobId)).toBe(true);
+  });
+
+  it('is false before switch-on', async () => {
+    const role = await roleOf({ email: 'jobs@acme.test' });
+    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    const before = await withSendingOn(
+      async (c) =>
+        (
+          await c.query<{ pending: boolean }>(
+            'select public.post_email_pending($1, $2) as pending',
+            [a.id, role.jobId],
+          )
+        ).rows[0].pending,
+      { firstOnAt: null },
+    );
+    expect(before).toBe(false);
   });
 
   it('is false without an email', async () => {
@@ -160,6 +185,7 @@ describe('post_email_pending', () => {
       roles: [{ roleKey: 'role', email: 'jobs@acme.test' }],
     });
     const role = await seedPostRole(post, 'role');
+    await postedAt(role.jobId);
     await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
     expect(await pending(a.id, role.jobId)).toBe(true);
     const { error } = await admin().from('post_rescues').insert({
@@ -199,7 +225,7 @@ describe('post_email_pending', () => {
 });
 
 describe('post_list_extras', () => {
-  it("returns a role's badges and its original author, only for the caller's jobs", async () => {
+  it("returns a role's badges and its original author, only for the caller's jobs; nothing is Email pending before switch-on", async () => {
     const a = await createTestUser();
     const b = await createTestUser();
     const profileA = await seedProfile(a.id);
@@ -225,7 +251,8 @@ describe('post_list_extras', () => {
     expect(data).toEqual([
       {
         jobId: role.jobId,
-        emailPending: true,
+        emailPending: false,
+        emailReason: 'not_switched_on',
         applyKinds: ['email'],
         authorName: 'Olga Original',
         authorUrl: 'https://www.linkedin.com/in/orig',

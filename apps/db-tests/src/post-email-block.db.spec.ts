@@ -1,0 +1,572 @@
+import { randomUUID } from 'node:crypto';
+import { DEFAULT_TEMPLATE, usedPlaceholders } from '@xjobs/email';
+import { afterAll, describe, expect, it } from 'vitest';
+import { admin } from './support/admin.js';
+import {
+  actAs,
+  blockOn,
+  connectGmail,
+  postedAt,
+  seedEmailable,
+  seedSend,
+  withSendingOn,
+  type Emailable,
+  type Runtime,
+} from './support/email-fixtures.js';
+import {
+  cleanupDetailedJobs,
+  publishProfile,
+  seedMatchOn,
+  seedProfile,
+  seedWebhook,
+} from './support/fixtures.js';
+import { withCatalog } from './support/pg.js';
+import { cleanupTestUsers } from './support/test-users.js';
+
+// Detailed jobs reference the users' profiles, so they go before the users.
+afterAll(async () => {
+  await cleanupDetailedJobs();
+  await cleanupTestUsers();
+});
+
+const NEVER = [
+  'not_sure',
+  'not_qualified',
+  'no_email',
+  'rescued',
+  'group_decided',
+  'blocked_author',
+  'blocked_address',
+  'post_emailed',
+  'webhook_sent',
+  'not_switched_on',
+  'too_old',
+  'old_extraction',
+  'same_role',
+];
+const HOLD = [
+  'sending_off',
+  'paused',
+  'burst',
+  'no_gmail',
+  'no_resume',
+  'missing_name',
+  'missing_linkedin',
+  'address_today',
+  'address_week',
+  'daily_cap',
+];
+
+const sql = (text: string, params: unknown[] = []) =>
+  withCatalog((c) => c.query(text, params));
+
+/** post_email_block of e's role with sending switched on, and what pending makes of it. */
+const blockOf = (e: Emailable, runtime: Partial<Runtime> = {}) =>
+  withSendingOn((c) => blockOn(c, e.user.id, e.role.jobId), runtime);
+
+/** e's role is blocked by `code`, and Email pending exactly when the code is a hold. */
+const expectBlock = async (
+  e: Emailable,
+  code: string | null,
+  runtime: Partial<Runtime> = {},
+) => {
+  const r = await blockOf(e, runtime);
+  expect(r.block).toBe(code);
+  expect(r.pending).toBe(code === null || HOLD.includes(code));
+};
+
+/** Upserts userId's email_settings row, then applies `set` (an SQL SET list) to it. */
+const settings = async (userId: string, set: string) => {
+  await sql(
+    `INSERT INTO public.email_settings ("userId", "createdAt", "updatedAt") VALUES ($1, now(), now())
+     ON CONFLICT ("userId") DO NOTHING`,
+    [userId],
+  );
+  await sql(`UPDATE public.email_settings SET ${set} WHERE "userId" = $1`, [
+    userId,
+  ]);
+};
+
+describe('post_email_block', () => {
+  it('is null for a fresh, sure, qualified role of a switched-on user, and it is Email pending', async () => {
+    const e = await seedEmailable();
+    expect(await blockOf(e)).toEqual({
+      block: null,
+      pending: true,
+      hold: false,
+    });
+  });
+
+  it('email_block_is_hold is true for the hold codes only', async () => {
+    const { rows } = await sql(
+      `SELECT c, public.email_block_is_hold(c) AS hold FROM unnest($1::text[]) c`,
+      [[...NEVER, ...HOLD, 'unknown']],
+    );
+    expect(Object.fromEntries(rows.map((r) => [r.c, r.hold]))).toEqual({
+      ...Object.fromEntries(NEVER.map((c) => [c, false])),
+      ...Object.fromEntries(HOLD.map((c) => [c, true])),
+      unknown: false,
+    });
+  });
+
+  describe('never', () => {
+    it('not_sure: an unsure verdict', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `UPDATE public.job_extractions SET "verdictConfidence" = 'unsure' WHERE id = $1`,
+        [e.post.extractionId],
+      );
+      await expectBlock(e, 'not_sure');
+    });
+
+    it('not_qualified: a rejected match', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+        [e.matchId],
+      );
+      await expectBlock(e, 'not_qualified');
+    });
+
+    it('no_email: the role states no address', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `UPDATE public.job_extractions
+            SET data = jsonb_set(data, '{roles,0,howToApply,email}', 'null'::jsonb)
+          WHERE id = $1`,
+        [e.post.extractionId],
+      );
+      await expectBlock(e, 'no_email');
+    });
+
+    it('rescued: a live rescue of the role', async () => {
+      const e = await seedEmailable();
+      const { error } = await admin().from('post_rescues').insert({
+        userId: e.user.id,
+        jobId: e.role.jobId,
+        origin: 'disqualified',
+        snapshot: {},
+      });
+      expect(error).toBeNull();
+      await expectBlock(e, 'rescued');
+    });
+
+    it('group_decided: a decision on the role', async () => {
+      const e = await seedEmailable();
+      const { error } = await admin()
+        .from('job_decisions')
+        .insert({ userId: e.user.id, jobId: e.role.jobId, status: 'applied' });
+      expect(error).toBeNull();
+      await expectBlock(e, 'group_decided');
+    });
+
+    it('blocked_author: any author key of the post', async () => {
+      const e = await seedEmailable();
+      const { error } = await admin()
+        .from('blocked_authors')
+        .insert({ userId: e.user.id, authorKey: 'profile:poster' });
+      expect(error).toBeNull();
+      await expectBlock(e, 'blocked_author');
+    });
+
+    it('blocked_address: compared normalized', async () => {
+      const e = await seedEmailable({ email: 'jobs@acme.com' });
+      const { error } = await e.user.client
+        .from('blocked_addresses')
+        .insert({ userId: e.user.id, address: 'Jobs+x@Acme.com' });
+      expect(error).toBeNull();
+      await expectBlock(e, 'blocked_address');
+    });
+
+    it('post_emailed: a sibling role of the post was sent', async () => {
+      const e = await seedEmailable({ siblings: ['sibling'] });
+      await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '1 hour',
+        job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+      });
+      await expectBlock(e, 'post_emailed');
+    });
+
+    it('post_emailed: a sibling failed send that may have gone out', async () => {
+      const e = await seedEmailable({ siblings: ['sibling'] });
+      await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '1 hour',
+        status: 'failed',
+        maybeSent: true,
+        job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+      });
+      await expectBlock(e, 'post_emailed');
+    });
+
+    it("not post_emailed: this role's own pending row", async () => {
+      const e = await seedEmailable();
+      await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        status: 'pending',
+        job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+      });
+      await expectBlock(e, null);
+    });
+
+    it('webhook_sent: a match delivery went out for the role', async () => {
+      const e = await seedEmailable();
+      const webhookId = await seedWebhook(e.user.id);
+      const { error } = await admin().from('webhook_deliveries').insert({
+        userId: e.user.id,
+        webhookId,
+        kind: 'match',
+        profileId: e.profileId,
+        jobId: e.role.jobId,
+        matchId: e.matchId,
+        trigger: 'decision',
+        status: 'delivered',
+      });
+      expect(error).toBeNull();
+      await expectBlock(e, 'webhook_sent');
+    });
+
+    it('not_switched_on: the role was first seen 1 s before sendingSince', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `UPDATE public.gmail_connections g SET "sendingSince" = j."firstSeenAt" + interval '1 second'
+           FROM public.normalized_jobs j WHERE g."userId" = $1 AND j.id = $2`,
+        [e.user.id, e.role.jobId],
+      );
+      await expectBlock(e, 'not_switched_on');
+    });
+
+    it('not_switched_on: no sendingSince, no connection, or the kill switch never on', async () => {
+      const e = await seedEmailable();
+      await expectBlock(e, 'not_switched_on', { firstOnAt: null });
+      await connectGmail(e.user.id, { sendingSince: null });
+      await expectBlock(e, 'not_switched_on');
+      await sql(`DELETE FROM public.gmail_connections WHERE "userId" = $1`, [
+        e.user.id,
+      ]);
+      await expectBlock(e, 'not_switched_on');
+    });
+
+    it('too_old: posted 3 days and 1 minute ago, or no postedAt', async () => {
+      const e = await seedEmailable();
+      await postedAt(e.role.jobId, `now() - interval '3 days 1 minute'`);
+      await expectBlock(e, 'too_old');
+      await postedAt(e.role.jobId, null);
+      await expectBlock(e, 'too_old');
+      await postedAt(e.role.jobId, `now() - interval '2 days 23 hours'`);
+      await expectBlock(e, null);
+    });
+
+    it("old_extraction: the post's extraction is not under the gate key", async () => {
+      const e = await seedEmailable();
+      await expectBlock(e, 'old_extraction', { gatePromptHash: 'newer' });
+      await expectBlock(e, 'old_extraction', { gateSchemaVersion: 2 });
+      await expectBlock(e, 'old_extraction', { gateModel: 'other' });
+    });
+
+    it('same_role: the same title sent to the same address 6 days ago, not at 8', async () => {
+      const e = await seedEmailable({ email: 'jobs@acme.test' });
+      const id = await seedSend(e, {
+        to: 'Jobs+li@acme.test',
+        ago: '6 days',
+        title: 'Sr. Backend Eng',
+      });
+      await expectBlock(e, 'same_role');
+      await sql(
+        `UPDATE public.email_sends SET "sentAt" = now() - interval '8 days' WHERE id = $1`,
+        [id],
+      );
+      await expectBlock(e, null);
+    });
+
+    it('same_role: equal kind and seniority with a shared main technology', async () => {
+      const e = await seedEmailable();
+      await seedSend(e, {
+        to: e.address,
+        ago: '3 days',
+        title: 'Platform Person',
+        roleKind: 'backend_engineer',
+        seniority: 'senior',
+        mainStack: ['typescript', 'go'],
+      });
+      await expectBlock(e, 'same_role');
+    });
+
+    it('rule order: a never code wins over a hold', async () => {
+      const e = await seedEmailable();
+      await postedAt(e.role.jobId, null);
+      await expectBlock(e, 'too_old', { sendingOn: false });
+    });
+  });
+
+  describe('hold', () => {
+    it('sending_off: the kill switch is off (after first on)', async () => {
+      const e = await seedEmailable();
+      // The gate fields are not checked while sending is off.
+      await expectBlock(e, 'sending_off', {
+        sendingOn: false,
+        gatePromptHash: 'newer',
+      });
+    });
+
+    it('paused: the user paused sending', async () => {
+      const e = await seedEmailable();
+      await settings(e.user.id, 'paused = true');
+      await expectBlock(e, 'paused');
+    });
+
+    it('burst: the burst guard paused sending', async () => {
+      const e = await seedEmailable();
+      await settings(e.user.id, `paused = true, "pausedReason" = 'burst'`);
+      await expectBlock(e, 'burst');
+    });
+
+    it('no_gmail: the connection expired or was revoked', async () => {
+      const e = await seedEmailable();
+      await connectGmail(e.user.id, { expiresAt: 'now()' });
+      await expectBlock(e, 'no_gmail');
+      await connectGmail(e.user.id, { status: 'revoked' });
+      await expectBlock(e, 'no_gmail');
+    });
+
+    it('no_resume: the profile has no resume', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `UPDATE public.profiles SET "resumeKey" = NULL, "resumeFilename" = NULL WHERE id = $1`,
+        [e.profileId],
+      );
+      await expectBlock(e, 'no_resume');
+    });
+
+    it('missing_name: a blank name with the default template', async () => {
+      const e = await seedEmailable();
+      await sql(`UPDATE public.users SET name = '  ' WHERE id = $1`, [
+        e.user.id,
+      ]);
+      await expectBlock(e, 'missing_name');
+    });
+
+    it('missing_linkedin: no LinkedIn contact with the default template', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `DELETE FROM public.contacts WHERE "userId" = $1 AND kind = 'linkedin'`,
+        [e.user.id],
+      );
+      await expectBlock(e, 'missing_linkedin');
+    });
+
+    it('templates: the profile override wins over the user template, which wins over the default', async () => {
+      const e = await seedEmailable();
+      await sql(`UPDATE public.users SET name = NULL WHERE id = $1`, [
+        e.user.id,
+      ]);
+      // The user's template uses neither placeholder: nothing missing.
+      const { error } = await e.user.client.from('email_templates').insert({
+        userId: e.user.id,
+        profileId: null,
+        subject: 'Hello',
+        body: 'Resume attached.',
+      });
+      expect(error).toBeNull();
+      await expectBlock(e, null);
+      // The profile's override uses {name}.
+      const override = await e.user.client.from('email_templates').insert({
+        userId: e.user.id,
+        profileId: e.profileId,
+        subject: 'Hello',
+        body: 'Best, {name}',
+      });
+      expect(override.error).toBeNull();
+      await expectBlock(e, 'missing_name');
+    });
+
+    it('the default template placeholders match DEFAULT_TEMPLATE', async () => {
+      const { rows } = await sql(
+        'SELECT public.email_default_placeholders() AS p',
+      );
+      expect(rows[0].p).toEqual(usedPlaceholders(DEFAULT_TEMPLATE));
+    });
+
+    it('address_today: a send to the address 23 h ago, about another role', async () => {
+      const e = await seedEmailable();
+      await seedSend(e, { to: e.address, ago: '23 hours' });
+      await expectBlock(e, 'address_today');
+    });
+
+    it('address_today: a failed send counts only when it may have gone out', async () => {
+      const e = await seedEmailable();
+      const id = await seedSend(e, {
+        to: e.address,
+        ago: '1 hour',
+        status: 'failed',
+      });
+      await expectBlock(e, null);
+      await sql(
+        `UPDATE public.email_sends SET "maybeSent" = true WHERE id = $1`,
+        [id],
+      );
+      await expectBlock(e, 'address_today');
+    });
+
+    it('address_today: hand sends count too; a send 25 h ago does not', async () => {
+      const e = await seedEmailable();
+      const id = await seedSend(e, {
+        to: e.address,
+        ago: '25 hours',
+        source: 'hand',
+      });
+      await expectBlock(e, null);
+      await sql(
+        `UPDATE public.email_sends SET "sentAt" = now() - interval '2 hours' WHERE id = $1`,
+        [id],
+      );
+      await expectBlock(e, 'address_today');
+    });
+
+    it('address_week: 5 sends to the address within 7 days, none in 24 h', async () => {
+      const e = await seedEmailable();
+      for (const days of [2, 3, 4, 5]) {
+        await seedSend(e, {
+          to: e.address,
+          ago: `${days} days`,
+          title: `Role ${days}`,
+        });
+      }
+      await expectBlock(e, null);
+      await seedSend(e, { to: e.address, ago: '6 days', title: 'Role 6' });
+      await expectBlock(e, 'address_week');
+    });
+
+    it('daily_cap: cap 2, two sends in 24 h to other addresses', async () => {
+      const e = await seedEmailable();
+      await settings(e.user.id, `"dailyCap" = 2`);
+      await seedSend(e, { to: 'one@elsewhere.test', ago: '2 hours' });
+      await expectBlock(e, null);
+      await seedSend(e, { to: 'two@elsewhere.test', ago: '1 hour' });
+      await expectBlock(e, 'daily_cap');
+    });
+
+    it('cancelled and skipped rows count toward nothing', async () => {
+      const e = await seedEmailable();
+      await seedSend(e, { to: e.address, ago: '1 hour', status: 'skipped' });
+      await expectBlock(e, null);
+    });
+  });
+
+  describe('email_profile_for', () => {
+    const profileFor = (e: Emailable) =>
+      sql('SELECT public.email_profile_for($1, $2) AS id', [
+        e.user.id,
+        e.role.jobId,
+      ]).then((r) => r.rows[0].id as string | null);
+
+    it('the first qualifying profile in profileOrder, else the oldest; no_resume reads it', async () => {
+      const e = await seedEmailable();
+      const second = await seedProfile(e.user.id);
+      await publishProfile(second);
+      await sql(
+        `UPDATE public.profiles SET "createdAt" = now() + interval '1 minute' WHERE id = $1`,
+        [second],
+      );
+      await seedMatchOn(e.user.id, second, e.role, { outcome: 'qualified' });
+      expect(await profileFor(e)).toBe(e.profileId);
+      await settings(
+        e.user.id,
+        `"profileOrder" = ARRAY['${randomUUID()}', '${second}', '${e.profileId}']::uuid[]`,
+      );
+      expect(await profileFor(e)).toBe(second);
+      // The first-ranked profile has no resume: held, with no fallback.
+      await expectBlock(e, 'no_resume');
+    });
+
+    it('is null when no published profile qualifies', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `UPDATE public.job_matches SET outcome = 'review', "reviewRule" = 'seniority', "reviewField" = 'seniority' WHERE id = $1`,
+        [e.matchId],
+      );
+      expect(await profileFor(e)).toBeNull();
+    });
+  });
+
+  it('none of the three is callable by a signed-in user', async () => {
+    const e = await seedEmailable();
+    for (const [fn, args] of [
+      ['post_email_block', { p_user: e.user.id, p_job: e.role.jobId }],
+      ['email_profile_for', { p_user: e.user.id, p_job: e.role.jobId }],
+      ['email_block_is_hold', { code: 'paused' }],
+    ] as const) {
+      const { error } = await e.user.client.rpc(fn as never, args as never);
+      expect(error, fn).not.toBeNull();
+    }
+  });
+});
+
+describe('the posts reads', () => {
+  it('before switch-on, post_list_extras shows no Email pending and the reason', async () => {
+    const e = await seedEmailable();
+    await sql(`DELETE FROM public.gmail_connections WHERE "userId" = $1`, [
+      e.user.id,
+    ]);
+    const { data, error } = await e.user.client.rpc('post_list_extras', {
+      p_job_ids: [e.role.jobId],
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([
+      {
+        jobId: e.role.jobId,
+        emailPending: false,
+        emailReason: 'not_switched_on',
+      },
+    ]);
+  });
+
+  it('a held role is Email pending with its reason; a sendable one has none', async () => {
+    const e = await seedEmailable();
+    const read = (fn: string, arg: string) =>
+      withSendingOn(async (c) => {
+        await actAs(c, e.user.id);
+        const { rows } = await c.query(
+          `SELECT "emailPending", "emailReason" FROM public.${fn}(${arg})`,
+          [fn === 'post_list_extras' ? [e.role.jobId] : e.role.jobId],
+        );
+        return rows;
+      });
+    for (const [fn, arg] of [
+      ['post_list_extras', '$1::uuid[]'],
+      ['post_details', '$1::uuid'],
+    ]) {
+      expect(await read(fn, arg)).toEqual([
+        { emailPending: true, emailReason: null },
+      ]);
+    }
+    await seedSend(e, { to: e.address, ago: '1 hour' });
+    for (const [fn, arg] of [
+      ['post_list_extras', '$1::uuid[]'],
+      ['post_details', '$1::uuid'],
+    ]) {
+      expect(await read(fn, arg)).toEqual([
+        { emailPending: true, emailReason: 'address_today' },
+      ]);
+    }
+  });
+
+  it('a role that is not qualified has no reason', async () => {
+    const e = await seedEmailable();
+    await sql(
+      `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+      [e.matchId],
+    );
+    await sql(
+      `UPDATE public.job_extractions SET "verdictConfidence" = 'unsure' WHERE id = $1`,
+      [e.post.extractionId],
+    );
+    const { data, error } = await e.user.client.rpc('post_details', {
+      p_job_id: e.role.jobId,
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([{ emailPending: false, emailReason: null }]);
+  });
+});

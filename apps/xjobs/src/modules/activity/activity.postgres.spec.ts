@@ -51,7 +51,33 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       db.raw
         .sql`TRUNCATE post_rescues, job_views, match_reviews, webhook_callbacks, webhook_deliveries, webhooks, job_decisions, job_matches, profile_query_search_builders, query_search_builder, profiles, job_extractions, normalized_jobs CASCADE`,
     );
+    await exec(
+      db.raw
+        .sql`UPDATE email_runtime SET "sendingOn" = false, "gatePromptHash" = NULL, "gateSchemaVersion" = NULL, "gateModel" = NULL, "firstOnAt" = NULL WHERE id = 1`,
+    );
   });
+
+  /**
+   * Switches sending on for the user, as post_email_block needs for Email pending: the kill
+   * switch on under the seeded post extraction's key (p, 1, e), a Gmail connection switched on
+   * before the role was first seen, and the role posted an hour before the real now (freshness
+   * is judged at now(), not at the tick).
+   */
+  async function switchOn(userId: string, role: Job) {
+    await exec(
+      db.raw
+        .sql`UPDATE email_runtime SET "sendingOn" = true, "gatePromptHash" = 'p', "gateSchemaVersion" = 1, "gateModel" = 'e', "firstOnAt" = now() WHERE id = 1`,
+    );
+    await exec(
+      db.raw
+        .sql`INSERT INTO gmail_connections ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", status, "sendingSince", "createdAt", "updatedAt")
+          VALUES (${userId}::uuid, 'me@gmail.test', 'not-a-token', '{}', now(), 'connected', ${hoursBefore(21 * 24).toISOString()}::timestamptz, now(), now())`,
+    );
+    await exec(
+      db.raw
+        .sql`UPDATE normalized_jobs SET "postedAt" = now() - interval '1 hour' WHERE id = ${role.jobId}::uuid`,
+    );
+  }
 
   async function seedUser(searchesResumedAt: Date | null = null) {
     const userId = randomUUID();
@@ -435,6 +461,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     await link(profileId, await seedBuilder());
     const role = await seedJob({ emailPending: true });
     await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
+    await switchOn(userId, role);
     expect(await paused()).toEqual([]);
     expect((await repo.userState(userId, at, H)).paused).toBe(false);
   });

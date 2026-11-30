@@ -77,7 +77,9 @@ describe('post_details', () => {
       kind: 'post_role',
       postJobId: post.jobId,
       authorRelation: 'employer',
-      emailPending: true,
+      // Not switched on: no Gmail connection.
+      emailPending: false,
+      emailReason: 'not_switched_on',
       rescue: null,
       verdict: { value: 'hiring', confidence: 'sure', reason: 'hiring' },
       howToApply: { kinds: ['email'], email: 'jobs@acme.test' },
@@ -117,6 +119,7 @@ describe('post_details', () => {
       howToApply: null,
       authorRelation: null,
       emailPending: false,
+      emailReason: null,
       verdict: { value: 'junk', reason: 'funnel' },
     });
   });
