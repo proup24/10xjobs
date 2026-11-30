@@ -1152,6 +1152,41 @@ describe('ProfilesService', () => {
         expect(first.searches).toBeGreaterThan(0);
       });
 
+      it('searchSwitches on an incomplete draft lists the board with 0 searches', async () => {
+        const { id } = await profiles.add(
+          userId,
+          {
+            ...profileInput,
+            locations: { remote: [], hybrid: [], onsite: [] },
+            seniorities: [],
+          },
+          [],
+        );
+        await expect(open.searchSwitches(userId, id)).resolves.toEqual([
+          { key: 'board', enabled: true, searches: 0, pausedUntil: null },
+          { key: 'posts', enabled: false, searches: 0, pausedUntil: null },
+          { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
+        ]);
+      });
+
+      it('publish with the board off and no location is rejected', async () => {
+        const { id } = await profiles.add(
+          userId,
+          {
+            ...ownerInput,
+            locations: { remote: [], hybrid: [], onsite: [] },
+          },
+          ownerSkills,
+        );
+        await open.setSearchSwitch(userId, id, 'board', false);
+        await open.setSearchSwitch(userId, id, 'posts', true);
+        await expect(open.publish(userId, id)).rejects.toThrow(
+          BadRequestException,
+        );
+        expect((await profiles.findById(userId, id))?.state).toBe('draft');
+        expect(querySearches.links).toHaveLength(0);
+      });
+
       it('publish with the board off attaches no board builders', async () => {
         const { id } = await createOwner();
         await open.setSearchSwitch(userId, id, 'board', false);

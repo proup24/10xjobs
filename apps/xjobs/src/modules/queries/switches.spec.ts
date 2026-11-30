@@ -1,4 +1,4 @@
-import { Channel, SkillDomain } from 'src/common/enums';
+import { ACTIVE_CHANNELS, Channel, SkillDomain } from 'src/common/enums';
 import type { QuerySearchProfileInput } from './types';
 import { boardRecipes } from './board';
 import { indeedRecipes } from './indeed';
@@ -128,6 +128,12 @@ describe('search switches', () => {
     expect(
       switchFlags({ boardSearch: true, postSearch: true, indeedSearch: false }),
     ).toEqual({ boardSearch: true, postSearch: true, indeedSearch: false });
+  });
+
+  it('the board switch covers every active channel, so turning it off stops them all', () => {
+    const board = byKey('board');
+    for (const channel of ACTIVE_CHANNELS)
+      expect(board.channels).toContain(channel);
   });
 
   it('switchFlags reads boardSearch', () => {

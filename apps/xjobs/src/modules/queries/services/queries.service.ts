@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Channel } from 'src/common/enums';
 import type { QuerySearchBuilderRow } from 'src/database';
-import { boardRecipes } from '../board';
+import { assertSearchable, boardRecipes } from '../board';
 import { QUERY_SEARCH_RECIPE_VERSION } from '../builders';
 import { QuerySearchRepository } from '../repositories/queries.repository';
 import {
@@ -35,6 +35,8 @@ export class QuerySearchService {
     input: QuerySearchProfileInput,
     flags: SwitchFlags,
   ): Promise<QuerySearchAttachResult> {
+    // A profile is publishable only when complete, whatever its switches.
+    assertSearchable(input);
     return this.builders.attach(profileId, this.recipesFor(input, flags));
   }
 

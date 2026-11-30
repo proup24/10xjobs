@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Channel, Engagement, Seniority, SkillDomain } from 'src/common/enums';
 import { QuerySearchService } from 'src/modules/queries';
 import { FakeQuerySearchRepository } from 'src/modules/queries/testing/fakes';
@@ -138,16 +139,43 @@ describe('ProfileSearchSync', () => {
     expect(second.searchesVersion).toBe(1);
   });
 
-  it('does not release every search when a profile builds none', async () => {
-    const profile = await published(1, null);
-    vi.spyOn(querySearch, 'recipesFor').mockReturnValue([]);
-    await expect(sync.applyPending()).resolves.toEqual({
-      applied: 0,
-      failed: 1,
-      skipped: 0,
+  it('a switch on that builds nothing swaps to no builders and warns, as db:regenerate does', async () => {
+    // Board off, Indeed on, and no Indeed market for its places: no recipes.
+    const profile = await published(2, 1);
+    await querySearch.generate(profile.id, await searchInput(profile), {
+      boardSearch: true,
+      postSearch: false,
+      indeedSearch: false,
     });
-    expect(replaceSpy).not.toHaveBeenCalled();
-    expect(profile.searchesVersion).toBeNull();
+    expect(builders.links.length).toBeGreaterThan(0);
+    Object.assign(profile, { boardSearch: false, indeedSearch: true });
+    const switches = {
+      boardSearch: false,
+      postSearch: false,
+      indeedSearch: true,
+    };
+    builders.switches.set(profile.id, switches);
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      await expect(sync.applyPending()).resolves.toEqual({
+        applied: 1,
+        failed: 0,
+        skipped: 0,
+      });
+      expect(warn).toHaveBeenCalledWith(
+        `Search sync built no searches profile=${profile.id}; its builders are released`,
+      );
+    } finally {
+      warn.mockRestore();
+    }
+    expect(replaceSpy).toHaveBeenCalledWith(profile.id, [], {
+      searchesVersion: 2,
+      switches,
+    });
+    expect(builders.links).toHaveLength(0);
+    expect(profile.searchesVersion).toBe(2);
   });
 
   it('a profile with every switch off syncs to no builders without failing', async () => {

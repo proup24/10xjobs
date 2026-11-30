@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -518,6 +519,16 @@ export class ProfilesService {
   }
 }
 
+/** The searches a switch would add; 0 for a profile not complete enough to search (a draft mid-setup). */
+function searchCount(sw: SearchSwitch, input: QuerySearchProfileInput): number {
+  try {
+    return sw.recipes(input).length;
+  } catch (error) {
+    if (error instanceof BadRequestException) return 0;
+    throw error;
+  }
+}
+
 function switchView(
   sw: SearchSwitch,
   profile: ProfileWithSkills,
@@ -528,7 +539,7 @@ function switchView(
   return {
     key: sw.key,
     enabled,
-    searches: sw.recipes(input).length,
+    searches: searchCount(sw, input),
     pausedUntil:
       sw.key === 'posts' && enabled && budget?.reached
         ? budget.nextDayStart.toISOString()
