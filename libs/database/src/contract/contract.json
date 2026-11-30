@@ -1891,7 +1891,7 @@
                 }
               },
               "profileId": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
@@ -2046,15 +2046,13 @@
               },
               "profile": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
-                    "profileId",
-                    "userId"
+                    "profileId"
                   ],
                   "targetFields": [
-                    "id",
-                    "userId"
+                    "id"
                   ]
                 },
                 "to": {
@@ -6527,12 +6525,10 @@
                 "cardinality": "1:N",
                 "on": {
                   "localFields": [
-                    "id",
-                    "userId"
+                    "id"
                   ],
                   "targetFields": [
-                    "profileId",
-                    "userId"
+                    "profileId"
                   ]
                 },
                 "to": {
@@ -11855,7 +11851,7 @@
                 "profileId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
-                  "nullable": false
+                  "nullable": true
                 },
                 "reason": {
                   "codecId": "pg/text@1",
@@ -11960,21 +11956,19 @@
                 },
                 {
                   "index": {
-                    "name": "email_sends_profileId_userId_idx_2d3ae1fb"
+                    "name": "email_sends_profileId_idx_d9cdfcaf"
                   },
-                  "onDelete": "cascade",
+                  "onDelete": "setNull",
                   "source": {
                     "columns": [
-                      "profileId",
-                      "userId"
+                      "profileId"
                     ],
                     "namespaceId": "public",
                     "tableName": "email_sends"
                   },
                   "target": {
                     "columns": [
-                      "id",
-                      "userId"
+                      "id"
                     ],
                     "namespaceId": "public",
                     "tableName": "profiles"
@@ -12078,11 +12072,10 @@
                 },
                 {
                   "columns": [
-                    "profileId",
-                    "userId"
+                    "profileId"
                   ],
-                  "name": "email_sends_profileId_userId_idx_2d3ae1fb",
-                  "prefix": "email_sends_profileId_userId_idx",
+                  "name": "email_sends_profileId_idx_d9cdfcaf",
+                  "prefix": "email_sends_profileId_idx",
                   "unique": false
                 },
                 {
@@ -18706,7 +18699,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2ca1f02a659d009525703ba6c1edfec4e23caa93f7535e76f415ca2f8f095f82"
+    "storageHash": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e"
   },
   "execution": {
     "executionHash": "2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94",

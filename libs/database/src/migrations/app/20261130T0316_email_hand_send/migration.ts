@@ -28,7 +28,7 @@ import {
 // job, with the title the user typed.
 
 // JavaScript's whitespace (what String.prototype.trim strips), as in post_email_block.
-const ws = String.raw`\t\n\v\f\r    -     　﻿`;
+const ws = String.raw`\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff`;
 
 // The address pattern of the post text (task brief); a match that does not normalize is dropped.
 const addressPattern = String.raw`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`;
@@ -387,8 +387,9 @@ GRANT EXECUTE ON FUNCTION public.email_hand_cancel(uuid) TO authenticated;`;
 //   2b. hand    created over 24 hours ago -> skipped too_old, even while the kill switch is off
 //               (a hand send never goes out more than 24 hours after the user asked)
 //   3. held     the engine's kill switch is off (unchanged)
-//   4. hand     the rescue was undone -> skipped not_rescued; else email_hand_block: a code ->
-//               skipped with it (no hold for a hand send)
+//   4. hand     the rescue was undone -> skipped not_rescued; the chosen profile was deleted or
+//               unpublished -> skipped bad_profile; else email_hand_block: a code -> skipped
+//               with it (no hold for a hand send)
 //      auto     unchanged
 //   5. held     the burst guard trips (unchanged)
 //   6. sending  (unchanged)
@@ -462,6 +463,16 @@ BEGIN
       UPDATE public.email_sends s SET status = 'skipped', reason = 'not_rescued', "updatedAt" = now()
        WHERE s.id = r.id;
       RETURN QUERY SELECT 'skipped'::text, 'not_rescued'::text;
+      RETURN;
+    END IF;
+    -- The profile the user chose must still be theirs and published (a deleted one leaves the
+    -- row with no profile): no resume to attach otherwise.
+    IF r."profileId" IS NULL OR NOT EXISTS (
+         SELECT 1 FROM public.profiles pr
+          WHERE pr.id = r."profileId" AND pr."userId" = r."userId" AND pr.state = 'published') THEN
+      UPDATE public.email_sends s SET status = 'skipped', reason = 'bad_profile', "updatedAt" = now()
+       WHERE s.id = r.id;
+      RETURN QUERY SELECT 'skipped'::text, 'bad_profile'::text;
       RETURN;
     END IF;
     -- A hand send's rules (email_hand_block); a code skips the row. No hold for a hand send, and

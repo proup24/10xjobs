@@ -30,7 +30,7 @@ const sql = (text: string, params: unknown[] = []) =>
 type Send = {
   id: string;
   userId: string;
-  profileId: string;
+  profileId: string | null;
   jobId: string;
   postJobId: string;
   matchId: string | null;
@@ -679,6 +679,26 @@ describe('email_claim of a hand row: the rescue and the age', () => {
     });
     expect(r.claim).toEqual({ result: 'skipped', reason: 'not_rescued' });
     expect(r.row).toMatchObject({ status: 'skipped', reason: 'not_rescued' });
+    expect(r.deliveries).toBe(0);
+  });
+
+  it('a deleted profile skips the row with bad_profile, and no webhook', async () => {
+    const e = await seedRescuedRole();
+    const r = await withSendingOn(async (c) => {
+      const id = await handRow(c, e, '10 seconds');
+      await c.query(`DELETE FROM public.profiles WHERE id = $1`, [e.profileId]);
+      return {
+        claim: await claimOn(c, id, true),
+        row: (await sendsOf(c, e.user.id))[0],
+        deliveries: await deliveries(c, id),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'bad_profile' });
+    expect(r.row).toMatchObject({
+      status: 'skipped',
+      reason: 'bad_profile',
+      profileId: null,
+    });
     expect(r.deliveries).toBe(0);
   });
 

@@ -337,8 +337,10 @@ model EmailSend {
   id                 Uuid                  @id @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
   userId             Uuid
   user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  profileId          Uuid
-  profile            Profile               @relation(fields: [profileId, userId], references: [id, userId], onDelete: Cascade)
+  // Null once the profile is deleted: the row stays, the "already emailed" record the rules
+  // count over (kept while the user exists).
+  profileId          Uuid?
+  profile            Profile?              @relation(fields: [profileId], references: [id], onDelete: SetNull)
   jobId              Uuid
   job                NormalizedJob         @relation("EmailSendJob", fields: [jobId], references: [id], onDelete: Cascade)
   postJobId          Uuid

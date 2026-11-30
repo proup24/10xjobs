@@ -459,7 +459,7 @@ export type Database = {
           matchReasons: Json | null;
           maybeSent: boolean;
           postJobId: string;
-          profileId: string;
+          profileId: string | null;
           reason: string | null;
           roleKind: string | null;
           roleTitle: string | null;
@@ -492,7 +492,7 @@ export type Database = {
           matchReasons?: Json | null;
           maybeSent?: boolean;
           postJobId: string;
-          profileId: string;
+          profileId?: string | null;
           reason?: string | null;
           roleKind?: string | null;
           roleTitle?: string | null;
@@ -524,7 +524,7 @@ export type Database = {
           matchReasons?: Json | null;
           maybeSent?: boolean;
           postJobId?: string;
-          profileId?: string;
+          profileId?: string | null;
           reason?: string | null;
           roleKind?: string | null;
           roleTitle?: string | null;
@@ -562,11 +562,11 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
-            foreignKeyName: 'email_sends_profileId_userId_fkey';
-            columns: ['profileId', 'userId'];
+            foreignKeyName: 'email_sends_profileId_fkey';
+            columns: ['profileId'];
             isOneToOne: false;
             referencedRelation: 'profiles';
-            referencedColumns: ['id', 'userId'];
+            referencedColumns: ['id'];
           },
           {
             foreignKeyName: 'email_sends_userId_fkey';

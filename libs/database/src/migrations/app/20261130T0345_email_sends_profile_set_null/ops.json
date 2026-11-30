@@ -1,0 +1,231 @@
+[
+  {
+    "id": "dropConstraint.email_sends.email_sends_profileId_userId_fkey",
+    "label": "Drop constraint \"email_sends_profileId_userId_fkey\" on \"email_sends\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_sends_profileId_userId_fkey",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"email_sends_profileId_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_sends_profileId_userId_fkey",
+          "public",
+          "\"public\".\"email_sends\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"email_sends_profileId_userId_fkey\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"email_sends_profileId_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" DROP CONSTRAINT \"email_sends_profileId_userId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"email_sends_profileId_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_sends_profileId_userId_fkey",
+          "public",
+          "\"public\".\"email_sends\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"email_sends_profileId_userId_fkey\" on \"email_sends\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.email_sends.email_sends_profileId_userId_idx_2d3ae1fb",
+    "label": "Drop index \"email_sends_profileId_userId_idx_2d3ae1fb\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_sends_profileId_userId_idx_2d3ae1fb",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_sends_profileId_userId_idx_2d3ae1fb\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": ["\"public\".\"email_sends_profileId_userId_idx_2d3ae1fb\""],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"email_sends_profileId_userId_idx_2d3ae1fb\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"email_sends_profileId_userId_idx_2d3ae1fb\"",
+        "sql": "DROP INDEX \"public\".\"email_sends_profileId_userId_idx_2d3ae1fb\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_sends_profileId_userId_idx_2d3ae1fb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"email_sends_profileId_userId_idx_2d3ae1fb\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_sends_profileId_userId_idx_2d3ae1fb\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.email_sends.profileId",
+    "label": "Drop NOT NULL on \"email_sends\".\"profileId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "profileId",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"profileId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": ["public", "email_sends", "profileId"],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"profileId\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"profileId\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" ALTER COLUMN \"profileId\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"profileId\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": ["public", "email_sends", "profileId", "YES"]
+      }
+    ]
+  },
+  {
+    "id": "index.email_sends.email_sends_profileId_idx_d9cdfcaf",
+    "label": "Create index \"email_sends_profileId_idx_d9cdfcaf\" on \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_sends_profileId_idx_d9cdfcaf",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_sends_profileId_idx_d9cdfcaf\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": ["\"public\".\"email_sends_profileId_idx_d9cdfcaf\""],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_sends_profileId_idx_d9cdfcaf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_sends_profileId_idx_d9cdfcaf\"",
+        "sql": "CREATE INDEX \"email_sends_profileId_idx_d9cdfcaf\" ON \"public\".\"email_sends\" (\"profileId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_sends_profileId_idx_d9cdfcaf\" exists on \"email_sends\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_sends_profileId_idx_d9cdfcaf\"",
+          "i",
+          "I",
+          "\"public\".\"email_sends\"",
+          "btree",
+          "[\"profileId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.email_sends.email_sends_profileId_fkey",
+    "label": "Add foreign key \"email_sends_profileId_fkey\" on \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_sends_profileId_fkey",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"email_sends_profileId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_sends_profileId_fkey",
+          "public",
+          "\"public\".\"email_sends\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"email_sends_profileId_fkey\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"email_sends_profileId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\"\nADD CONSTRAINT \"email_sends_profileId_fkey\"\nFOREIGN KEY (\"profileId\")\nREFERENCES \"public\".\"profiles\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"email_sends_profileId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "email_sends_profileId_fkey",
+          "public",
+          "\"public\".\"email_sends\"",
+          "f",
+          "[\"profileId\"]",
+          "\"public\".\"profiles\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  }
+]

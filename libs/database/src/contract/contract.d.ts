@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'2ca1f02a659d009525703ba6c1edfec4e23caa93f7535e76f415ca2f8f095f82'>;
+  StorageHashBase<'fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e'>;
 export type ExecutionHash =
   ExecutionHashBase<'2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94'>;
 export type ProfileHash =
@@ -808,7 +808,7 @@ export namespace Models {
     job: public_NormalizedJob;
     match: public_JobMatch | null;
     postJob: public_NormalizedJob;
-    profile: public_Profile;
+    profile: public_Profile | null;
     user: public_User;
     webhookDeliveries: public_WebhookDelivery[];
     readonly [RelationKeys]?:
@@ -2594,7 +2594,7 @@ type ContractBase = Omit<
                 readonly profileId: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly reason: {
@@ -2712,9 +2712,9 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'email_sends_profileId_userId_idx_2d3ae1fb';
-                  readonly prefix: 'email_sends_profileId_userId_idx';
-                  readonly columns: readonly ['profileId', 'userId'];
+                  readonly name: 'email_sends_profileId_idx_d9cdfcaf';
+                  readonly prefix: 'email_sends_profileId_idx';
+                  readonly columns: readonly ['profileId'];
                   readonly unique: false;
                 },
                 {
@@ -2759,12 +2759,12 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'email_sends';
-                    readonly columns: readonly ['profileId', 'userId'];
+                    readonly columns: readonly ['profileId'];
                   };
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'profiles';
-                    readonly columns: readonly ['id', 'userId'];
+                    readonly columns: readonly ['id'];
                   };
                 },
                 {
@@ -8826,7 +8826,7 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
               readonly profileId: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
               readonly reason: {
@@ -8933,10 +8933,10 @@ type ContractBase = Omit<
                   readonly model: 'Profile';
                 };
                 readonly cardinality: 'N:1';
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly on: {
-                  readonly localFields: readonly ['profileId', 'userId'];
-                  readonly targetFields: readonly ['id', 'userId'];
+                  readonly localFields: readonly ['profileId'];
+                  readonly targetFields: readonly ['id'];
                 };
               };
               readonly user: {
@@ -11659,8 +11659,8 @@ type ContractBase = Omit<
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
-                  readonly localFields: readonly ['id', 'userId'];
-                  readonly targetFields: readonly ['profileId', 'userId'];
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['profileId'];
                 };
               };
               readonly jobMatches: {
