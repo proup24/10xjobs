@@ -1,6 +1,6 @@
 # 05: Send email
 
-Status: part 1 (setup; nothing sends email) and part 2 (sending) built; the rollout below is open. Spec: [send email design](../../superpowers/specs/2026-11-29-send-email-design.md). Part 1 is built as three stacked PRs: #170 (tables, engine-side setup data), #171 (the engine's Gmail connection: sign-in, encrypted key, status), and #172 (Preferences: Sending, Email template, the Gmail callback, and the app-wide sending banner). Part 2 is built as four PRs: #174, #175 and #176 (the engine, the rules and the web views), and this one, which adds "Also email" on the rescue confirmation (with a small migration that lets `email_hand_options` answer before the rescue).
+Status: part 1 (setup; nothing sends email) and part 2 (sending) built; the rollout below is open. Spec: [send email design](../../superpowers/specs/2026-11-29-send-email-design.md). Part 1 is built as three stacked PRs: #170 (tables, engine-side setup data), #171 (the engine's Gmail connection: sign-in, encrypted key, status), and #172 (Preferences: Sending, Email template, the Gmail callback, and the app-wide sending banner). Part 2 is built as four PRs: #174 (the rules, in the database), #175 (the engine), #176 (the web views), and this PR (hand send), which adds "Also email" on the rescue confirmation (with small migrations that let `email_hand_options` answer before the rescue and skip a hand send claimed while sending is off).
 
 After merge, the owner: (1) follows the runbook's Gmail section: a Google Cloud project, the Testing consent screen with yourself as test user, a Web client with the redirect `${WEB_APP_URL}/api/gmail/callback`, and the four engine env values on the hosted server; (2) connects Gmail from `/preferences/sending`, checks the address and expiry date, and disconnects and reconnects once; (3) checks that `gmail_connections` has one row whose ciphertext doesn't contain the token (read-only: select `"userId"`, `address`, `status`, `"expiresAt"`, never the ciphertext).
 
@@ -66,13 +66,13 @@ Spec: [2026-11-29-send-email-design.md](../../superpowers/specs/2026-11-29-send-
 After the last PR merges and deploys to dev, the owner runs the paid and env steps:
 
 1. Reconnect Gmail if it is within 2 days of expiry (the current expiry is 2026-12-07).
-2. Run `pnpm --filter @xjobs/xjobs processor:eval -- --posts` (about $3). Only a passing run prints `EMAIL_SENDING_KEY=...`.
-3. Set that value in the hosted engine's env and restart the email worker.
+2. Run `pnpm --filter @xjobs/xjobs processor:eval -- --posts` (about $3). Only a passing run prints `EMAIL_SENDING_KEY=<key> (model …)`.
+3. Copy only `EMAIL_SENDING_KEY=<key>` into the hosted engine's env, without the ` (model …)` suffix: a pasted suffix makes the key not match, and sending silently stays off. Restart the email worker.
 4. Read-only checks (the `supabase-dev` MCP; never select `refreshTokenCiphertext`):
    - `email_runtime.sendingOn` is true and `firstOnAt` is set within a sweep.
    - The owner's `gmail_connections."sendingSince"` is set.
    - Within a day, the first `email_sends` rows: `status`, `reason` and `sentAt`, with no subject or body in the logs.
-5. Open one sent email in Gmail and check the subject, body, attachment and that the "Open in Gmail" link works.
-6. Try "Also email" once on a rescued post that states an address: the preview matches what arrives, and Undo within 30 seconds cancels it.
+5. On the first sent email, open it in Gmail and check the subject, body and attachment, and how Gmail shows the From line (the bare address, with no display name). Check that "Open in Gmail" opens the thread, and again after reconnecting another Gmail account.
+6. Try "Also email" once, only on a post the owner genuinely wants to apply to (the first real email goes to a real person and can't be unsent): the preview matches what arrives, and Undo within 30 seconds cancels it.
 
-Before any later prompt, schema or model change ships nothing extra is needed: the key stops matching and sending goes off until a new passing eval.
+Before any later prompt, schema or model change ships, nothing extra is needed: the key stops matching and sending goes off until a new passing eval.
