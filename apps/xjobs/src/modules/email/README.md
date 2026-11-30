@@ -7,6 +7,8 @@ Design: `docs/superpowers/specs/2026-11-29-send-email-design.md` ("The rules", "
 ## Flow
 
 1. **Rows.** `email_enqueue_match` (the matcher, and `email_sweep_enqueue`'s catch-up) creates a pending automatic row; `email_hand_send` (the web app) creates a pending hand row due in 30 seconds.
+   - **Which profile emails.** `email_profile_for`: the first profile in the user's `profileOrder` (else the oldest) that is published, qualified for the role, and passes the switch gate (`profile_job_may_act`: post search on, and turned on at or before the role was first seen). It is shared by the enqueue, `post_email_block` rule 2 and the claim, so a profile with post search off never emails; with none left the role is `not_qualified`.
+   - **Switched off while queued.** The claim re-runs `post_email_block`, so a pending or held automatic row whose profile turned post search off (or off and on again: the role then predates the new on-time) is skipped `not_qualified`, and settles no webhook. A hand send is the user's own act: no switch gate, on the row or its `post.applied` webhook.
 2. **Kill switch.** `EmailGateService.on()` is true only when `EMAIL_SENDING_KEY` equals `emailGateKey(PROCESSOR_EXTRACTION_MODEL)` (the key a passing post eval prints). `sync()` writes it to `email_runtime` in one transaction: on, one UPDATE sets `sendingOn`, the gate fields (`emailGateFields`) and `firstOnAt = COALESCE(firstOnAt, now())`, then every connected, unexpired Gmail connection without `sendingSince` gets `now()`; off, only `sendingOn = false` (the gate fields stay as the record of the last pass; `post_email_block` reads them only while on).
 3. **One send.** The worker calls `EmailSendService.send(id)`:
 

@@ -489,6 +489,18 @@ async function seedSourceChain(
   return rawItemId;
 }
 
+/** One more source chain of `channel` on an existing job (a merge target's own sources). */
+export const seedJobSource = (
+  jobId: string,
+  channel: Channel = 'LINKEDIN_JOB_BOARD',
+): Promise<string> =>
+  seedSourceChain(
+    jobId,
+    `test:${randomUUID()}`,
+    channel,
+    new Date().toISOString(),
+  );
+
 export type Posting = {
   title: string;
   location?: string | null;

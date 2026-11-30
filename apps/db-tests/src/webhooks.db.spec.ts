@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import { withCatalog } from './support/pg.js';
 import { admin } from './support/admin.js';
 import {
@@ -15,6 +23,7 @@ import {
   postDetail,
   publishProfile,
   seedDetailedJob,
+  seedJobSource,
   seedKeyedListing,
   seedMatchOn,
   seedPost,
@@ -65,7 +74,8 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
   beforeAll(async () => {
     a = await createTestUser();
     b = await createTestUser();
-    profileA = await seedProfile(a.id);
+    // Post search on, for the post roles' cases.
+    profileA = await seedProfile(a.id, { postSearch: true });
     await publishProfile(profileA);
     webhookA = randomUUID();
     await withCatalog((c) =>
@@ -76,11 +86,14 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
     );
   });
 
-  // Every case starts from: profile published 3 days ago, webhook on since 2 days ago.
+  // Every case starts from: profile published 3 days ago, with post search on since then,
+  // webhook on since 2 days ago.
   beforeEach(async () => {
     await withCatalog(async (c) => {
       await c.query(
-        `UPDATE public.profiles SET "publishedAt" = now() - interval '3 days' WHERE id = $1`,
+        `UPDATE public.profiles
+            SET "publishedAt" = now() - interval '3 days', "postSearchOnAt" = now() - interval '3 days'
+          WHERE id = $1`,
         [profileA],
       );
       await c.query(
@@ -385,6 +398,65 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
     });
   });
 
+  describe('channel switches', () => {
+    /** Moves the first sighting of the job's raw items to `ago` before now. */
+    const rawSeenAgo = (jobId: string, ago: string) =>
+      withCatalog((c) =>
+        c.query(
+          `UPDATE public.raw_items r
+              SET "firstSeenAt" = now() - $2::interval
+             FROM public.normalized_job_sources s
+            WHERE s."rawItemId" = r.id AND s."jobId" = $1`,
+          [jobId, ago],
+        ),
+      );
+
+    /** Profile A's board switch, then (a second write: turning it on stamps now) its on-time. */
+    const board = (on: boolean, onAgo?: string) =>
+      withCatalog(async (c) => {
+        await c.query(
+          `UPDATE public.profiles SET "boardSearch" = $2 WHERE id = $1`,
+          [profileA, on],
+        );
+        if (onAgo)
+          await c.query(
+            `UPDATE public.profiles SET "boardSearchOnAt" = now() - $2::interval WHERE id = $1`,
+            [profileA, onAgo],
+          );
+      });
+
+    afterEach(() => board(true, '3 days'));
+
+    it('no delivery for a match on a channel that is off', async () => {
+      const m = await matchOn();
+      await board(false);
+      expect(await enqueue(m.matchId)).toBeNull();
+      expect(await deliveriesOf(m.job.jobId)).toEqual([]);
+    });
+
+    it('no delivery for a job first seen before the switch was turned on', async () => {
+      const m = await matchOn();
+      await rawSeenAgo(m.job.jobId, '2 hours');
+      await board(true, '1 hour');
+      expect(await enqueue(m.matchId)).toBeNull();
+      expect(await deliveriesOf(m.job.jobId)).toEqual([]);
+    });
+
+    it('a delivery for a job first seen after', async () => {
+      const m = await matchOn();
+      await rawSeenAgo(m.job.jobId, '30 minutes');
+      await board(true, '1 hour');
+      expect(await enqueue(m.matchId)).not.toBeNull();
+    });
+
+    it('an approved review creates no delivery while the channel is off', async () => {
+      const m = await matchOn('1 hour', 'review');
+      await board(false);
+      expect((await review(m, 'qualified')).error).toBeNull();
+      expect(await deliveriesOf(m.job.jobId)).toEqual([]);
+    });
+  });
+
   it('a second call creates nothing', async () => {
     const m = await matchOn();
     expect(await enqueue(m.matchId)).not.toBeNull();
@@ -464,6 +536,8 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
       return target;
     });
     const targetJob = await addExtraction(target, detailedDocument(), 'senior');
+    // The target's own sources, so the switch gate lets its match act.
+    await seedJobSource(target);
     await seenAgo(merged.jobId, '1 hour');
     await seenAgo(target, '1 hour');
     return {

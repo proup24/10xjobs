@@ -132,6 +132,15 @@ describe('post_email_block', () => {
       await expectBlock(e, 'not_qualified');
     });
 
+    it('rule 2: not_qualified when the only qualified profile has post search off', async () => {
+      const e = await seedEmailable();
+      await sql(
+        `UPDATE public.profiles SET "postSearch" = false WHERE id = $1`,
+        [e.profileId],
+      );
+      await expectBlock(e, 'not_qualified');
+    });
+
     it('no_email: the role states no address', async () => {
       const e = await seedEmailable();
       await sql(
@@ -636,10 +645,13 @@ describe('post_email_block', () => {
 
     it('the first qualifying profile in profileOrder, else the oldest; no_resume reads it', async () => {
       const e = await seedEmailable();
-      const second = await seedProfile(e.user.id);
+      const second = await seedProfile(e.user.id, { postSearch: true });
       await publishProfile(second);
+      // Post search on since before the role was first seen (publish stamped now).
       await sql(
-        `UPDATE public.profiles SET "createdAt" = now() + interval '1 minute' WHERE id = $1`,
+        `UPDATE public.profiles
+            SET "createdAt" = now() + interval '1 minute', "postSearchOnAt" = now() - interval '1 day'
+          WHERE id = $1`,
         [second],
       );
       await seedMatchOn(e.user.id, second, e.role, { outcome: 'qualified' });

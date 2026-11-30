@@ -77,7 +77,8 @@ describe('post_email_pending', () => {
 
   beforeAll(async () => {
     a = await createTestUser();
-    profileA = await seedProfile(a.id);
+    // Post search on: publish stamps its on-time, before every role below is first seen.
+    profileA = await seedProfile(a.id, { postSearch: true });
     await publishProfile(profileA);
     await connectGmail(a.id);
   });
@@ -228,7 +229,7 @@ describe('post_list_extras', () => {
   it("returns a role's badges and its original author, only for the caller's jobs; nothing is Email pending before switch-on", async () => {
     const a = await createTestUser();
     const b = await createTestUser();
-    const profileA = await seedProfile(a.id);
+    const profileA = await seedProfile(a.id, { postSearch: true });
     await publishProfile(profileA);
     const post = await seedPost({
       verdict: 'hiring',

@@ -956,7 +956,8 @@ describe('match_details linked decisions', () => {
 
   beforeAll(async () => {
     d = await createTestUser();
-    profile = await seedProfile(d.id);
+    // Post search on: the roles are only found by it.
+    profile = await seedProfile(d.id, { postSearch: true });
     await publishProfile(profile);
   });
 
@@ -1007,5 +1008,65 @@ describe('match_details linked decisions', () => {
     expect(await statusOf(listing.jobId, 'job')).toBe('applied');
     // A row's own decision still wins for its own row.
     expect(await statusOf(dismissedRole.jobId, 'post_role')).toBe('dismissed');
+  });
+});
+
+describe('match_details and the channel switches', () => {
+  let e: TestUser;
+  let profile: string;
+  let board: string;
+  let both: string;
+
+  const ids = async (params: Record<string, unknown> = {}) => {
+    const { data, error } = await e.client.rpc('match_details', {
+      p_profile_id: profile,
+      ...params,
+    });
+    if (error) throw new Error(error.message);
+    return (data as Array<{ jobId: string }>).map((r) => r.jobId).sort();
+  };
+
+  const write = async (row: Record<string, unknown>) => {
+    const { error } = await admin()
+      .from('profiles')
+      .update(row)
+      .eq('id', profile);
+    if (error) throw new Error(error.message);
+  };
+
+  beforeAll(async () => {
+    e = await createTestUser();
+    profile = await seedProfile(e.id);
+    await publishProfile(profile);
+    const boardJob = await seedDetailedJob({
+      channels: ['LINKEDIN_JOB_BOARD'],
+    });
+    const bothJob = await seedDetailedJob({
+      channels: ['LINKEDIN_JOB_BOARD', 'INDEED'],
+    });
+    await seedMatchOn(e.id, profile, boardJob);
+    await seedMatchOn(e.id, profile, bothJob);
+    board = boardJob.jobId;
+    both = bothJob.jobId;
+  });
+
+  it('hides a match whose channels are all off', async () => {
+    await write({ boardSearch: false, indeedSearch: true });
+    // The job Indeed also found stays.
+    expect(await ids()).toEqual([both]);
+    await write({ indeedSearch: false });
+    expect(await ids()).toEqual([]);
+  });
+
+  it('shows it again once a switch is on', async () => {
+    await write({ boardSearch: false, indeedSearch: false });
+    await write({ boardSearch: true });
+    expect(await ids()).toEqual([board, both].sort());
+  });
+
+  it('match_details with p_seen_only false returns unseen rows', async () => {
+    await write({ boardSearch: false, indeedSearch: false });
+    expect(await ids({ p_seen_only: false })).toEqual([board, both].sort());
+    expect(await ids({ p_seen_only: true })).toEqual([]);
   });
 });

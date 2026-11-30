@@ -58,6 +58,7 @@
     "email-queue",
     "email-hand-send",
     "email-engine-retry",
-    "channel-switches"
+    "channel-switches",
+    "channel-switch-gates"
   ]
 }

@@ -1,0 +1,9 @@
+{
+  "from": "dd384545282ef158560ec9be4d808ead8fb4f55f137bbe53a6d2078bd5566a58",
+  "to": "dd384545282ef158560ec9be4d808ead8fb4f55f137bbe53a6d2078bd5566a58",
+  "providedInvariants": [
+    "channel-switch-gates"
+  ],
+  "createdAt": "2026-11-30T09:18:10.818Z",
+  "migrationHash": "f22e6f5059dd094629fd72e572dd61e3258066bdae29810bc49f1e58c8f2b938"
+}

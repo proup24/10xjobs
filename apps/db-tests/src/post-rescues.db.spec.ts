@@ -26,9 +26,10 @@ describe('post_rescue', () => {
   beforeAll(async () => {
     a = await createTestUser();
     b = await createTestUser();
-    const profileA = await seedProfile(a.id);
+    // Post search on: match_details shows a post role only then.
+    const profileA = await seedProfile(a.id, { postSearch: true });
     await publishProfile(profileA);
-    const profileB = await seedProfile(b.id);
+    const profileB = await seedProfile(b.id, { postSearch: true });
     await publishProfile(profileB);
     const role = await seedLinkedRole([]);
     job = role.jobId;

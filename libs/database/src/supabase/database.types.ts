@@ -3107,6 +3107,7 @@ export type Database = {
           p_kind?: string;
           p_outcome?: string;
           p_profile_id?: string;
+          p_seen_only?: boolean;
           p_since?: string;
         };
         Returns: {
