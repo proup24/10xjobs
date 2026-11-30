@@ -1,0 +1,324 @@
+[
+  {
+    "id": "dropCheckConstraint.webhook_deliveries.webhook_deliveries_trigger_ae640364",
+    "label": "Drop check constraint \"webhook_deliveries_trigger_ae640364\" on \"webhook_deliveries\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "webhook_deliveries_trigger_ae640364",
+        "table": "webhook_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"webhook_deliveries_trigger_ae640364\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "webhook_deliveries_trigger_ae640364",
+          "public",
+          "\"public\".\"webhook_deliveries\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"webhook_deliveries_trigger_ae640364\" on \"webhook_deliveries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"webhook_deliveries_trigger_ae640364\"",
+        "sql": "ALTER TABLE \"public\".\"webhook_deliveries\" DROP CONSTRAINT \"webhook_deliveries_trigger_ae640364\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"webhook_deliveries_trigger_ae640364\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "webhook_deliveries_trigger_ae640364",
+          "public",
+          "\"public\".\"webhook_deliveries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"webhook_deliveries_trigger_ae640364\" on \"webhook_deliveries\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.webhook_deliveries.emailSendId",
+    "label": "Add column \"emailSendId\" to \"webhook_deliveries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "emailSendId",
+        "table": "webhook_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"emailSendId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": ["public", "webhook_deliveries", "emailSendId"],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"emailSendId\" on \"webhook_deliveries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"emailSendId\"",
+        "sql": "ALTER TABLE \"public\".\"webhook_deliveries\" ADD COLUMN \"emailSendId\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"emailSendId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": ["public", "webhook_deliveries", "emailSendId"],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"emailSendId\" on \"webhook_deliveries\""
+        }
+      },
+      {
+        "description": "verify column \"emailSendId\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": ["public", "webhook_deliveries", "emailSendId", "uuid"]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.webhook_deliveries.webhook_deliveries_trigger_26fa39bb",
+    "label": "Add check constraint \"webhook_deliveries_trigger_26fa39bb\" on \"webhook_deliveries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "webhook_deliveries_trigger_26fa39bb",
+        "table": "webhook_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"webhook_deliveries_trigger_26fa39bb\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "webhook_deliveries_trigger_26fa39bb",
+          "public",
+          "\"public\".\"webhook_deliveries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"webhook_deliveries_trigger_26fa39bb\" on \"webhook_deliveries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"webhook_deliveries_trigger_26fa39bb\"",
+        "sql": "ALTER TABLE \"public\".\"webhook_deliveries\" ADD CONSTRAINT \"webhook_deliveries_trigger_26fa39bb\" CHECK (trigger IN ('decision', 'review', 'emailed', 'not_emailed'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"webhook_deliveries_trigger_26fa39bb\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "webhook_deliveries_trigger_26fa39bb",
+          "public",
+          "\"public\".\"webhook_deliveries\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.webhook_deliveries.webhook_deliveries_emailSendId_idx_45158f2d",
+    "label": "Create index \"webhook_deliveries_emailSendId_idx_45158f2d\" on \"webhook_deliveries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "webhook_deliveries_emailSendId_idx_45158f2d",
+        "table": "webhook_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"webhook_deliveries_emailSendId_idx_45158f2d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"webhook_deliveries_emailSendId_idx_45158f2d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"webhook_deliveries_emailSendId_idx_45158f2d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"webhook_deliveries_emailSendId_idx_45158f2d\"",
+        "sql": "CREATE INDEX \"webhook_deliveries_emailSendId_idx_45158f2d\" ON \"public\".\"webhook_deliveries\" (\"emailSendId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"webhook_deliveries_emailSendId_idx_45158f2d\" exists on \"webhook_deliveries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"webhook_deliveries_emailSendId_idx_45158f2d\"",
+          "i",
+          "I",
+          "\"public\".\"webhook_deliveries\"",
+          "btree",
+          "[\"emailSendId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.webhook_deliveries.webhook_deliveries_emailSendId_fkey",
+    "label": "Add foreign key \"webhook_deliveries_emailSendId_fkey\" on \"webhook_deliveries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "webhook_deliveries_emailSendId_fkey",
+        "table": "webhook_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"webhook_deliveries_emailSendId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "webhook_deliveries_emailSendId_fkey",
+          "public",
+          "\"public\".\"webhook_deliveries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"webhook_deliveries_emailSendId_fkey\" on \"webhook_deliveries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"webhook_deliveries_emailSendId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"webhook_deliveries\"\nADD CONSTRAINT \"webhook_deliveries_emailSendId_fkey\"\nFOREIGN KEY (\"emailSendId\")\nREFERENCES \"public\".\"email_sends\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"webhook_deliveries_emailSendId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "webhook_deliveries_emailSendId_fkey",
+          "public",
+          "\"public\".\"webhook_deliveries\"",
+          "f",
+          "[\"emailSendId\"]",
+          "\"public\".\"email_sends\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.email_queue",
+    "invariantId": "email-queue",
+    "label": "email enqueue, claim, outcomes, sweeps and settle webhooks; match_reviews_webhook enqueues the email first",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_sends"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create email_counted_sends",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_counted_sends(\n  p_user uuid, p_after timestamptz, p_until timestamptz)\n RETURNS integer\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT count(*)::int\n    FROM public.email_sends s\n   WHERE s.\"userId\" = p_user\n     AND (s.status = 'sent' OR (s.status = 'failed' AND s.\"maybeSent\"))\n     AND COALESCE(s.\"sentAt\", s.\"claimedAt\") > p_after\n     AND COALESCE(s.\"sentAt\", s.\"claimedAt\") <= p_until;\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_counted_sends(uuid, timestamptz, timestamptz)\n  FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_burst_trips",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_burst_trips(p_user uuid)\n RETURNS boolean\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_resumed timestamptz;\n  v_n int;\n  v_avg numeric;\nBEGIN\n  SELECT s.\"resumedAt\" INTO v_resumed FROM public.email_settings s WHERE s.\"userId\" = p_user;\n  -- GREATEST ignores a null resumedAt.\n  v_n := public.email_counted_sends(p_user, GREATEST(now() - interval '24 hours', v_resumed), now());\n  v_avg := public.email_counted_sends(p_user, now() - interval '8 days', now() - interval '24 hours')::numeric / 7;\n  RETURN v_n + 1 > 3 * v_avg AND v_n + 1 > 10;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_burst_trips(uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_post_lock_key",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_post_lock_key(p_user uuid, p_post uuid)\n RETURNS bigint\n LANGUAGE sql\n IMMUTABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT hashtextextended('email:' || p_user || ':' || p_post, 0);\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_post_lock_key(uuid, uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_enqueue_match",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_enqueue_match(p_match_id uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid;\n  v_job uuid;\n  v_post uuid;\n  v_code text;\n  v_profile uuid;\n  v_match uuid;\n  v_to text;\n  v_title text;\n  v_kind text;\n  v_seniority text;\n  v_stack text[];\n  v_id uuid;\nBEGIN\n  SELECT m.\"userId\", m.\"jobId\", j.\"parentJobId\" INTO v_user, v_job, v_post\n    FROM public.job_matches m\n    JOIN public.normalized_jobs j ON j.id = m.\"jobId\"\n   WHERE m.id = p_match_id AND j.kind = 'post_role';\n  IF NOT FOUND OR v_post IS NULL THEN\n    RETURN NULL;\n  END IF;\n  -- The next statement takes a fresh snapshot, so a waiter sees the row the holder committed.\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  v_code := public.post_email_block(v_user, v_job);\n  IF v_code IS NOT NULL AND NOT public.email_block_is_hold(v_code) THEN\n    RETURN NULL;\n  END IF;\n  v_profile := public.email_profile_for(v_user, v_job);\n  SELECT m.id INTO v_match FROM public.job_matches m\n   WHERE m.\"userId\" = v_user AND m.\"jobId\" = v_job AND m.\"profileId\" = v_profile\n   ORDER BY m.\"createdAt\" LIMIT 1;\n  v_to := public.post_role_contact_email(v_job);\n  SELECT f.title, f.\"roleKind\", f.seniority, f.\"mainStack\"\n    INTO v_title, v_kind, v_seniority, v_stack\n    FROM public.email_role_facts(v_job) f;\n  INSERT INTO public.email_sends\n    (\"userId\", \"profileId\", \"jobId\", \"postJobId\", \"matchId\", source, status, \"toAddress\",\n     \"toNormalized\", \"roleTitle\", \"titleKey\", \"roleKind\", seniority, \"mainStack\", \"dueAt\")\n  VALUES (v_user, v_profile, v_job, v_post, COALESCE(v_match, p_match_id), 'auto', 'pending', v_to,\n          public.normalize_email_address(v_to), v_title, public.email_title_key(v_title), v_kind,\n          v_seniority, COALESCE(v_stack, '{}'),\n          -- Truncated to the column's milliseconds, so a row due now is never stored ahead of now.\n          CASE WHEN v_code IS NULL THEN date_trunc('milliseconds', now())\n               ELSE now() + interval '1 minute' END)\n  ON CONFLICT DO NOTHING\n  RETURNING id INTO v_id;\n  RETURN v_id;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_enqueue_match(uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_settle_webhook",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_settle_webhook(p_id uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  r public.email_sends%ROWTYPE;\n  t record;\n  v_trigger text;\n  v_root uuid;\n  v_next uuid;\n  v_id uuid;\n  v_first uuid;\nBEGIN\n  SELECT * INTO r FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN NULL;\n  END IF;\n  v_trigger := CASE\n    WHEN r.status = 'sent' THEN 'emailed'\n    WHEN r.source = 'auto' AND r.status = 'failed' THEN 'not_emailed'\n    WHEN r.source = 'auto' AND r.status = 'skipped'\n         AND COALESCE(r.reason, '') NOT IN ('rescued', 'group_decided', 'not_qualified', 'not_sure',\n                                            'webhook_sent', 'email_settled') THEN 'not_emailed'\n  END;\n  IF v_trigger IS NULL THEN\n    RETURN NULL;\n  END IF;\n  -- The root of the job's merge chain, at most 10 steps.\n  v_root := r.\"jobId\";\n  FOR i IN 1..10 LOOP\n    SELECT j.\"mergedIntoId\" INTO v_next FROM public.normalized_jobs j WHERE j.id = v_root;\n    EXIT WHEN v_next IS NULL;\n    v_root := v_next;\n  END LOOP;\n  FOR t IN\n    SELECT x.profile, x.match FROM (\n      -- emailed: the row's profile, while it exists and is published.\n      SELECT pr.id AS profile, r.\"matchId\" AS match\n        FROM public.profiles pr\n        JOIN public.normalized_jobs j ON j.id = r.\"jobId\"\n       WHERE v_trigger = 'emailed' AND pr.id = r.\"profileId\" AND pr.state = 'published'\n         AND j.\"firstSeenAt\" >= pr.\"publishedAt\"\n         AND j.\"firstSeenAt\" >= public.post_webhooks_since()\n      UNION ALL\n      -- not_emailed: every published profile qualified for the role now (match_details'\n      -- reviewChoice, as in email_profile_for), with its match.\n      SELECT q.profile, q.match FROM (\n      SELECT DISTINCT ON (m.\"profileId\") m.\"profileId\" AS profile, m.id AS match\n        FROM public.job_matches m\n        JOIN public.profiles pr ON pr.id = m.\"profileId\" AND pr.state = 'published'\n        JOIN public.normalized_jobs j ON j.id = m.\"jobId\"\n        LEFT JOIN LATERAL (\n          SELECT rv.choice\n            FROM (SELECT rv.choice, rv.rule, rv.field, rv.\"createdAt\", rv.\"profileVersion\"\n                    FROM public.match_reviews rv\n                   WHERE rv.\"matchId\" = m.id AND rv.\"userId\" = m.\"userId\"\n                   ORDER BY rv.\"createdAt\" DESC, rv.id DESC\n                   LIMIT 1) rv\n           WHERE m.outcome = 'review' AND rv.rule = m.\"reviewRule\" AND rv.field = m.\"reviewField\"\n             AND rv.\"createdAt\" >= m.\"decidedAt\"\n             AND rv.\"profileVersion\" = m.\"profileVersion\") d ON true\n       WHERE v_trigger = 'not_emailed'\n         AND m.\"userId\" = r.\"userId\" AND m.\"jobId\" = r.\"jobId\"\n         AND COALESCE(d.choice, m.outcome) = 'qualified'\n         AND j.\"firstSeenAt\" >= pr.\"publishedAt\"\n         AND m.\"createdAt\" >= public.post_webhooks_since()\n         AND j.\"firstSeenAt\" >= public.post_webhooks_since()\n       ORDER BY m.\"profileId\", m.\"createdAt\", m.id) q) x\n     ORDER BY x.profile\n  LOOP\n    -- webhook_enqueue_match's lock, so the two never both create a delivery for one\n    -- (profile, root).\n    PERFORM pg_advisory_xact_lock(hashtextextended('webhook:' || t.profile || ':' || v_root, 0));\n    CONTINUE WHEN EXISTS (SELECT 1 FROM public.webhook_deliveries d\n                           WHERE d.\"emailSendId\" = p_id AND d.\"profileId\" = t.profile);\n    v_id := NULL;\n    INSERT INTO public.webhook_deliveries\n      (\"userId\", \"webhookId\", kind, \"profileId\", \"jobId\", \"matchId\", trigger, \"emailSendId\",\n       status, attempts, \"nextAttemptAt\")\n    SELECT r.\"userId\", w.id, 'match', t.profile, r.\"jobId\", t.match, v_trigger, r.id,\n           'pending', 0, now()\n      FROM public.webhooks w\n      JOIN public.normalized_jobs j ON j.id = r.\"jobId\"\n     WHERE w.\"userId\" = r.\"userId\" AND w.enabled\n       AND j.\"firstSeenAt\" >= w.\"enabledSince\"\n       AND NOT EXISTS (\n         WITH RECURSIVE chain (job, next, depth) AS (\n           SELECT dj.id, dj.\"mergedIntoId\", 0\n             FROM public.webhook_deliveries d JOIN public.normalized_jobs dj ON dj.id = d.\"jobId\"\n            WHERE d.kind = 'match' AND d.\"profileId\" = t.profile\n           UNION ALL\n           SELECT n.id, n.\"mergedIntoId\", c.depth + 1\n             FROM chain c JOIN public.normalized_jobs n ON n.id = c.next\n            WHERE c.depth < 10)\n         SELECT 1 FROM chain WHERE chain.next IS NULL AND chain.job = v_root)\n    ON CONFLICT DO NOTHING\n    RETURNING id INTO v_id;\n    IF v_id IS NOT NULL AND (v_first IS NULL OR t.profile = r.\"profileId\") THEN\n      v_first := v_id;\n    END IF;\n  END LOOP;\n  RETURN v_first;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_settle_webhook(uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_claim",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_claim(p_id uuid, p_sending_on boolean)\n RETURNS TABLE(result text, reason text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n#variable_conflict use_column\nDECLARE\n  v_user uuid;\n  v_post uuid;\n  r public.email_sends%ROWTYPE;\n  v_code text;\n  v_posted timestamptz;\n  v_profile uuid;\n  v_to text;\n  v_title text;\n  v_kind text;\n  v_seniority text;\n  v_stack text[];\nBEGIN\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN QUERY SELECT 'none'::text, NULL::text;\n    RETURN;\n  END IF;\n  -- One send at a time per user: every claim of the user's rows waits on this lock. Then the\n  -- post's email lock before the row (email_post_lock_key's lock order).\n  INSERT INTO public.email_settings (\"userId\") VALUES (v_user) ON CONFLICT (\"userId\") DO NOTHING;\n  PERFORM 1 FROM public.email_settings s WHERE s.\"userId\" = v_user FOR UPDATE;\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  SELECT * INTO r FROM public.email_sends s WHERE s.id = p_id FOR UPDATE;\n\n  -- 1. Not pending or not due.\n  IF r.status <> 'pending' OR r.\"dueAt\" > now() THEN\n    RETURN QUERY SELECT 'none'::text, NULL::text;\n    RETURN;\n  END IF;\n\n  -- 2. Another row of the user is sending.\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = r.\"userId\" AND s.status = 'sending' AND s.id <> r.id) THEN\n    RETURN QUERY SELECT 'busy'::text, NULL::text;\n    RETURN;\n  END IF;\n\n  -- 3. The engine's kill switch.\n  IF NOT COALESCE(p_sending_on, false) THEN\n    UPDATE public.email_sends s SET \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    RETURN QUERY SELECT 'held'::text, 'sending_off'::text;\n    RETURN;\n  END IF;\n\n  -- 4. The row's rules.\n  IF r.source = 'hand' THEN\n    UPDATE public.email_sends s SET \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    RETURN QUERY SELECT 'held'::text, NULL::text;\n    RETURN;\n  END IF;\n  v_code := public.post_email_block(r.\"userId\", r.\"jobId\");\n  IF v_code IS NOT NULL THEN\n    IF public.email_block_is_hold(v_code) THEN\n      SELECT j.\"postedAt\" INTO v_posted FROM public.normalized_jobs j WHERE j.id = r.\"jobId\";\n      IF v_posted IS NULL OR v_posted <= now() - interval '3 days' THEN\n        v_code := 'too_old';\n      END IF;\n    END IF;\n    IF public.email_block_is_hold(v_code) THEN\n      UPDATE public.email_sends s SET \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n       WHERE s.id = r.id;\n      RETURN QUERY SELECT 'held'::text, v_code;\n      RETURN;\n    END IF;\n    UPDATE public.email_sends s SET status = 'skipped', reason = v_code, \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    PERFORM public.email_settle_webhook(r.id);\n    RETURN QUERY SELECT 'skipped'::text, v_code;\n    RETURN;\n  END IF;\n  -- The rules passed on the current profile, address and facts; the row sends with them.\n  v_profile := public.email_profile_for(r.\"userId\", r.\"jobId\");\n  v_to := public.post_role_contact_email(r.\"jobId\");\n  SELECT f.title, f.\"roleKind\", f.seniority, f.\"mainStack\"\n    INTO v_title, v_kind, v_seniority, v_stack\n    FROM public.email_role_facts(r.\"jobId\") f;\n  UPDATE public.email_sends s\n     SET \"profileId\" = v_profile,\n         \"matchId\" = COALESCE((SELECT m.id FROM public.job_matches m\n                                WHERE m.\"userId\" = r.\"userId\" AND m.\"jobId\" = r.\"jobId\"\n                                  AND m.\"profileId\" = v_profile\n                                ORDER BY m.\"createdAt\" LIMIT 1), s.\"matchId\"),\n         \"toAddress\" = v_to, \"toNormalized\" = public.normalize_email_address(v_to),\n         \"roleTitle\" = v_title, \"titleKey\" = public.email_title_key(v_title),\n         \"roleKind\" = v_kind, seniority = v_seniority, \"mainStack\" = COALESCE(v_stack, '{}')\n   WHERE s.id = r.id;\n\n  -- 5. The burst guard.\n  IF public.email_burst_trips(r.\"userId\") THEN\n    UPDATE public.email_settings s SET paused = true, \"pausedReason\" = 'burst', \"updatedAt\" = now()\n     WHERE s.\"userId\" = r.\"userId\";\n    UPDATE public.email_sends s SET \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    RETURN QUERY SELECT 'held'::text, 'burst'::text;\n    RETURN;\n  END IF;\n\n  -- 6. Send.\n  UPDATE public.email_sends s\n     SET status = 'sending', attempts = s.attempts + 1, \"claimedAt\" = now(), \"updatedAt\" = now()\n   WHERE s.id = r.id;\n  RETURN QUERY SELECT 'sending'::text, NULL::text;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_claim(uuid, boolean) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_record_sent",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_record_sent(\n  p_id uuid, p_subject text, p_body text, p_filename text, p_message_id text, p_thread_id text,\n  p_reasons jsonb)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid;\n  v_job uuid;\n  v_post uuid;\nBEGIN\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  -- The post's email lock before the row (email_post_lock_key's lock order).\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  UPDATE public.email_sends s\n     SET status = 'sent', subject = p_subject, body = p_body, \"attachmentFilename\" = p_filename,\n         \"gmailMessageId\" = p_message_id, \"gmailThreadId\" = p_thread_id, \"matchReasons\" = p_reasons,\n         \"sentAt\" = now(), \"maybeSent\" = false, \"lastError\" = NULL, \"updatedAt\" = now()\n   WHERE s.id = p_id AND (s.status = 'sending' OR (s.status = 'failed' AND s.\"maybeSent\"))\n  RETURNING s.\"userId\", s.\"jobId\" INTO v_user, v_job;\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  INSERT INTO public.job_decisions (\"userId\", \"jobId\", status, source)\n  VALUES (v_user, v_job, 'applied', 'email')\n  ON CONFLICT (\"userId\", \"jobId\") DO NOTHING;\n  BEGIN\n    PERFORM public.email_settle_webhook(p_id);\n  EXCEPTION WHEN OTHERS THEN\n    RAISE WARNING 'email_record_sent: no emailed delivery for email %: % (%)',\n      p_id, SQLERRM, SQLSTATE;\n  END;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_record_sent(uuid, text, text, text, text, text, jsonb)\n  FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_record_failure",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_record_failure(\n  p_id uuid, p_error text, p_retry_at timestamptz DEFAULT NULL)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid;\n  v_post uuid;\nBEGIN\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  -- The post's email lock before the row (email_post_lock_key's lock order).\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  IF p_retry_at IS NOT NULL THEN\n    UPDATE public.email_sends s\n       SET status = 'pending', \"dueAt\" = p_retry_at, \"lastError\" = left(p_error, 200),\n           \"updatedAt\" = now()\n     WHERE s.id = p_id AND s.status = 'sending';\n    RETURN;\n  END IF;\n  UPDATE public.email_sends s\n     SET status = 'failed', \"lastError\" = left(p_error, 200), \"updatedAt\" = now()\n   WHERE s.id = p_id AND s.status = 'sending';\n  IF FOUND THEN\n    PERFORM public.email_settle_webhook(p_id);\n  END IF;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_record_failure(uuid, text, timestamptz)\n  FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_hold_no_gmail",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_hold_no_gmail(p_id uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n  UPDATE public.email_sends s\n     SET status = 'pending', attempts = GREATEST(s.attempts - 1, 0),\n         \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n   WHERE s.id = p_id AND s.status = 'sending';\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_hold_no_gmail(uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_recover_stuck",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_recover_stuck()\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  c record;\n  v_n int := 0;\nBEGIN\n  -- Per row: try the post's email lock (a busy post waits for the next sweep), then the row.\n  FOR c IN\n    SELECT s.id, s.\"userId\", s.\"postJobId\" FROM public.email_sends s\n     WHERE s.status = 'sending' AND s.\"claimedAt\" < now() - interval '5 minutes'\n     ORDER BY s.\"claimedAt\", s.id\n  LOOP\n    CONTINUE WHEN NOT pg_try_advisory_xact_lock(public.email_post_lock_key(c.\"userId\", c.\"postJobId\"));\n    UPDATE public.email_sends s\n       SET status = 'failed', \"maybeSent\" = true, \"lastError\" = 'may have been sent, check Gmail',\n           \"updatedAt\" = now()\n     WHERE s.id = c.id AND s.status = 'sending' AND s.\"claimedAt\" < now() - interval '5 minutes';\n    CONTINUE WHEN NOT FOUND;\n    PERFORM public.email_settle_webhook(c.id);\n    v_n := v_n + 1;\n  END LOOP;\n  RETURN v_n;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_recover_stuck() FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_sweep_enqueue",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_sweep_enqueue(p_limit integer)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_match uuid;\n  v_user uuid;\n  v_post uuid;\n  v_n int := 0;\nBEGIN\n  FOR v_match, v_user, v_post IN\n    SELECT c.id, c.\"userId\", c.\"parentJobId\" FROM (\n      SELECT DISTINCT ON (m.\"userId\", m.\"jobId\") m.id, m.\"createdAt\", m.\"userId\", j.\"parentJobId\"\n        FROM public.job_matches m\n        JOIN public.normalized_jobs j ON j.id = m.\"jobId\" AND j.kind = 'post_role'\n        JOIN public.gmail_connections g ON g.\"userId\" = m.\"userId\"\n       WHERE g.\"sendingSince\" IS NOT NULL AND j.\"firstSeenAt\" >= g.\"sendingSince\"\n         AND j.\"postedAt\" > now() - interval '3 days'\n         AND m.outcome IN ('qualified', 'review')\n         AND NOT EXISTS (SELECT 1 FROM public.email_sends s\n                          WHERE s.\"userId\" = m.\"userId\" AND s.\"postJobId\" = j.\"parentJobId\")\n         AND public.post_email_pending(m.\"userId\", j.id)\n       ORDER BY m.\"userId\", m.\"jobId\", m.\"createdAt\", m.id) c\n     ORDER BY c.\"createdAt\", c.id\n     LIMIT p_limit\n  LOOP\n    -- A post another transaction holds waits for the next sweep (email_post_lock_key).\n    CONTINUE WHEN NOT pg_try_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n    IF public.email_enqueue_match(v_match) IS NOT NULL THEN\n      v_n := v_n + 1;\n    END IF;\n  END LOOP;\n  RETURN v_n;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_sweep_enqueue(integer) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_sweep_settle",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_sweep_settle()\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  r record;\n  v_code text;\n  v_n int := 0;\nBEGIN\n  -- Per row: try the post's email lock (a busy post waits for the next sweep), then the row.\n  FOR r IN\n    SELECT s.id, s.\"userId\", s.\"jobId\", s.\"postJobId\", j.\"postedAt\"\n      FROM public.email_sends s\n      JOIN public.normalized_jobs j ON j.id = s.\"jobId\"\n     WHERE s.status = 'pending' AND s.source = 'auto'\n     ORDER BY s.\"dueAt\", s.id\n  LOOP\n    CONTINUE WHEN NOT pg_try_advisory_xact_lock(public.email_post_lock_key(r.\"userId\", r.\"postJobId\"));\n    PERFORM 1 FROM public.email_sends s WHERE s.id = r.id AND s.status = 'pending' FOR UPDATE;\n    CONTINUE WHEN NOT FOUND;\n    v_code := public.post_email_block(r.\"userId\", r.\"jobId\");\n    IF v_code IS NULL OR public.email_block_is_hold(v_code) THEN\n      IF r.\"postedAt\" IS NULL OR r.\"postedAt\" <= now() - interval '3 days' THEN\n        v_code := 'too_old';\n      ELSE\n        CONTINUE;\n      END IF;\n    END IF;\n    UPDATE public.email_sends s SET status = 'skipped', reason = v_code, \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    PERFORM public.email_settle_webhook(r.id);\n    v_n := v_n + 1;\n  END LOOP;\n  RETURN v_n;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_sweep_settle() FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_list_due",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_list_due(p_limit integer)\n RETURNS SETOF uuid\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT x.id FROM (\n    SELECT DISTINCT ON (s.\"userId\") s.id, s.\"dueAt\"\n      FROM public.email_sends s\n      LEFT JOIN public.job_matches m ON m.id = s.\"matchId\"\n     WHERE s.status = 'pending' AND s.\"dueAt\" <= now()\n     ORDER BY s.\"userId\", s.\"dueAt\", m.\"createdAt\" NULLS LAST, s.id) x\n   ORDER BY x.\"dueAt\", x.id\n   LIMIT p_limit;\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_list_due(integer) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_next_due",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_next_due(p_user uuid)\n RETURNS uuid\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT s.id\n    FROM public.email_sends s\n    LEFT JOIN public.job_matches m ON m.id = s.\"matchId\"\n   WHERE s.\"userId\" = p_user AND s.status = 'pending' AND s.\"dueAt\" <= now()\n   ORDER BY s.\"dueAt\", m.\"createdAt\" NULLS LAST, s.id\n   LIMIT 1;\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_next_due(uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "replace match_reviews_webhook: enqueue the email first",
+        "sql": "CREATE OR REPLACE FUNCTION public.match_reviews_webhook()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\nBEGIN\n  BEGIN\n    PERFORM public.email_enqueue_match(NEW.\"matchId\");\n  EXCEPTION WHEN OTHERS THEN\n    RAISE WARNING 'match_reviews_webhook: no email row for match %: % (%)',\n      NEW.\"matchId\", SQLERRM, SQLSTATE;\n  END;\n  BEGIN\n    PERFORM public.webhook_enqueue_match(NEW.\"matchId\", 'review');\n  EXCEPTION WHEN OTHERS THEN\n    RAISE WARNING 'match_reviews_webhook: no webhook delivery for match %: % (%)',\n      NEW.\"matchId\", SQLERRM, SQLSTATE;\n  END;\n  RETURN NULL;\nEND $function$;"
+      }
+    ],
+    "postcheck": []
+  }
+]

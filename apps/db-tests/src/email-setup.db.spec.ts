@@ -146,8 +146,10 @@ describe('email_settings', () => {
     expect(row?.['pausedAt']).not.toBeNull();
   });
 
+  // A client can no longer write pausedReason (column grants), so the check is exercised as
+  // the engine, which is who writes 'burst'.
   it('refuses an unknown pause reason', async () => {
-    const { error } = await a.client
+    const { error } = await admin()
       .from('email_settings')
       .update({ pausedReason: 'bored' })
       .eq('userId', a.id);

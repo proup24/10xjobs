@@ -1,0 +1,112 @@
+[
+  {
+    "id": "table.email_runtime",
+    "label": "Create table \"email_runtime\"",
+    "summary": "Creates table \"email_runtime\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_runtime"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"email_runtime\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_runtime\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"email_runtime\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"email_runtime\"",
+        "sql": "CREATE TABLE \"public\".\"email_runtime\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"firstOnAt\" timestamptz(3),\n  \"gateModel\" text,\n  \"gatePromptHash\" text,\n  \"gateSchemaVersion\" int4,\n  \"id\" int2 NOT NULL,\n  \"sendingOn\" bool DEFAULT false NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"email_runtime_single_row_7faf435e\" CHECK (id = 1)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"email_runtime\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"email_runtime\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"email_runtime\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.email_runtime",
+    "label": "Enable row-level security on \"email_runtime\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "email_runtime"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"email_runtime\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "email_runtime"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"email_runtime\"",
+        "sql": "ALTER TABLE \"public\".\"email_runtime\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"email_runtime\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "email_runtime"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.email_sending_setup",
+    "invariantId": "email-sending-setup",
+    "label": "email_runtime row, email_sending_on, email_settings column grants",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_runtime"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "insert the email_runtime row, create email_sending_on, lock the email_settings columns",
+        "sql": "INSERT INTO public.email_runtime (id) VALUES (1) ON CONFLICT (id) DO NOTHING;\nREVOKE ALL ON public.email_runtime FROM anon, authenticated;\nCREATE OR REPLACE FUNCTION public.email_sending_on()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT COALESCE((SELECT \"sendingOn\" FROM public.email_runtime WHERE id = 1), false);\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_sending_on() FROM PUBLIC, anon, authenticated;\nREVOKE INSERT, UPDATE ON public.email_settings FROM authenticated;\nGRANT INSERT (\"userId\", \"dailyCap\", paused, \"profileOrder\"), UPDATE (\"userId\", \"dailyCap\", paused, \"profileOrder\")\n  ON public.email_settings TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

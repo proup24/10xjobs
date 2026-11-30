@@ -3,6 +3,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withCatalog } from './support/pg.js';
 import { admin } from './support/admin.js';
 import {
+  actAs,
+  connectGmail,
+  postedAt,
+  withSendingOn,
+} from './support/email-fixtures.js';
+import {
   addExtraction,
   cleanupDetailedJobs,
   detailedDocument,
@@ -214,8 +220,26 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
 
     it('holds a role while it is Email pending', async () => {
       const m = await postRoleMatch({ email: 'jobs@acme.test' });
-      expect(await enqueue(m.matchId)).toBeNull();
+      await connectGmail(a.id);
+      await postedAt(m.job.jobId);
+      const id = await withSendingOn(async (c) => {
+        const { rows } = await c.query<{ id: string | null }>(
+          `SELECT public.webhook_enqueue_match($1, 'decision') AS id`,
+          [m.matchId],
+        );
+        return rows[0].id;
+      });
+      expect(id).toBeNull();
       expect(await deliveriesOf(m.job.jobId)).toEqual([]);
+    });
+
+    it('sends a role with a contact email before switch-on: it is not Email pending', async () => {
+      const m = await postRoleMatch({ email: 'jobs@acme.test' });
+      await postedAt(m.job.jobId);
+      const id = await enqueued(m.matchId);
+      expect(await deliveriesOf(m.job.jobId)).toMatchObject([
+        { id, kind: 'match', matchId: m.matchId, trigger: 'decision' },
+      ]);
     });
 
     it('sends no role whose match was created before the cutoff', async () => {
@@ -237,8 +261,23 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
         email: 'jobs@acme.test',
         outcome: 'review',
       });
-      expect((await review(m, 'qualified')).error).toBeNull();
-      expect(await deliveriesOf(m.job.jobId)).toEqual([]);
+      await connectGmail(a.id);
+      await postedAt(m.job.jobId);
+      const deliveries = await withSendingOn(async (c) => {
+        await actAs(c, a.id);
+        await c.query(
+          `INSERT INTO public.match_reviews ("userId", "profileId", "matchId", "jobId", choice, rule, field)
+           VALUES ($1, $2, $3, $4, 'qualified', 'seniority', 'seniority')`,
+          [a.id, profileA, m.matchId, m.job.jobId],
+        );
+        await c.query('RESET ROLE');
+        const { rows } = await c.query(
+          `SELECT id FROM public.webhook_deliveries WHERE "jobId" = $1`,
+          [m.job.jobId],
+        );
+        return rows;
+      });
+      expect(deliveries).toEqual([]);
     });
 
     it('an approved review of a role with no email creates a review delivery', async () => {

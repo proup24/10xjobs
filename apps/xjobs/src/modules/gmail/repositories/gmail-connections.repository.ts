@@ -118,7 +118,8 @@ export class PrismaGmailConnectionsRepository extends GmailConnectionsRepository
     const { raw } = this.db;
     await this.db.query(
       raw.sql`UPDATE gmail_connections
-        SET status = 'revoked', "revokedAt" = ${at.toISOString()}::timestamptz, "updatedAt" = now()
+        SET status = 'revoked',
+          "revokedAt" = COALESCE("revokedAt", ${at.toISOString()}::timestamptz), "updatedAt" = now()
         WHERE "userId" = ${userId}::uuid
         RETURNING "userId"`
         .returnsRow({ userId: UUID })

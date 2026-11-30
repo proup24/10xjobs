@@ -1,5 +1,5 @@
 {
-  "hash": "d22b0f3db0d68c3822f498a9a1bd90ef90c6313d5d95fa172eb538c452b8bd32",
+  "hash": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -51,6 +51,11 @@
     "post-webhooks-first-seen",
     "post-rescue-wins",
     "email-setup-functions",
-    "email-setup-triggers"
+    "email-setup-triggers",
+    "email-sending-setup",
+    "email-sends-functions",
+    "post-email-block",
+    "email-queue",
+    "email-hand-send"
   ]
 }

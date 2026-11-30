@@ -1,0 +1,7 @@
+{
+  "from": "0a54d92152ce40d9a4b5f39d74cda376c8f28a119e29c73cf5853eec25abdf6d",
+  "to": "2ca1f02a659d009525703ba6c1edfec4e23caa93f7535e76f415ca2f8f095f82",
+  "providedInvariants": ["email-queue"],
+  "createdAt": "2026-11-30T02:46:45.700Z",
+  "migrationHash": "6cf5628db952a06184ae587ec729224e0151be690665fe75c7f36a447f644279"
+}

@@ -121,6 +121,8 @@ const EXTRAS: Record<string, PostExtras> = {
   q1: {
     jobId: 'q1',
     emailPending: true,
+    // Sendable: no reason (the RPC returns null; the generated type says string).
+    emailReason: null as unknown as string,
     applyKinds: ['email'],
     authorName: 'Bob',
     authorUrl: '',
@@ -130,6 +132,7 @@ const EXTRAS: Record<string, PostExtras> = {
   r1: {
     jobId: 'r1',
     emailPending: false,
+    emailReason: 'rescued',
     applyKinds: ['connect_dm_comment'],
     authorName: 'Ann',
     authorUrl: '',
