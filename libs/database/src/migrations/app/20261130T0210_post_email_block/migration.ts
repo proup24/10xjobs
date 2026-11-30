@@ -163,8 +163,16 @@ BEGIN
     RETURN 'rescued';
   END IF;
 
-  -- Rule 5: no decision on the role's linked group.
+  -- Rule 5: no decision on the role's linked group, and at most one email per group: no other
+  -- job of the group has a pending, sending, sent or maybe-sent email (a role of another post
+  -- whose apply links resolve to the same listing).
   IF public.group_decision_status(p_user, p_job) IS NOT NULL THEN
+    RETURN 'group_decided';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.email_sends s
+              WHERE s."userId" = p_user AND s."jobId" <> p_job
+                AND s."jobId" IN (SELECT public.job_link_group(p_job))
+                AND (s.status IN ('pending', 'sending', 'sent') OR s."maybeSent")) THEN
     RETURN 'group_decided';
   END IF;
 
@@ -187,6 +195,14 @@ BEGIN
               WHERE s."userId" = p_user AND s."postJobId" = v_post AND s."jobId" <> p_job
                 AND (s.status IN ('pending', 'sending', 'sent') OR s."maybeSent")) THEN
     RETURN 'post_emailed';
+  END IF;
+
+  -- This role's own email is settled: sent, failed, skipped or cancelled, it can no longer be
+  -- emailed automatically. Its own pending or sending row is not a block (the claim re-checks).
+  IF EXISTS (SELECT 1 FROM public.email_sends s
+              WHERE s."userId" = p_user AND s."jobId" = p_job
+                AND s.status IN ('sent', 'failed', 'skipped', 'cancelled')) THEN
+    RETURN 'email_settled';
   END IF;
 
   -- Rule 14: the role's match webhook never went out.

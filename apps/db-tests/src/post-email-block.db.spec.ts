@@ -17,6 +17,8 @@ import {
   cleanupDetailedJobs,
   publishProfile,
   seedMatchOn,
+  seedPost,
+  seedPostRole,
   seedProfile,
   seedWebhook,
 } from './support/fixtures.js';
@@ -38,6 +40,7 @@ const NEVER = [
   'blocked_author',
   'blocked_address',
   'post_emailed',
+  'email_settled',
   'webhook_sent',
   'not_switched_on',
   'too_old',
@@ -209,6 +212,75 @@ describe('post_email_block', () => {
         job: { jobId: e.role.jobId, postJobId: e.post.jobId },
       });
       await expectBlock(e, null);
+    });
+
+    it.each(['sent', 'failed', 'skipped'] as const)(
+      "email_settled: this role's own %s row",
+      async (status) => {
+        const e = await seedEmailable();
+        await seedSend(e, {
+          to: e.address,
+          ago: '1 hour',
+          status,
+          job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+        });
+        await expectBlock(e, 'email_settled');
+      },
+    );
+
+    describe('group_decided: another job of the linked group has an email', () => {
+      /** e's role and a role of another post, linked by one apply-link key. */
+      const linked = async () => {
+        const key = `ats:greenhouse:acme:${randomUUID()}`;
+        const e = await seedEmailable();
+        const other = await seedPost({
+          verdict: 'hiring',
+          roles: [{ roleKey: 'other', email: 'hr@other.test' }],
+        });
+        const otherRole = await seedPostRole(other, 'other', [key]);
+        await sql(
+          `UPDATE public.normalized_jobs SET "linkKeys" = $2 WHERE id = $1`,
+          [e.role.jobId, [key]],
+        );
+        return {
+          e,
+          job: { jobId: otherRole.jobId, postJobId: other.jobId },
+        };
+      };
+
+      it('a maybe-sent row there', async () => {
+        const { e, job } = await linked();
+        await seedSend(e, {
+          to: 'hr@other.test',
+          ago: '1 hour',
+          status: 'failed',
+          maybeSent: true,
+          job,
+        });
+        await expectBlock(e, 'group_decided');
+      });
+
+      it('a pending row there', async () => {
+        const { e, job } = await linked();
+        await seedSend(e, {
+          to: 'hr@other.test',
+          ago: '1 minute',
+          status: 'pending',
+          job,
+        });
+        await expectBlock(e, 'group_decided');
+      });
+
+      it('not a skipped row there', async () => {
+        const { e, job } = await linked();
+        await seedSend(e, {
+          to: 'hr@other.test',
+          ago: '1 hour',
+          status: 'skipped',
+          job,
+        });
+        await expectBlock(e, null);
+      });
     });
 
     it('webhook_sent: a match delivery went out for the role', async () => {
