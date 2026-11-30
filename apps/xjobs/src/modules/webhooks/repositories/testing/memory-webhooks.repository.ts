@@ -41,6 +41,8 @@ export interface MemoryDelivery {
   jobId?: string | null;
   /** null: the match was deleted, so `inputs` holds the merge root's match (a stand-in). */
   matchId?: string | null;
+  /** Match rows: why it was enqueued; an `emailed` row is never skipped for a switch. */
+  trigger?: string;
 }
 
 const byAge = (a: MemoryDelivery, b: MemoryDelivery) =>
@@ -168,6 +170,7 @@ export class MemoryWebhooksRepository extends WebhooksRepository {
     const w = this.webhooks.get(d.webhookId);
     const sees =
       d.kind !== 'match' ||
+      d.trigger === 'emailed' ||
       !d.profileId ||
       !d.jobId ||
       this.sees(d.profileId, d.jobId);

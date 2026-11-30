@@ -453,13 +453,14 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
           .build(),
       );
       const [row] = await tx.query(
-        raw.sql`SELECT id, "userId", "webhookId", kind, status, "nextAttemptAt", "createdAt"
+        raw.sql`SELECT id, "userId", "webhookId", kind, "trigger", status, "nextAttemptAt", "createdAt"
           FROM webhook_deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`
           .returnsRow({
             id: UUID,
             userId: UUID,
             webhookId: UUID,
             kind: TEXT,
+            trigger: TEXT,
             status: TEXT,
             nextAttemptAt: TIMESTAMPTZ,
             createdAt: TIMESTAMPTZ,
@@ -469,8 +470,14 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
       if (!row || row.status !== 'pending') return null;
       // A match row whose profile no longer sees the job (its channel was turned off since the
       // enqueue) is skipped like a disabled webhook's. A test row has no job and always goes.
+      // An emailed delivery (hand or auto) is exempt: the email already went out and the
+      // webhook reports that fact, like the emailed branch of email_settle_webhook.
       let sees = true;
-      if (webhook?.enabled && row.kind === 'match') {
+      if (
+        webhook?.enabled &&
+        row.kind === 'match' &&
+        row.trigger !== 'emailed'
+      ) {
         const [seen] = await tx.query(
           raw.sql`SELECT public.profile_sees_job(d."profileId", d."jobId") AS sees
             FROM webhook_deliveries d WHERE d.id = ${deliveryId}::uuid`

@@ -1282,6 +1282,18 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       return id;
     }
 
+    it('claim sends an emailed (post.applied) delivery with the switch off', async () => {
+      const s = await seedMatch();
+      const due = new Date(Date.now() + 60_000); // the row is due at its insert
+      const id = await seedEmailDelivery(s, { status: 'sent' }, 'emailed');
+      await sql`UPDATE profiles SET "boardSearch" = false, "postSearch" = false, "indeedSearch" = false`;
+
+      expect(await repo.claim(id, due)).toMatchObject({
+        delivery: { id, kind: 'match' },
+      });
+      expect((await deliveryRow(id))?.status).toBe('sending');
+    });
+
     it('an emailed delivery carries the email and its match', async () => {
       const s = await seedMatch();
       const id = await seedEmailDelivery(s, { status: 'sent' }, 'emailed');
