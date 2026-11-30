@@ -7,6 +7,21 @@ export interface SendingStatusSeed {
   templates?: Array<{ subject: string; body: string }>;
   name?: string | null;
   linkedin?: boolean;
+  /** Extra LinkedIn contacts: [value, isPrimary, ageDays]; the primary-first rule reads them. */
+  contacts?: Array<{ value: string; isPrimary: boolean; ageDays: number }>;
+  /** Email rows: counted ones by age in hours, plus ones that must not count. */
+  sends?: Array<{
+    status: 'sent' | 'failed' | 'pending' | 'skipped';
+    maybeSent?: boolean;
+    ageHours: number;
+  }>;
+  /** Published profiles without a resume, with or without a pending email; and one with a resume. */
+  profiles?: Array<{
+    position: string;
+    state: 'published' | 'draft';
+    resume: boolean;
+    pending: boolean;
+  }>;
 }
 
 export function sendingStatusContract(
@@ -21,6 +36,8 @@ export function sendingStatusContract(
       templates: [],
       name: null,
       hasLinkedin: false,
+      sends: { last24h: 0, prior7d: 0 },
+      noResume: [],
     });
   });
 
@@ -37,6 +54,8 @@ export function sendingStatusContract(
       templates: [{ subject: 'Hi {role}', body: 'Bye {name}' }],
       name: 'Sam',
       hasLinkedin: true,
+      sends: { last24h: 0, prior7d: 0 },
+      noResume: [],
     });
   });
 
@@ -52,5 +71,83 @@ export function sendingStatusContract(
       name: null,
       hasLinkedin: false,
     });
+  });
+
+  it('counts sent and maybe-sent rows by window, nothing else', async () => {
+    const userId = await seed({
+      sends: [
+        { status: 'sent', ageHours: 1 },
+        { status: 'failed', maybeSent: true, ageHours: 5 },
+        { status: 'failed', maybeSent: false, ageHours: 5 },
+        { status: 'pending', ageHours: 2 },
+        { status: 'skipped', ageHours: 2 },
+        { status: 'sent', ageHours: 30 },
+        { status: 'sent', ageHours: 24 * 7 },
+        { status: 'sent', ageHours: 24 * 9 },
+      ],
+    });
+    expect((await getRepo().read(userId)).sends).toEqual({
+      last24h: 2,
+      prior7d: 2,
+    });
+  });
+
+  it('reads the primary LinkedIn contact first, else the oldest', async () => {
+    const blankPrimary = await seed({
+      contacts: [
+        { value: '   ', isPrimary: true, ageDays: 1 },
+        { value: 'https://linkedin.com/in/old', isPrimary: false, ageDays: 9 },
+      ],
+    });
+    expect((await getRepo().read(blankPrimary)).hasLinkedin).toBe(false);
+    const blankOldest = await seed({
+      contacts: [
+        { value: '', isPrimary: false, ageDays: 9 },
+        { value: 'https://linkedin.com/in/new', isPrimary: false, ageDays: 1 },
+      ],
+    });
+    expect((await getRepo().read(blankOldest)).hasLinkedin).toBe(false);
+    const primaryWins = await seed({
+      contacts: [
+        { value: ' ', isPrimary: false, ageDays: 9 },
+        { value: 'https://linkedin.com/in/me', isPrimary: true, ageDays: 1 },
+      ],
+    });
+    expect((await getRepo().read(primaryWins)).hasLinkedin).toBe(true);
+  });
+
+  it('lists published profiles without a resume that a pending email waits on', async () => {
+    const userId = await seed({
+      profiles: [
+        {
+          position: 'backend_engineer',
+          state: 'published',
+          resume: false,
+          pending: true,
+        },
+        {
+          position: 'frontend_engineer',
+          state: 'published',
+          resume: false,
+          pending: false,
+        },
+        {
+          position: 'fullstack_engineer',
+          state: 'published',
+          resume: true,
+          pending: true,
+        },
+        {
+          position: 'mobile_engineer',
+          state: 'draft',
+          resume: false,
+          pending: true,
+        },
+      ],
+    });
+    const rows = (await getRepo().read(userId)).noResume;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].profileId).toEqual(expect.any(String));
+    expect(rows[0].label).toEqual(expect.any(String));
   });
 }

@@ -17,7 +17,11 @@ import {
 } from './repositories/sending-status.repository';
 import { GmailAccessTokens } from './services/gmail-access-tokens.service';
 import { GmailConnectionService } from './services/gmail-connection.service';
-import { SendingStatusService } from './services/sending-status.service';
+import { emailSendingOn } from 'src/modules/processor';
+import {
+  SENDING_ON,
+  SendingStatusService,
+} from './services/sending-status.service';
 
 type GmailEnv = Parameters<typeof gmailConfig>[0];
 
@@ -58,6 +62,20 @@ type GmailEnv = Parameters<typeof gmailConfig>[0];
     {
       provide: SendingStatusRepository,
       useClass: PrismaSendingStatusRepository,
+    },
+    {
+      provide: SENDING_ON,
+      inject: [ConfigService],
+      useFactory: (
+        config: ConfigService<{
+          EMAIL_SENDING_KEY?: string;
+          PROCESSOR_EXTRACTION_MODEL: string;
+        }>,
+      ): (() => boolean) => {
+        const key = config.get('EMAIL_SENDING_KEY', { infer: true });
+        const model = config.get('PROCESSOR_EXTRACTION_MODEL', { infer: true });
+        return () => emailSendingOn(key, model as string);
+      },
     },
     SendingStatusService,
   ],

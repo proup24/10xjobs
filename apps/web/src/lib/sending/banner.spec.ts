@@ -13,6 +13,9 @@ const view = (over: Partial<SendingStatusView> = {}): SendingStatusView => ({
   paused: false,
   pausedReason: null,
   missing: [],
+  sendingOn: true,
+  burst: null,
+  noResume: [],
   ...over,
 });
 const gmail = (

@@ -8,7 +8,9 @@ const USER = '00000000-0000-7000-8000-0000000000a1';
 describe('SendingStatusService', () => {
   let reads: MemorySendingStatusRepository;
   let service: SendingStatusService;
+  let sendingOn = false;
   beforeEach(() => {
+    sendingOn = false;
     reads = new MemorySendingStatusRepository();
     // Gmail not configured: status() must still work.
     const gmail = new GmailConnectionService(
@@ -16,7 +18,7 @@ describe('SendingStatusService', () => {
       null,
       undefined as never,
     );
-    service = new SendingStatusService(gmail, reads);
+    service = new SendingStatusService(gmail, reads, () => sendingOn);
   });
 
   it('reports a user with no rows', async () => {
@@ -30,7 +32,60 @@ describe('SendingStatusService', () => {
       paused: false,
       pausedReason: null,
       missing: ['name', 'linkedin'],
+      sendingOn: false,
+      burst: null,
+      noResume: [],
     });
+  });
+
+  it('reports the kill switch', async () => {
+    sendingOn = true;
+    expect((await service.status(USER)).sendingOn).toBe(true);
+  });
+
+  it('gives the burst numbers only for a burst pause, the usual day rounded up', async () => {
+    reads.byUser.set(USER, {
+      paused: true,
+      pausedReason: 'burst',
+      sends: { last24h: 12, prior7d: 8 },
+    });
+    expect((await service.status(USER)).burst).toEqual({
+      last24h: 12,
+      usualDaily: 2,
+    });
+    reads.byUser.set(USER, {
+      paused: true,
+      pausedReason: 'user',
+      sends: { last24h: 12, prior7d: 8 },
+    });
+    expect((await service.status(USER)).burst).toBeNull();
+    reads.byUser.set(USER, {
+      paused: false,
+      pausedReason: 'burst',
+      sends: { last24h: 12, prior7d: 0 },
+    });
+    expect((await service.status(USER)).burst).toBeNull();
+  });
+
+  it('gives a zero usual day when there were no earlier sends', async () => {
+    reads.byUser.set(USER, {
+      paused: true,
+      pausedReason: 'burst',
+      sends: { last24h: 11, prior7d: 0 },
+    });
+    expect((await service.status(USER)).burst).toEqual({
+      last24h: 11,
+      usualDaily: 0,
+    });
+  });
+
+  it('lists the profiles held for a missing resume', async () => {
+    reads.byUser.set(USER, {
+      noResume: [{ profileId: 'p1', label: 'Backend engineer' }],
+    });
+    expect((await service.status(USER)).noResume).toEqual([
+      { profileId: 'p1', label: 'Backend engineer' },
+    ]);
   });
 
   it('does not ask for linkedin when no template uses it', async () => {

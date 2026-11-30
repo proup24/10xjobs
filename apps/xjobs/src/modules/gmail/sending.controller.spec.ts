@@ -11,7 +11,10 @@ import { MemoryGmailConnectionsRepository } from './repositories/testing/memory-
 import { MemorySendingStatusRepository } from './repositories/testing/memory-sending-status.repository';
 import { SendingController } from './sending.controller';
 import { GmailConnectionService } from './services/gmail-connection.service';
-import { SendingStatusService } from './services/sending-status.service';
+import {
+  SENDING_ON,
+  SendingStatusService,
+} from './services/sending-status.service';
 
 const USER = '00000000-0000-7000-8000-0000000000a1';
 
@@ -35,6 +38,7 @@ describe('GET /api/me/sending', () => {
         },
         { provide: GoogleOAuthClient, useValue: {} },
         { provide: GMAIL_CONFIG, useValue: null },
+        { provide: SENDING_ON, useValue: () => false },
         {
           provide: UserTokenVerifier,
           useValue: { verify: async (t: string) => t },
@@ -71,6 +75,9 @@ describe('GET /api/me/sending', () => {
       paused: false,
       pausedReason: null,
       missing: ['name', 'linkedin'],
+      sendingOn: false,
+      burst: null,
+      noResume: [],
     });
   });
 });
