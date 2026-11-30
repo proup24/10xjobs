@@ -204,3 +204,18 @@ Table and function names and shapes; the title-normalizing list; how the display
 - Hand sends are not held: if a limit blocks, nothing is queued.
 - A possibly-sent stuck row is failed, never retried.
 - One send at a time per user; oldest-matched held role first.
+
+## Part 2 decisions (brainstorm 2026-11-30)
+
+Approved by the owner on 2026-11-30. Approach: copy the match webhooks module (already chosen above); the alternative, a TypeScript rules engine, would split the rules between the badge and the sender.
+
+- **Kill switch pinned to the eval** _(owner: option B over a plain on/off env)_: `EMAIL_SENDING_KEY` (engine env) holds a short hash of the post extraction key (post prompt, post schema, extraction model). Unset or not equal to the current key means off, shown to the user as "Sending is off for everyone". `processor:eval -- --posts` prints the key only when every bar passes. An automatic email also needs its post's current extraction to have been made under that key. A prompt, schema or model change therefore stops sending by itself until a new passing run.
+- **Locked pause fields** (my call): users get column update grants on `email_settings` for `paused`, `dailyCap` and `profileOrder` only; `pausedAt`, `resumedAt` and `pausedReason` are written by the trigger or the engine.
+- **One rules function** (my call): `post_email_block(user, job)` returns the first failing rule as a code, or null. `post_email_pending` is true when it is null or a hold code (cap, address limit, a stop). The badge, the sender and the reason shown in Matches all read it.
+- **Email table** (my call): `email_sends`, owner-readable, engine-written. A row exists as soon as a role is Email pending, held or not. A held row that can no longer be sent becomes `skipped` with its reason; that creates the role's `match.qualified` webhook delivery with the reason. A sent row creates `post.applied`.
+- **Switch-on** (my call): the email sweep sets `gmail_connections.sendingSince` the first time it sees the connection `connected` and the key matching. Reconnect keeps it; Disconnect deletes the row, so a later connect starts fresh. `markRevoked` keeps the first `revokedAt`.
+- **Gmail hygiene** (my calls): reconnecting with a different Google account revokes the old token first; granted scope names are logged on connect and on refusal; sends use `users.messages.send` with a hand-built plain-text MIME message and the PDF attached.
+- **Retries** (my call): 1 min, 5 min, 30 min, 2 h, 6 h; an automatic email stops retrying once its post is 3 days old, a hand send 24 hours after it was due.
+- **Hand send on a Junk rescue** (my call): with no role job, the row and its applied decision sit on the post job, with the title the user typed.
+- **Not in this slice**: editing the user's name after setup (the owner has one on dev); logged for later.
+- **PRs** (my call): one at a time, each from `main` after the previous merges: database; engine; web (Matches reasons, Applications, banner); hand send; then the rollout (eval run, set the key, checks).
