@@ -41,7 +41,7 @@ const emailBlockIsHold = String.raw`CREATE OR REPLACE FUNCTION public.email_bloc
 AS $function$
   SELECT COALESCE(code IN ('sending_off', 'paused', 'burst', 'no_gmail', 'no_resume',
                            'missing_name', 'missing_linkedin', 'address_today', 'address_week',
-                           'daily_cap'), false);
+                           'daily_cap', 'group_pending'), false);
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_block_is_hold(text) FROM PUBLIC, anon, authenticated;`;
 
@@ -164,15 +164,16 @@ BEGIN
   END IF;
 
   -- Rule 5: no decision on the role's linked group, and at most one email per group: no other
-  -- job of the group has a pending, sending, sent or maybe-sent email (a role of another post
-  -- whose apply links resolve to the same listing).
+  -- job of the group (a role of another post whose apply links resolve to the same listing) has
+  -- a sent or maybe-sent email. One in flight there holds this role instead (group_pending,
+  -- below with the holds, so every never code still wins over it).
   IF public.group_decision_status(p_user, p_job) IS NOT NULL THEN
     RETURN 'group_decided';
   END IF;
   IF EXISTS (SELECT 1 FROM public.email_sends s
               WHERE s."userId" = p_user AND s."jobId" <> p_job
                 AND s."jobId" IN (SELECT public.job_link_group(p_job))
-                AND (s.status IN ('pending', 'sending', 'sent') OR s."maybeSent")) THEN
+                AND (s.status = 'sent' OR (s.status = 'failed' AND s."maybeSent"))) THEN
     RETURN 'group_decided';
   END IF;
 
@@ -251,8 +252,25 @@ BEGIN
     RETURN 'same_role';
   END IF;
 
-  -- Holds from here on. Rule 13, the stops: the kill switch, the user's pause, the burst guard's
-  -- pause, Gmail, the chosen profile's resume.
+  -- Holds from here on. Rule 5, in flight: another job of the linked group has a sending email,
+  -- or a pending one ahead of this role's own live row by ("createdAt", id) (any pending one
+  -- when this role has none). The first in that order goes; if it is sent, its applied
+  -- decision turns the rest into group_decided, otherwise the next one goes. Two pending rows
+  -- never hold each other.
+  IF EXISTS (SELECT 1 FROM public.email_sends s
+              WHERE s."userId" = p_user AND s."jobId" <> p_job
+                AND s."jobId" IN (SELECT public.job_link_group(p_job))
+                AND (s.status = 'sending'
+                     OR (s.status = 'pending'
+                         AND NOT EXISTS (SELECT 1 FROM public.email_sends o
+                                          WHERE o."userId" = p_user AND o."jobId" = p_job
+                                            AND o.status IN ('pending', 'sending')
+                                            AND (o."createdAt", o.id) < (s."createdAt", s.id))))) THEN
+    RETURN 'group_pending';
+  END IF;
+
+  -- Rule 13, the stops: the kill switch, the user's pause, the burst guard's pause, Gmail, the
+  -- chosen profile's resume.
   IF NOT COALESCE(v_sending_on, false) THEN
     RETURN 'sending_off';
   END IF;

@@ -58,6 +58,7 @@ const HOLD = [
   'address_today',
   'address_week',
   'daily_cap',
+  'group_pending',
 ];
 
 const sql = (text: string, params: unknown[] = []) =>
@@ -228,7 +229,7 @@ describe('post_email_block', () => {
       },
     );
 
-    describe('group_decided: another job of the linked group has an email', () => {
+    describe('the linked group: another job of it has an email', () => {
       /** e's role and a role of another post, linked by one apply-link key. */
       const linked = async () => {
         const key = `ats:greenhouse:acme:${randomUUID()}`;
@@ -248,7 +249,13 @@ describe('post_email_block', () => {
         };
       };
 
-      it('a maybe-sent row there', async () => {
+      it('group_decided: a sent row there', async () => {
+        const { e, job } = await linked();
+        await seedSend(e, { to: 'hr@other.test', ago: '1 hour', job });
+        await expectBlock(e, 'group_decided');
+      });
+
+      it('group_decided: a maybe-sent row there', async () => {
         const { e, job } = await linked();
         await seedSend(e, {
           to: 'hr@other.test',
@@ -260,7 +267,7 @@ describe('post_email_block', () => {
         await expectBlock(e, 'group_decided');
       });
 
-      it('a pending row there', async () => {
+      it('group_pending: a pending row there, and this role has none', async () => {
         const { e, job } = await linked();
         await seedSend(e, {
           to: 'hr@other.test',
@@ -268,7 +275,61 @@ describe('post_email_block', () => {
           status: 'pending',
           job,
         });
-        await expectBlock(e, 'group_decided');
+        await expectBlock(e, 'group_pending');
+      });
+
+      it("group_pending: a sending row there, even after this role's own pending row", async () => {
+        const { e, job } = await linked();
+        await seedSend(e, {
+          to: e.address,
+          ago: '2 minutes',
+          status: 'pending',
+          job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+        });
+        await seedSend(e, {
+          to: 'hr@other.test',
+          ago: '1 minute',
+          status: 'sending',
+          job,
+        });
+        await expectBlock(e, 'group_pending');
+      });
+
+      it("group_pending: a pending row there created before this role's own pending row; not one created after", async () => {
+        const { e, job } = await linked();
+        await seedSend(e, {
+          to: e.address,
+          ago: '1 minute',
+          status: 'pending',
+          job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+        });
+        const other = await seedSend(e, {
+          to: 'hr@other.test',
+          ago: '2 minutes',
+          status: 'pending',
+          job,
+        });
+        await expectBlock(e, 'group_pending');
+        await sql(
+          `UPDATE public.email_sends SET "createdAt" = now() - interval '30 seconds' WHERE id = $1`,
+          [other],
+        );
+        await expectBlock(e, null);
+      });
+
+      it('a never code after the group rule wins over group_pending', async () => {
+        const { e, job } = await linked();
+        await seedSend(e, {
+          to: 'hr@other.test',
+          ago: '1 minute',
+          status: 'pending',
+          job,
+        });
+        await sql(
+          `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, $2)`,
+          [e.user.id, e.address],
+        );
+        await expectBlock(e, 'blocked_address');
       });
 
       it('not a skipped row there', async () => {
@@ -524,6 +585,45 @@ describe('post_email_block', () => {
       const e = await seedEmailable();
       await seedSend(e, { to: e.address, ago: '1 hour', status: 'skipped' });
       await expectBlock(e, null);
+    });
+  });
+
+  describe('a deleted profile', () => {
+    /** A second profile of e's user, which the send rows name, then deletes it. */
+    const sendFromDeleted = async (
+      e: Emailable,
+      opts: Omit<Parameters<typeof seedSend>[1], 'to'>,
+    ) => {
+      const gone = await seedProfile(e.user.id);
+      const id = await seedSend(
+        { user: e.user, profileId: gone },
+        { to: e.address, ...opts },
+      );
+      await sql(`DELETE FROM public.profiles WHERE id = $1`, [gone]);
+      const { rows } = await sql(
+        `SELECT "profileId", status FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      return rows;
+    };
+
+    it('keeps its sent row, profileId null, and it still counts toward address_today', async () => {
+      const e = await seedEmailable();
+      expect(await sendFromDeleted(e, { ago: '1 hour' })).toEqual([
+        { profileId: null, status: 'sent' },
+      ]);
+      await expectBlock(e, 'address_today');
+    });
+
+    it('keeps its sent row, and it still counts toward same_role', async () => {
+      const e = await seedEmailable();
+      expect(
+        await sendFromDeleted(e, {
+          ago: '2 days',
+          title: 'Senior Backend Engineer',
+        }),
+      ).toEqual([{ profileId: null, status: 'sent' }]);
+      await expectBlock(e, 'same_role');
     });
   });
 
