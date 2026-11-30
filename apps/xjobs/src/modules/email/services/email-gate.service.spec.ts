@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { emailGateFields, emailGateKey } from 'src/modules/processor';
 import { MemoryEmailSendsRepository } from '../repositories/testing/memory-email-sends.repository';
 import { EmailGateService } from './email-gate.service';
@@ -91,5 +92,23 @@ describe('EmailGateService', () => {
     expect(repo.runtime.sendingOn).toBe(false);
     expect(repo.runtime.firstOnAt).toBeNull();
     expect(repo.connections.get(USER)?.sendingSince).toBeNull();
+  });
+
+  it('sync logs the state only when it changes, not every sweep', async () => {
+    const log = vi
+      .spyOn(Logger.prototype, 'log')
+      .mockImplementation(() => undefined);
+    try {
+      const { gate } = setup(emailGateKey(MODEL));
+      await gate.sync();
+      await gate.sync();
+      await gate.sync();
+      const lines = log.mock.calls.map((c) => String(c[0]));
+      expect(lines.filter((l) => l.startsWith('Email sending'))).toEqual([
+        'Email sending on',
+      ]);
+    } finally {
+      log.mockRestore();
+    }
   });
 });

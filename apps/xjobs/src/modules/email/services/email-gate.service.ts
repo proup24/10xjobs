@@ -13,6 +13,8 @@ export const EMAIL_GATE_SETTINGS = Symbol('EMAIL_GATE_SETTINGS');
 @Injectable()
 export class EmailGateService {
   private readonly logger = new Logger(EmailGateService.name);
+  /** The state the last sync logged; null before the first. */
+  private logged: boolean | null = null;
 
   constructor(
     private readonly repo: EmailSendsRepository,
@@ -31,6 +33,7 @@ export class EmailGateService {
    * Writes the switch to email_runtime, which the SQL rules read. On: the gate fields,
    * firstOnAt once, and sendingSince on connected users that have none. Off: sendingOn false
    * only; the gate fields are kept (read only while on) as the record of the last pass.
+   * Logs the state on the first sync and when it changes, not on every sweep.
    */
   async sync(): Promise<void> {
     const on = this.on();
@@ -39,6 +42,8 @@ export class EmailGateService {
         ? { on: true, gate: emailGateFields(this.settings.extractionModel) }
         : { on: false },
     );
+    if (this.logged === on) return;
+    this.logged = on;
     this.logger.log(`Email sending ${on ? 'on' : 'off'}`);
   }
 }
