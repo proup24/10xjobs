@@ -28,7 +28,208 @@ import {
 //   branch is the row's own profile, which the claim already gated.
 // - match_details (20261126T1900_job_link_group): p_seen_only (default true) hides matches the
 //   profile doesn't see. A new argument changes the signature, so the old one is dropped.
+// - post_details (20261130T0210_post_email_block) and job_postings (20261117T0247_job_postings,
+//   as pg_get_functiondef prints it): a job opens only through a match on a profile that sees it
+//   (or the user's own rescue, decision or Junk post), and post_details' linked list keeps only
+//   jobs a profile of the user sees.
 // Hand sends (email_hand_send, source 'hand') and their webhooks are the user's own act: no gate.
+//
+// The three helpers of 20261130T0858_channel_switches are replaced, same logic, as plpgsql:
+// match_details calls profile_sees_job once per row, and a non-inlined sql function plans its
+// query on every call; plpgsql keeps the plans for the session (job_link_group's note). On
+// local, 132 light rows went from about 250 ms to about 65 ms.
+
+const switchHelpers = String.raw`CREATE OR REPLACE FUNCTION public.job_switch_first_seen(p_job uuid, p_switch text)
+ RETURNS timestamptz
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+  IF p_switch = 'posts' THEN
+    RETURN (SELECT j."firstSeenAt" FROM public.normalized_jobs j
+             WHERE j.id = p_job AND j.kind = 'post_role');
+  END IF;
+  RETURN (SELECT min(r."firstSeenAt")
+            FROM public.normalized_job_sources s JOIN public.raw_items r ON r.id = s."rawItemId"
+           WHERE s."jobId" = p_job
+             AND r.channel::text = ANY (CASE p_switch
+               WHEN 'board' THEN ARRAY['LINKEDIN_JOB_BOARD','LINKEDIN_JOB_BOARD_CHEAP','LINKEDIN_JOB_BOARD_BEBITY']
+               WHEN 'indeed' THEN ARRAY['INDEED'] END));
+END
+$function$;
+REVOKE EXECUTE ON FUNCTION public.job_switch_first_seen(uuid, text) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.profile_sees_job(p_profile uuid, p_job uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  p record;
+BEGIN
+  SELECT x."boardSearch", x."indeedSearch", x."postSearch" INTO p
+    FROM public.profiles x WHERE x.id = p_profile;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  -- A null on either side is false (IF treats null as false).
+  IF p."boardSearch" AND public.job_switch_first_seen(p_job, 'board') IS NOT NULL THEN
+    RETURN true;
+  END IF;
+  IF p."indeedSearch" AND public.job_switch_first_seen(p_job, 'indeed') IS NOT NULL THEN
+    RETURN true;
+  END IF;
+  IF p."postSearch" AND public.job_switch_first_seen(p_job, 'posts') IS NOT NULL THEN
+    RETURN true;
+  END IF;
+  RETURN false;
+END
+$function$;
+REVOKE EXECUTE ON FUNCTION public.profile_sees_job(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.profile_job_may_act(p_profile uuid, p_job uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  p record;
+BEGIN
+  SELECT x."boardSearch", x."indeedSearch", x."postSearch",
+         x."boardSearchOnAt", x."indeedSearchOnAt", x."postSearchOnAt" INTO p
+    FROM public.profiles x WHERE x.id = p_profile;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  -- A null on-time or first sighting is false (IF treats null as false).
+  IF p."boardSearch" AND p."boardSearchOnAt" <= public.job_switch_first_seen(p_job, 'board') THEN
+    RETURN true;
+  END IF;
+  IF p."indeedSearch" AND p."indeedSearchOnAt" <= public.job_switch_first_seen(p_job, 'indeed') THEN
+    RETURN true;
+  END IF;
+  IF p."postSearch" AND p."postSearchOnAt" <= public.job_switch_first_seen(p_job, 'posts') THEN
+    RETURN true;
+  END IF;
+  RETURN false;
+END
+$function$;
+REVOKE EXECUTE ON FUNCTION public.profile_job_may_act(uuid, uuid) FROM PUBLIC, anon, authenticated;`;
+
+const postDetails = String.raw`CREATE OR REPLACE FUNCTION public.post_details(p_job_id uuid)
+ RETURNS TABLE("jobId" uuid, kind text, "postJobId" uuid, "postingUrl" text, "postedAt" timestamp with time zone, verdict jsonb, "howToApply" jsonb, "authorRelation" text, sources jsonb, "emailPending" boolean, "emailReason" text, rescue jsonb, linked jsonb)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+WITH me AS (SELECT auth.uid() AS uid)
+SELECT j.id, j.kind, p.id, j."postingUrl", j."postedAt",
+       CASE WHEN e.id IS NOT NULL THEN jsonb_build_object(
+         'value', e.verdict,
+         'reason', e."verdictReason",
+         'confidence', e."verdictConfidence",
+         'quote', e.data->'verdict'->'quote') END,
+       role.entry->'howToApply',
+       role.entry->>'authorRelation',
+       p."postSources"->'sources',
+       CASE WHEN j.kind = 'post_role'
+            THEN eb.code IS NULL OR public.email_block_is_hold(eb.code) ELSE false END,
+       CASE WHEN eb.code = 'not_qualified' THEN NULL
+            WHEN eb.code = 'not_sure' AND public.email_profile_for(me.uid, j.id) IS NULL THEN NULL
+            ELSE eb.code END,
+       (SELECT jsonb_build_object('origin', r.origin, 'createdAt', r."createdAt", 'note', r.note,
+                                  'verdict', CASE WHEN jsonb_typeof(r.snapshot->'verdict') = 'object'
+                                                  THEN r.snapshot->'verdict' END)
+          FROM public.post_rescues r
+         WHERE r."userId" = me.uid AND r."jobId" = j.id AND r."undoneAt" IS NULL),
+       (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                 'jobId', g.id,
+                 'kind', g.kind,
+                 'title', g.title,
+                 'authorName', CASE WHEN g.kind = 'post_role'
+                                    THEN public.post_author_of(gp."postSources")->>'name' END)
+               ORDER BY g."firstSeenAt", g.id), '[]'::jsonb)
+          FROM public.job_link_group(j.id) lg(id)
+          JOIN public.normalized_jobs g ON g.id = lg.id
+          LEFT JOIN public.normalized_jobs gp ON gp.id = g."parentJobId"
+         WHERE g.id <> j.id
+           -- A linked job the caller has a match on, on a profile that sees it.
+           AND EXISTS (SELECT 1 FROM public.job_matches m
+                        WHERE m."userId" = me.uid AND m."jobId" = g.id
+                          AND public.profile_sees_job(m."profileId", m."jobId")))
+  FROM me
+  JOIN public.normalized_jobs j ON j.id = p_job_id AND j.kind IN ('post', 'post_role')
+  JOIN public.normalized_jobs p ON p.id = COALESCE(j."parentJobId", j.id)
+  LEFT JOIN public.job_extractions e ON e.id = p."currentExtractionId" AND e."docType" = 'post'
+  LEFT JOIN LATERAL (
+    SELECT r.value AS entry
+      FROM jsonb_array_elements(
+        CASE WHEN j.kind = 'post_role' AND jsonb_typeof(e.data->'roles') = 'array'
+             THEN e.data->'roles' ELSE '[]'::jsonb END) r(value)
+     WHERE r.value->>'roleKey' = j."roleKey"
+     LIMIT 1) role ON true
+  CROSS JOIN LATERAL (SELECT CASE WHEN j.kind = 'post_role'
+                                  THEN public.post_email_block(me.uid, j.id) END AS code) eb
+ -- A match on a profile that sees the job (a channel that found it is on), a live rescue (the
+ -- user's own act), or a Junk post found by the caller's search.
+ WHERE EXISTS (SELECT 1 FROM public.job_matches m
+                WHERE m."userId" = me.uid AND m."jobId" = j.id
+                  AND public.profile_sees_job(m."profileId", m."jobId"))
+    OR EXISTS (SELECT 1 FROM public.post_rescues r
+                WHERE r."userId" = me.uid AND r."jobId" = j.id AND r."undoneAt" IS NULL)
+    OR (j.kind = 'post' AND EXISTS (
+          SELECT 1 FROM public.post_junk_rows(me.uid, now() - interval '30 days', j.id)))
+$function$;
+REVOKE EXECUTE ON FUNCTION public.post_details(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.post_details(uuid) TO authenticated;`;
+
+const jobPostings = String.raw`CREATE OR REPLACE FUNCTION public.job_postings(p_job_id uuid)
+ RETURNS TABLE("rawItemId" uuid, channel text, title text, location text, "postedAt" timestamp with time zone, "postingUrl" text, shown boolean, "titleDiffers" boolean, "placeDiffers" boolean, "descriptionDiffers" boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+SELECT
+  p."rawItemId", p.channel, p.title, p.location, p."postedAt", p."postingUrl", p.shown,
+  p."titleDiffers", p."placeDiffers", p."descriptionDiffers"
+FROM (
+  SELECT
+    s."rawItemId",
+    r.channel::text AS channel,
+    v.record->>'title' AS title,
+    v.record->>'location' AS location,
+    (v.record->>'postedAt')::timestamptz AS "postedAt",
+    v.record->>'postingUrl' AS "postingUrl",
+    -- The posting the job's title came from is the one the job shows.
+    COALESCE(s."rawItemId"::text = j."fieldSources"->>'title', false) AS shown,
+    (v.record->>'title') IS DISTINCT FROM j.title AS "titleDiffers",
+    (v.record->>'location') IS DISTINCT FROM j.location
+      OR (v.record->>'countryCode') IS DISTINCT FROM j."countryCode"
+      OR (v.record->>'city') IS DISTINCT FROM j.city AS "placeDiffers",
+    pg_catalog.btrim(pg_catalog.regexp_replace(v.record->>'descriptionText', '\s+', ' ', 'g'))
+      IS DISTINCT FROM pg_catalog.btrim(pg_catalog.regexp_replace(j."descriptionText", '\s+', ' ', 'g')) AS "descriptionDiffers"
+  FROM public.normalized_jobs j
+  JOIN public.normalized_job_sources s ON s."jobId" = j.id
+  JOIN public.raw_items r ON r.id = s."rawItemId"
+  JOIN public.normalized_versions v ON v.id = s."normalizedVersionId"
+  WHERE j.id = p_job_id
+    -- Only a job the caller has a match on, on a profile that sees it, or a decision on (the
+    -- user's own act, whatever the switches); a null uid matches none.
+    AND (EXISTS (
+          SELECT 1 FROM public.job_matches m
+           WHERE m."jobId" = p_job_id AND m."userId" = (SELECT auth.uid())
+             AND public.profile_sees_job(m."profileId", m."jobId"))
+      OR EXISTS (
+          SELECT 1 FROM public.job_decisions d
+           WHERE d."jobId" = p_job_id AND d."userId" = (SELECT auth.uid())))
+) p
+ORDER BY p.shown DESC, p."postedAt" ASC NULLS LAST, p."rawItemId"
+$function$;
+REVOKE EXECUTE ON FUNCTION public.job_postings(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.job_postings(uuid) TO authenticated;`;
 
 const webhookEnqueueMatch = String.raw`CREATE OR REPLACE FUNCTION public.webhook_enqueue_match(p_match_id uuid, p_trigger text)
  RETURNS uuid
@@ -499,7 +700,7 @@ export default class M extends Migration<Start, End> {
         id: 'functions.channel_switch_gates',
         invariantId: 'channel-switch-gates',
         label:
-          'channel switch gates on webhook_enqueue_match, email_profile_for, email_settle_webhook and match_details',
+          'channel switch gates on webhooks, emails and the views; the switch helpers as plpgsql',
         operationClass: 'data',
         target: {
           id: 'postgres',
@@ -511,6 +712,11 @@ export default class M extends Migration<Start, End> {
         },
         precheck: [],
         execute: [
+          {
+            description:
+              'replace job_switch_first_seen, profile_sees_job and profile_job_may_act as plpgsql',
+            sql: switchHelpers,
+          },
           {
             description: 'replace webhook_enqueue_match: the switch gate',
             sql: webhookEnqueueMatch,
@@ -528,6 +734,14 @@ export default class M extends Migration<Start, End> {
             description:
               'replace match_details: p_seen_only hides unseen matches',
             sql: matchDetails,
+          },
+          {
+            description: 'replace post_details: only jobs a profile sees',
+            sql: postDetails,
+          },
+          {
+            description: 'replace job_postings: only jobs a profile sees',
+            sql: jobPostings,
           },
         ],
         postcheck: [],

@@ -197,3 +197,33 @@ describe('job_postings', () => {
     });
   });
 });
+
+describe('job_postings and the channel switches', () => {
+  it('returns nothing for a job whose channels are all off, unless the user decided on it', async () => {
+    const u = await createTestUser();
+    const profile = await seedProfile(u.id);
+    await publishProfile(profile);
+    const job = await seedDetailedJob({ channels: [] });
+    await seedPostings(job.jobId, [ANGULAR_EN]);
+    await seedMatchOn(u.id, profile, job);
+    const read = async () => {
+      const { data, error } = await u.client.rpc('job_postings', {
+        p_job_id: job.jobId,
+      });
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    };
+    expect(await read()).toHaveLength(1);
+    const off = await admin()
+      .from('profiles')
+      .update({ boardSearch: false })
+      .eq('id', profile);
+    expect(off.error).toBeNull();
+    expect(await read()).toEqual([]);
+    const decided = await u.client
+      .from('job_decisions')
+      .insert({ userId: u.id, jobId: job.jobId, status: 'applied' });
+    expect(decided.error).toBeNull();
+    expect(await read()).toHaveLength(1);
+  });
+});
