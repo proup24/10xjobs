@@ -289,27 +289,23 @@ describe('MatcherService', () => {
   });
 
   describe('post role jobs', () => {
-    it('a role job is decided only for postSearch profiles', async () => {
+    it('decides a post role for a profile with post search off', async () => {
       const { repo, service } = setup();
-      repo.profiles[1] = { ...repo.profiles[1], postSearch: true };
       expect(await service.matchJob('role-1')).toMatchObject({
         status: 'matched',
-        profiles: 1,
+        profiles: 2,
       });
       expect(
-        (await repo.matchesForJob('role-1')).map((r) => r.profileId),
-      ).toEqual(['profile-2']);
-      // Forced too: post search gates role jobs however they are decided.
+        (await repo.matchesForJob('role-1')).map((r) => r.profileId).sort(),
+      ).toEqual(['profile-1', 'profile-2']);
       expect(await service.matchJob('role-1', { force: true })).toMatchObject({
-        profiles: 1,
+        profiles: 2,
       });
-      // Listings still go to every profile.
       expect(await service.matchJob('job-1')).toMatchObject({ profiles: 2 });
     });
 
     it('a role carries thirteen checks; a listing ten', async () => {
       const { repo, service } = setup();
-      repo.profiles = repo.profiles.map((p) => ({ ...p, postSearch: true }));
       await service.matchJob('role-1');
       await service.matchJob('job-1');
       const [role] = await repo.matchesForJob('role-1');
@@ -325,7 +321,7 @@ describe('MatcherService', () => {
 
     it('ageDays is computed from the matcher clock', async () => {
       const { repo, service, advance } = setup();
-      repo.profiles = [{ ...exampleProfile(), postSearch: true }];
+      repo.profiles = [exampleProfile()];
       const ageOf = async () =>
         (await repo.matchesForJob('role-1'))[0].checks.find(
           (c) => c.rule === 'postAge',
@@ -342,7 +338,7 @@ describe('MatcherService', () => {
 
     it('a role with no date has an unknown postAge', async () => {
       const { repo, service } = setup();
-      repo.profiles = [{ ...exampleProfile(), postSearch: true }];
+      repo.profiles = [exampleProfile()];
       const candidate = repo.candidates.get('role-1');
       if (!candidate?.post) throw new Error('no role');
       candidate.post.postedAt = null;
@@ -359,7 +355,6 @@ describe('MatcherService', () => {
       repo.profiles = [
         {
           ...exampleProfile(),
-          postSearch: true,
           blockedAuthors: ['profile:jane-doe'],
         },
       ];

@@ -173,13 +173,6 @@ const ON_CURRENT_PROFILE = (raw: Raw) =>
   );
 
 /**
- * The profile `p` takes part in the job `j`'s decision: every published profile for a
- * listing, only those with post search on for a role job.
- */
-const TAKES_PART = (raw: Raw) =>
-  raw.sql`(j.kind <> 'post_role' OR p."postSearch")`.returns(BOOL);
-
-/**
  * The row `m` was decided on the job `j`'s age as it is now: a role job's row is stale
  * once its original has turned POST_MAX_AGE_DAYS old (the mark) if the row was written
  * before mark + POST_AGE_STALE_MARGIN_MINUTES. The margin covers a row decided on the
@@ -196,12 +189,12 @@ const ON_CURRENT_AGE = (raw: Raw) =>
   );
 
 /**
- * A published profile `p` that takes part in the job `j` has no row for it decided on
+ * A published profile `p` has no row for the job `j` for it decided on
  * its facts `f` and its current extraction by
  * this matcher, on the profile, eligibility and post age as they are now.
  */
 const STALE_ROW = (raw: Raw) =>
-  raw.sql`${TAKES_PART(raw)} AND NOT EXISTS (
+  raw.sql`NOT EXISTS (
     SELECT 1 FROM job_matches m JOIN users u ON u.id = m."userId"
     WHERE m."profileId" = p.id AND m."jobId" = j.id
       AND m."factsHash" = f."factsHash" AND m."extractionId" = j."currentExtractionId"
@@ -268,7 +261,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
             await this.db.query(
               raw.sql`SELECT p.id FROM profiles p
                 JOIN normalized_jobs j ON j.id = ${stale.jobId}::uuid
-                WHERE p.state = 'published' AND ${TAKES_PART(raw)} AND NOT EXISTS (
+                WHERE p.state = 'published' AND NOT EXISTS (
                   SELECT 1 FROM job_matches m JOIN users u ON u.id = m."userId"
                   WHERE m."profileId" = p.id AND m."jobId" = j.id
                     AND m."factsHash" = ${stale.factsHash}::text
@@ -330,7 +323,6 @@ export class PrismaMatcherRepository extends MatcherRepository {
       },
       eligibilityVersion: eligibility.get(p.userId)?.version ?? 0,
       blockedAuthors: blocked.get(p.userId) ?? [],
-      postSearch: p.postSearch,
     }));
   }
 
@@ -502,8 +494,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
       raw.sql`DELETE FROM job_matches m USING normalized_jobs j, profiles p
         WHERE j.id = m."jobId" AND p.id = m."profileId"
           AND (j.status <> 'active'
-            OR j."processingStatus" = 'archived'
-            OR (j.kind = 'post_role' AND NOT p."postSearch"))
+            OR j."processingStatus" = 'archived')
         RETURNING m.id`
         .returnsRow({ id: UUID })
         .build(),
