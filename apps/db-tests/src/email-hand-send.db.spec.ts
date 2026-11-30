@@ -168,8 +168,18 @@ describe('email_hand_options', () => {
       addresses: ['Jobs@Acme.test'],
       title: 'Senior Backend Engineer',
       profiles: [
-        { id: second, label: label(second), hasResume: false },
-        { id: e.profileId, label: label(e.profileId), hasResume: true },
+        {
+          id: second,
+          label: label(second),
+          hasResume: false,
+          resumeFilename: null,
+        },
+        {
+          id: e.profileId,
+          label: label(e.profileId),
+          hasResume: true,
+          resumeFilename: 'sam.pdf',
+        },
       ],
     });
   });
@@ -685,7 +695,7 @@ describe('email_claim of a hand row', () => {
     expect(r.deliveries).toBe(0);
   });
 
-  it('the kill switch off holds it, pending', async () => {
+  it('the kill switch off skips it sending_off: no hold for a hand send', async () => {
     const e = await seedRescuedRole();
     const r = await withSendingOn(async (c) => {
       const sent = await handSend(c, e.user.id, sendArgs(e));
@@ -697,8 +707,8 @@ describe('email_claim of a hand row', () => {
       );
       return { result: rows[0], row: (await sendsOf(c, e.user.id))[0] };
     });
-    expect(r.result).toEqual({ result: 'held', reason: 'sending_off' });
-    expect(r.row.status).toBe('pending');
+    expect(r.result).toEqual({ result: 'skipped', reason: 'sending_off' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'sending_off' });
   });
 });
 
@@ -789,17 +799,19 @@ describe('email_claim of a hand row: the rescue and the age', () => {
     }
   });
 
-  it('created an hour ago with sending off: held, pending', async () => {
+  it('created an hour ago with sending off: skipped sending_off, no hold, no delivery', async () => {
     const e = await seedRescuedRole();
     const r = await withSendingOn(async (c) => {
       const id = await handRow(c, e, '1 hour');
       return {
         claim: await claimOn(c, id, false),
         row: (await sendsOf(c, e.user.id))[0],
+        deliveries: await deliveries(c, id),
       };
     });
-    expect(r.claim).toEqual({ result: 'held', reason: 'sending_off' });
-    expect(r.row.status).toBe('pending');
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'sending_off' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'sending_off' });
+    expect(r.deliveries).toBe(0);
   });
 });
 

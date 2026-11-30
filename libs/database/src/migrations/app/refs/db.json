@@ -1,5 +1,5 @@
 {
-  "hash": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e",
+  "hash": "30ca6a2be4b3bccd12db07d82d0a53dc2935f7f0c3e754175c10ee8a765f12a1",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -58,6 +58,7 @@
     "email-queue",
     "email-hand-send",
     "email-engine-retry",
-    "email-hand-options-rescuable"
+    "email-hand-options-rescuable",
+    "email-hand-fixes"
   ]
 }

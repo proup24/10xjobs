@@ -166,6 +166,19 @@ describe('EmailSendService.send', () => {
     expect(gmail.calls[0].accessToken).toBe('at-1');
   });
 
+  it('gate off, hand row: skipped sending_off (never held), nothing sent', async () => {
+    const { repo, gmail, service } = await setup({ on: false, source: 'hand' });
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({
+      status: 'skipped',
+      reason: 'sending_off',
+    });
+    expect(gmail.calls).toHaveLength(0);
+  });
+
   it('gate off: held, nothing sent', async () => {
     const { repo, gmail, google, service } = await setup({ on: false });
     expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
