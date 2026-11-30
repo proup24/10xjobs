@@ -453,13 +453,14 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
           .build(),
       );
       const [row] = await tx.query(
-        raw.sql`SELECT id, "userId", "webhookId", kind, status, "nextAttemptAt", "createdAt"
+        raw.sql`SELECT id, "userId", "webhookId", kind, "trigger", status, "nextAttemptAt", "createdAt"
           FROM webhook_deliveries WHERE id = ${deliveryId}::uuid FOR UPDATE`
           .returnsRow({
             id: UUID,
             userId: UUID,
             webhookId: UUID,
             kind: TEXT,
+            trigger: TEXT,
             status: TEXT,
             nextAttemptAt: TIMESTAMPTZ,
             createdAt: TIMESTAMPTZ,
@@ -467,7 +468,27 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
           .build(),
       );
       if (!row || row.status !== 'pending') return null;
-      if (!webhook || !webhook.enabled) {
+      // A match row whose profile may no longer act on the job is skipped like a disabled
+      // webhook's: re-checked the way a queued email is (profile_job_may_act), so a channel
+      // turned off, or off and on again after the job was first seen, sends nothing. A test
+      // row has no job and always goes. An emailed delivery (hand or auto) is exempt: the
+      // email already went out and the webhook reports that fact, like the emailed branch of
+      // email_settle_webhook.
+      let mayAct = true;
+      if (
+        webhook?.enabled &&
+        row.kind === 'match' &&
+        row.trigger !== 'emailed'
+      ) {
+        const [check] = await tx.query(
+          raw.sql`SELECT public.profile_job_may_act(d."profileId", d."jobId") AS "mayAct"
+            FROM webhook_deliveries d WHERE d.id = ${deliveryId}::uuid`
+            .returnsRow({ mayAct: BOOL })
+            .build(),
+        );
+        mayAct = check?.mayAct === true;
+      }
+      if (!webhook || !webhook.enabled || !mayAct) {
         await tx.query(
           raw.sql`UPDATE webhook_deliveries SET status = 'skipped', "updatedAt" = ${at}::timestamptz
             WHERE id = ${deliveryId}::uuid RETURNING id`

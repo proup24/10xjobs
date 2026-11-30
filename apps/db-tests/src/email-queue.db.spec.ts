@@ -790,11 +790,14 @@ describe('settled webhooks with two qualified profiles', () => {
   /** e plus a second published profile qualified for the same role. */
   const seedTwoProfiles = async () => {
     const e = await seedHooked();
-    const second = await seedProfile(e.user.id);
+    const second = await seedProfile(e.user.id, { postSearch: true });
     await publishProfile(second);
-    // Published before the role was first seen (webhook_enqueue_match's publishedAt gate).
+    // Published, with post search on, before the role was first seen (webhook_enqueue_match's
+    // publishedAt gate and the switch gate).
     await sql(
-      `UPDATE public.profiles SET "publishedAt" = now() - interval '1 day' WHERE id = $1`,
+      `UPDATE public.profiles
+          SET "publishedAt" = now() - interval '1 day', "postSearchOnAt" = now() - interval '1 day'
+        WHERE id = $1`,
       [second],
     );
     const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
@@ -905,10 +908,12 @@ describe('settled webhooks only for roles still qualified', () => {
 
   it('a row whose own profile was unpublished settles a delivery for the other qualified profile only', async () => {
     const e = await seedHooked();
-    const second = await seedProfile(e.user.id);
+    const second = await seedProfile(e.user.id, { postSearch: true });
     await publishProfile(second);
     await sql(
-      `UPDATE public.profiles SET "publishedAt" = now() - interval '1 day' WHERE id = $1`,
+      `UPDATE public.profiles
+          SET "publishedAt" = now() - interval '1 day', "postSearchOnAt" = now() - interval '1 day'
+        WHERE id = $1`,
       [second],
     );
     const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
@@ -940,8 +945,13 @@ describe('settled webhooks only for roles still qualified', () => {
 
   it('a qualified profile published after the role was first seen gets no delivery', async () => {
     const e = await seedHooked();
-    const late = await seedProfile(e.user.id);
+    const late = await seedProfile(e.user.id, { postSearch: true });
     await publishProfile(late);
+    // Only the publishedAt gate holds it: post search counts as on since a day ago.
+    await sql(
+      `UPDATE public.profiles SET "postSearchOnAt" = now() - interval '1 day' WHERE id = $1`,
+      [late],
+    );
     await seedMatchOn(e.user.id, late, e.role, { outcome: 'qualified' });
     const r = await withSendingOn(async (c) => {
       const id = await enqueued(c, e.matchId);
@@ -958,13 +968,108 @@ describe('settled webhooks only for roles still qualified', () => {
   });
 });
 
+describe('channel switches', () => {
+  /** A second published profile of e's user qualified for e's role, published a day ago. */
+  const seedSecond = async (e: Emailable, postSearch: boolean) => {
+    const second = await seedProfile(e.user.id, { postSearch });
+    await publishProfile(second);
+    // A second write: publishing stamps the on-time with now.
+    await sql(
+      `UPDATE public.profiles
+          SET "publishedAt" = now() - interval '1 day',
+              "postSearchOnAt" = CASE WHEN "postSearch" THEN now() - interval '1 day' END
+        WHERE id = $1`,
+      [second],
+    );
+    const match = await seedMatchOn(e.user.id, second, e.role, {
+      outcome: 'qualified',
+    });
+    return { second, match };
+  };
+
+  const postSearch = (c: pg.Client, profileId: string, on: boolean) =>
+    c.query(`UPDATE public.profiles SET "postSearch" = $2 WHERE id = $1`, [
+      profileId,
+      on,
+    ]);
+
+  it('no email for a post role while post search is off', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      await postSearch(c, e.profileId, false);
+      const id = await enqueue(c, e.matchId);
+      const { rows } = await c.query(
+        `SELECT id FROM public.email_sends WHERE "userId" = $1`,
+        [e.user.id],
+      );
+      return { id, rows };
+    });
+    expect(r.id).toBeNull();
+    expect(r.rows).toEqual([]);
+  });
+
+  it('the email uses the first profile in profileOrder with post search on', async () => {
+    const e = await seedHooked();
+    const { second } = await seedSecond(e, true);
+    const r = await withSendingOn(async (c) => {
+      await settings(
+        c,
+        e.user.id,
+        `"profileOrder" = ARRAY['${e.profileId}', '${second}']::uuid[]`,
+      );
+      await postSearch(c, e.profileId, false);
+      return rowOf(c, await enqueued(c, e.matchId));
+    });
+    expect(r.profileId).toBe(second);
+  });
+
+  it('a pending email is skipped when the switch was turned off and on again', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await postSearch(c, e.profileId, false);
+      await postSearch(c, e.profileId, true);
+      return {
+        claim: await claim(c, id),
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'not_qualified' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'not_qualified' });
+    expect(r.deliveries).toEqual([]);
+  });
+
+  it('not_emailed settle creates no delivery for a profile with post search off', async () => {
+    const e = await seedHooked();
+    await seedSecond(e, false);
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, $2)`,
+        [e.user.id, e.address],
+      );
+      return {
+        claim: await claim(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'blocked_address' });
+    expect(r.deliveries).toMatchObject([
+      { trigger: 'not_emailed', profileId: e.profileId, matchId: e.matchId },
+    ]);
+  });
+});
+
 describe('a deleted profile', () => {
   it('an automatic row whose profile was deleted keeps the row; the claim re-picks the other qualified profile', async () => {
     const e = await seedHooked();
-    const second = await seedProfile(e.user.id);
+    const second = await seedProfile(e.user.id, { postSearch: true });
     await publishProfile(second);
     await sql(
-      `UPDATE public.profiles SET "resumeKey" = 'second.pdf' WHERE id = $1`,
+      `UPDATE public.profiles
+          SET "resumeKey" = 'second.pdf', "postSearchOnAt" = now() - interval '1 day'
+        WHERE id = $1`,
       [second],
     );
     const secondMatch = await seedMatchOn(e.user.id, second, e.role, {

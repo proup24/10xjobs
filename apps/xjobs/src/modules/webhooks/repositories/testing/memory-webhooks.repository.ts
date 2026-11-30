@@ -41,6 +41,8 @@ export interface MemoryDelivery {
   jobId?: string | null;
   /** null: the match was deleted, so `inputs` holds the merge root's match (a stand-in). */
   matchId?: string | null;
+  /** Match rows: why it was enqueued; an `emailed` row is never skipped for a switch. */
+  trigger?: string;
 }
 
 const byAge = (a: MemoryDelivery, b: MemoryDelivery) =>
@@ -57,6 +59,11 @@ export class MemoryWebhooksRepository extends WebhooksRepository {
   roots = new Map<string, string>();
   /** Each user's test sample, by user id: like `latestQualifiedForUser`, a listing (job.kind 'job'). */
   samples = new Map<string, PayloadInput>();
+  /**
+   * Whether a profile may still act on a job, as `public.profile_job_may_act` answers; a
+   * match delivery without a profile and job, or every one by default, may.
+   */
+  mayAct: (profileId: string, jobId: string) => boolean = () => true;
   webhooks = new Map<string, MemoryWebhook>();
   deliveries = new Map<string, MemoryDelivery>();
   labels: Labels = {
@@ -161,7 +168,13 @@ export class MemoryWebhooksRepository extends WebhooksRepository {
     const d = this.deliveries.get(deliveryId);
     if (!d || d.status !== 'pending') return null;
     const w = this.webhooks.get(d.webhookId);
-    if (!w || !w.enabled) {
+    const mayAct =
+      d.kind !== 'match' ||
+      d.trigger === 'emailed' ||
+      !d.profileId ||
+      !d.jobId ||
+      this.mayAct(d.profileId, d.jobId);
+    if (!w || !w.enabled || !mayAct) {
       d.status = 'skipped';
       d.updatedAt = now;
       return { skipped: true, webhookId: d.webhookId };

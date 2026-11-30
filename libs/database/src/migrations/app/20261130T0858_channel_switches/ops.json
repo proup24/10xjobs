@@ -1,0 +1,286 @@
+[
+  {
+    "id": "column.public.profiles.boardSearch",
+    "label": "Add column \"boardSearch\" to \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "boardSearch",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"boardSearch\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "boardSearch"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"boardSearch\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"boardSearch\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD COLUMN \"boardSearch\" bool DEFAULT true NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"boardSearch\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "boardSearch"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"boardSearch\" on \"profiles\""
+        }
+      },
+      {
+        "description": "verify column \"boardSearch\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "boardSearch",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"boardSearch\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "boardSearch",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.profiles.boardSearchOnAt",
+    "label": "Add column \"boardSearchOnAt\" to \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "boardSearchOnAt",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"boardSearchOnAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "boardSearchOnAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"boardSearchOnAt\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"boardSearchOnAt\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD COLUMN \"boardSearchOnAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"boardSearchOnAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "boardSearchOnAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"boardSearchOnAt\" on \"profiles\""
+        }
+      },
+      {
+        "description": "verify column \"boardSearchOnAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "boardSearchOnAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.profiles.indeedSearchOnAt",
+    "label": "Add column \"indeedSearchOnAt\" to \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "indeedSearchOnAt",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"indeedSearchOnAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "indeedSearchOnAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"indeedSearchOnAt\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"indeedSearchOnAt\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD COLUMN \"indeedSearchOnAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"indeedSearchOnAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "indeedSearchOnAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"indeedSearchOnAt\" on \"profiles\""
+        }
+      },
+      {
+        "description": "verify column \"indeedSearchOnAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "indeedSearchOnAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.profiles.postSearchOnAt",
+    "label": "Add column \"postSearchOnAt\" to \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "postSearchOnAt",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"postSearchOnAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "postSearchOnAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"postSearchOnAt\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"postSearchOnAt\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD COLUMN \"postSearchOnAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"postSearchOnAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "postSearchOnAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"postSearchOnAt\" on \"profiles\""
+        }
+      },
+      {
+        "description": "verify column \"postSearchOnAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "postSearchOnAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.channel_switches",
+    "invariantId": "channel-switches",
+    "label": "switch on-times: backfill, no bump, profiles_switch_on_at trigger, sees and may-act helpers",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace bump_profile_match_version()",
+        "sql": "CREATE OR REPLACE FUNCTION public.bump_profile_match_version() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  IF TG_TABLE_NAME = 'profiles' THEN\n    -- BEFORE UPDATE. A (re)publish asks for a recheck: demand was empty while it was unpublished.\n    IF OLD.state IS DISTINCT FROM 'published' AND NEW.state = 'published' THEN\n      NEW.\"prefilterCheckedVersion\" := NULL;\n    END IF;\n    -- Every column bumps unless listed here, so a new column bumps by default.\n    IF (to_jsonb(NEW) - ARRAY['resumeKey','resumeFilename','resumeSizeBytes','resumeSha256','resumeUploadedAt','state','publishedAt','matchVersion','searchesVersion','postSearch','indeedSearch','boardSearch','boardSearchOnAt','postSearchOnAt','indeedSearchOnAt','prefilterCheckedVersion','createdAt','updatedAt'])\n       IS DISTINCT FROM\n       (to_jsonb(OLD) - ARRAY['resumeKey','resumeFilename','resumeSizeBytes','resumeSha256','resumeUploadedAt','state','publishedAt','matchVersion','searchesVersion','postSearch','indeedSearch','boardSearch','boardSearchOnAt','postSearchOnAt','indeedSearchOnAt','prefilterCheckedVersion','createdAt','updatedAt']) THEN\n      NEW.\"matchVersion\" := OLD.\"matchVersion\" + 1;\n      IF OLD.state = 'published' AND NEW.state = 'published' THEN\n        UPDATE public.users SET \"searchesResumedAt\" = now() WHERE id = NEW.\"userId\";\n      END IF;\n    END IF;\n    RETURN NEW;\n  END IF;\n  -- profile_skills, AFTER each row: OLD is null on insert, NEW on delete.\n  UPDATE public.profiles SET \"matchVersion\" = \"matchVersion\" + 1\n    WHERE id IN (OLD.\"profileId\", NEW.\"profileId\");\n  UPDATE public.users SET \"searchesResumedAt\" = now()\n    WHERE id IN (SELECT p.\"userId\" FROM public.profiles p\n                  WHERE p.id IN (OLD.\"profileId\", NEW.\"profileId\") AND p.state = 'published');\n  RETURN NULL;\nEND $$;"
+      },
+      {
+        "description": "backfill the switch on-times",
+        "sql": "UPDATE public.profiles SET\n  \"boardSearchOnAt\" = \"createdAt\",\n  \"postSearchOnAt\" = CASE WHEN \"postSearch\" THEN \"createdAt\" END,\n  \"indeedSearchOnAt\" = CASE WHEN \"indeedSearch\" THEN \"createdAt\" END;"
+      },
+      {
+        "description": "create the profiles_switch_on_at trigger",
+        "sql": "CREATE OR REPLACE FUNCTION public.profiles_switch_on_at() RETURNS trigger\n  LANGUAGE plpgsql SET search_path = '' AS $$\nDECLARE\n  publishing boolean := TG_OP = 'UPDATE' AND OLD.state = 'draft' AND NEW.state = 'published';\nBEGIN\n  IF NEW.\"boardSearch\" AND (TG_OP = 'INSERT' OR NOT OLD.\"boardSearch\" OR publishing) THEN\n    NEW.\"boardSearchOnAt\" := now();\n  END IF;\n  IF NEW.\"postSearch\" AND (TG_OP = 'INSERT' OR NOT OLD.\"postSearch\" OR publishing) THEN\n    NEW.\"postSearchOnAt\" := now();\n  END IF;\n  IF NEW.\"indeedSearch\" AND (TG_OP = 'INSERT' OR NOT OLD.\"indeedSearch\" OR publishing) THEN\n    NEW.\"indeedSearchOnAt\" := now();\n  END IF;\n  RETURN NEW;\nEND $$;\nREVOKE EXECUTE ON FUNCTION public.profiles_switch_on_at() FROM PUBLIC, anon, authenticated;\nDROP TRIGGER IF EXISTS profiles_switch_on_at ON public.profiles;\nCREATE TRIGGER profiles_switch_on_at BEFORE INSERT OR UPDATE ON public.profiles\n  FOR EACH ROW EXECUTE FUNCTION public.profiles_switch_on_at();"
+      },
+      {
+        "description": "create job_switch_first_seen, profile_sees_job and profile_job_may_act",
+        "sql": "CREATE OR REPLACE FUNCTION public.job_switch_first_seen(p_job uuid, p_switch text)\n  RETURNS timestamptz\n  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$\nSELECT CASE\n  WHEN p_switch = 'posts' THEN (SELECT j.\"firstSeenAt\" FROM public.normalized_jobs j\n                                 WHERE j.id = p_job AND j.kind = 'post_role')\n  ELSE (SELECT min(r.\"firstSeenAt\")\n          FROM public.normalized_job_sources s JOIN public.raw_items r ON r.id = s.\"rawItemId\"\n         WHERE s.\"jobId\" = p_job\n           AND r.channel::text = ANY (CASE p_switch\n             WHEN 'board' THEN ARRAY['LINKEDIN_JOB_BOARD','LINKEDIN_JOB_BOARD_CHEAP','LINKEDIN_JOB_BOARD_BEBITY']\n             WHEN 'indeed' THEN ARRAY['INDEED'] END))\nEND;\n$$;\nREVOKE EXECUTE ON FUNCTION public.job_switch_first_seen(uuid, text) FROM PUBLIC, anon, authenticated;\n\n-- A profile sees a job when a switch that is on covers a channel that saw it.\nCREATE OR REPLACE FUNCTION public.profile_sees_job(p_profile uuid, p_job uuid)\n  RETURNS boolean\n  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$\nSELECT COALESCE((\n  SELECT (p.\"boardSearch\" AND public.job_switch_first_seen(p_job, 'board') IS NOT NULL)\n      OR (p.\"indeedSearch\" AND public.job_switch_first_seen(p_job, 'indeed') IS NOT NULL)\n      OR (p.\"postSearch\" AND public.job_switch_first_seen(p_job, 'posts') IS NOT NULL)\n    FROM public.profiles p WHERE p.id = p_profile), false);\n$$;\nREVOKE EXECUTE ON FUNCTION public.profile_sees_job(uuid, uuid) FROM PUBLIC, anon, authenticated;\n\n-- A profile may act on a job (send, notify) only when a switch that is on covers a channel that\n-- first saw the job at or after the switch's on-time.\nCREATE OR REPLACE FUNCTION public.profile_job_may_act(p_profile uuid, p_job uuid)\n  RETURNS boolean\n  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$\nSELECT COALESCE((\n  SELECT (p.\"boardSearch\" AND p.\"boardSearchOnAt\" <= public.job_switch_first_seen(p_job, 'board'))\n      OR (p.\"indeedSearch\" AND p.\"indeedSearchOnAt\" <= public.job_switch_first_seen(p_job, 'indeed'))\n      OR (p.\"postSearch\" AND p.\"postSearchOnAt\" <= public.job_switch_first_seen(p_job, 'posts'))\n    FROM public.profiles p WHERE p.id = p_profile), false);\n$$;\nREVOKE EXECUTE ON FUNCTION public.profile_job_may_act(uuid, uuid) FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

@@ -2014,17 +2014,21 @@ export type Database = {
         Row: {
           acceptedCurrencies: string[];
           acceptsAnyCurrency: boolean;
+          boardSearch: boolean;
+          boardSearchOnAt: string | null;
           contractTypes: string[];
           createdAt: string;
           engagements: string[];
           id: string;
           indeedSearch: boolean;
+          indeedSearchOnAt: string | null;
           languages: NonNullable<Json>;
           locations: NonNullable<Json>;
           matchVersion: number;
           noticePeriodDays: number;
           position: string;
           postSearch: boolean;
+          postSearchOnAt: string | null;
           prefilterCheckedVersion: number | null;
           publishedAt: string | null;
           resumeFilename: string | null;
@@ -2049,17 +2053,21 @@ export type Database = {
         Insert: {
           acceptedCurrencies?: string[];
           acceptsAnyCurrency?: boolean;
+          boardSearch?: boolean;
+          boardSearchOnAt?: string | null;
           contractTypes: string[];
           createdAt?: string;
           engagements: string[];
           id: string;
           indeedSearch?: boolean;
+          indeedSearchOnAt?: string | null;
           languages: NonNullable<Json>;
           locations: NonNullable<Json>;
           matchVersion?: number;
           noticePeriodDays: number;
           position: string;
           postSearch?: boolean;
+          postSearchOnAt?: string | null;
           prefilterCheckedVersion?: number | null;
           publishedAt?: string | null;
           resumeFilename?: string | null;
@@ -2083,17 +2091,21 @@ export type Database = {
         Update: {
           acceptedCurrencies?: string[];
           acceptsAnyCurrency?: boolean;
+          boardSearch?: boolean;
+          boardSearchOnAt?: string | null;
           contractTypes?: string[];
           createdAt?: string;
           engagements?: string[];
           id?: string;
           indeedSearch?: boolean;
+          indeedSearchOnAt?: string | null;
           languages?: NonNullable<Json>;
           locations?: NonNullable<Json>;
           matchVersion?: number;
           noticePeriodDays?: number;
           position?: string;
           postSearch?: boolean;
+          postSearchOnAt?: string | null;
           prefilterCheckedVersion?: number | null;
           publishedAt?: string | null;
           resumeFilename?: string | null;
@@ -3084,6 +3096,10 @@ export type Database = {
           titleDiffers: boolean;
         }[];
       };
+      job_switch_first_seen: {
+        Args: { p_job: string; p_switch: string };
+        Returns: string;
+      };
       match_details: {
         Args: {
           p_details?: boolean;
@@ -3091,6 +3107,7 @@ export type Database = {
           p_kind?: string;
           p_outcome?: string;
           p_profile_id?: string;
+          p_seen_only?: boolean;
           p_since?: string;
         };
         Returns: {
@@ -3241,6 +3258,14 @@ export type Database = {
       post_webhooks_since: {
         Args: Record<PropertyKey, never>;
         Returns: string;
+      };
+      profile_job_may_act: {
+        Args: { p_job: string; p_profile: string };
+        Returns: boolean;
+      };
+      profile_sees_job: {
+        Args: { p_job: string; p_profile: string };
+        Returns: boolean;
       };
       replace_profile_skills: {
         Args: { p_profile_id: string; p_skills: Json };

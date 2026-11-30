@@ -92,8 +92,6 @@ export interface MatchProfile {
   eligibility: MatchEligibility;
   /** The author keys the user blocked. */
   blockedAuthors: string[];
-  /** Whether the profile searches LinkedIn posts. */
-  postSearch: boolean;
   /** No rule reads these: each decision records them, and a row decided before either changed is stale. `profiles.matchVersion`, bumped by triggers on any matching change. */
   matchVersion: number;
   /** `users.eligibilityVersion`, bumped by triggers whenever the eligibility changes. */

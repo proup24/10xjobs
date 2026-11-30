@@ -62,6 +62,10 @@ export type HiddenProfileColumns =
   | 'salaryPeriod'
   | 'postSearch'
   | 'indeedSearch'
+  | 'boardSearch'
+  | 'boardSearchOnAt'
+  | 'postSearchOnAt'
+  | 'indeedSearchOnAt'
   | 'matchVersion'
   | 'searchesVersion'
   | 'prefilterCheckedVersion';

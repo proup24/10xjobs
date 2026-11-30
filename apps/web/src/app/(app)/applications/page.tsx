@@ -54,7 +54,7 @@ export default async function Page({
     view.job === null
       ? Promise.resolve(null)
       : UUID.test(view.job)
-        ? loadMatch(supabase, view.job, null, null)
+        ? loadMatch(supabase, view.job, null, null, false)
         : Promise.resolve([]);
   // Every email's jobId and maybeSent for the list badges; the full record (subject, body) only
   // for the open job.

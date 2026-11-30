@@ -56,7 +56,6 @@ export function exampleProfile(): MatchProfile {
       acceptsSponsorship: null,
     },
     blockedAuthors: [],
-    postSearch: false,
     matchVersion: 1,
     eligibilityVersion: 0,
   };

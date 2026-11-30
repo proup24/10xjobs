@@ -164,3 +164,61 @@ describe('post_details', () => {
     });
   });
 });
+
+describe('post_details and the channel switches', () => {
+  let u: TestUser;
+  let profile: string;
+  let role: SeededJob;
+  let listing: SeededJob;
+
+  const write = async (row: Record<string, unknown>) => {
+    const { error } = await admin()
+      .from('profiles')
+      .update(row)
+      .eq('id', profile);
+    if (error) throw new Error(error.message);
+  };
+
+  const details = async () => {
+    const { data, error } = await u.client.rpc('post_details', {
+      p_job_id: role.jobId,
+    });
+    expect(error).toBeNull();
+    return data ?? [];
+  };
+
+  beforeAll(async () => {
+    u = await createTestUser();
+    // Post search off; the linked listing is found by the LinkedIn job board.
+    profile = await seedProfile(u.id);
+    await publishProfile(profile);
+    const key = `ats:greenhouse:acme:${randomUUID()}`;
+    listing = await seedKeyedListing({ jobKey: key });
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [{ roleKey: 'role', email: 'jobs@acme.test' }],
+    });
+    role = await seedPostRole(post, 'role', [key]);
+    await seedMatchOn(u.id, profile, role, { outcome: 'qualified' });
+    await seedMatchOn(u.id, profile, listing, { outcome: 'qualified' });
+  });
+
+  it('returns nothing for a role while post search is off', async () => {
+    expect(await details()).toEqual([]);
+  });
+
+  it('returns the role once post search is on', async () => {
+    await write({ postSearch: true });
+    const rows = await details();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].linked).toMatchObject([{ jobId: listing.jobId }]);
+  });
+
+  it('drops a linked job no profile sees', async () => {
+    await write({ postSearch: true, boardSearch: false });
+    const rows = await details();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].linked).toEqual([]);
+    await write({ boardSearch: true });
+  });
+});

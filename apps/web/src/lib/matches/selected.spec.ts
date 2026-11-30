@@ -31,6 +31,7 @@ describe('selectedRows', () => {
       p_job_id: J,
       p_kind: 'job',
       p_outcome: 'qualified',
+      p_seen_only: true,
     });
   });
 
@@ -41,6 +42,7 @@ describe('selectedRows', () => {
       p_job_id: J,
       p_kind: 'job',
       p_outcome: 'review',
+      p_seen_only: true,
     });
   });
 
@@ -51,6 +53,7 @@ describe('selectedRows', () => {
       p_job_id: J,
       p_kind: 'post_role',
       p_outcome: null,
+      p_seen_only: true,
     });
   });
 

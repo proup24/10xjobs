@@ -1,0 +1,9 @@
+{
+  "from": "326b2d370ae92092484a28ebb92a50427d1d8064230838c487079fb356ab185b",
+  "to": "326b2d370ae92092484a28ebb92a50427d1d8064230838c487079fb356ab185b",
+  "providedInvariants": [
+    "channel-switch-gates"
+  ],
+  "createdAt": "2026-11-30T09:18:10.818Z",
+  "migrationHash": "9077a83972bbc2c676e3f7e21d7c54a23e30c4b697abc92ca4488bd951859bdd"
+}

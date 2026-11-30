@@ -63,7 +63,7 @@ export class MatcherService {
       facts: built.facts,
       post: candidate.post ? this.postContext(candidate.post) : null,
     };
-    const listed = await this.repo.listPublishedProfiles(
+    const profiles = await this.repo.listPublishedProfiles(
       opts.force
         ? {}
         : {
@@ -74,10 +74,6 @@ export class MatcherService {
             },
           },
     );
-    const profiles =
-      candidate.kind === 'post_role'
-        ? listed.filter((p) => p.postSearch)
-        : listed;
     if (profiles.length === 0)
       return {
         status: 'matched',

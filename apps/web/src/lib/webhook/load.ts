@@ -84,12 +84,15 @@ export async function loadWebhook(
       ...matchRows.map((r) => new Date(r.createdAt).getTime()),
     );
     const since = new Date(oldest - MATCHABLE_DAYS * DAY_MS).toISOString();
+    // Every match, seen or not: these deliveries went out, so a job hidden since (its switch
+    // turned off) keeps its title here.
     const reads = await Promise.all(
       (['qualified', 'review'] as const).map((outcome) =>
         supabase.rpc('match_details', {
           p_details: false,
           p_outcome: outcome,
           p_since: since,
+          p_seen_only: false,
         }),
       ),
     );

@@ -274,6 +274,15 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           .affectedCount()
           .build(),
       );
+    // The trigger stamps each on-time now; a long-past stamp lets every fixture job (first seen at t0) act.
+    await db.execute(
+      db.raw
+        .sql`UPDATE profiles SET "boardSearchOnAt" = timestamptz '2000-01-01',
+          "postSearchOnAt" = CASE WHEN "postSearch" THEN timestamptz '2000-01-01' END
+          WHERE id = ${row.id}::uuid`
+        .affectedCount()
+        .build(),
+    );
     // The skill insert above bumped the version (trigger), so read it back.
     const fresh = await db.orm.public.Profile.where({ id: row.id }).first();
     return {
@@ -1172,8 +1181,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     async function connect(userId: string) {
       await db.execute(
-        db.raw
-          .sql`INSERT INTO gmail_connections
+        db.raw.sql`INSERT INTO gmail_connections
               ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", "expiresAt",
                status, "sendingSince", "createdAt", "updatedAt")
             VALUES (${userId}::uuid, 'me@gmail.test', 'not-a-token', '{}', now() - interval '30 days',
@@ -1201,6 +1209,50 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       // The same decision again creates no second row.
       expect((await repo.upsertMatches([row(p, r)])).emailIds).toEqual([]);
       expect(await emailRows()).toHaveLength(1);
+    });
+
+    /**
+     * An enabled webhook for the user, and two roles first seen after it (and after any
+     * on-time): one with a contact email (Email pending: its email row, no delivery until the
+     * send settles) and one without (its match delivery goes at the decision).
+     */
+    async function watchedRoles(userId: string) {
+      await db.execute(
+        db.raw
+          .sql`INSERT INTO webhooks (id, "userId", url, enabled, "enabledSince")
+            VALUES (${randomUUID()}::uuid, ${userId}::uuid, 'https://hook.example.com/x', true, now() - interval '1 day')`
+          .affectedCount()
+          .build(),
+      );
+      const emailed = await roleJob({ contactEmail: 'jobs@acme.test' });
+      const plain = await roleJob();
+      for (const r of [emailed, plain])
+        await db.orm.public.NormalizedJob.where({ id: r.id }).updateAll({
+          firstSeenAt: new Date(),
+          lastSeenAt: new Date(),
+        });
+      return { emailed, plain };
+    }
+    const roleDeliveries = () => db.orm.public.WebhookDelivery.where({}).all();
+
+    it('qualified post role rows for a posts-off profile create no email or webhook row', async () => {
+      const p = await profile();
+      await connect(p.userId);
+      const { emailed, plain } = await watchedRoles(p.userId);
+      await repo.upsertMatches([row(p, emailed), row(p, plain)]);
+      expect(await repo.matchesForJob(emailed.id)).toHaveLength(1);
+      expect(await repo.matchesForJob(plain.id)).toHaveLength(1);
+      expect(await emailRows()).toHaveLength(0);
+      expect(await roleDeliveries()).toHaveLength(0);
+    });
+
+    it('the same roles for a posts-on profile create the email row and the webhook delivery', async () => {
+      const p = await profile({ postSearch: true });
+      await connect(p.userId);
+      const { emailed, plain } = await watchedRoles(p.userId);
+      await repo.upsertMatches([row(p, emailed), row(p, plain)]);
+      expect((await emailRows()).map((e) => e.jobId)).toEqual([emailed.id]);
+      expect((await roleDeliveries()).map((d) => d.jobId)).toEqual([plain.id]);
     });
 
     it('no email row for a listing, a rejected role, or a role with no contact email', async () => {
@@ -1283,9 +1335,9 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
     });
 
-    it('listStaleJobs ignores profiles with post search off for role jobs', async () => {
+    it('the sweep backfills role rows for a posts-off profile', async () => {
       const on = await profile({ postSearch: true });
-      await profile();
+      const off = await profile();
       const role = await roleJob();
       await facts(role);
       expect(await repo.listStaleJobs(10)).toEqual([role.id]);
@@ -1295,15 +1347,14 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         extractionId: role.extractionId,
       };
       expect(
-        (await repo.listPublishedProfiles({ onlyStaleFor: stale })).map(
-          (p) => p.id,
-        ),
-      ).toEqual([on.id]);
+        (await repo.listPublishedProfiles({ onlyStaleFor: stale }))
+          .map((p) => p.id)
+          .sort(),
+      ).toEqual([on.id, off.id].sort());
       await repo.upsertMatches([row(on, role)]);
+      expect(await repo.listStaleJobs(10)).toEqual([role.id]);
+      await repo.upsertMatches([row(off, role)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
-      expect(await repo.listPublishedProfiles({ onlyStaleFor: stale })).toEqual(
-        [],
-      );
     });
 
     it('a listing is still decided for a profile with post search off', async () => {
@@ -1427,7 +1478,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
 
-    it('deleteInactive deletes rows of archived roles and of profiles with post search off', async () => {
+    it('the sweep keeps a role row when post search is turned off', async () => {
       const on = await profile({ postSearch: true });
       const off = await profile({ postSearch: true });
       const kept = await roleJob();
@@ -1449,16 +1500,15 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           .affectedCount()
           .build(),
       );
-      expect(await repo.deleteInactive()).toBe(2);
+      expect(await repo.deleteInactive()).toBe(1);
       expect(
-        (await repo.matchesForJob(kept.id)).map((m) => m.profileId),
-      ).toEqual([on.id]);
+        (await repo.matchesForJob(kept.id)).map((m) => m.profileId).sort(),
+      ).toEqual([on.id, off.id].sort());
       expect(await repo.matchesForJob(archived.id)).toEqual([]);
-      // A listing row stays: post search does not gate listings.
       expect(await repo.matchesForJob(listing.id)).toHaveLength(1);
     });
 
-    it("listPublishedProfiles loads each user's blocked authors and post search", async () => {
+    it("listPublishedProfiles loads each user's blocked authors", async () => {
       const a = await profile({ postSearch: true });
       const b = await profile();
       await block(a.userId, 'profile:jane-doe', 'Jane Doe');
@@ -1471,11 +1521,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         'company:acme',
         'profile:jane-doe',
       ]);
-      expect(byId.get(a.id)?.postSearch).toBe(true);
-      expect(byId.get(b.id)).toMatchObject({
-        blockedAuthors: [],
-        postSearch: false,
-      });
+      expect(byId.get(b.id)?.blockedAuthors).toEqual([]);
     });
   });
 });
