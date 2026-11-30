@@ -74,6 +74,8 @@ async function setup(
     postedAt?: Date | null;
     resume?: boolean;
     template?: { subject: string; body: string };
+    /** GMAIL_CONFIG as the module provides it; null when the Gmail env is unset. */
+    gmailConfig?: GmailConfig | null;
   } = {},
 ) {
   now = T0;
@@ -111,7 +113,8 @@ async function setup(
     expiresAt: null,
   });
   const google = new FakeGoogle(cfg);
-  const tokens = new GmailAccessTokens(connections, cfg, google, clock);
+  const gmailConfig = opts.gmailConfig === undefined ? cfg : opts.gmailConfig;
+  const tokens = new GmailAccessTokens(connections, gmailConfig, google, clock);
   const gmail = new FakeGmail();
   const gate = { on: () => opts.on ?? true } as unknown as EmailGateService;
   const service = new EmailSendService(
@@ -120,6 +123,8 @@ async function setup(
     tokens,
     gmail,
     storage,
+    connections,
+    gmailConfig,
     clock,
   );
   return { repo, storage, connections, google, tokens, gmail, service };
@@ -261,11 +266,33 @@ describe('EmailSendService.send', () => {
     expect(gmail.calls).toHaveLength(0);
   });
 
-  it('refresh refused (no usable connection): held via holdNoGmail', async () => {
+  it('refresh refused, no connection row: held via holdNoGmail, nothing marked', async () => {
     const { repo, connections, gmail, service } = await setup();
     await connections.delete(USER);
+    const mark = vi.spyOn(connections, 'markRevoked');
     expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
     expect(row(repo).heldNoGmail).toBe(1);
+    expect(mark).not.toHaveBeenCalled();
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('refresh refused, stored token undecryptable: connection revoked, then held', async () => {
+    const { repo, connections, google, gmail, service } = await setup();
+    connections.rows.get(USER)!.refreshTokenCiphertext = 'not-a-ciphertext';
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(row(repo).heldNoGmail).toBe(1);
+    expect((await connections.get(USER))?.status).toBe('revoked');
+    expect(google.calls).toBe(0);
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('refresh refused, Gmail env unset: held, the connection is not marked', async () => {
+    const { repo, connections, gmail, service } = await setup({
+      gmailConfig: null,
+    });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(row(repo).heldNoGmail).toBe(1);
+    expect((await connections.get(USER))?.status).toBe('connected');
     expect(gmail.calls).toHaveLength(0);
   });
 
@@ -289,14 +316,20 @@ describe('EmailSendService.send', () => {
     expect(row(repo).sent?.messageId).toBe('m-2');
   });
 
-  it('Gmail 401 twice: held via holdNoGmail, two calls only', async () => {
-    const { repo, gmail, service } = await setup();
+  it('Gmail 401 twice: connection revoked, held via holdNoGmail, two calls only', async () => {
+    const { repo, connections, google, gmail, service } = await setup();
     gmail.results = [
       { ok: false, kind: 'invalid_grant', status: 401 },
       { ok: false, kind: 'invalid_grant', status: 401 },
     ];
     expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
     expect(row(repo).heldNoGmail).toBe(1);
+    expect((await connections.get(USER))?.status).toBe('revoked');
+    expect(gmail.calls).toHaveLength(2);
+    // The revoked connection is not refreshed again.
+    now = row(repo).dueAt;
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: null });
+    expect(google.calls).toBe(2);
     expect(gmail.calls).toHaveLength(2);
   });
 
@@ -408,11 +441,35 @@ describe('EmailSendService.send', () => {
     expect(gmail.calls).toHaveLength(0);
   });
 
+  it('a role title with braces renders and sends as written', async () => {
+    const { repo, gmail, service } = await setup();
+    repo.rows.get(ROW)!.input.roleTitle = 'Engineer {Remote}';
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(row(repo).sent?.subject).toBe('Application to Engineer {Remote}');
+    expect(row(repo).sent?.body).toContain(
+      'regarding the Engineer {Remote} position',
+    );
+    expect(gmail.calls).toHaveLength(1);
+  });
+
+  it('a role title with a line break: failed with template invalid', async () => {
+    const { repo, gmail, service } = await setup();
+    repo.rows.get(ROW)!.input.roleTitle = 'Engineer\nBcc: x@y.z';
+    expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
+    expect(row(repo).lastError).toBe('template invalid');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
   it('a blank value the template uses: back in a minute, nothing sent', async () => {
     const { repo, gmail, service } = await setup();
     repo.rows.get(ROW)!.input.values.name = '  ';
     expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
-    expect(row(repo).status).toBe('pending');
+    expect(row(repo)).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      lastError: 'missing value',
+    });
+    expect(repo.calls).toContain('recordEngineRetry');
     expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + MIN));
     expect(gmail.calls).toHaveLength(0);
   });
@@ -431,10 +488,62 @@ describe('EmailSendService.send', () => {
     expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
     expect(row(repo)).toMatchObject({
       status: 'pending',
+      attempts: 0,
       lastError: 'engine error',
     });
     expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + MIN));
     expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('engine errors keep the Gmail backoff: after five, a 503 still retries after the first delay', async () => {
+    const { repo, storage, gmail, service } = await setup({
+      postedAt: new Date(T0.getTime() + DAY),
+    });
+    const get = storage.get.bind(storage);
+    storage.get = () => Promise.reject(new Error('storage down'));
+    for (let i = 0; i < 5; i += 1) {
+      expect((await service.send(ROW)).result).toBe('retry');
+      expect(row(repo).attempts).toBe(0);
+      now = row(repo).dueAt;
+    }
+    storage.get = get;
+    gmail.results = [{ ok: false, kind: 'transient', status: 503 }];
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({ status: 'pending', attempts: 1 });
+    expect(row(repo).dueAt).toEqual(
+      new Date(now.getTime() + EMAIL_CONFIG.retryDelaysMs[0]),
+    );
+  });
+
+  it('a record call that throws is not followed by another write or Gmail call', async () => {
+    const { repo, gmail, service } = await setup();
+    gmail.results = [{ ok: false, kind: 'permanent', status: 400 }];
+    repo.failNext.recordFailure = new Error('connection lost');
+    expect(await service.send(ROW)).toEqual({
+      result: 'uncertain',
+      userId: USER,
+    });
+    expect(repo.calls).toEqual(['claim', 'loadForSend', 'recordFailure']);
+    expect(row(repo).status).toBe('sending');
+    expect(gmail.calls).toHaveLength(1);
+  });
+
+  it('a holdNoGmail that throws is not followed by another write', async () => {
+    const { repo, google, gmail, service } = await setup();
+    google.results = [{ ok: false, kind: 'invalid_grant', status: 400 }];
+    repo.failNext.holdNoGmail = new Error('connection lost');
+    expect((await service.send(ROW)).result).toBe('uncertain');
+    expect(repo.calls).toEqual(['claim', 'loadForSend', 'holdNoGmail']);
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a recordEngineRetry that throws leaves the row sending', async () => {
+    const { repo, storage, service } = await setup();
+    storage.get = () => Promise.reject(new Error('storage down'));
+    repo.failNext.recordEngineRetry = new Error('connection lost');
+    expect((await service.send(ROW)).result).toBe('uncertain');
+    expect(repo.calls).toEqual(['claim', 'loadForSend', 'recordEngineRetry']);
+    expect(row(repo).status).toBe('sending');
   });
 
   it('a thrown write after the send: the row stays sending, recovery marks it maybe sent, no second call', async () => {

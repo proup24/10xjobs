@@ -82,6 +82,11 @@ export abstract class EmailSendsRepository {
   ): Promise<void>;
   /** email_hold_no_gmail: pending in a minute, the attempt given back. */
   abstract holdNoGmail(id: string): Promise<void>;
+  /**
+   * email_record_engine_retry: an engine error after the claim (not a Gmail failure) puts a
+   * sending row back to pending in a minute, the attempt given back, so it keeps its backoff.
+   */
+  abstract recordEngineRetry(id: string, error: string): Promise<void>;
   /** email_recover_stuck: rows sending for over 5 min become failed, maybe sent. */
   abstract recoverStuck(): Promise<number>;
   /** email_sweep_enqueue: catch-up rows for switched-on users. */
@@ -232,6 +237,15 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
     const { raw } = this.db;
     await this.db.query(
       raw.sql`SELECT 1 AS ok FROM email_hold_no_gmail(${id}::uuid)`
+        .returnsRow({ ok: INT })
+        .build(),
+    );
+  }
+
+  async recordEngineRetry(id: string, error: string): Promise<void> {
+    const { raw } = this.db;
+    await this.db.query(
+      raw.sql`SELECT 1 AS ok FROM email_record_engine_retry(${id}::uuid, ${error}::text)`
         .returnsRow({ ok: INT })
         .build(),
     );

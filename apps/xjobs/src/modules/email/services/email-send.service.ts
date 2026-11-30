@@ -1,13 +1,18 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
+  BODY_MAX,
   renderTemplate,
+  SUBJECT_MAX,
   type Template,
   usedPlaceholders,
   validateTemplate,
 } from '@xjobs/email';
+import type { GmailConfig } from 'src/config/environment.validation';
 import {
   buildMime,
+  GMAIL_CONFIG,
   GmailAccessTokens,
+  GmailConnectionsRepository,
   GmailSendClient,
   type SendResult,
 } from 'src/modules/gmail';
@@ -28,9 +33,9 @@ export const EMAIL_CLOCK = Symbol('EMAIL_CLOCK');
 
 /**
  * After a Gmail call: `sent`, `retry` (pending again on its backoff, or in a minute after an
- * engine error), `failed` (gave up), `uncertain` (Gmail may have sent it, or the send went out
- * and recording it failed: the row stays `sending` and email_recover_stuck marks it maybe sent
- * after 5 minutes; never sent again). Nothing was sent for the rest: `skipped` (a rule skipped
+ * engine error), `failed` (gave up), `uncertain` (the row was left `sending`: Gmail may have
+ * sent it, or recording the outcome failed; email_recover_stuck marks it maybe sent after 5
+ * minutes and it is never sent again). Nothing was sent for the rest: `skipped` (a rule skipped
  * the row), `held` (a hold, the kill switch, or no usable Gmail), `busy` (another row of the
  * user is sending), `gone` (the claimed row vanished), `none` (not pending or not due).
  */
@@ -55,6 +60,23 @@ export interface EmailSendOutcome {
 class Fail extends Error {}
 /** A blank value a placeholder in use needs: the next claim holds the row. */
 class Later extends Error {}
+/** A write of the row's outcome threw: nothing else may write it; recovery takes over. */
+class WriteFailed extends Error {
+  constructor(readonly write: string) {
+    super(`${write} failed`);
+  }
+}
+
+/** What goes out: not empty, within the TS lengths, a one-line subject. Braces may appear. */
+function sendable(t: Template): boolean {
+  return (
+    t.subject.trim() !== '' &&
+    t.body.trim() !== '' &&
+    t.subject.length <= SUBJECT_MAX &&
+    t.body.length <= BODY_MAX &&
+    !/[\r\n]/.test(t.subject)
+  );
+}
 
 /** Sends one email row: claim, render, attach, send, record. */
 @Injectable()
@@ -67,6 +89,8 @@ export class EmailSendService {
     private readonly tokens: GmailAccessTokens,
     private readonly gmail: GmailSendClient,
     private readonly storage: StorageService,
+    private readonly connections: GmailConnectionsRepository,
+    @Inject(GMAIL_CONFIG) private readonly gmailConfig: GmailConfig | null,
     @Optional()
     @Inject(EMAIL_CLOCK)
     private readonly now: () => Date = () => new Date(),
@@ -75,7 +99,8 @@ export class EmailSendService {
   /**
    * Claims, sends and records one row. Gmail is called at most once per claim, twice only
    * when it answers 401 to the first (a fresh token, then once more). It never throws after
-   * the claim; once Gmail may have sent, nothing is retried.
+   * the claim; once Gmail may have sent, or once an outcome write threw, the row is left
+   * `sending` for recovery and nothing else is written or sent.
    */
   async send(id: string): Promise<EmailSendOutcome> {
     const claim = await this.repo.claim(id, this.gate.on());
@@ -88,27 +113,38 @@ export class EmailSendService {
     try {
       return await this.sendClaimed(id, state);
     } catch (error) {
-      const kind = error instanceof Error ? error.name : typeof error;
-      if (state.mayHaveSent) {
-        // Never a second Gmail call: recovery marks the row maybe sent.
+      if (error instanceof WriteFailed || state.mayHaveSent) {
+        const why =
+          error instanceof WriteFailed
+            ? `${error.write} threw`
+            : 'a write after the Gmail call threw';
         this.logger.warn(
-          `Email ${id} (user ${userId}): recording after the Gmail call failed (${kind}); left sending for recovery`,
+          `Email ${id} (user ${userId}): ${why}; left sending for recovery`,
         );
         return { result: 'uncertain', userId };
       }
+      const kind = error instanceof Error ? error.name : typeof error;
       this.logger.warn(
         `Email ${id} (user ${userId}): engine error (${kind}), retrying in a minute`,
       );
       try {
-        await this.repo.recordFailure(
-          id,
-          'engine error',
-          new Date(this.now().getTime() + EMAIL_CONFIG.engineRetryMs),
-        );
+        await this.repo.recordEngineRetry(id, 'engine error');
       } catch {
-        // The row stays `sending`; recovery marks it maybe sent after 5 minutes.
+        this.logger.warn(
+          `Email ${id} (user ${userId}): recordEngineRetry threw; left sending for recovery`,
+        );
+        return { result: 'uncertain', userId };
       }
       return { result: 'retry', userId };
+    }
+  }
+
+  /** Runs an outcome write; a throw becomes WriteFailed so nothing writes the row again. */
+  private async write(name: string, run: () => Promise<void>): Promise<void> {
+    try {
+      await run();
+    } catch {
+      throw new WriteFailed(name);
     }
   }
 
@@ -120,7 +156,7 @@ export class EmailSendService {
     if (!input) return { result: 'gone', userId: null };
     const { userId } = input;
 
-    let prepared: { rendered: Template; resume: Buffer };
+    let prepared: { rendered: Template; resume: Buffer; filename: string };
     try {
       prepared = await this.prepare(input);
     } catch (error) {
@@ -129,10 +165,8 @@ export class EmailSendService {
         this.logger.warn(
           `Email ${id} (user ${userId}): a placeholder value is blank, back in a minute`,
         );
-        await this.repo.recordFailure(
-          id,
-          error.message,
-          new Date(this.now().getTime() + EMAIL_CONFIG.engineRetryMs),
+        await this.write('recordEngineRetry', () =>
+          this.repo.recordEngineRetry(id, error.message),
         );
         return { result: 'retry', userId };
       }
@@ -151,7 +185,7 @@ export class EmailSendService {
         subject: prepared.rendered.subject,
         body: prepared.rendered.body,
         attachment: {
-          filename: input.resume!.filename,
+          filename: prepared.filename,
           content: prepared.resume,
         },
       });
@@ -166,19 +200,25 @@ export class EmailSendService {
       token = await this.tokens.get(userId);
       if (!token.ok) return this.tokenProblem(input, token);
       result = await this.call(token.accessToken, raw, state);
-      if (!result.ok && result.kind === 'invalid_grant')
+      if (!result.ok && result.kind === 'invalid_grant') {
+        // Gmail refuses a freshly refreshed token: the connection is unusable until the user
+        // reconnects, so no row of the user keeps retrying it.
+        await this.revoke(userId);
         return this.holdNoGmail(input, 'gmail 401 twice');
+      }
     }
 
     if (result.ok) {
-      await this.repo.recordSent(id, {
-        subject: prepared.rendered.subject,
-        body: prepared.rendered.body,
-        filename: input.resume!.filename,
-        messageId: result.messageId,
-        threadId: result.threadId,
-        matchReasons: input.matchReasons,
-      });
+      await this.write('recordSent', () =>
+        this.repo.recordSent(id, {
+          subject: prepared.rendered.subject,
+          body: prepared.rendered.body,
+          filename: prepared.filename,
+          messageId: result.messageId,
+          threadId: result.threadId,
+          matchReasons: input.matchReasons,
+        }),
+      );
       this.logger.log(`Email ${id} (user ${userId}) sent`);
       return { result: 'sent', userId };
     }
@@ -196,7 +236,7 @@ export class EmailSendService {
   /** Renders and validates the template and downloads the resume; throws Fail or Later. */
   private async prepare(
     input: SendInput,
-  ): Promise<{ rendered: Template; resume: Buffer }> {
+  ): Promise<{ rendered: Template; resume: Buffer; filename: string }> {
     if (!validateTemplate(input.template).ok)
       throw new Fail('template invalid');
     const values = {
@@ -211,8 +251,9 @@ export class EmailSendService {
       throw new Later('missing value');
     }
     const rendered = renderTemplate(input.template, values);
-    // The rendered text too: the length and one-line rules apply to what goes out.
-    if (!validateTemplate(rendered).ok) throw new Fail('template invalid');
+    // The rendered text too: the length and one-line rules apply to what goes out. A brace in
+    // a value (a title like "Engineer {Remote}") is text, not a placeholder.
+    if (!sendable(rendered)) throw new Fail('template invalid');
     if (!input.resume) throw new Fail('resume missing');
     let resume: Buffer;
     try {
@@ -222,7 +263,7 @@ export class EmailSendService {
         throw new Fail('resume missing');
       throw error;
     }
-    return { rendered, resume };
+    return { rendered, resume, filename: input.resume.filename };
   }
 
   /** One Gmail call; `mayHaveSent` stays set unless the answer proves nothing went out. */
@@ -237,7 +278,12 @@ export class EmailSendService {
     return result;
   }
 
-  private tokenProblem(
+  /**
+   * `invalid_grant`: GmailAccessTokens already marked the connection revoked. `refused` with a
+   * stored connection and the Gmail env set means the stored token can't be decrypted: the
+   * connection is marked revoked too. No connection row, or no Gmail env: held only.
+   */
+  private async tokenProblem(
     input: SendInput,
     token: {
       kind: 'invalid_grant' | 'transient' | 'refused';
@@ -249,7 +295,21 @@ export class EmailSendService {
         input,
         `token refresh ${token.status ?? 'network'}`,
       );
+    if (
+      token.kind === 'refused' &&
+      this.gmailConfig !== null &&
+      (await this.connections.get(input.userId)) !== null
+    ) {
+      await this.revoke(input.userId);
+      return this.holdNoGmail(input, 'token undecryptable');
+    }
     return this.holdNoGmail(input, `token ${token.kind}`);
+  }
+
+  private async revoke(userId: string): Promise<void> {
+    await this.connections.markRevoked(userId, this.now());
+    this.tokens.forget(userId);
+    this.logger.warn(`Gmail connection marked revoked: user ${userId}`);
   }
 
   private async holdNoGmail(
@@ -259,7 +319,7 @@ export class EmailSendService {
     this.logger.warn(
       `Email ${input.id} (user ${input.userId}): no usable Gmail (${why}), held`,
     );
-    await this.repo.holdNoGmail(input.id);
+    await this.write('holdNoGmail', () => this.repo.holdNoGmail(input.id));
     return { result: 'held', userId: null };
   }
 
@@ -270,7 +330,9 @@ export class EmailSendService {
     this.logger.warn(
       `Email ${input.id} (user ${input.userId}) failed: ${error}`,
     );
-    await this.repo.recordFailure(input.id, error, null);
+    await this.write('recordFailure', () =>
+      this.repo.recordFailure(input.id, error, null),
+    );
     return { result: 'failed', userId: input.userId };
   }
 
@@ -296,7 +358,9 @@ export class EmailSendService {
     this.logger.warn(
       `Email ${input.id} (user ${input.userId}): ${error} on attempt ${input.attempts}, retrying`,
     );
-    await this.repo.recordFailure(input.id, error, at);
+    await this.write('recordFailure', () =>
+      this.repo.recordFailure(input.id, error, at),
+    );
     return { result: 'retry', userId: input.userId };
   }
 }

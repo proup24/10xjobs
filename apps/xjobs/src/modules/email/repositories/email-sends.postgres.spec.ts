@@ -330,6 +330,30 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
     });
   });
 
+  it('recordEngineRetry gives the attempt back and makes the row due in a minute', async () => {
+    const s = await seedHandRow();
+    await repo.syncRuntime({ on: true, gate: GATE });
+    await repo.claim(s.id, true);
+    await repo.recordEngineRetry(s.id, 'engine error');
+    const r = await rowOf(s.id);
+    expect(r).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      lastError: 'engine error',
+      maybeSent: false,
+    });
+    expect(r.dueAt.getTime()).toBeGreaterThan(Date.now() + 50_000);
+    const [c] = await db.query(
+      db.raw.sql`SELECT "claimedAt" FROM email_sends WHERE id = ${s.id}::uuid`
+        .returnsRow({ claimedAt: TIMESTAMPTZ })
+        .build(),
+    );
+    expect(c.claimedAt).toBeNull();
+    // Only a sending row: a second call changes nothing.
+    await repo.recordEngineRetry(s.id, 'again');
+    expect((await rowOf(s.id)).lastError).toBe('engine error');
+  });
+
   it('holdNoGmail gives the attempt back and makes the row due in a minute', async () => {
     const s = await seedHandRow();
     await repo.syncRuntime({ on: true, gate: GATE });

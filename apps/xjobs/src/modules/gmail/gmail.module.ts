@@ -64,6 +64,7 @@ type GmailEnv = Parameters<typeof gmailConfig>[0];
     SendingStatusService,
   ],
   exports: [
+    GMAIL_CONFIG,
     GmailConnectionService,
     GmailConnectionsRepository,
     GmailAccessTokens,

@@ -56,6 +56,21 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
   /** Thrown by the next recordSent, which then writes nothing. */
   failRecordSent: Error | null = null;
   loadReturnsNull = false;
+  /** Thrown by the next call of that write, which then writes nothing. */
+  failNext: Partial<
+    Record<'recordFailure' | 'holdNoGmail' | 'recordEngineRetry', Error>
+  > = {};
+  /** Every claim, load and write, in order. */
+  readonly calls: string[] = [];
+
+  private throwIfFailing(
+    name: 'recordFailure' | 'holdNoGmail' | 'recordEngineRetry',
+  ): void {
+    const error = this.failNext[name];
+    if (!error) return;
+    delete this.failNext[name];
+    throw error;
+  }
 
   constructor(private readonly now: () => Date = () => new Date()) {
     super();
@@ -80,6 +95,7 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
   }
 
   async claim(id: string, sendingOn: boolean): Promise<Claim> {
+    this.calls.push('claim');
     const r = this.rows.get(id);
     if (!r) return { result: 'none', reason: null, userId: null };
     const now = this.now();
@@ -115,6 +131,7 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
   }
 
   async loadForSend(id: string): Promise<SendInput | null> {
+    this.calls.push('loadForSend');
     const r = this.rows.get(id);
     if (!r || r.status !== 'sending' || this.loadReturnsNull) return null;
     return {
@@ -128,6 +145,7 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
   }
 
   async recordSent(id: string, sent: SentContent): Promise<void> {
+    this.calls.push('recordSent');
     if (this.failRecordSent) {
       const error = this.failRecordSent;
       this.failRecordSent = null;
@@ -150,6 +168,8 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
     error: string,
     retryAt: Date | null,
   ): Promise<void> {
+    this.calls.push('recordFailure');
+    this.throwIfFailing('recordFailure');
     const r = this.rows.get(id);
     if (!r || r.status !== 'sending') return;
     r.lastError = error.slice(0, 200);
@@ -161,7 +181,21 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
     }
   }
 
+  async recordEngineRetry(id: string, error: string): Promise<void> {
+    this.calls.push('recordEngineRetry');
+    this.throwIfFailing('recordEngineRetry');
+    const r = this.rows.get(id);
+    if (!r || r.status !== 'sending') return;
+    r.status = 'pending';
+    r.attempts = Math.max(r.attempts - 1, 0);
+    r.dueAt = new Date(this.now().getTime() + 60_000);
+    r.lastError = error.slice(0, 200);
+    r.claimedAt = null;
+  }
+
   async holdNoGmail(id: string): Promise<void> {
+    this.calls.push('holdNoGmail');
+    this.throwIfFailing('holdNoGmail');
     const r = this.rows.get(id);
     if (!r || r.status !== 'sending') return;
     r.status = 'pending';
