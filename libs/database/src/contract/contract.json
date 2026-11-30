@@ -6282,6 +6282,23 @@
                   "kind": "scalar"
                 }
               },
+              "boardSearch": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "boardSearchOnAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "contractTypes": {
                 "many": {
                   "elementNullable": false
@@ -6326,6 +6343,16 @@
                   "kind": "scalar"
                 }
               },
+              "indeedSearchOnAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
               "languages": {
                 "nullable": false,
                 "type": {
@@ -6366,6 +6393,16 @@
                 "type": {
                   "codecId": "pg/bool@1",
                   "kind": "scalar"
+                }
+              },
+              "postSearchOnAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "prefilterCheckedVersion": {
@@ -6595,6 +6632,12 @@
                 "acceptsAnyCurrency": {
                   "column": "acceptsAnyCurrency"
                 },
+                "boardSearch": {
+                  "column": "boardSearch"
+                },
+                "boardSearchOnAt": {
+                  "column": "boardSearchOnAt"
+                },
                 "contractTypes": {
                   "column": "contractTypes"
                 },
@@ -6609,6 +6652,9 @@
                 },
                 "indeedSearch": {
                   "column": "indeedSearch"
+                },
+                "indeedSearchOnAt": {
+                  "column": "indeedSearchOnAt"
                 },
                 "languages": {
                   "column": "languages"
@@ -6627,6 +6673,9 @@
                 },
                 "postSearch": {
                   "column": "postSearch"
+                },
+                "postSearchOnAt": {
+                  "column": "postSearchOnAt"
                 },
                 "prefilterCheckedVersion": {
                   "column": "prefilterCheckedVersion"
@@ -16166,6 +16215,23 @@
                   },
                   "nullable": false
                 },
+                "boardSearch": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "boardSearchOnAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "contractTypes": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -16208,6 +16274,14 @@
                   },
                   "nullable": false
                 },
+                "indeedSearchOnAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
                 "languages": {
                   "codecId": "pg/jsonb@1",
                   "dataType": "pg/jsonb",
@@ -16245,6 +16319,14 @@
                     "value": false
                   },
                   "nullable": false
+                },
+                "postSearchOnAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "prefilterCheckedVersion": {
                   "codecId": "pg/int4@1",
@@ -18699,7 +18781,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e"
+    "storageHash": "dd384545282ef158560ec9be4d808ead8fb4f55f137bbe53a6d2078bd5566a58"
   },
   "execution": {
     "executionHash": "2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94",

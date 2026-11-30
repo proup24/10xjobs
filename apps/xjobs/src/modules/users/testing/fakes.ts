@@ -156,6 +156,11 @@ export class FakeProfilesRepository extends ProfilesRepository {
       publishedAt: null,
       postSearch: false,
       indeedSearch: false,
+      boardSearch: true,
+      // The profiles_switch_on_at trigger stamps every switch on at insert.
+      boardSearchOnAt: now,
+      postSearchOnAt: null,
+      indeedSearchOnAt: null,
       matchVersion: 0,
       searchesVersion: null,
       prefilterCheckedVersion: null,

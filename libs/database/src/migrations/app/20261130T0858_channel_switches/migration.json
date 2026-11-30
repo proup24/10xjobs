@@ -1,0 +1,9 @@
+{
+  "from": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e",
+  "to": "dd384545282ef158560ec9be4d808ead8fb4f55f137bbe53a6d2078bd5566a58",
+  "providedInvariants": [
+    "channel-switches"
+  ],
+  "createdAt": "2026-11-30T08:58:15.208Z",
+  "migrationHash": "58db514a1cb1c718a8e629836b1a7d955c9a0649a01f44126e6607d56d5078a6"
+}

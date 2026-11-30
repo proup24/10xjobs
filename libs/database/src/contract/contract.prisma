@@ -513,6 +513,13 @@ model Profile {
   postSearch         Boolean               @default(false)
   // Indeed search; only the engine writes it (no column grant).
   indeedSearch       Boolean               @default(false)
+  // LinkedIn job board search (every job board actor); only the engine writes it (no column grant).
+  boardSearch        Boolean               @default(true)
+  // When each switch last turned on: set by the profiles_switch_on_at trigger when the switch
+  // turns on, and at publish for each switch on; never cleared. Only the engine writes them.
+  boardSearchOnAt    TimestamptzJsDate(3)?
+  postSearchOnAt     TimestamptzJsDate(3)?
+  indeedSearchOnAt   TimestamptzJsDate(3)?
   // Bumped by the bump_profile_match_version trigger on every change the matcher reads (not the
   // resume columns or the engine's own bookkeeping); job_matches.profileVersion records it.
   matchVersion       Int                   @default(0)

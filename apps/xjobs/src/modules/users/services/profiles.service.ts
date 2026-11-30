@@ -58,6 +58,14 @@ export function toProfileView(profile: ProfileWithSkills): ProfileView {
     postSearch,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     indeedSearch,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    boardSearch,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    boardSearchOnAt,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    postSearchOnAt,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    indeedSearchOnAt,
     ...columns
   } = profile;
   return {
