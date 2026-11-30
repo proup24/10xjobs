@@ -188,6 +188,7 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
 
   it('detachChannels releases every board channel in one call', async () => {
     const id = await profile();
+    const other = await profile();
     const board = (channel: Channel) =>
       toRecipe({
         channel,
@@ -205,6 +206,8 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
       board(Channel.LINKEDIN_JOB_BOARD_BEBITY),
       ...postRecipes(input),
     ]);
+    // Another profile shares the main board builder.
+    await repo.attach(other, [board(Channel.LINKEDIN_JOB_BOARD)]);
     expect(
       await repo.detachChannels(id, [
         Channel.LINKEDIN_JOB_BOARD,
@@ -220,6 +223,16 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
       row.id.in(links.map((link) => link.queryId)),
     ).all();
     expect(kept.map((row) => row.channel)).toEqual([Channel.LINKEDIN_POSTS]);
+
+    // The shared board builder stays active for the other profile, count down by one.
+    const shared = await db.orm.public.QuerySearchBuilder.where({
+      channel: Channel.LINKEDIN_JOB_BOARD,
+    }).first();
+    expect(shared).toMatchObject({ associatedProfiles: 1, isActive: true });
+    const otherLinks = await db.orm.public.ProfileQuerySearchBuilder.where({
+      profileId: other,
+    }).all();
+    expect(otherLinks.map((link) => link.queryId)).toEqual([shared!.id]);
   });
 
   const ashby = (location: string) =>
