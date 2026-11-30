@@ -45,9 +45,10 @@ The retry bound: an automatic row retries only while the retry time is before th
 
 ## Rules
 
-- **Kill switch.** Off (unset, empty or a different `EMAIL_SENDING_KEY`): every claim is `held` (`sending_off`) and nothing is sent.
+- **Kill switch.** Off (unset, empty or a different `EMAIL_SENDING_KEY`): nothing is sent. An automatic row's claim is `held` (`sending_off`); a hand row's is `skipped` (`sending_off`), since a hand send is never held (it could go out hours later with no toast).
 - **One send at a time per user.** The claim locks the user's `email_settings` row; another `sending` row makes it `busy`.
 - **Stuck rows.** A row `sending` for over 5 minutes is never retried: `email_recover_stuck` makes it failed with `maybeSent` (it counts toward the limits).
+- **"May have been sent"** (`maybeSent`) does not always mean Gmail was unsure: it can also mean Gmail sent the email and the record write after the claim failed.
 - **Logs** name the row id, the user id and Gmail's HTTP status or kind; never a token, an address, a subject or a body.
 
 ## Code map

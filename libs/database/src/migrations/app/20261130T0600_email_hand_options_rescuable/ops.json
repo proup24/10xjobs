@@ -1,0 +1,32 @@
+[
+  {
+    "id": "functions.email_hand_options_rescuable",
+    "invariantId": "email-hand-options-rescuable",
+    "label": "post_rescuable (post_rescue eligibility, factored); email_hand_options also answers for a rescuable post",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "post_rescues"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create post_rescuable",
+        "sql": "CREATE OR REPLACE FUNCTION public.post_rescuable(p_user uuid, p_job uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  SELECT CASE (SELECT j.kind FROM public.normalized_jobs j WHERE j.id = p_job)\n    WHEN 'post' THEN EXISTS (\n      SELECT 1 FROM public.post_junk_rows(p_user, now() - interval '30 days', p_job))\n    WHEN 'post_role' THEN\n      EXISTS (SELECT 1 FROM public.job_matches m\n               WHERE m.\"userId\" = p_user AND m.\"jobId\" = p_job AND m.outcome = 'rejected')\n      -- A live Junk rescue of the role's post already covers it.\n      AND NOT EXISTS (\n        SELECT 1 FROM public.post_rescues r\n          JOIN public.normalized_jobs j ON j.id = p_job\n         WHERE r.\"userId\" = p_user AND r.\"jobId\" = j.\"parentJobId\" AND r.\"undoneAt\" IS NULL)\n    ELSE false END;\n$function$;\nREVOKE EXECUTE ON FUNCTION public.post_rescuable(uuid, uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "replace post_rescue",
+        "sql": "CREATE OR REPLACE FUNCTION public.post_rescue(p_job_id uuid, p_note text DEFAULT NULL::text)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid := auth.uid();\n  v_id uuid;\n  v_kind text;\n  v_origin text;\n  v_snapshot jsonb;\nBEGIN\n  IF v_user IS NULL THEN\n    RAISE EXCEPTION 'not rescuable';\n  END IF;\n  SELECT r.id INTO v_id FROM public.post_rescues r\n   WHERE r.\"userId\" = v_user AND r.\"jobId\" = p_job_id AND r.\"undoneAt\" IS NULL;\n  IF v_id IS NOT NULL THEN\n    RETURN v_id;\n  END IF;\n  IF NOT public.post_rescuable(v_user, p_job_id) THEN\n    RAISE EXCEPTION 'not rescuable';\n  END IF;\n  SELECT j.kind INTO v_kind FROM public.normalized_jobs j WHERE j.id = p_job_id;\n  IF v_kind = 'post' THEN\n    SELECT jsonb_build_object(\n             'verdict', jsonb_build_object('value', r.verdict, 'reason', r.reason, 'confidence', r.confidence),\n             'extractionId', r.\"extractionId\",\n             'profileIds', to_jsonb(r.\"profileIds\"))\n      INTO v_snapshot\n      FROM public.post_junk_rows(v_user, now() - interval '30 days', p_job_id) r;\n    IF v_snapshot IS NULL THEN\n      RAISE EXCEPTION 'not rescuable';\n    END IF;\n    v_origin := 'junk';\n  ELSIF v_kind = 'post_role' THEN\n    SELECT jsonb_build_object(\n             'profiles', jsonb_agg(jsonb_build_object(\n               'profileId', m.\"profileId\",\n               'matchId', m.id,\n               'matcherVersion', m.\"matcherVersion\",\n               'failed', COALESCE((\n                 SELECT jsonb_agg(c.value)\n                   FROM jsonb_array_elements(CASE WHEN jsonb_typeof(m.checks) = 'array' THEN m.checks ELSE '[]'::jsonb END) c\n                  WHERE c.value ->> 'outcome' = 'fail'), '[]'::jsonb)\n             ) ORDER BY m.\"decidedAt\", m.id),\n             'extractionId', (SELECT j.\"currentExtractionId\" FROM public.normalized_jobs j WHERE j.id = p_job_id))\n      INTO v_snapshot\n      FROM public.job_matches m\n     WHERE m.\"userId\" = v_user AND m.\"jobId\" = p_job_id AND m.outcome = 'rejected';\n    v_origin := 'disqualified';\n  ELSE\n    RAISE EXCEPTION 'not rescuable';\n  END IF;\n  INSERT INTO public.post_rescues (\"userId\", \"jobId\", origin, snapshot, note)\n  VALUES (v_user, p_job_id, v_origin, v_snapshot, p_note)\n  ON CONFLICT (\"userId\", \"jobId\") WHERE \"undoneAt\" IS NULL DO NOTHING\n  RETURNING id INTO v_id;\n  IF v_id IS NULL THEN\n    SELECT r.id INTO v_id FROM public.post_rescues r\n     WHERE r.\"userId\" = v_user AND r.\"jobId\" = p_job_id AND r.\"undoneAt\" IS NULL;\n  END IF;\n  RETURN v_id;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.post_rescue(uuid, text) FROM PUBLIC, anon, authenticated;\nGRANT EXECUTE ON FUNCTION public.post_rescue(uuid, text) TO authenticated;"
+      },
+      {
+        "description": "replace email_hand_options",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_hand_options(p_job uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid := auth.uid();\nBEGIN\n  IF v_user IS NULL OR NOT (public.email_hand_rescued(v_user, p_job)\n                            OR public.post_rescuable(v_user, p_job)) THEN\n    RAISE EXCEPTION 'not rescued';\n  END IF;\n  RETURN jsonb_build_object(\n    'addresses', to_jsonb(public.email_post_addresses(p_job)),\n    'title', (SELECT f.title FROM public.email_role_facts(p_job) f),\n    'profiles', COALESCE((\n      SELECT jsonb_agg(jsonb_build_object('id', pr.id,\n                                          'label', COALESCE(rk.label, pr.position),\n                                          'hasResume', pr.\"resumeKey\" IS NOT NULL)\n                       ORDER BY array_position(s.\"profileOrder\", pr.id) NULLS LAST,\n                                pr.\"createdAt\", pr.id)\n        FROM public.profiles pr\n        LEFT JOIN public.role_kinds rk ON rk.code = pr.position\n        LEFT JOIN public.email_settings s ON s.\"userId\" = pr.\"userId\"\n       WHERE pr.\"userId\" = v_user AND pr.state = 'published'), '[]'::jsonb));\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_hand_options(uuid) FROM PUBLIC, anon, authenticated;\nGRANT EXECUTE ON FUNCTION public.email_hand_options(uuid) TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

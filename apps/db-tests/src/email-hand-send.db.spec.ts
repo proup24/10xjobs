@@ -9,9 +9,12 @@ import {
 } from './support/email-fixtures.js';
 import {
   cleanupDetailedJobs,
+  enablePostSearch,
   postDetail,
   publishProfile,
   seedPost,
+  seedPostQuery,
+  seedPostRawItem,
   seedProfile,
   type SeededJob,
 } from './support/fixtures.js';
@@ -165,8 +168,18 @@ describe('email_hand_options', () => {
       addresses: ['Jobs@Acme.test'],
       title: 'Senior Backend Engineer',
       profiles: [
-        { id: second, label: label(second), hasResume: false },
-        { id: e.profileId, label: label(e.profileId), hasResume: true },
+        {
+          id: second,
+          label: label(second),
+          hasResume: false,
+          resumeFilename: null,
+        },
+        {
+          id: e.profileId,
+          label: label(e.profileId),
+          hasResume: true,
+          resumeFilename: 'sam.pdf',
+        },
       ],
     });
   });
@@ -184,7 +197,7 @@ describe('email_hand_options', () => {
     });
   });
 
-  it('raises for a job that is not the caller’s live rescue', async () => {
+  it('raises for a job the caller neither rescued nor may rescue (another user’s)', async () => {
     const e = await seedEmailable({ descriptionText: POST_TEXT });
     const notRescued = await e.user.client.rpc('email_hand_options', {
       p_job: e.role.jobId,
@@ -200,10 +213,76 @@ describe('email_hand_options', () => {
       `UPDATE public.post_rescues SET "undoneAt" = now() WHERE "userId" = $1`,
       [b.user.id],
     );
+    // An undone rescue of a rejected role is rescuable again, so the options answer.
     const undone = await b.user.client.rpc('email_hand_options', {
       p_job: b.role.jobId,
     });
-    expect(undone.error).not.toBeNull();
+    expect(undone.error).toBeNull();
+  });
+});
+
+describe('email_hand_options before the rescue', () => {
+  const options = (e: Emailable, job: string) =>
+    e.user.client.rpc('email_hand_options', { p_job: job });
+
+  it('a rejected role the caller can rescue now', async () => {
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    await sql(
+      `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+      [e.matchId],
+    );
+    const { data, error } = await options(e, e.role.jobId);
+    expect(error).toBeNull();
+    expect(data).toMatchObject({
+      addresses: ['Jobs@Acme.test'],
+      title: 'Senior Backend Engineer',
+    });
+    const { rows } = await sql(
+      `SELECT count(*)::int AS n FROM public.post_rescues WHERE "userId" = $1`,
+      [e.user.id],
+    );
+    expect(rows[0].n).toBe(0);
+  });
+
+  it('a Junk post the caller can rescue now', async () => {
+    const e = await seedEmailable();
+    const post = await seedPost({
+      verdict: 'junk',
+      descriptionText: 'DM me or mail talent@Beta.test, cc hr+jobs@beta.test.',
+      sources: [postDetail({ authorKey: 'profile:junky' })],
+    });
+    // Found through one of the caller's post-search profiles, as the Junk list requires.
+    await enablePostSearch(e.profileId);
+    await seedPostRawItem(post.jobId, [await seedPostQuery(e.profileId)]);
+    const { data, error } = await options(e, post.jobId);
+    expect(error).toBeNull();
+    expect(data).toMatchObject({
+      addresses: ['talent@Beta.test', 'hr+jobs@beta.test'],
+      title: null,
+    });
+  });
+
+  it('still raises for a role that is not rescuable (qualified), and another user’s job', async () => {
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    const qualified = await options(e, e.role.jobId);
+    expect(qualified.error).not.toBeNull();
+    const other = await seedEmailable({ descriptionText: POST_TEXT });
+    await sql(
+      `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+      [other.matchId],
+    );
+    const theirs = await options(e, other.role.jobId);
+    expect(theirs.error).not.toBeNull();
+  });
+
+  it('email_hand_send still needs a live rescue', async () => {
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    await sql(
+      `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+      [e.matchId],
+    );
+    const r = await withSendingOn((c) => handSend(c, e.user.id, sendArgs(e)));
+    expect(r).toEqual({ ok: false, reason: 'not_rescued' });
   });
 });
 
@@ -616,7 +695,7 @@ describe('email_claim of a hand row', () => {
     expect(r.deliveries).toBe(0);
   });
 
-  it('the kill switch off holds it, pending', async () => {
+  it('the kill switch off skips it sending_off: no hold for a hand send', async () => {
     const e = await seedRescuedRole();
     const r = await withSendingOn(async (c) => {
       const sent = await handSend(c, e.user.id, sendArgs(e));
@@ -628,8 +707,8 @@ describe('email_claim of a hand row', () => {
       );
       return { result: rows[0], row: (await sendsOf(c, e.user.id))[0] };
     });
-    expect(r.result).toEqual({ result: 'held', reason: 'sending_off' });
-    expect(r.row.status).toBe('pending');
+    expect(r.result).toEqual({ result: 'skipped', reason: 'sending_off' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'sending_off' });
   });
 });
 
@@ -720,17 +799,19 @@ describe('email_claim of a hand row: the rescue and the age', () => {
     }
   });
 
-  it('created an hour ago with sending off: held, pending', async () => {
+  it('created an hour ago with sending off: skipped sending_off, no hold, no delivery', async () => {
     const e = await seedRescuedRole();
     const r = await withSendingOn(async (c) => {
       const id = await handRow(c, e, '1 hour');
       return {
         claim: await claimOn(c, id, false),
         row: (await sendsOf(c, e.user.id))[0],
+        deliveries: await deliveries(c, id),
       };
     });
-    expect(r.claim).toEqual({ result: 'held', reason: 'sending_off' });
-    expect(r.row.status).toBe('pending');
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'sending_off' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'sending_off' });
+    expect(r.deliveries).toBe(0);
   });
 });
 

@@ -1,0 +1,9 @@
+{
+  "from": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e",
+  "to": "fcd758958d6d0b5f31c52884fa63c013da9604600935a1ddd6bceaa1d3c7418e",
+  "providedInvariants": [
+    "email-hand-options-rescuable"
+  ],
+  "createdAt": "2026-11-30T09:26:33.018Z",
+  "migrationHash": "140a664731646c18bb8da519692a087093d9a56e9d6a63f8c2e734c849d02873"
+}
