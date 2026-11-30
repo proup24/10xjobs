@@ -71,6 +71,14 @@ const gmailShape = {
   GMAIL_OAUTH_REDIRECT_URL: z.url().optional(),
 };
 
+/**
+ * The email kill switch: sending is on only when this equals the key a passing post eval
+ * prints for the configured extraction model (`emailGateKey`). Unset or different is off.
+ */
+const emailSendingShape = {
+  EMAIL_SENDING_KEY: z.string().optional(),
+};
+
 function requireGmailComplete(
   env: Partial<Record<(typeof GMAIL_REQUIRED)[number], string>>,
   ctx: z.RefinementCtx,
@@ -272,6 +280,7 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
     ...storageEnvironmentShape,
     ...webAppShape,
     ...gmailShape,
+    ...emailSendingShape,
     /** In development, each collection worker runs one collection at startup. */
     NODE_ENV: z.enum(EnvironmentType).default(EnvironmentType.development),
     APIFY_TOKEN: z.string().min(1).optional(),
@@ -330,6 +339,7 @@ export const environmentSchema = databaseEnvironmentSchema
     ...storageEnvironmentShape,
     ...webAppShape,
     ...gmailShape,
+    ...emailSendingShape,
     /** Apify API token for the collectors. Optional so the API boots without collection. */
     APIFY_TOKEN: z.string().min(1).optional(),
     ...collectionBudgetShape,

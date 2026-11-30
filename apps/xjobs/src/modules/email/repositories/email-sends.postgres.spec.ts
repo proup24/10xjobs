@@ -1,0 +1,384 @@
+import { randomUUID } from 'node:crypto';
+import { DEFAULT_TEMPLATE } from '@xjobs/email';
+import type { DatabaseService } from 'src/database';
+import { createDatabaseClient, type DatabaseClient } from '@xjobs/database';
+import { PrismaEmailSendsRepository } from './email-sends.repository';
+
+const TEXT = 'pg/text@1';
+const INT = 'pg/int4@1';
+const BOOL = 'pg/bool@1';
+const JSONB = 'pg/jsonb@1';
+const TIMESTAMPTZ = 'pg/timestamptz-date@1';
+
+/**
+ * Needs PROCESSOR_TEST_DATABASE_URL: a disposable `processor_test` database on 127.0.0.1,
+ * migrated to the current contract (the email_* functions). Truncates its tables and writes
+ * the single email_runtime row.
+ */
+const url = process.env.PROCESSOR_TEST_DATABASE_URL;
+const GATE = { promptHash: 'ph', schemaVersion: 1, model: 'm' };
+const POST_TEXT = 'We are hiring. Write to Jobs@Acme.test with your CV.';
+
+describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
+  let db: DatabaseClient;
+  let repo: PrismaEmailSendsRepository;
+
+  async function exec(statement: ReturnType<DatabaseClient['raw']['sql']>) {
+    await db.execute(statement.affectedCount().build());
+  }
+
+  beforeAll(() => {
+    const target = new URL(url!);
+    if (
+      target.hostname !== '127.0.0.1' ||
+      target.pathname !== '/processor_test'
+    )
+      throw new Error('Use a disposable localhost processor_test database');
+    db = createDatabaseClient({
+      url: url!,
+      connectionTimeoutMs: 3000,
+      idleTimeoutMs: 1000,
+      slowQueryMs: 60000,
+      logQueries: false,
+    });
+    repo = new PrismaEmailSendsRepository({ db } as unknown as DatabaseService);
+  });
+  afterAll(async () => {
+    await db?.close();
+  });
+  beforeEach(async () => {
+    await exec(
+      db.raw
+        .sql`TRUNCATE email_sends, post_rescues, email_templates, email_settings, gmail_connections, contacts, job_decisions, webhook_deliveries, job_matches, profiles, normalized_jobs CASCADE`,
+    );
+    await exec(
+      db.raw
+        .sql`UPDATE email_runtime SET "sendingOn" = false, "gatePromptHash" = NULL,
+        "gateSchemaVersion" = NULL, "gateModel" = NULL, "firstOnAt" = NULL WHERE id = 1`,
+    );
+  });
+
+  /**
+   * A user who can hand-send: name, LinkedIn contact, Gmail connected, a published profile
+   * with a resume, and a live Junk rescue of a post stating Jobs@Acme.test. Returns the ids
+   * and a pending hand row due now.
+   */
+  async function seedHandRow(opts: { template?: boolean } = {}) {
+    const userId = randomUUID();
+    await exec(
+      db.raw
+        .sql`INSERT INTO auth.users (id, aud, role, email) VALUES (${userId}::uuid, 'authenticated', 'authenticated', ${`${userId}@example.com`})`,
+    );
+    await exec(
+      db.raw.sql`INSERT INTO users (id, name, "createdAt", "updatedAt")
+        VALUES (${userId}::uuid, '  Sam Sender ', now(), now())
+        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
+    );
+    await exec(
+      db.raw
+        .sql`INSERT INTO contacts (id, "userId", kind, value, "isPrimary", "createdAt", "updatedAt")
+        VALUES (gen_random_uuid(), ${userId}::uuid, 'linkedin', 'https://www.linkedin.com/in/old', false, now() - interval '1 day', now()),
+               (gen_random_uuid(), ${userId}::uuid, 'linkedin', 'https://www.linkedin.com/in/sam', true, now(), now())`,
+    );
+    await exec(
+      db.raw.sql`INSERT INTO gmail_connections
+          ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", status, "createdAt", "updatedAt")
+        VALUES (${userId}::uuid, 'sam@gmail.com', 'cipher', '{}', now(), 'connected', now(), now())`,
+    );
+    const profileId = randomUUID();
+    await exec(
+      db.raw.sql`INSERT INTO profiles
+          (id, "userId", position, "yearsOfExperience", "timezoneCurrent", "timezoneMin", "timezoneMax",
+           engagements, seniorities, "noticePeriodDays", "contractTypes", locations, languages,
+           state, "publishedAt", "resumeKey", "resumeFilename", "createdAt", "updatedAt")
+        VALUES (${profileId}::uuid, ${userId}::uuid, 'backend_engineer', 6, 60, -60, 180,
+          '{employee}', '{senior}', 30, '{full_time}',
+          '{"remote":[{"kind":"region","code":"EMEA"}],"hybrid":[],"onsite":[]}'::jsonb, '[{"lang":"en","level":"fluent"}]'::jsonb,
+          'published', now(), ${`${userId}/${profileId}/resume.pdf`}, 'sam.pdf', now(), now())`,
+    );
+    if (opts.template)
+      await exec(
+        db.raw
+          .sql`INSERT INTO email_templates ("userId", "profileId", subject, body, "createdAt", "updatedAt")
+          VALUES (${userId}::uuid, NULL, 'User {role}', 'User body {name}', now(), now()),
+                 (${userId}::uuid, ${profileId}::uuid, 'Profile {role}', 'Profile body {name}', now(), now())`,
+      );
+    const postId = randomUUID();
+    await exec(
+      db.raw.sql`INSERT INTO normalized_jobs
+          (id, "jobKey", kind, status, "postingUrl", "descriptionText", closed, "fieldSources",
+           "firstSeenAt", "lastSeenAt", "postedAt", "normalizerVersion", "postSources")
+        VALUES (${postId}::uuid, ${`test:post:${postId}`}, 'post', 'active',
+          ${`https://www.linkedin.com/posts/${postId}`}, ${POST_TEXT}, false, '{}'::jsonb,
+          now(), now(), now() - interval '1 hour', 1, '{"sources":[]}'::jsonb)`,
+    );
+    await exec(
+      db.raw.sql`INSERT INTO post_rescues ("userId", "jobId", origin, snapshot)
+        VALUES (${userId}::uuid, ${postId}::uuid, 'junk', '{}'::jsonb)`,
+    );
+    const id = randomUUID();
+    await exec(
+      db.raw.sql`INSERT INTO email_sends
+          (id, "userId", "profileId", "jobId", "postJobId", source, status, "toAddress", "toNormalized",
+           "roleTitle", "titleKey", "dueAt", "createdAt", "updatedAt")
+        VALUES (${id}::uuid, ${userId}::uuid, ${profileId}::uuid, ${postId}::uuid, ${postId}::uuid,
+          'hand', 'pending', 'Jobs@Acme.test', normalize_email_address('Jobs@Acme.test'),
+          'Senior Backend Engineer', email_title_key('Senior Backend Engineer'),
+          now() - interval '1 second', now() - interval '31 seconds', now())`,
+    );
+    return { userId, profileId, postId, id };
+  }
+
+  async function rowOf(id: string) {
+    const [r] = await db.query(
+      db.raw
+        .sql`SELECT status, attempts, "lastError", "maybeSent", subject, body,
+          "attachmentFilename", "gmailMessageId", "gmailThreadId", "matchReasons", "dueAt", "sentAt"
+        FROM email_sends WHERE id = ${id}::uuid`
+        .returnsRow({
+          status: TEXT,
+          attempts: INT,
+          lastError: TEXT,
+          maybeSent: BOOL,
+          subject: TEXT,
+          body: TEXT,
+          attachmentFilename: TEXT,
+          gmailMessageId: TEXT,
+          gmailThreadId: TEXT,
+          matchReasons: JSONB,
+          dueAt: TIMESTAMPTZ,
+          sentAt: TIMESTAMPTZ,
+        })
+        .build(),
+    );
+    return r;
+  }
+
+  it('syncRuntime: on writes the gate fields and sendingSince once; off keeps them', async () => {
+    const s = await seedHandRow();
+    await repo.syncRuntime({ on: true, gate: GATE });
+    const read = async () => {
+      const [r] = await db.query(
+        db.raw
+          .sql`SELECT r."sendingOn", r."gatePromptHash", r."gateSchemaVersion", r."gateModel",
+            r."firstOnAt", g."sendingSince"
+          FROM email_runtime r, gmail_connections g WHERE r.id = 1 AND g."userId" = ${s.userId}::uuid`
+          .returnsRow({
+            sendingOn: BOOL,
+            gatePromptHash: TEXT,
+            gateSchemaVersion: INT,
+            gateModel: TEXT,
+            firstOnAt: TIMESTAMPTZ,
+            sendingSince: TIMESTAMPTZ,
+          })
+          .build(),
+      );
+      return r;
+    };
+    const first = await read();
+    expect(first).toMatchObject({
+      sendingOn: true,
+      gatePromptHash: 'ph',
+      gateSchemaVersion: 1,
+      gateModel: 'm',
+    });
+    expect(first.firstOnAt).toBeInstanceOf(Date);
+    expect(first.sendingSince).toBeInstanceOf(Date);
+    await repo.syncRuntime({ on: true, gate: GATE });
+    const second = await read();
+    expect(second.firstOnAt).toEqual(first.firstOnAt);
+    expect(second.sendingSince).toEqual(first.sendingSince);
+    await repo.syncRuntime({ on: false });
+    expect(await read()).toEqual({ ...first, sendingOn: false });
+  });
+
+  it('syncRuntime on skips revoked connections', async () => {
+    const s = await seedHandRow();
+    await exec(
+      db.raw
+        .sql`UPDATE gmail_connections SET status = 'revoked' WHERE "userId" = ${s.userId}::uuid`,
+    );
+    await repo.syncRuntime({ on: true, gate: GATE });
+    const [r] = await db.query(
+      db.raw
+        .sql`SELECT "sendingSince" FROM gmail_connections WHERE "userId" = ${s.userId}::uuid`
+        .returnsRow({ sendingSince: TIMESTAMPTZ })
+        .build(),
+    );
+    expect(r.sendingSince).toBeNull();
+  });
+
+  it('claim off holds; claim on sends; loadForSend reads the send input; recordSent records it', async () => {
+    const s = await seedHandRow();
+    expect(await repo.listDue(10)).toEqual([s.id]);
+    expect(await repo.nextDue(s.userId)).toBe(s.id);
+    // Off: held, row pending, due in a minute.
+    expect(await repo.claim(s.id, false)).toEqual({
+      result: 'held',
+      reason: 'sending_off',
+      userId: s.userId,
+    });
+    expect((await rowOf(s.id)).status).toBe('pending');
+    await exec(
+      db.raw
+        .sql`UPDATE email_sends SET "dueAt" = now() - interval '1 second' WHERE id = ${s.id}::uuid`,
+    );
+    // email_hand_block reads email_sending_on(): the runtime must be on too.
+    await repo.syncRuntime({ on: true, gate: GATE });
+    expect(await repo.loadForSend(s.id)).toBeNull(); // not sending yet
+    expect(await repo.claim(s.id, true)).toEqual({
+      result: 'sending',
+      reason: null,
+      userId: s.userId,
+    });
+    expect(await repo.claim(s.id, true)).toMatchObject({ result: 'none' });
+    const input = await repo.loadForSend(s.id);
+    expect(input).toMatchObject({
+      id: s.id,
+      userId: s.userId,
+      source: 'hand',
+      toAddress: 'Jobs@Acme.test',
+      roleTitle: 'Senior Backend Engineer',
+      attempts: 1,
+      from: 'sam@gmail.com',
+      refreshTokenCiphertext: 'cipher',
+      template: DEFAULT_TEMPLATE,
+      values: {
+        name: 'Sam Sender',
+        linkedin: 'https://www.linkedin.com/in/sam',
+      },
+      resume: {
+        key: `${s.userId}/${s.profileId}/resume.pdf`,
+        filename: 'sam.pdf',
+      },
+      matchReasons: null,
+    });
+    expect(input?.firstDueAt).toBeInstanceOf(Date);
+    expect(input?.postedAt).toBeInstanceOf(Date);
+
+    await repo.recordSent(s.id, {
+      subject: 'Application to Senior Backend Engineer',
+      body: 'Body',
+      filename: 'sam.pdf',
+      messageId: 'mid',
+      threadId: 'tid',
+      matchReasons: null,
+    });
+    expect(await rowOf(s.id)).toMatchObject({
+      status: 'sent',
+      subject: 'Application to Senior Backend Engineer',
+      body: 'Body',
+      attachmentFilename: 'sam.pdf',
+      gmailMessageId: 'mid',
+      gmailThreadId: 'tid',
+      maybeSent: false,
+    });
+    const [d] = await db.query(
+      db.raw
+        .sql`SELECT status, source FROM job_decisions WHERE "userId" = ${s.userId}::uuid AND "jobId" = ${s.postId}::uuid`
+        .returnsRow({ status: TEXT, source: TEXT })
+        .build(),
+    );
+    expect(d).toEqual({ status: 'applied', source: 'email' });
+    expect(await repo.listDue(10)).toEqual([]);
+    expect(await repo.nextDue(s.userId)).toBeNull();
+  });
+
+  it('loadForSend: the profile template wins over the user template; no profile, no resume', async () => {
+    const s = await seedHandRow({ template: true });
+    await repo.syncRuntime({ on: true, gate: GATE });
+    await repo.claim(s.id, true);
+    expect((await repo.loadForSend(s.id))?.template).toEqual({
+      subject: 'Profile {role}',
+      body: 'Profile body {name}',
+    });
+    await exec(
+      db.raw
+        .sql`UPDATE email_sends SET "profileId" = NULL WHERE id = ${s.id}::uuid`,
+    );
+    const input = await repo.loadForSend(s.id);
+    expect(input?.template).toEqual({
+      subject: 'User {role}',
+      body: 'User body {name}',
+    });
+    expect(input?.resume).toBeNull();
+  });
+
+  it('recordFailure with a retry: pending again; without: failed', async () => {
+    const s = await seedHandRow();
+    await repo.syncRuntime({ on: true, gate: GATE });
+    await repo.claim(s.id, true);
+    const retryAt = new Date(Date.now() + 60_000);
+    await repo.recordFailure(s.id, 'gmail 503', retryAt);
+    const r = await rowOf(s.id);
+    expect(r).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'gmail 503',
+    });
+    expect(Math.abs(r.dueAt.getTime() - retryAt.getTime())).toBeLessThan(1000);
+    await exec(
+      db.raw
+        .sql`UPDATE email_sends SET "dueAt" = now() - interval '1 second' WHERE id = ${s.id}::uuid`,
+    );
+    await repo.claim(s.id, true);
+    await repo.recordFailure(s.id, 'gmail 400', null);
+    expect(await rowOf(s.id)).toMatchObject({
+      status: 'failed',
+      attempts: 2,
+      lastError: 'gmail 400',
+    });
+  });
+
+  it('holdNoGmail gives the attempt back and makes the row due in a minute', async () => {
+    const s = await seedHandRow();
+    await repo.syncRuntime({ on: true, gate: GATE });
+    await repo.claim(s.id, true);
+    await repo.holdNoGmail(s.id);
+    const r = await rowOf(s.id);
+    expect(r).toMatchObject({ status: 'pending', attempts: 0 });
+    expect(r.dueAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('recoverStuck: a row sending for over 5 minutes is failed and maybe sent', async () => {
+    const s = await seedHandRow();
+    await repo.syncRuntime({ on: true, gate: GATE });
+    await repo.claim(s.id, true);
+    expect(await repo.recoverStuck()).toBe(0);
+    await exec(
+      db.raw
+        .sql`UPDATE email_sends SET "claimedAt" = now() - interval '6 minutes' WHERE id = ${s.id}::uuid`,
+    );
+    expect(await repo.recoverStuck()).toBe(1);
+    expect(await rowOf(s.id)).toMatchObject({
+      status: 'failed',
+      maybeSent: true,
+      lastError: 'may have been sent, check Gmail',
+    });
+    // A late recordSent of that row still records it as sent: it did go out.
+    await repo.recordSent(s.id, {
+      subject: 's',
+      body: 'b',
+      filename: 'sam.pdf',
+      messageId: 'mid',
+      threadId: 'tid',
+      matchReasons: [{ rule: 'x' }],
+    });
+    expect(await rowOf(s.id)).toMatchObject({
+      status: 'sent',
+      maybeSent: false,
+      matchReasons: [{ rule: 'x' }],
+    });
+  });
+
+  it('the sweeps run against the real functions', async () => {
+    await seedHandRow();
+    expect(await repo.sweepEnqueue(200)).toBe(0);
+    expect(await repo.sweepSettle()).toBe(0);
+    expect(await repo.claim(randomUUID(), true)).toEqual({
+      result: 'none',
+      reason: null,
+      userId: null,
+    });
+  });
+});
