@@ -60,10 +60,10 @@ export class MemoryWebhooksRepository extends WebhooksRepository {
   /** Each user's test sample, by user id: like `latestQualifiedForUser`, a listing (job.kind 'job'). */
   samples = new Map<string, PayloadInput>();
   /**
-   * Whether a profile still sees a job, as `public.profile_sees_job` answers; a match
-   * delivery without a profile and job, or every one by default, sees it.
+   * Whether a profile may still act on a job, as `public.profile_job_may_act` answers; a
+   * match delivery without a profile and job, or every one by default, may.
    */
-  sees: (profileId: string, jobId: string) => boolean = () => true;
+  mayAct: (profileId: string, jobId: string) => boolean = () => true;
   webhooks = new Map<string, MemoryWebhook>();
   deliveries = new Map<string, MemoryDelivery>();
   labels: Labels = {
@@ -168,13 +168,13 @@ export class MemoryWebhooksRepository extends WebhooksRepository {
     const d = this.deliveries.get(deliveryId);
     if (!d || d.status !== 'pending') return null;
     const w = this.webhooks.get(d.webhookId);
-    const sees =
+    const mayAct =
       d.kind !== 'match' ||
       d.trigger === 'emailed' ||
       !d.profileId ||
       !d.jobId ||
-      this.sees(d.profileId, d.jobId);
-    if (!w || !w.enabled || !sees) {
+      this.mayAct(d.profileId, d.jobId);
+    if (!w || !w.enabled || !mayAct) {
       d.status = 'skipped';
       d.updatedAt = now;
       return { skipped: true, webhookId: d.webhookId };

@@ -111,6 +111,14 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       state: 'published',
       publishedAt: new Date(),
     } as never);
+    // The board switch is on since long before any fixture job was first seen (the insert
+    // trigger stamps now(), and the claim's may-act check refuses jobs first seen earlier).
+    await db.execute(
+      db.raw
+        .sql`UPDATE profiles SET "boardSearchOnAt" = timestamptz '2000-01-01' WHERE id = ${profile.id}::uuid`
+        .affectedCount()
+        .build(),
+    );
     return profile.id;
   }
 
@@ -776,16 +784,16 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     expect((await deliveryRow(b))?.status).toBe('skipped');
   });
 
-  describe('a match delivery whose profile no longer sees its job', () => {
-    async function seen(profileId: string): Promise<boolean> {
+  describe('a match delivery whose profile may no longer act on its job', () => {
+    async function mayAct(profileId: string): Promise<boolean> {
       const [row] = await db.query(
         db.raw
-          .sql`SELECT public.profile_sees_job(${profileId}::uuid, d."jobId") AS seen
+          .sql`SELECT public.profile_job_may_act(${profileId}::uuid, d."jobId") AS ok
           FROM webhook_deliveries d WHERE d."profileId" = ${profileId}::uuid LIMIT 1`
-          .returnsRow({ seen: BOOL })
+          .returnsRow({ ok: BOOL })
           .build(),
       );
-      return row?.seen as boolean;
+      return row?.ok as boolean;
     }
 
     it('claim skips a match delivery whose channel was turned off', async () => {
@@ -793,9 +801,24 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       const webhookId = await seedWebhook(userId);
       const id = await seedMatchDelivery(userId, webhookId, ago(1000));
       const profileId = profiles.get(userId) as string;
-      expect(await seen(profileId)).toBe(true);
+      expect(await mayAct(profileId)).toBe(true);
       await sql`UPDATE profiles SET "boardSearch" = false`;
-      expect(await seen(profileId)).toBe(false);
+      expect(await mayAct(profileId)).toBe(false);
+
+      expect(await repo.claim(id, now)).toEqual({ skipped: true, webhookId });
+      expect((await deliveryRow(id))?.status).toBe('skipped');
+    });
+
+    it('claim skips a pending delivery when the switch was turned off and on again', async () => {
+      const userId = await seedUser();
+      const webhookId = await seedWebhook(userId);
+      const id = await seedMatchDelivery(userId, webhookId, ago(1000));
+      const profileId = profiles.get(userId) as string;
+      // The new on-time is now, after the job was first seen (t0): it still shows, but the
+      // profile may not act on it, as a pending email is skipped.
+      await sql`UPDATE profiles SET "boardSearch" = false`;
+      await sql`UPDATE profiles SET "boardSearch" = true`;
+      expect(await mayAct(profileId)).toBe(false);
 
       expect(await repo.claim(id, now)).toEqual({ skipped: true, webhookId });
       expect((await deliveryRow(id))?.status).toBe('skipped');

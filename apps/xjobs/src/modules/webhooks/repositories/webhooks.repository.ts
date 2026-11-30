@@ -468,25 +468,27 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
           .build(),
       );
       if (!row || row.status !== 'pending') return null;
-      // A match row whose profile no longer sees the job (its channel was turned off since the
-      // enqueue) is skipped like a disabled webhook's. A test row has no job and always goes.
-      // An emailed delivery (hand or auto) is exempt: the email already went out and the
-      // webhook reports that fact, like the emailed branch of email_settle_webhook.
-      let sees = true;
+      // A match row whose profile may no longer act on the job is skipped like a disabled
+      // webhook's: re-checked the way a queued email is (profile_job_may_act), so a channel
+      // turned off, or off and on again after the job was first seen, sends nothing. A test
+      // row has no job and always goes. An emailed delivery (hand or auto) is exempt: the
+      // email already went out and the webhook reports that fact, like the emailed branch of
+      // email_settle_webhook.
+      let mayAct = true;
       if (
         webhook?.enabled &&
         row.kind === 'match' &&
         row.trigger !== 'emailed'
       ) {
-        const [seen] = await tx.query(
-          raw.sql`SELECT public.profile_sees_job(d."profileId", d."jobId") AS sees
+        const [check] = await tx.query(
+          raw.sql`SELECT public.profile_job_may_act(d."profileId", d."jobId") AS "mayAct"
             FROM webhook_deliveries d WHERE d.id = ${deliveryId}::uuid`
-            .returnsRow({ sees: BOOL })
+            .returnsRow({ mayAct: BOOL })
             .build(),
         );
-        sees = seen?.sees === true;
+        mayAct = check?.mayAct === true;
       }
-      if (!webhook || !webhook.enabled || !sees) {
+      if (!webhook || !webhook.enabled || !mayAct) {
         await tx.query(
           raw.sql`UPDATE webhook_deliveries SET status = 'skipped', "updatedAt" = ${at}::timestamptz
             WHERE id = ${deliveryId}::uuid RETURNING id`
