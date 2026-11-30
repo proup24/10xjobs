@@ -45,11 +45,14 @@ export function DecisionRowLink({
   href,
   selected,
   now,
+  emailed = false,
 }: {
   row: DecisionRow;
   href: string;
   selected: boolean;
   now: Date;
+  /** True when an email was sent for the job. */
+  emailed?: boolean;
 }) {
   const meta = [row.companyName, row.location].filter(Boolean).join(' · ');
   return (
@@ -67,6 +70,7 @@ export function DecisionRowLink({
       </div>
       {meta && <p className="text-muted-foreground">{meta}</p>}
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        {emailed && <Badge variant="outline">Emailed</Badge>}
         {isSocialPost(row) && <Badge variant="outline">Social post</Badge>}
         {channelBadges(row.channels ?? []).map((text) => (
           <Badge key={text} variant="outline">

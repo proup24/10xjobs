@@ -1,10 +1,13 @@
 import { redirect } from 'next/navigation';
 import { ApplicationsView } from '@/components/applications/applications-view';
+import { loadEmails } from '@/lib/applications/emails';
 import { loadDecisions } from '@/lib/applications/load';
 import { readAppView } from '@/lib/applications/view-state';
 import { loadMatch } from '@/lib/matches/load';
 import { loadPostings } from '@/lib/matches/postings';
 import { UUID } from '@/lib/setup/answers';
+import { engineClient } from '@/lib/engine/server';
+import { loadBlockedAddresses } from '@/lib/preferences/sending';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { preferenceLists, preferenceProfiles } from '../preferences/data';
 
@@ -16,6 +19,16 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 const first = (v: string | string[] | undefined) =>
   Array.isArray(v) ? v[0] : v;
+
+/** The connected Gmail address from the engine, or null when it can't be read. */
+async function gmailAddress(): Promise<string | null> {
+  try {
+    const r = await (await engineClient()).gmailStatus();
+    return r.kind === 'ok' ? r.data.address : null;
+  } catch {
+    return null;
+  }
+}
 
 export default async function Page({
   searchParams,
@@ -43,13 +56,16 @@ export default async function Page({
       : UUID.test(view.job)
         ? loadMatch(supabase, view.job, null, null)
         : Promise.resolve([]);
-  const [decisions, lists, profiles, selected, postings] = await Promise.all([
-    loadDecisions(supabase),
-    preferenceLists(),
-    preferenceProfiles(),
-    selectedRead,
-    loadPostings(supabase, view.job),
-  ]);
+  const [decisions, lists, profiles, selected, postings, emails, blocked] =
+    await Promise.all([
+      loadDecisions(supabase),
+      preferenceLists(),
+      preferenceProfiles(),
+      selectedRead,
+      loadPostings(supabase, view.job),
+      gmailAddress().then((from) => loadEmails(supabase, from)),
+      loadBlockedAddresses(supabase),
+    ]);
 
   return (
     <ApplicationsView
@@ -73,6 +89,8 @@ export default async function Page({
       )}
       selected={selected}
       postings={postings}
+      emails={Object.fromEntries(emails)}
+      blockedAddresses={blocked.map((b) => b.address)}
     />
   );
 }
