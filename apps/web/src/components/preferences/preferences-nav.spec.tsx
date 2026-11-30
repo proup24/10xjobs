@@ -39,6 +39,8 @@ const ITEMS: ProfileListItem[] = [
     hasResume: true,
     state: 'published',
     postSearch: false,
+    boardSearch: true,
+    indeedSearch: false,
   },
   {
     id: B,
@@ -47,6 +49,8 @@ const ITEMS: ProfileListItem[] = [
     hasResume: false,
     state: 'published',
     postSearch: false,
+    boardSearch: true,
+    indeedSearch: false,
   },
 ];
 const LABELS = {

@@ -48,6 +48,21 @@ describe('SearchSwitch', () => {
     ).toBeTruthy();
   });
 
+  it('renders the board switch as "Search the LinkedIn job board"', () => {
+    render(
+      <SearchSwitch
+        profileId={ID}
+        view={view({ key: 'board', searches: 3 })}
+      />,
+    );
+    expect(screen.getByText('Search the LinkedIn job board')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Searches LinkedIn's job board for this profile's technologies, places and seniority.",
+      ),
+    ).toBeTruthy();
+  });
+
   it('shows the Indeed label and description', () => {
     render(
       <SearchSwitch

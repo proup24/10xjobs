@@ -41,6 +41,7 @@ export function MatchesView({
   selected,
   postings,
   notice,
+  listingSearchesOff = false,
 }: {
   /** Grouped matches of the last 7 days, published profiles only. */
   jobs: MatchedJob[];
@@ -58,6 +59,8 @@ export function MatchesView({
   postings: JobPosting[];
   /** Shown under the heading, above the list: the paused searches notice, streamed in. */
   notice?: ReactNode;
+  /** Every published profile has the LinkedIn job board and Indeed switched off. */
+  listingSearchesOff?: boolean;
 }) {
   const router = useRouter();
   const now = new Date(nowIso);
@@ -143,6 +146,8 @@ export function MatchesView({
         clearHref={href({ ...state, source: 'all' })}
       />
     );
+  else if (listingSearchesOff && !review)
+    list = <MatchEmpty kind="no-listing-search" />;
   else if (state.tab === '24h')
     list = (
       <MatchEmpty

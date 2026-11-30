@@ -1,4 +1,5 @@
 import { engineClient } from '@/lib/engine/server';
+import { FieldDescription } from '@/components/ui/field';
 import { SearchSwitch } from './search-switch';
 
 /**
@@ -19,6 +20,12 @@ export async function SearchSwitchesSection({
         {result.data.map((view) => (
           <SearchSwitch key={view.key} profileId={profileId} view={view} />
         ))}
+        {result.data.every((view) => !view.enabled) && (
+          <FieldDescription>
+            This profile has no searches. Turn on a source above to find jobs
+            for it.
+          </FieldDescription>
+        )}
       </>
     );
   } catch {

@@ -23,6 +23,8 @@ const item = (
   hasResume: true,
   state: 'published',
   postSearch: false,
+  boardSearch: true,
+  indeedSearch: false,
 });
 const berlin: Place = { kind: 'country', code: 'DE' };
 
@@ -89,6 +91,8 @@ describe('loadProfileList', () => {
             position: 'backend_engineer',
             resumeKey: 'k',
             state: 'published',
+            boardSearch: true,
+            indeedSearch: true,
             locations: {
               remote: [],
               hybrid: [{ kind: 'country', code: 'DE' }],
@@ -101,6 +105,8 @@ describe('loadProfileList', () => {
             resumeKey: null,
             state: 'published',
             postSearch: true,
+            boardSearch: false,
+            indeedSearch: false,
             locations: {
               remote: [{ kind: 'region', code: 'EU' }],
               hybrid: [{ kind: 'country', code: 'DE' }],
@@ -126,6 +132,8 @@ describe('loadProfileList', () => {
         hasResume: true,
         state: 'published',
         postSearch: false,
+        boardSearch: true,
+        indeedSearch: true,
       },
       {
         id: 'b',
@@ -134,6 +142,8 @@ describe('loadProfileList', () => {
         hasResume: false,
         state: 'published',
         postSearch: true,
+        boardSearch: false,
+        indeedSearch: false,
       },
       {
         id: 'c',
@@ -142,6 +152,8 @@ describe('loadProfileList', () => {
         hasResume: false,
         state: 'draft',
         postSearch: false,
+        boardSearch: false,
+        indeedSearch: false,
       },
     ]);
     const [q] = f.queries('profiles');

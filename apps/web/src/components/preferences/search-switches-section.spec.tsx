@@ -37,6 +37,35 @@ describe('SearchSwitchesSection', () => {
     expect(screen.getByText('Search Indeed')).toBeTruthy();
   });
 
+  it('says the profile has no searches when every switch is off', async () => {
+    searchSwitches.mockResolvedValue({
+      kind: 'ok',
+      data: [
+        { key: 'board', enabled: false, searches: 2, pausedUntil: null },
+        { key: 'posts', enabled: false, searches: 1, pausedUntil: null },
+        { key: 'indeed', enabled: false, searches: 3, pausedUntil: null },
+      ],
+    });
+    await renderSection();
+    expect(
+      screen.getByText(
+        'This profile has no searches. Turn on a source above to find jobs for it.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('does not say it when any switch is on', async () => {
+    searchSwitches.mockResolvedValue({
+      kind: 'ok',
+      data: [
+        { key: 'board', enabled: false, searches: 2, pausedUntil: null },
+        { key: 'indeed', enabled: true, searches: 3, pausedUntil: null },
+      ],
+    });
+    await renderSection();
+    expect(screen.queryByText(/This profile has no searches/)).toBeNull();
+  });
+
   it('renders nothing for an empty list', async () => {
     searchSwitches.mockResolvedValue({ kind: 'ok', data: [] });
     await renderSection();

@@ -57,21 +57,38 @@ export default async function Page({
   const postsRead = preferenceProfiles().then(({ items }) =>
     items.some((p) => p.postSearch),
   );
+  // No listing source on in any published profile: the empty list says why.
+  const listingOffRead = preferenceProfiles().then(({ items }) => {
+    const published = items.filter((p) => p.state === 'published');
+    return (
+      published.length > 0 &&
+      published.every((p) => !p.boardSearch && !p.indeedSearch)
+    );
+  });
   // The window has list rows only; the job in the URL is read in full, alongside it, from
   // the list it was opened in. Both lists are read, for the counts on their tabs.
   const since = new Date(now.getTime() - WEEK_MS);
   const asked = readViewState(params);
   const outcome = asked.list === 'review' ? 'review' : 'qualified';
-  const [rows, reviewRows, profiles, lists, selected, postings, posts] =
-    await Promise.all([
-      loadMatches(supabase, { since, outcome: 'qualified' }),
-      loadMatches(supabase, { since, outcome: 'review' }),
-      profilesRead,
-      preferenceLists(),
-      selectedRows(supabase, asked.job, profilesRead, outcome),
-      loadPostings(supabase, asked.job),
-      postsRead,
-    ]);
+  const [
+    rows,
+    reviewRows,
+    profiles,
+    lists,
+    selected,
+    postings,
+    posts,
+    listingSearchesOff,
+  ] = await Promise.all([
+    loadMatches(supabase, { since, outcome: 'qualified' }),
+    loadMatches(supabase, { since, outcome: 'review' }),
+    profilesRead,
+    preferenceLists(),
+    selectedRows(supabase, asked.job, profilesRead, outcome),
+    loadPostings(supabase, asked.job),
+    postsRead,
+    listingOffRead,
+  ]);
   // A decided job opened by link (a match webhook's) shows where it now lives.
   const decided = decidedJobHref(
     selected,
@@ -108,6 +125,7 @@ export default async function Page({
       userId={userId}
       selected={selected}
       postings={postings}
+      listingSearchesOff={listingSearchesOff}
       notice={
         <>
           {posts && <SourceSwitch current="job_board" />}
