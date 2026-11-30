@@ -53,7 +53,6 @@ function hostOf(url: string): string {
   }
 }
 
-/** Sends one webhook delivery and records the outcome on its row. */
 /** The event header: the stored body's own event (`post.applied`), else `match.qualified`. */
 function eventOf(kind: 'match' | 'test', payload: unknown): SendInput['event'] {
   if (kind === 'test') return 'test';
@@ -61,6 +60,7 @@ function eventOf(kind: 'match' | 'test', payload: unknown): SendInput['event'] {
   return event === 'post.applied' ? 'post.applied' : 'match.qualified';
 }
 
+/** Sends one webhook delivery and records the outcome on its row. */
 @Injectable()
 export class DeliveryService {
   private readonly logger = new Logger(DeliveryService.name);

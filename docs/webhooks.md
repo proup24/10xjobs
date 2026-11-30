@@ -13,7 +13,7 @@ A delivery is created for a profile and a job when all of these hold:
 
 A role named in a LinkedIn post (a social post on the Social posts page) is sent like a listing, with these extra rules:
 
-- A post whose role states a contact email is not sent while it shows Email pending. Its delivery is created once the email settles: when the email is sent or can't be. A sent email gives a `post.applied` event; an email that was skipped, failed or may have gone out gives `match.qualified` with the reason in `post.notEmailed` (apply by hand). Hand sends settle the same way, for the profile the email was written for.
+- A post whose role states a contact email is not sent while it shows Email pending. Its delivery is created once the email settles: when the email is sent or can't be. A sent email gives a `post.applied` event; an email that was skipped, failed or may have gone out gives `match.qualified` with the reason in `post.notEmailed` (apply by hand). A hand send settles only when it is sent, as `post.applied` for the profile the email was written for; a hand send that fails or is skipped creates no webhook.
 - A post you rescued from Junk or Disqualified sends nothing, nor does a role found later in a post you rescued from Junk.
 - A post you already marked (Applied, Not for me, Expired), on it or on a linked copy of the same job, sends nothing.
 - Only post roles first seen and first decided after social post webhooks shipped are sent: nothing older is backfilled, even when a post search turned off and on again decides them anew.
