@@ -10,7 +10,7 @@ Switching a source on shows its earlier matches but never sends for them: a reve
 
 ## Goal
 
-A profile can turn each source on or off: the LinkedIn job board, Indeed, and posts. A source that is off sends no email or webhook, shows no matches in the views, and (for the board) runs no searches for that profile. Turning it back on brings the matches back at once.
+A profile can turn each source on or off: the LinkedIn job board, Indeed, and posts. A source that is off sends no email or webhook, shows no matches in the views, and runs no searches for that profile. Turning it back on brings the matches back at once.
 
 ## What exists
 
@@ -48,7 +48,10 @@ After PR 1 (#178) deploys on dev:
 
 After PR 2 deploys on dev:
 
-- The owner's builders and per-tick run counts are unchanged.
+- The owner's builders and per-tick run counts are unchanged. Before deploy, record two baselines; after, rerun both and compare: the count of the owner's profile-to-builder links per channel (`select q.channel, count(*) from profile_query_search_builders l join query_search_builder q on q.id = l."queryId" where l."profileId" = '<owner profile id>' group by 1`) and the last full day's `search_segment_runs` per channel and tick (`select channel, date_trunc('hour', "startedAt") as tick, count(*) from search_segment_runs where "startedAt" >= now() - interval '1 day' group by 1, 2 order by 2, 1`).
 - On a test profile, board off: its builders on the three board channels are released, matches show only Indeed (and jobs also on Indeed), and no LinkedIn webhook follows the next tick.
+- A board builder shared with another profile stays active after the test profile's board-off, with its `associatedProfiles` down by one.
 - Board on: LinkedIn matches are back at once with no webhook for them. A LinkedIn job first seen afterwards fires one.
 - Posts on: old post matches are shown, with no email for them.
+- No `db:regenerate` is needed (no recipe version bump).
+- Deploy order: deploy the web app before or with the engine. An old web build rejects the `board` switch item and hides the switches section until it deploys.
