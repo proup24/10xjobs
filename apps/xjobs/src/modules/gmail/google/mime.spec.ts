@@ -70,14 +70,45 @@ describe('buildMime', () => {
     });
     const pdf = parts(raw).parts[1] ?? '';
     expect(pdf).toContain('Content-Type: application/pdf');
-    expect(pdf).toContain(
-      "Content-Disposition: attachment; filename*=UTF-8''CV%20Jean-Pierre.pdf",
-    );
+    expect(pdf).toContain("filename*=UTF-8''CV%20Jean-Pierre.pdf");
     const encoded = (pdf.split('\r\n\r\n')[1] ?? '').trim();
     const lines = encoded.split('\r\n');
     expect(lines.length).toBeGreaterThan(1);
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(76);
     expect(Buffer.from(lines.join(''), 'base64').equals(content)).toBe(true);
+  });
+
+  it.each([
+    ['CV Jean-Pierre.pdf', 'CV Jean-Pierre.pdf'],
+    ['CV Désirée.pdf', 'CV D_sir_e.pdf'],
+    ['a"b\\c.pdf', 'a_b_c.pdf'],
+  ])('gives %s an ASCII filename and name fallback', (filename, ascii) => {
+    const raw = buildMime({
+      ...base,
+      attachment: { filename, content: Buffer.from('x') },
+    });
+    const pdf = parts(raw).parts[1] ?? '';
+    expect(pdf).toContain(`Content-Type: application/pdf; name="${ascii}"`);
+    expect(pdf).toMatch(
+      new RegExp(
+        `Content-Disposition: attachment; filename="${ascii.replace(/[.]/g, '\\.')}"; filename\\*=UTF-8''`,
+      ),
+    );
+  });
+
+  it('throws unless from and to are single bare addresses', () => {
+    for (const bad of [
+      'a@x.co, b@x.co',
+      'Ann <a@x.co>',
+      '"Ann" a@x.co',
+      'a@x.co;b@x.co',
+      'a b@x.co',
+      'a@@x.co',
+      'nobody',
+    ]) {
+      expect(() => buildMime({ ...base, to: bad })).toThrow();
+      expect(() => buildMime({ ...base, from: bad })).toThrow();
+    }
   });
 
   it('percent-encodes non-ASCII and reserved filename characters', () => {

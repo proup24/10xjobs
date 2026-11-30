@@ -10,6 +10,7 @@ import {
 } from '../google/google-oauth.client';
 import { MemoryGmailConnectionsRepository } from '../repositories/testing/memory-gmail-connections.repository';
 import { GmailConnectionService } from './gmail-connection.service';
+import type { GmailAccessTokens } from './gmail-access-tokens.service';
 
 const SEND = 'https://www.googleapis.com/auth/gmail.send';
 const REFRESH = '1//refresh-token-very-secret';
@@ -72,8 +73,16 @@ function setup(over: Partial<GmailConfig> = {}) {
       now = d;
     },
   };
-  const service = new GmailConnectionService(repo, cfg, google, () => now);
-  return { cfg, repo, google, service, clock };
+  const forgotten: string[] = [];
+  const tokens = { forget: (u: string) => forgotten.push(u) };
+  const service = new GmailConnectionService(
+    repo,
+    cfg,
+    google,
+    () => now,
+    tokens as unknown as GmailAccessTokens,
+  );
+  return { cfg, repo, google, service, clock, forgotten };
 }
 
 async function stateFrom(
@@ -351,6 +360,28 @@ describe('GmailConnectionService', () => {
     expect(mine).toContain(SEND);
     expect(mine).toContain('granted scopes: openid email');
     expect(mine).not.toContain(REFRESH);
+  });
+
+  it('drops the cached access token on every successful connect and on disconnect', async () => {
+    const { google, service, forgotten } = setup();
+    await service.finish(USER, CODE, await stateFrom(service));
+    expect(forgotten).toEqual([USER]);
+    google.result = {
+      refreshToken: `${REFRESH}-2`,
+      scopes: [SEND],
+      email: 'second@gmail.com',
+    };
+    await service.finish(USER, CODE, await stateFrom(service));
+    expect(forgotten).toEqual([USER, USER]);
+    await service.disconnect(USER);
+    expect(forgotten).toEqual([USER, USER, USER]);
+  });
+
+  it('does not drop the cache when a connect is refused', async () => {
+    const { google, service, forgotten } = setup();
+    google.result = { refreshToken: null, scopes: [SEND], email: 'a@b.co' };
+    await refusal(service.finish(USER, CODE, await stateFrom(service)));
+    expect(forgotten).toEqual([]);
   });
 
   it('reports none, connected, expired and revoked', async () => {

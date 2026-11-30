@@ -7,7 +7,7 @@ import {
   type RefreshResult,
 } from '../google/google-oauth.client';
 import { GmailConnectionsRepository } from '../repositories/gmail-connections.repository';
-import { GMAIL_CLOCK } from './gmail-connection.service';
+import { GMAIL_CLOCK } from './gmail-clock';
 
 const MARGIN_MS = 60_000;
 

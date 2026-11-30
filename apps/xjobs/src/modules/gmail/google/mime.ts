@@ -8,6 +8,19 @@ export interface MimeMessage {
 
 const CRLF = '\r\n';
 
+/** One bare address: a single `@`, no whitespace, comma, angle bracket, quote or semicolon. */
+function address(name: string, value: string): string {
+  header(name, value);
+  if (!/^[^\s@,<>";]+@[^\s@,<>";]+$/.test(value))
+    throw new Error(`MIME header ${name} is not a single bare address`);
+  return value;
+}
+
+/** ASCII fallback for clients that ignore RFC 2231: `"`, `\` and non-ASCII become `_`. */
+function asciiName(name: string): string {
+  return name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+}
+
 function header(name: string, value: string): string {
   if (/[\r\n]/.test(value))
     throw new Error(`MIME header ${name} contains a line break`);
@@ -57,8 +70,8 @@ function encodeFilename(name: string): string {
  * No Date or Message-ID: Gmail sets both. Throws when a header value holds CR or LF.
  */
 export function buildMime(m: MimeMessage): string {
-  const from = header('From', m.from);
-  const to = header('To', m.to);
+  const from = address('From', m.from);
+  const to = address('To', m.to);
   const subject = header('Subject', m.subject);
   const filename = header('filename', m.attachment.filename);
   // A UUID in hex: no `=_` or `--` can occur inside base64 content, so it never collides.
@@ -76,9 +89,9 @@ export function buildMime(m: MimeMessage): string {
     '',
     wrap64(Buffer.from(m.body, 'utf8')),
     `--${boundary}`,
-    'Content-Type: application/pdf',
+    `Content-Type: application/pdf; name="${asciiName(filename)}"`,
     'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename*=UTF-8''${encodeFilename(filename)}`,
+    `Content-Disposition: attachment; filename="${asciiName(filename)}"; filename*=UTF-8''${encodeFilename(filename)}`,
     '',
     wrap64(m.attachment.content),
     `--${boundary}--`,

@@ -17,13 +17,14 @@ import {
   GoogleOAuthClient,
   GoogleOAuthError,
 } from '../google/google-oauth.client';
+import { GMAIL_CLOCK } from './gmail-clock';
+import { GmailAccessTokens } from './gmail-access-tokens.service';
 import {
   type GmailConnectionRow,
   GmailConnectionsRepository,
 } from '../repositories/gmail-connections.repository';
 
-/** The clock; `new Date()` unless a test replaces it. */
-export const GMAIL_CLOCK = Symbol('GMAIL_CLOCK');
+export { GMAIL_CLOCK };
 
 const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 /** An app in Google's "testing" publishing status gets refresh tokens that last 7 days. */
@@ -80,6 +81,9 @@ export class GmailConnectionService {
     @Optional()
     @Inject(GMAIL_CLOCK)
     private readonly now: () => Date = () => new Date(),
+    @Optional()
+    @Inject(GmailAccessTokens)
+    private readonly accessTokens: GmailAccessTokens | null = null,
   ) {}
 
   /** False when the engine runs without the Gmail env. */
@@ -154,6 +158,7 @@ export class GmailConnectionService {
         ? new Date(connectedAt.getTime() + TESTING_TOKEN_TTL_MS)
         : null,
     });
+    this.accessTokens?.forget(userId);
     this.logger.log(
       `Gmail connected: user ${userId}, granted scopes: ${scopeNames}`,
     );
@@ -204,6 +209,7 @@ export class GmailConnectionService {
       if (token) await this.tryRevoke(token);
       await this.repo.delete(userId);
     }
+    this.accessTokens?.forget(userId);
     return NONE;
   }
 
