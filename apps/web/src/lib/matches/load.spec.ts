@@ -90,7 +90,7 @@ describe('loadMatch seenOnly', () => {
     });
   });
 
-  it('leaves p_seen_only to the function default otherwise', async () => {
+  it('passes p_seen_only true otherwise', async () => {
     const f = fakeSupabase({ rpc: () => ({ data: [], error: null }) });
     await loadMatch(f.supabase, 'j');
     expect(f.rpcs('match_details')[0].args).toMatchObject({
