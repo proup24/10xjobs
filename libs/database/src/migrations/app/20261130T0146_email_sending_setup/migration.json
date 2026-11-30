@@ -1,0 +1,9 @@
+{
+  "from": "d22b0f3db0d68c3822f498a9a1bd90ef90c6313d5d95fa172eb538c452b8bd32",
+  "to": "bd836d74c735cbf79c896bbf58155d9b8f61c66f084951cf1a40ff4049639e46",
+  "providedInvariants": [
+    "email-sending-setup"
+  ],
+  "createdAt": "2026-11-30T01:46:38.773Z",
+  "migrationHash": "73d87f394516c5c7d37363df3e140ce6e48c4c742d808b77c3c8268c121d5d63"
+}

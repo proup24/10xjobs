@@ -269,7 +269,8 @@ model GmailConnection {
 }
 
 // The user's sending settings; one row per user. The email_settings_pause_bookkeeping trigger
-// stamps pausedAt / resumedAt and defaults pausedReason to 'user' on a pause. `profileOrder`
+// stamps pausedAt / resumedAt and defaults pausedReason to 'user' on a pause; clients may not
+// write those three columns (column grants, see email_sending_setup). `profileOrder`
 // lists profile ids, first preferred, for a role several profiles qualify for.
 model EmailSettings {
   userId       Uuid                  @id
@@ -306,6 +307,24 @@ policy_update email_settings_owner_update {
   roles = [authenticated]
   using = sql`"userId" = auth.uid()`
   withCheck = sql`"userId" = auth.uid()`
+}
+
+// The one row of sending's global switch and gate record. `sendingOn` is the kill switch the
+// owner flips; the gate columns record the prompt, schema and model the gate was last passed
+// with, and `firstOnAt` when sending was first switched on. Engine-only: RLS on, no policies,
+// no grants. email_sending_on() reads the flag.
+model EmailRuntime {
+  id                SmallInt             @id
+  sendingOn         Boolean              @default(false)
+  gatePromptHash    String?
+  gateSchemaVersion Int?
+  gateModel         String?
+  firstOnAt         TimestamptzJsDate(3)?
+  +Timestamps
+
+  @@check(expression: sql`id = 1`, name: "email_runtime_single_row")
+  @@map("email_runtime")
+  @@rls
 }
 
 // An application email template: the user-wide one (profileId null) or one per profile.

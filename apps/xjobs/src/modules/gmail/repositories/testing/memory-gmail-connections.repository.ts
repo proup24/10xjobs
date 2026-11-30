@@ -35,6 +35,10 @@ export class MemoryGmailConnectionsRepository extends GmailConnectionsRepository
   async markRevoked(userId: string, at: Date): Promise<void> {
     const row = this.rows.get(userId);
     if (row)
-      this.rows.set(userId, { ...row, status: 'revoked', revokedAt: at });
+      this.rows.set(userId, {
+        ...row,
+        status: 'revoked',
+        revokedAt: row.revokedAt ?? at,
+      });
   }
 }

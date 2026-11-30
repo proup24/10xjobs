@@ -407,6 +407,40 @@ export type Database = {
         };
         Relationships: [];
       };
+      email_runtime: {
+        Row: {
+          createdAt: string;
+          firstOnAt: string | null;
+          gateModel: string | null;
+          gatePromptHash: string | null;
+          gateSchemaVersion: number | null;
+          id: number;
+          sendingOn: boolean;
+          updatedAt: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          createdAt?: string;
+          firstOnAt?: string | null;
+          gateModel?: string | null;
+          gatePromptHash?: string | null;
+          gateSchemaVersion?: number | null;
+          id: number;
+          sendingOn?: boolean;
+          updatedAt?: string;
+        };
+        Update: {
+          createdAt?: string;
+          firstOnAt?: string | null;
+          gateModel?: string | null;
+          gatePromptHash?: string | null;
+          gateSchemaVersion?: number | null;
+          id?: number;
+          sendingOn?: boolean;
+          updatedAt?: string;
+        };
+        Relationships: [];
+      };
       email_settings: {
         Row: {
           createdAt: string;
@@ -2743,6 +2777,7 @@ export type Database = {
         Returns: string;
       };
       email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
+      email_sending_on: { Args: Record<PropertyKey, never>; Returns: boolean };
       email_template_valid: {
         Args: { body: string; subject: string };
         Returns: boolean;

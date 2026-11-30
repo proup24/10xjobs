@@ -67,6 +67,18 @@ export function gmailConnectionsContract(
     });
   });
 
+  it('markRevoked keeps the first revokedAt', async () => {
+    const userId = await newUser();
+    await repo().upsert(connectionFor(userId));
+    const t1 = new Date('2026-11-30T09:00:00.000Z');
+    await repo().markRevoked(userId, t1);
+    await repo().markRevoked(userId, new Date('2026-11-30T10:00:00.000Z'));
+    expect(await repo().get(userId)).toMatchObject({
+      status: 'revoked',
+      revokedAt: t1,
+    });
+  });
+
   it('a new upsert after a revoke connects again and clears revokedAt', async () => {
     const userId = await newUser();
     await repo().upsert(connectionFor(userId));
