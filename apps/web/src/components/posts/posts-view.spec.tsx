@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupByJob, type MatchRow } from '@/lib/matches/group';
 import type {
   JunkRow,
@@ -24,15 +24,19 @@ import {
   matchRow,
 } from '@/components/matches/test-fixtures';
 import {
+  cancelHandSendAction,
   decideJobAction,
+  loadHandOptionsAction,
   rescuePostAction,
   undoRescueAction,
 } from '@/app/(app)/actions';
 import { unblockAuthorAction } from '@/app/(app)/preferences/actions';
+import { toast } from 'sonner';
 import { PostsView } from './posts-view';
 
+const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh }),
 }));
 vi.mock('@/app/(app)/actions', () => ({
   decideReviewAction: vi.fn(),
@@ -41,12 +45,19 @@ vi.mock('@/app/(app)/actions', () => ({
   reportMismatchAction: vi.fn(),
   rescuePostAction: vi.fn(),
   undoRescueAction: vi.fn(),
+  loadHandOptionsAction: vi.fn(),
+  handSendAction: vi.fn(),
+  cancelHandSendAction: vi.fn(),
 }));
 vi.mock('@/app/(app)/preferences/actions', () => ({
   blockAuthorAction: vi.fn(),
   unblockAuthorAction: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+beforeEach(() => {
+  vi.mocked(loadHandOptionsAction).mockResolvedValue(null);
+});
 
 afterEach(cleanup);
 
@@ -151,6 +162,12 @@ function renderView(
     junk?: JunkRow[];
     extras?: Record<string, PostExtras>;
     emailEnv?: EmailEnv;
+    handEmail?: {
+      id: string;
+      status: string;
+      maybeSent: boolean;
+      reason: string | null;
+    } | null;
   } = {},
 ) {
   render(
@@ -179,6 +196,7 @@ function renderView(
       selected={open.selected ?? null}
       details={open.details ?? null}
       emailEnv={open.emailEnv}
+      handEmail={open.handEmail}
     />,
   );
 }
@@ -587,6 +605,126 @@ describe('PostsView', () => {
       expect(screen.queryByRole('button', { name: 'Rescue' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Undo rescue' }));
       await waitFor(() => expect(undoRescueAction).toHaveBeenCalledWith('r1'));
+    });
+
+    describe('the hand email of a rescued post', () => {
+      const rescued = (
+        handEmail: Parameters<typeof renderView>[1] extends infer O
+          ? O extends { handEmail?: infer H }
+            ? H
+            : never
+          : never,
+      ) =>
+        renderView(
+          { list: 'matches', job: 'r1' },
+          {
+            selected: [
+              post({ jobId: 'r1', title: 'Rescued role', outcome: 'rejected' }),
+            ],
+            details: detailsOf({
+              jobId: 'r1',
+              rescue: { origin: 'disqualified' },
+            }),
+            handEmail,
+          },
+        );
+      const article = () => within(screen.getByRole('article'));
+
+      const SEND = '55555555-5555-4555-8555-555555555555';
+      beforeEach(() => {
+        refresh.mockClear();
+        vi.mocked(toast.success).mockClear();
+        vi.mocked(toast.error).mockClear();
+        vi.mocked(cancelHandSendAction).mockClear();
+      });
+      it.each([
+        [
+          { id: SEND, status: 'pending', maybeSent: false, reason: null },
+          'Emailing soon',
+        ],
+        [
+          { id: SEND, status: 'sent', maybeSent: false, reason: null },
+          'Emailed by hand',
+        ],
+        [
+          {
+            id: SEND,
+            status: 'skipped',
+            maybeSent: false,
+            reason: 'address_today',
+          },
+          'Not sent: Address already emailed today',
+        ],
+        [
+          {
+            id: SEND,
+            status: 'skipped',
+            maybeSent: false,
+            reason: 'not_rescued',
+          },
+          'Not sent: the rescue was undone',
+        ],
+        [
+          { id: SEND, status: 'failed', maybeSent: true, reason: null },
+          'May have been sent, check Gmail',
+        ],
+      ])('says %j', (handEmail, text) => {
+        rescued(handEmail);
+        expect(article().getByText(text)).toBeTruthy();
+      });
+
+      it('offers Cancel email only while pending; it cancels and reads the page again', async () => {
+        vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
+        rescued({ id: SEND, status: 'sent', maybeSent: false, reason: null });
+        expect(
+          article().queryByRole('button', { name: 'Cancel email' }),
+        ).toBeNull();
+        cleanup();
+        rescued({
+          id: SEND,
+          status: 'pending',
+          maybeSent: false,
+          reason: null,
+        });
+        fireEvent.click(
+          article().getByRole('button', { name: 'Cancel email' }),
+        );
+        await waitFor(() =>
+          expect(cancelHandSendAction).toHaveBeenCalledWith(SEND),
+        );
+        await waitFor(() => expect(refresh).toHaveBeenCalled());
+        expect(toast.success).toHaveBeenCalledWith('Email cancelled');
+      });
+
+      it.each([
+        ['too_late', 'Too late to cancel, the email is sending'],
+        ['failed', "Couldn't cancel, try again"],
+      ] as const)('Cancel email %s says so', async (result, text) => {
+        vi.mocked(cancelHandSendAction).mockResolvedValue(result);
+        rescued({
+          id: SEND,
+          status: 'pending',
+          maybeSent: false,
+          reason: null,
+        });
+        fireEvent.click(
+          article().getByRole('button', { name: 'Cancel email' }),
+        );
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text));
+      });
+
+      it('says nothing for a cancelled or missing email', () => {
+        rescued({
+          id: SEND,
+          status: 'cancelled',
+          maybeSent: false,
+          reason: null,
+        });
+        expect(article().queryByText(/Emailing|Emailed|Not sent/)).toBeNull();
+        cleanup();
+        rescued(null);
+        expect(article().queryByText(/Emailing|Emailed|Not sent/)).toBeNull();
+      });
     });
   });
 });

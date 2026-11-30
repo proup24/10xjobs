@@ -1,0 +1,76 @@
+[
+  {
+    "id": "index.email_sends.email_sends_userId_jobId_idx_e8678b5c",
+    "label": "Create index \"email_sends_userId_jobId_idx_e8678b5c\" on \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_sends_userId_jobId_idx_e8678b5c",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_sends_userId_jobId_idx_e8678b5c\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_sends_userId_jobId_idx_e8678b5c\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_sends_userId_jobId_idx_e8678b5c\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_sends_userId_jobId_idx_e8678b5c\"",
+        "sql": "CREATE INDEX \"email_sends_userId_jobId_idx_e8678b5c\" ON \"public\".\"email_sends\" (\"userId\", \"jobId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_sends_userId_jobId_idx_e8678b5c\" exists on \"email_sends\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_sends_userId_jobId_idx_e8678b5c\"",
+          "i",
+          "I",
+          "\"public\".\"email_sends\"",
+          "btree",
+          "[\"userId\",\"jobId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.email_hand_fixes",
+    "invariantId": "email-hand-fixes",
+    "label": "email_claim skips a hand row with sending_off; email_hand_options returns resumeFilename",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_sends"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace email_claim: a hand row with sending off is skipped",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_claim(p_id uuid, p_sending_on boolean)\n RETURNS TABLE(result text, reason text)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n#variable_conflict use_column\nDECLARE\n  v_user uuid;\n  v_post uuid;\n  r public.email_sends%ROWTYPE;\n  v_code text;\n  v_posted timestamptz;\n  v_profile uuid;\n  v_to text;\n  v_title text;\n  v_kind text;\n  v_seniority text;\n  v_stack text[];\nBEGIN\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN QUERY SELECT 'none'::text, NULL::text;\n    RETURN;\n  END IF;\n  -- One send at a time per user: every claim of the user's rows waits on this lock. Then the\n  -- post's email lock before the row (email_post_lock_key's lock order).\n  INSERT INTO public.email_settings (\"userId\") VALUES (v_user) ON CONFLICT (\"userId\") DO NOTHING;\n  PERFORM 1 FROM public.email_settings s WHERE s.\"userId\" = v_user FOR UPDATE;\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  SELECT * INTO r FROM public.email_sends s WHERE s.id = p_id FOR UPDATE;\n\n  -- 1. Not pending or not due.\n  IF r.status <> 'pending' OR r.\"dueAt\" > now() THEN\n    RETURN QUERY SELECT 'none'::text, NULL::text;\n    RETURN;\n  END IF;\n\n  -- 2. Another row of the user is sending.\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = r.\"userId\" AND s.status = 'sending' AND s.id <> r.id) THEN\n    RETURN QUERY SELECT 'busy'::text, NULL::text;\n    RETURN;\n  END IF;\n\n  -- 2b. A hand row the user asked for over 24 hours ago never goes out, kill switch or not.\n  IF r.source = 'hand' AND now() > r.\"createdAt\" + interval '24 hours' THEN\n    UPDATE public.email_sends s SET status = 'skipped', reason = 'too_old', \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    RETURN QUERY SELECT 'skipped'::text, 'too_old'::text;\n    RETURN;\n  END IF;\n\n  -- 3. The engine's kill switch. A hand row is skipped, not held: no hold for a hand send (a\n  -- held one could go out hours later with no toast). The user emails again once it is back on.\n  IF NOT COALESCE(p_sending_on, false) AND r.source = 'hand' THEN\n    UPDATE public.email_sends s SET status = 'skipped', reason = 'sending_off', \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    RETURN QUERY SELECT 'skipped'::text, 'sending_off'::text;\n    RETURN;\n  END IF;\n  IF NOT COALESCE(p_sending_on, false) THEN\n    UPDATE public.email_sends s SET \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    RETURN QUERY SELECT 'held'::text, 'sending_off'::text;\n    RETURN;\n  END IF;\n\n  -- 4. The row's rules.\n  IF r.source = 'hand' THEN\n    -- The rescue the send overrides must still be live: undone, nothing goes out.\n    IF NOT public.email_hand_rescued(r.\"userId\", r.\"jobId\") THEN\n      UPDATE public.email_sends s SET status = 'skipped', reason = 'not_rescued', \"updatedAt\" = now()\n       WHERE s.id = r.id;\n      RETURN QUERY SELECT 'skipped'::text, 'not_rescued'::text;\n      RETURN;\n    END IF;\n    -- The profile the user chose must still be theirs and published (a deleted one leaves the\n    -- row with no profile): no resume to attach otherwise.\n    IF r.\"profileId\" IS NULL OR NOT EXISTS (\n         SELECT 1 FROM public.profiles pr\n          WHERE pr.id = r.\"profileId\" AND pr.\"userId\" = r.\"userId\" AND pr.state = 'published') THEN\n      UPDATE public.email_sends s SET status = 'skipped', reason = 'bad_profile', \"updatedAt\" = now()\n       WHERE s.id = r.id;\n      RETURN QUERY SELECT 'skipped'::text, 'bad_profile'::text;\n      RETURN;\n    END IF;\n    -- A hand send's rules (email_hand_block); a code skips the row. No hold for a hand send, and\n    -- email_settle_webhook settles nothing for a skipped hand row, so no webhook either.\n    v_code := public.email_hand_block(r.\"userId\", r.\"jobId\", r.\"toAddress\", r.\"profileId\",\n                                      r.\"roleTitle\");\n    IF v_code IS NOT NULL THEN\n      UPDATE public.email_sends s SET status = 'skipped', reason = v_code, \"updatedAt\" = now()\n       WHERE s.id = r.id;\n      RETURN QUERY SELECT 'skipped'::text, v_code;\n      RETURN;\n    END IF;\n  ELSE\n    v_code := public.post_email_block(r.\"userId\", r.\"jobId\");\n    IF v_code IS NOT NULL THEN\n      IF public.email_block_is_hold(v_code) THEN\n        SELECT j.\"postedAt\" INTO v_posted FROM public.normalized_jobs j WHERE j.id = r.\"jobId\";\n        IF v_posted IS NULL OR v_posted <= now() - interval '3 days' THEN\n          v_code := 'too_old';\n        END IF;\n      END IF;\n      IF public.email_block_is_hold(v_code) THEN\n        UPDATE public.email_sends s SET \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n         WHERE s.id = r.id;\n        RETURN QUERY SELECT 'held'::text, v_code;\n        RETURN;\n      END IF;\n      UPDATE public.email_sends s SET status = 'skipped', reason = v_code, \"updatedAt\" = now()\n       WHERE s.id = r.id;\n      PERFORM public.email_settle_webhook(r.id);\n      RETURN QUERY SELECT 'skipped'::text, v_code;\n      RETURN;\n    END IF;\n    -- The rules passed on the current profile, address and facts; the row sends with them.\n    v_profile := public.email_profile_for(r.\"userId\", r.\"jobId\");\n    v_to := public.post_role_contact_email(r.\"jobId\");\n    SELECT f.title, f.\"roleKind\", f.seniority, f.\"mainStack\"\n      INTO v_title, v_kind, v_seniority, v_stack\n      FROM public.email_role_facts(r.\"jobId\") f;\n    UPDATE public.email_sends s\n       SET \"profileId\" = v_profile,\n           \"matchId\" = COALESCE((SELECT m.id FROM public.job_matches m\n                                  WHERE m.\"userId\" = r.\"userId\" AND m.\"jobId\" = r.\"jobId\"\n                                    AND m.\"profileId\" = v_profile\n                                  ORDER BY m.\"createdAt\" LIMIT 1), s.\"matchId\"),\n           \"toAddress\" = v_to, \"toNormalized\" = public.normalize_email_address(v_to),\n           \"roleTitle\" = v_title, \"titleKey\" = public.email_title_key(v_title),\n           \"roleKind\" = v_kind, seniority = v_seniority, \"mainStack\" = COALESCE(v_stack, '{}')\n     WHERE s.id = r.id;\n  END IF;\n\n  -- 5. The burst guard.\n  IF public.email_burst_trips(r.\"userId\") THEN\n    UPDATE public.email_settings s SET paused = true, \"pausedReason\" = 'burst', \"updatedAt\" = now()\n     WHERE s.\"userId\" = r.\"userId\";\n    UPDATE public.email_sends s SET \"dueAt\" = now() + interval '1 minute', \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    RETURN QUERY SELECT 'held'::text, 'burst'::text;\n    RETURN;\n  END IF;\n\n  -- 6. Send.\n  UPDATE public.email_sends s\n     SET status = 'sending', attempts = s.attempts + 1, \"claimedAt\" = now(), \"updatedAt\" = now()\n   WHERE s.id = r.id;\n  RETURN QUERY SELECT 'sending'::text, NULL::text;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_claim(uuid, boolean) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "replace email_hand_options: resumeFilename",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_hand_options(p_job uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid := auth.uid();\nBEGIN\n  IF v_user IS NULL OR NOT (public.email_hand_rescued(v_user, p_job)\n                            OR public.post_rescuable(v_user, p_job)) THEN\n    RAISE EXCEPTION 'not rescued';\n  END IF;\n  RETURN jsonb_build_object(\n    'addresses', to_jsonb(public.email_post_addresses(p_job)),\n    'title', (SELECT f.title FROM public.email_role_facts(p_job) f),\n    'profiles', COALESCE((\n      SELECT jsonb_agg(jsonb_build_object('id', pr.id,\n                                          'label', COALESCE(rk.label, pr.position),\n                                          'hasResume', pr.\"resumeKey\" IS NOT NULL,\n                                          'resumeFilename', pr.\"resumeFilename\")\n                       ORDER BY array_position(s.\"profileOrder\", pr.id) NULLS LAST,\n                                pr.\"createdAt\", pr.id)\n        FROM public.profiles pr\n        LEFT JOIN public.role_kinds rk ON rk.code = pr.position\n        LEFT JOIN public.email_settings s ON s.\"userId\" = pr.\"userId\"\n       WHERE pr.\"userId\" = v_user AND pr.state = 'published'), '[]'::jsonb));\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_hand_options(uuid) FROM PUBLIC, anon, authenticated;\nGRANT EXECUTE ON FUNCTION public.email_hand_options(uuid) TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

@@ -12147,6 +12147,15 @@
                 {
                   "columns": [
                     "userId",
+                    "jobId"
+                  ],
+                  "name": "email_sends_userId_jobId_idx_e8678b5c",
+                  "prefix": "email_sends_userId_jobId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
                     "sentAt"
                   ],
                   "name": "email_sends_userId_sentAt_idx_3005d120",
@@ -18781,7 +18790,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "dd384545282ef158560ec9be4d808ead8fb4f55f137bbe53a6d2078bd5566a58"
+    "storageHash": "326b2d370ae92092484a28ebb92a50427d1d8064230838c487079fb356ab185b"
   },
   "execution": {
     "executionHash": "2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94",

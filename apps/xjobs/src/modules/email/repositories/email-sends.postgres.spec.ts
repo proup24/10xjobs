@@ -208,20 +208,21 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
     expect(r.sendingSince).toBeNull();
   });
 
-  it('claim off holds; claim on sends; loadForSend reads the send input; recordSent records it', async () => {
+  it('claim off skips a hand row; claim on sends; loadForSend reads the send input; recordSent records it', async () => {
     const s = await seedHandRow();
     expect(await repo.listDue(10)).toEqual([s.id]);
     expect(await repo.nextDue(s.userId)).toBe(s.id);
-    // Off: held, row pending, due in a minute.
+    // Off: a hand row is skipped sending_off, never held.
     expect(await repo.claim(s.id, false)).toEqual({
-      result: 'held',
+      result: 'skipped',
       reason: 'sending_off',
       userId: s.userId,
     });
-    expect((await rowOf(s.id)).status).toBe('pending');
+    expect((await rowOf(s.id)).status).toBe('skipped');
+    // Put it back as a fresh pending row for the rest of the test.
     await exec(
       db.raw
-        .sql`UPDATE email_sends SET "dueAt" = now() - interval '1 second' WHERE id = ${s.id}::uuid`,
+        .sql`UPDATE email_sends SET status = 'pending', reason = NULL, "dueAt" = now() - interval '1 second' WHERE id = ${s.id}::uuid`,
     );
     // email_hand_block reads email_sending_on(): the runtime must be on too.
     await repo.syncRuntime({ on: true, gate: GATE });
