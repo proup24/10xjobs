@@ -2982,6 +2982,10 @@ export type Database = {
         Args: { p_job: string; p_user: string };
         Returns: string;
       };
+      email_record_engine_retry: {
+        Args: { p_error: string; p_id: string };
+        Returns: undefined;
+      };
       email_record_failure: {
         Args: { p_error: string; p_id: string; p_retry_at?: string };
         Returns: undefined;
