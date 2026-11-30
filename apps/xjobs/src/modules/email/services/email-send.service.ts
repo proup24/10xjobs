@@ -7,10 +7,9 @@ import {
   usedPlaceholders,
   validateTemplate,
 } from '@xjobs/email';
-import type { GmailConfig } from 'src/config/environment.validation';
 import {
+  type AccessTokenResult,
   buildMime,
-  GMAIL_CONFIG,
   GmailAccessTokens,
   GmailConnectionsRepository,
   GmailSendClient,
@@ -60,10 +59,20 @@ export interface EmailSendOutcome {
   userId: string | null;
 }
 
+/** Per claim: whether Gmail may have sent, and when the claim returned (engine clock, ms). */
+interface ClaimState {
+  mayHaveSent: boolean;
+  claimedAt: number;
+}
+
 /** A deterministic problem found before Gmail: the row fails at once. */
 class Fail extends Error {}
 /** A blank value a placeholder in use needs: the next claim holds the row. */
 class Later extends Error {}
+/** The resume download did not answer in time: an engine error. */
+class ResumeTimeout extends Error {
+  override readonly name = 'ResumeTimeout';
+}
 /** A write of the row's outcome threw: nothing else may write it; recovery takes over. */
 class WriteFailed extends Error {
   constructor(readonly write: string) {
@@ -94,7 +103,6 @@ export class EmailSendService {
     private readonly gmail: GmailSendClient,
     private readonly storage: StorageService,
     private readonly connections: GmailConnectionsRepository,
-    @Inject(GMAIL_CONFIG) private readonly gmailConfig: GmailConfig | null,
     @Optional()
     @Inject(EMAIL_CLOCK)
     private readonly now: () => Date = () => new Date(),
@@ -104,7 +112,9 @@ export class EmailSendService {
    * Claims, sends and records one row. Gmail is called at most once per claim, twice only
    * when it answers 401 to the first (a fresh token, then once more). It never throws after
    * the claim; once Gmail may have sent, or once an outcome write threw, the row is left
-   * `sending` for recovery and nothing else is written or sent.
+   * `sending` for recovery and nothing else is written or sent. No Gmail call starts
+   * `abandonBeforeSendMs` or more after the claim: the row goes back to pending instead, so a
+   * send never races email_recover_stuck.
    */
   async send(id: string): Promise<EmailSendOutcome> {
     const claim = await this.repo.claim(id, this.gate.on());
@@ -113,7 +123,7 @@ export class EmailSendService {
     if (claim.result !== 'sending')
       return { result: claim.result, userId: null };
     const userId = claim.userId;
-    const state = { mayHaveSent: false };
+    const state = { mayHaveSent: false, claimedAt: this.now().getTime() };
     try {
       return await this.sendClaimed(id, state);
     } catch (error) {
@@ -154,7 +164,7 @@ export class EmailSendService {
 
   private async sendClaimed(
     id: string,
-    state: { mayHaveSent: boolean },
+    state: ClaimState,
   ): Promise<EmailSendOutcome> {
     const input = await this.repo.loadForSend(id);
     if (!input) return { result: 'gone', userId: null };
@@ -177,9 +187,10 @@ export class EmailSendService {
       throw error;
     }
 
-    let token = await this.tokens.get(userId);
+    let token = await this.token(input, false);
     if (!token.ok) return this.tokenProblem(input, token);
     if (!input.from) return this.holdNoGmail(input, 'no connection');
+    if (token.address !== input.from) return this.connectionChanged(input);
 
     let raw: string;
     try {
@@ -197,12 +208,14 @@ export class EmailSendService {
       return this.fail(input, 'bad address');
     }
 
+    if (this.tooSlow(state)) return this.abandon(input);
     let result = await this.call(token.accessToken, raw, state);
     if (!result.ok && result.kind === 'invalid_grant') {
       // A 401: the cached token may be stale. A fresh one, then once more.
-      this.tokens.forget(userId);
-      token = await this.tokens.get(userId);
+      token = await this.token(input, true);
       if (!token.ok) return this.tokenProblem(input, token);
+      if (token.address !== input.from) return this.connectionChanged(input);
+      if (this.tooSlow(state)) return this.abandon(input);
       result = await this.call(token.accessToken, raw, state);
       if (!result.ok && result.kind === 'invalid_grant') {
         // Gmail refuses a freshly refreshed token: the connection is unusable until the user
@@ -261,7 +274,7 @@ export class EmailSendService {
     if (!input.resume) throw new Fail('resume missing');
     let resume: Buffer;
     try {
-      resume = await this.storage.get(RESUMES_BUCKET, input.resume.key);
+      resume = await this.download(input.resume.key);
     } catch (error) {
       if (error instanceof StorageObjectNotFoundError)
         throw new Fail('resume missing');
@@ -270,11 +283,78 @@ export class EmailSendService {
     return { rendered, resume, filename: input.resume.filename };
   }
 
+  /** The resume, or ResumeTimeout after `resumeTimeoutMs`. */
+  private async download(key: string): Promise<Buffer> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new ResumeTimeout('resume download timed out')),
+        EMAIL_CONFIG.resumeTimeoutMs,
+      );
+    });
+    try {
+      return await Promise.race([
+        this.storage.get(RESUMES_BUCKET, key),
+        timeout,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * A token for the connection the row was loaded with (its refresh token ciphertext); `fresh`
+   * drops the cached one first. A token whose connection address is not the row's From is
+   * dropped and fetched once more: the caller compares the address again.
+   */
+  private async token(
+    input: SendInput,
+    fresh: boolean,
+  ): Promise<AccessTokenResult> {
+    if (fresh) this.tokens.forget(input.userId);
+    const token = await this.tokens.get(
+      input.userId,
+      input.refreshTokenCiphertext,
+    );
+    if (fresh || !token.ok || !input.from || token.address === input.from)
+      return token;
+    this.tokens.forget(input.userId);
+    return this.tokens.get(input.userId, input.refreshTokenCiphertext);
+  }
+
+  /** The Gmail connection changed since the row was loaded: back in a minute, reloaded. */
+  private async connectionChanged(input: SendInput): Promise<EmailSendOutcome> {
+    this.logger.warn(
+      `Email ${input.id} (user ${input.userId}): the Gmail connection changed, back in a minute`,
+    );
+    await this.write('recordEngineRetry', () =>
+      this.repo.recordEngineRetry(input.id, 'connection changed'),
+    );
+    return { result: 'retry', userId: input.userId };
+  }
+
+  private tooSlow(state: ClaimState): boolean {
+    return (
+      this.now().getTime() - state.claimedAt >= EMAIL_CONFIG.abandonBeforeSendMs
+    );
+  }
+
+  /** Too late after the claim to call Gmail: back in a minute (a no-op once recovered). */
+  private async abandon(input: SendInput): Promise<EmailSendOutcome> {
+    this.logger.warn(
+      `Email ${input.id} (user ${input.userId}): too slow before send, back in a minute`,
+    );
+    await this.write('recordEngineRetry', () =>
+      this.repo.recordEngineRetry(input.id, 'too slow before send'),
+    );
+    return { result: 'retry', userId: input.userId };
+  }
+
   /** One Gmail call; `mayHaveSent` stays set unless the answer proves nothing went out. */
   private async call(
     accessToken: string,
     raw: string,
-    state: { mayHaveSent: boolean },
+    state: ClaimState,
   ): Promise<SendResult> {
     state.mayHaveSent = true;
     const result = await this.gmail.send(accessToken, raw);
@@ -283,27 +363,20 @@ export class EmailSendService {
   }
 
   /**
-   * `invalid_grant`: GmailAccessTokens already marked the connection revoked. `refused` with a
-   * stored connection and the Gmail env set means the stored token can't be decrypted: the
-   * connection is marked revoked too. No connection row, or no Gmail env: held only.
+   * `invalid_grant`: GmailAccessTokens already marked the connection revoked. `undecryptable`:
+   * the stored token can't be decrypted, so the connection is marked revoked too. `refused`
+   * (no connection, no Gmail env, or Google refused the refresh otherwise): held only.
    */
   private async tokenProblem(
     input: SendInput,
-    token: {
-      kind: 'invalid_grant' | 'transient' | 'refused';
-      status: number | null;
-    },
+    token: Extract<AccessTokenResult, { ok: false }>,
   ): Promise<EmailSendOutcome> {
     if (token.kind === 'transient')
       return this.retryOrFail(
         input,
         `token refresh ${token.status ?? 'network'}`,
       );
-    if (
-      token.kind === 'refused' &&
-      this.gmailConfig !== null &&
-      (await this.connections.get(input.userId)) !== null
-    ) {
+    if (token.kind === 'undecryptable') {
       await this.revoke(input.userId);
       return this.holdNoGmail(input, 'token undecryptable');
     }

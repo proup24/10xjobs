@@ -181,7 +181,6 @@ describe('kill switch off between enqueue and send', () => {
       gmail as never,
       storage as never,
       { markRevoked: vi.fn() } as never,
-      null,
       () => T0,
     );
     const queue = {

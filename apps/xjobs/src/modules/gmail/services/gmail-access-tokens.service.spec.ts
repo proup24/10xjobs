@@ -109,6 +109,76 @@ describe('GmailAccessTokens', () => {
     expect(await tokens.get(USER)).toMatchObject({ ok: true });
   });
 
+  it('answers with the address of the connection the token came from', async () => {
+    const { tokens } = await setup();
+    expect(await tokens.get(USER)).toMatchObject({
+      ok: true,
+      address: 'me@gmail.com',
+    });
+  });
+
+  it('reuses the cache for the same stored ciphertext', async () => {
+    const { repo, google, tokens } = await setup();
+    const ct = (await repo.get(USER))!.refreshTokenCiphertext;
+    await tokens.get(USER, ct);
+    expect(await tokens.get(USER, ct)).toMatchObject({ accessToken: 'at-1' });
+    expect(google.calls).toHaveLength(1);
+  });
+
+  it('a reconnect in another process: a new ciphertext gets a fresh token, not the cached one', async () => {
+    const { repo, google, tokens: worker } = await setup();
+    const before = (await repo.get(USER))!.refreshTokenCiphertext;
+    expect(await worker.get(USER, before)).toMatchObject({
+      accessToken: 'at-1',
+      address: 'me@gmail.com',
+    });
+    // The API process: its own cache, its forget never reaches the worker's.
+    const api = new GmailAccessTokens(
+      repo,
+      cfg,
+      new FakeGoogle(cfg),
+      () => now,
+    );
+    await repo.upsert({
+      userId: USER,
+      address: 'new@gmail.com',
+      refreshTokenCiphertext: encryptToken('rt-new', cfg.tokenKey),
+      scopes: [],
+      connectedAt: T0,
+      expiresAt: null,
+    });
+    api.forget(USER);
+    const after = (await repo.get(USER))!.refreshTokenCiphertext;
+    expect(await worker.get(USER, after)).toMatchObject({
+      accessToken: 'at-2',
+      address: 'new@gmail.com',
+    });
+    expect(google.calls).toEqual(['rt-secret', 'rt-new']);
+  });
+
+  it('answers undecryptable for a stored token it cannot decrypt, without calling Google or marking it', async () => {
+    const { repo, google, tokens } = await setup();
+    repo.rows.get(USER)!.refreshTokenCiphertext = 'not-a-ciphertext';
+    expect(await tokens.get(USER)).toEqual({
+      ok: false,
+      kind: 'undecryptable',
+      status: null,
+    });
+    expect(google.calls).toHaveLength(0);
+    expect((await repo.get(USER))?.status).toBe('connected');
+  });
+
+  it('a Google refusal other than invalid_grant stays refused and does not revoke', async () => {
+    const { repo, google, tokens } = await setup();
+    google.results.push({ ok: false, kind: 'refused', status: 403 });
+    expect(await tokens.get(USER)).toEqual({
+      ok: false,
+      kind: 'refused',
+      status: 403,
+    });
+    expect((await repo.get(USER))?.status).toBe('connected');
+  });
+
   it('answers refused without a connection', async () => {
     const { google, tokens } = await setup('none');
     expect(await tokens.get(USER)).toEqual({

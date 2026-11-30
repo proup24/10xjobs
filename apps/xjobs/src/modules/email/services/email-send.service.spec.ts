@@ -19,6 +19,7 @@ import { EmailSendService } from './email-send.service';
 
 const USER = '00000000-0000-7000-8000-0000000000a1';
 const ROW = '00000000-0000-7000-8000-0000000000e1';
+const ROW2 = '00000000-0000-7000-8000-0000000000e2';
 const T0 = new Date('2026-11-30T10:00:00.000Z');
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -76,9 +77,12 @@ async function setup(
     template?: { subject: string; body: string };
     /** GMAIL_CONFIG as the module provides it; null when the Gmail env is unset. */
     gmailConfig?: GmailConfig | null;
+    /** The connection's address; the row's From is always sam@gmail.com. */
+    connectionAddress?: string;
   } = {},
 ) {
   now = T0;
+  const ciphertext = encryptToken('rt-secret', cfg.tokenKey);
   const repo = new MemoryEmailSendsRepository(clock);
   repo.add({
     id: ROW,
@@ -91,7 +95,7 @@ async function setup(
       roleTitle: 'Senior Backend Engineer',
       postedAt: opts.postedAt === undefined ? T0 : opts.postedAt,
       from: 'sam@gmail.com',
-      refreshTokenCiphertext: 'ciphertext',
+      refreshTokenCiphertext: ciphertext,
       template: opts.template ?? DEFAULT_TEMPLATE,
       values: {
         name: 'Sam Sender',
@@ -106,8 +110,8 @@ async function setup(
   const connections = new MemoryGmailConnectionsRepository();
   await connections.upsert({
     userId: USER,
-    address: 'sam@gmail.com',
-    refreshTokenCiphertext: encryptToken('rt-secret', cfg.tokenKey),
+    address: opts.connectionAddress ?? 'sam@gmail.com',
+    refreshTokenCiphertext: ciphertext,
     scopes: [],
     connectedAt: T0,
     expiresAt: null,
@@ -124,7 +128,6 @@ async function setup(
     gmail,
     storage,
     connections,
-    gmailConfig,
     clock,
   );
   return { repo, storage, connections, google, tokens, gmail, service };
@@ -276,7 +279,7 @@ describe('EmailSendService.send', () => {
     expect(gmail.calls).toHaveLength(0);
   });
 
-  it('refresh refused, stored token undecryptable: connection revoked, then held', async () => {
+  it('stored token undecryptable: connection revoked, then held', async () => {
     const { repo, connections, google, gmail, service } = await setup();
     connections.rows.get(USER)!.refreshTokenCiphertext = 'not-a-ciphertext';
     expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
@@ -284,6 +287,110 @@ describe('EmailSendService.send', () => {
     expect((await connections.get(USER))?.status).toBe('revoked');
     expect(google.calls).toBe(0);
     expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('refresh refused by Google (a 4xx other than invalid_grant): held, the connection is not marked', async () => {
+    const { repo, connections, google, gmail, service } = await setup();
+    google.results = [{ ok: false, kind: 'refused', status: 403 }];
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
+    expect(row(repo).heldNoGmail).toBe(1);
+    expect((await connections.get(USER))?.status).toBe('connected');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a token from a connection whose address is not the From: refetched, then retried in a minute, no Gmail call', async () => {
+    const { repo, google, gmail, service } = await setup({
+      connectionAddress: 'other@gmail.com',
+    });
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      lastError: 'connection changed',
+    });
+    expect(google.calls).toBe(2);
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a cached token for the same connection and From is reused', async () => {
+    const { repo, google, gmail, service } = await setup();
+    expect(await service.send(ROW)).toMatchObject({ result: 'sent' });
+    expect(google.calls).toBe(1);
+    expect(gmail.calls).toHaveLength(1);
+    // Same connection, a second row: the cached token goes out.
+    repo.add({
+      id: ROW2,
+      userId: USER,
+      source: 'auto',
+      dueAt: T0,
+      createdAt: T0,
+      input: { ...row(repo).input },
+    });
+    expect(await service.send(ROW2)).toMatchObject({ result: 'sent' });
+    expect(google.calls).toBe(1);
+    expect(gmail.calls).toHaveLength(2);
+  });
+
+  it('a slow resume download past the abandon time: no Gmail call, retried in a minute', async () => {
+    const { repo, storage, gmail, service } = await setup();
+    const get = storage.get.bind(storage);
+    storage.get = async (b, k) => {
+      now = new Date(T0.getTime() + EMAIL_CONFIG.abandonBeforeSendMs);
+      return get(b, k);
+    };
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      lastError: 'too slow before send',
+    });
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('just under the abandon time: sent', async () => {
+    const { storage, gmail, service } = await setup();
+    const get = storage.get.bind(storage);
+    storage.get = async (b, k) => {
+      now = new Date(T0.getTime() + EMAIL_CONFIG.abandonBeforeSendMs - 1);
+      return get(b, k);
+    };
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(gmail.calls).toHaveLength(1);
+  });
+
+  it('a 401 whose retry would go past the abandon time: one Gmail call only, retried in a minute', async () => {
+    const { repo, gmail, service } = await setup();
+    const send = gmail.send.bind(gmail);
+    gmail.send = async (t, r) => {
+      const result = await send(t, r);
+      now = new Date(T0.getTime() + EMAIL_CONFIG.abandonBeforeSendMs);
+      return result;
+    };
+    gmail.results = [{ ok: false, kind: 'invalid_grant', status: 401 }];
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(gmail.calls).toHaveLength(1);
+    expect(row(repo)).toMatchObject({
+      status: 'pending',
+      lastError: 'too slow before send',
+    });
+  });
+
+  it('a resume download that never answers times out: an engine error, retried in a minute', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { repo, storage, gmail, service } = await setup();
+      storage.get = () => new Promise<Buffer>(() => undefined);
+      const done = service.send(ROW);
+      await vi.advanceTimersByTimeAsync(EMAIL_CONFIG.resumeTimeoutMs);
+      expect(await done).toEqual({ result: 'retry', userId: USER });
+      expect(row(repo)).toMatchObject({
+        status: 'pending',
+        lastError: 'engine error',
+      });
+      expect(gmail.calls).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('refresh refused, Gmail env unset: held, the connection is not marked', async () => {
