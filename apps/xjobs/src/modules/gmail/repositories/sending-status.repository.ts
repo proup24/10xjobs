@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { isBlank } from '@xjobs/email';
 import { DatabaseService } from 'src/database';
 
 const UUID = 'pg/uuid@1';
@@ -93,8 +94,7 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         body: t.body as string,
       })),
       name: (user?.name as string | null | undefined) ?? null,
-      hasLinkedin:
-        ((linkedin[0]?.value as string | undefined) ?? '').trim() !== '',
+      hasLinkedin: !isBlank(linkedin[0]?.value as string | undefined),
       sends: {
         last24h: (counts?.last24h as number | undefined) ?? 0,
         prior7d: (counts?.prior7d as number | undefined) ?? 0,

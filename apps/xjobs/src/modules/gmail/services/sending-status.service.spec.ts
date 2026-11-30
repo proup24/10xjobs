@@ -112,6 +112,13 @@ describe('SendingStatusService', () => {
     expect((await service.status(USER)).missing).toEqual(['name']);
   });
 
+  it('blank as in SQL: a no-break space or BOM name is missing, a zero-width space is not', async () => {
+    reads.byUser.set(USER, { name: '\u00a0\ufeff', hasLinkedin: true });
+    expect((await service.status(USER)).missing).toEqual(['name']);
+    reads.byUser.set(USER, { name: '\u200b', hasLinkedin: true });
+    expect((await service.status(USER)).missing).toEqual([]);
+  });
+
   it('reports nothing missing when everything is set', async () => {
     reads.byUser.set(USER, { name: 'Sam', hasLinkedin: true });
     expect((await service.status(USER)).missing).toEqual([]);

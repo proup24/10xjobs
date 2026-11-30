@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_TEMPLATE, type Template } from '@xjobs/email';
+import { DEFAULT_TEMPLATE, type Template, trimBlank } from '@xjobs/email';
 import { DatabaseService } from 'src/database';
 
 const UUID = 'pg/uuid@1';
@@ -105,7 +105,8 @@ export abstract class EmailSendsRepository {
   abstract syncRuntime(state: RuntimeState): Promise<void>;
 }
 
-const trim = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const trim = (v: unknown): string =>
+  typeof v === 'string' ? trimBlank(v) : '';
 
 @Injectable()
 export class PrismaEmailSendsRepository extends EmailSendsRepository {

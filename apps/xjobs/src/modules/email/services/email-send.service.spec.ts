@@ -581,6 +581,20 @@ describe('EmailSendService.send', () => {
     expect(gmail.calls).toHaveLength(0);
   });
 
+  it('blank as in SQL: a no-break space or BOM value is blank, a zero-width space is not', async () => {
+    const { repo, gmail, service } = await setup();
+    repo.rows.get(ROW)!.input.values.linkedin = '\u00a0\ufeff ';
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo).lastError).toBe('missing value');
+    now = row(repo).dueAt;
+    repo.rows.get(ROW)!.input.values.linkedin =
+      '\u00a0https://www.linkedin.com/in/sam\u3000';
+    repo.rows.get(ROW)!.input.values.name = '\u200b';
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(row(repo).sent?.body).toContain('https://www.linkedin.com/in/sam\n');
+    expect(gmail.calls).toHaveLength(1);
+  });
+
   it('a bad address (buildMime throws): failed with bad address', async () => {
     const { repo, gmail, service } = await setup();
     repo.rows.get(ROW)!.input.toAddress = 'Jobs <jobs@acme.test>';

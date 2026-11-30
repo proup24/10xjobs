@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   BODY_MAX,
   renderTemplate,
+  trimBlank,
   SUBJECT_MAX,
   type Template,
   usedPlaceholders,
@@ -258,8 +259,8 @@ export class EmailSendService {
       throw new Fail('template invalid');
     const values = {
       role: (input.roleTitle ?? '').trim(),
-      name: input.values.name.trim(),
-      linkedin: input.values.linkedin.trim(),
+      name: trimBlank(input.values.name),
+      linkedin: trimBlank(input.values.linkedin),
     };
     for (const p of usedPlaceholders(input.template)) {
       if (values[p] !== '') continue;
