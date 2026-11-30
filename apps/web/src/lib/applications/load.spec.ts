@@ -34,6 +34,7 @@ describe('loadMatch with any outcome', () => {
       p_job_id: 'j1',
       p_kind: 'job',
       p_outcome: null,
+      p_seen_only: true,
     });
   });
 });

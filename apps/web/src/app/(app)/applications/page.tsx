@@ -41,7 +41,7 @@ export default async function Page({
     view.job === null
       ? Promise.resolve(null)
       : UUID.test(view.job)
-        ? loadMatch(supabase, view.job, null, null)
+        ? loadMatch(supabase, view.job, null, null, false)
         : Promise.resolve([]);
   const [decisions, lists, profiles, selected, postings] = await Promise.all([
     loadDecisions(supabase),
