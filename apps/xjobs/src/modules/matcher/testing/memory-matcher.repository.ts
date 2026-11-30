@@ -49,19 +49,19 @@ export class MemoryMatcherRepository extends MatcherRepository {
       this.profiles.filter(
         (p) =>
           !stale ||
-          (!this.rows.some(
-              (r) =>
-                r.profileId === p.id &&
-                r.jobId === stale.jobId &&
-                r.factsHash === stale.factsHash &&
-                r.extractionId === stale.extractionId &&
-                r.matcherVersion >= MATCHER_VERSION &&
-                // A null profileVersion is stale; a null eligibilityVersion is not.
-                r.profileVersion !== null &&
-                r.profileVersion >= p.matchVersion &&
-                (r.eligibilityVersion === null ||
-                  r.eligibilityVersion >= p.eligibilityVersion),
-            )),
+          !this.rows.some(
+            (r) =>
+              r.profileId === p.id &&
+              r.jobId === stale.jobId &&
+              r.factsHash === stale.factsHash &&
+              r.extractionId === stale.extractionId &&
+              r.matcherVersion >= MATCHER_VERSION &&
+              // A null profileVersion is stale; a null eligibilityVersion is not.
+              r.profileVersion !== null &&
+              r.profileVersion >= p.matchVersion &&
+              (r.eligibilityVersion === null ||
+                r.eligibilityVersion >= p.eligibilityVersion),
+          ),
       ),
     );
   }
@@ -114,9 +114,7 @@ export class MemoryMatcherRepository extends MatcherRepository {
   }
 
   deleteInactive(): Promise<number> {
-    const keep = this.rows.filter(
-      (r) => !this.inactiveJobs.has(r.jobId),
-    );
+    const keep = this.rows.filter((r) => !this.inactiveJobs.has(r.jobId));
     const n = this.rows.length - keep.length;
     this.rows = keep;
     return Promise.resolve(n);

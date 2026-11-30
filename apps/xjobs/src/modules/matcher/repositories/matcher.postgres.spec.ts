@@ -1181,8 +1181,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     async function connect(userId: string) {
       await db.execute(
-        db.raw
-          .sql`INSERT INTO gmail_connections
+        db.raw.sql`INSERT INTO gmail_connections
               ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", "expiresAt",
                status, "sendingSince", "createdAt", "updatedAt")
             VALUES (${userId}::uuid, 'me@gmail.test', 'not-a-token', '{}', now() - interval '30 days',
@@ -1212,16 +1211,48 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(await emailRows()).toHaveLength(1);
     });
 
-    it('a qualified post role row for a posts-off profile creates no email or webhook row', async () => {
+    /**
+     * An enabled webhook for the user, and two roles first seen after it (and after any
+     * on-time): one with a contact email (Email pending: its email row, no delivery until the
+     * send settles) and one without (its match delivery goes at the decision).
+     */
+    async function watchedRoles(userId: string) {
+      await db.execute(
+        db.raw
+          .sql`INSERT INTO webhooks (id, "userId", url, enabled, "enabledSince")
+            VALUES (${randomUUID()}::uuid, ${userId}::uuid, 'https://hook.example.com/x', true, now() - interval '1 day')`
+          .affectedCount()
+          .build(),
+      );
+      const emailed = await roleJob({ contactEmail: 'jobs@acme.test' });
+      const plain = await roleJob();
+      for (const r of [emailed, plain])
+        await db.orm.public.NormalizedJob.where({ id: r.id }).updateAll({
+          firstSeenAt: new Date(),
+          lastSeenAt: new Date(),
+        });
+      return { emailed, plain };
+    }
+    const roleDeliveries = () => db.orm.public.WebhookDelivery.where({}).all();
+
+    it('qualified post role rows for a posts-off profile create no email or webhook row', async () => {
       const p = await profile();
       await connect(p.userId);
-      const r = await roleJob({ contactEmail: 'jobs@acme.test' });
-      await repo.upsertMatches([row(p, r)]);
-      expect(await repo.matchesForJob(r.id)).toHaveLength(1);
+      const { emailed, plain } = await watchedRoles(p.userId);
+      await repo.upsertMatches([row(p, emailed), row(p, plain)]);
+      expect(await repo.matchesForJob(emailed.id)).toHaveLength(1);
+      expect(await repo.matchesForJob(plain.id)).toHaveLength(1);
       expect(await emailRows()).toHaveLength(0);
-      expect(await db.orm.public.WebhookDelivery.where({}).all()).toHaveLength(
-        0,
-      );
+      expect(await roleDeliveries()).toHaveLength(0);
+    });
+
+    it('the same roles for a posts-on profile create the email row and the webhook delivery', async () => {
+      const p = await profile({ postSearch: true });
+      await connect(p.userId);
+      const { emailed, plain } = await watchedRoles(p.userId);
+      await repo.upsertMatches([row(p, emailed), row(p, plain)]);
+      expect((await emailRows()).map((e) => e.jobId)).toEqual([emailed.id]);
+      expect((await roleDeliveries()).map((d) => d.jobId)).toEqual([plain.id]);
     });
 
     it('no email row for a listing, a rejected role, or a role with no contact email', async () => {

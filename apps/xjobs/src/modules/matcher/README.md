@@ -9,13 +9,13 @@ Design: `docs/superpowers/specs/2026-11-08-matching-design.md`; post roles: `doc
 1. **Trigger.** When the processor finishes a job as `processed` with a current extraction (or reuses one), it enqueues the job on the `match` queue; after a post is processed, it enqueues the post's processed active role jobs. A job finished with no extraction (a closed job) is not matched. The sweeper (every 60 s) is the safety net: it deletes the rows of jobs that left `status = 'active'` or are `archived`, then re-enqueues every matchable job whose facts are stale (missing, from another extraction, an older `FACTS_VERSION`, older than the job row, or open past `expiresAt`) or whose open facts have a missing or stale row for some published profile (every published profile, for listings and role jobs alike; the search switches gate only what is shown and sent, not what is decided). A newly published profile gets its rows the same way: the sweep backfills it gradually (200 jobs per minute, newest first), so it is not instant. Merged jobs' rows are deleted by the sweep; a job that is `closed` (the job's closed flag, distinct from `status`) keeps its rows, and so does a job whose facts are closed (its LinkedIn `expiresAt` passed): it is not decided again.
 2. **One job.** The worker calls `MatcherService.matchJob(jobId)`:
 
-   | Step | Does                                                                                                                                            |
-   | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-   | 1    | `loadCandidate`: the matchable job's current extraction and kind, and for a role its post (below), or `not_matchable`.                          |
-   | 2    | `FactsService.build`: builds and stores the job's facts; a non-v3 extraction is `not_matchable`, and closed facts return `closed` (rows kept).  |
-   | 3    | `listPublishedProfiles`: the published profiles with skills; only those with a row missing or stale, unless `force`. |
-   | 4    | `decide` (pure): runs every check for each profile, with no early exit, so the whole picture is stored (the checks are listed under Rules).     |
-   | 5    | `upsertMatches`: one row per `(profile, job)`, with the `factsHash` it read. `decidedAt` moves only when the outcome changes.                   |
+   | Step | Does                                                                                                                                           |
+   | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+   | 1    | `loadCandidate`: the matchable job's current extraction and kind, and for a role its post (below), or `not_matchable`.                         |
+   | 2    | `FactsService.build`: builds and stores the job's facts; a non-v3 extraction is `not_matchable`, and closed facts return `closed` (rows kept). |
+   | 3    | `listPublishedProfiles`: the published profiles with skills; only those with a row missing or stale, unless `force`.                           |
+   | 4    | `decide` (pure): runs every check for each profile, with no early exit, so the whole picture is stored (the checks are listed under Rules).    |
+   | 5    | `upsertMatches`: one row per `(profile, job)`, with the `factsHash` it read. `decidedAt` moves only when the outcome changes.                  |
 
 For a role job, `loadCandidate` also reads its post: the verdict confidence of the parent post job's current `post` extraction (a null one counts as `unsure`), the authors of the parent's `postSources` (each source's `author` and each share's `original.author`, deduplicated by their lowercased key; an author with no key is left out) and the role job's `postedAt` (the original post's date, set by the processor). `matchJob` turns `postedAt` into `ageDays` on the matcher clock at decision time (null when `postedAt` is). `listPublishedProfiles` loads each profile's user's `blocked_authors` keys (lowercased).
 

@@ -189,9 +189,9 @@ const ON_CURRENT_AGE = (raw: Raw) =>
   );
 
 /**
- * A published profile `p` has no row for the job `j` for it decided on
- * its facts `f` and its current extraction by
- * this matcher, on the profile, eligibility and post age as they are now.
+ * A published profile `p` has no row for the job `j` that was decided on its facts `f` and
+ * its current extraction by this matcher, on the profile, eligibility and post age as they
+ * are now.
  */
 const STALE_ROW = (raw: Raw) =>
   raw.sql`NOT EXISTS (
