@@ -3211,6 +3211,10 @@ export type Database = {
           rescued: boolean;
         }[];
       };
+      post_rescuable: {
+        Args: { p_job: string; p_user: string };
+        Returns: boolean;
+      };
       post_rescue: {
         Args: { p_job_id: string; p_note?: string };
         Returns: string;

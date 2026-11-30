@@ -57,6 +57,7 @@
     "post-email-block",
     "email-queue",
     "email-hand-send",
-    "email-engine-retry"
+    "email-engine-retry",
+    "email-hand-options-rescuable"
   ]
 }
