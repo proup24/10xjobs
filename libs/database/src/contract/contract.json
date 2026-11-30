@@ -2077,6 +2077,21 @@
                   "model": "User",
                   "namespace": "public"
                 }
+              },
+              "webhookDeliveries": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "emailSendId"
+                  ]
+                },
+                "to": {
+                  "model": "WebhookDelivery",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -9193,6 +9208,13 @@
                   }
                 }
               },
+              "emailSendId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -9299,6 +9321,22 @@
               }
             },
             "relations": {
+              "emailSend": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "emailSendId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "EmailSend",
+                  "namespace": "public"
+                }
+              },
               "job": {
                 "cardinality": "N:1",
                 "nullable": true,
@@ -9394,6 +9432,9 @@
                 },
                 "deliveredAt": {
                   "column": "deliveredAt"
+                },
+                "emailSendId": {
+                  "column": "emailSendId"
                 },
                 "id": {
                   "column": "id"
@@ -17979,8 +18020,8 @@
                   "prefix": "webhook_deliveries_status"
                 },
                 {
-                  "expression": "trigger IN ('decision', 'review')",
-                  "name": "webhook_deliveries_trigger_ae640364",
+                  "expression": "trigger IN ('decision', 'review', 'emailed', 'not_emailed')",
+                  "name": "webhook_deliveries_trigger_26fa39bb",
                   "prefix": "webhook_deliveries_trigger"
                 }
               ],
@@ -18013,6 +18054,11 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "emailSendId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/uuid@1",
@@ -18211,9 +18257,37 @@
                     "namespaceId": "public",
                     "tableName": "job_matches"
                   }
+                },
+                {
+                  "index": {
+                    "name": "webhook_deliveries_emailSendId_idx_45158f2d"
+                  },
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "emailSendId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "webhook_deliveries"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_sends"
+                  }
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "emailSendId"
+                  ],
+                  "name": "webhook_deliveries_emailSendId_idx_45158f2d",
+                  "prefix": "webhook_deliveries_emailSendId_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "jobId"
@@ -18632,7 +18706,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "0a54d92152ce40d9a4b5f39d74cda376c8f28a119e29c73cf5853eec25abdf6d"
+    "storageHash": "2ca1f02a659d009525703ba6c1edfec4e23caa93f7535e76f415ca2f8f095f82"
   },
   "execution": {
     "executionHash": "2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94",

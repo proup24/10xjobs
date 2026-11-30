@@ -1,0 +1,958 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { admin } from './support/admin.js';
+import {
+  actAs,
+  blockOn,
+  seedEmailable,
+  seedSend,
+  withSendingOn,
+  type Emailable,
+} from './support/email-fixtures.js';
+import {
+  cleanupDetailedJobs,
+  seedMatchOn,
+  seedPost,
+  seedPostRole,
+  seedWebhook,
+} from './support/fixtures.js';
+import { withCatalog } from './support/pg.js';
+import { cleanupTestUsers } from './support/test-users.js';
+
+// Detailed jobs reference the users' profiles, so they go before the users.
+afterAll(async () => {
+  await cleanupDetailedJobs();
+  await cleanupTestUsers();
+});
+
+const sql = (text: string, params: unknown[] = []) =>
+  withCatalog((c) => c.query(text, params));
+
+type Send = {
+  id: string;
+  userId: string;
+  profileId: string;
+  jobId: string;
+  postJobId: string;
+  matchId: string | null;
+  source: string;
+  status: string;
+  toAddress: string;
+  toNormalized: string;
+  roleTitle: string | null;
+  titleKey: string | null;
+  dueAt: Date;
+  attempts: number;
+  claimedAt: Date | null;
+  reason: string | null;
+  lastError: string | null;
+  maybeSent: boolean;
+  subject: string | null;
+  body: string | null;
+  attachmentFilename: string | null;
+  gmailMessageId: string | null;
+  gmailThreadId: string | null;
+  sentAt: Date | null;
+  matchReasons: unknown;
+};
+
+type Delivery = {
+  id: string;
+  kind: string;
+  profileId: string;
+  jobId: string;
+  matchId: string | null;
+  trigger: string;
+  status: string;
+  emailSendId: string | null;
+};
+
+const enqueue = async (c: pg.Client, matchId: string) =>
+  (
+    await c.query<{ id: string | null }>(
+      `SELECT public.email_enqueue_match($1) AS id`,
+      [matchId],
+    )
+  ).rows[0].id;
+
+/** email_enqueue_match, expecting a new row; returns its id. */
+const enqueued = async (c: pg.Client, matchId: string) => {
+  const id = await enqueue(c, matchId);
+  if (!id) throw new Error(`No email row for match ${matchId}`);
+  return id;
+};
+
+const claim = async (c: pg.Client, id: string, sendingOn = true) =>
+  (
+    await c.query<{ result: string; reason: string | null }>(
+      `SELECT * FROM public.email_claim($1, $2)`,
+      [id, sendingOn],
+    )
+  ).rows[0];
+
+const rowOf = async (c: pg.Client, id: string) =>
+  (await c.query<Send>(`SELECT * FROM public.email_sends WHERE id = $1`, [id]))
+    .rows[0];
+
+const deliveriesOf = async (c: pg.Client, jobId: string) =>
+  (
+    await c.query<Delivery>(
+      `SELECT * FROM public.webhook_deliveries WHERE "jobId" = $1 ORDER BY "createdAt"`,
+      [jobId],
+    )
+  ).rows;
+
+/** Makes a row due now (holds push dueAt a minute ahead). */
+const due = (c: pg.Client, id: string) =>
+  c.query(
+    `UPDATE public.email_sends SET "dueAt" = now() - interval '1 second' WHERE id = $1`,
+    [id],
+  );
+
+const settings = (c: pg.Client, userId: string, set: string) =>
+  c
+    .query(
+      `INSERT INTO public.email_settings ("userId") VALUES ($1) ON CONFLICT ("userId") DO NOTHING;`,
+      [userId],
+    )
+    .then(() =>
+      c.query(`UPDATE public.email_settings SET ${set} WHERE "userId" = $1`, [
+        userId,
+      ]),
+    );
+
+/** An emailable role whose user has a webhook on since a day ago. */
+const seedHooked = async (opts: Parameters<typeof seedEmailable>[0] = {}) => {
+  const e = await seedEmailable(opts);
+  const webhookId = await seedWebhook(e.user.id);
+  await sql(
+    `UPDATE public.webhooks SET "enabledSince" = now() - interval '1 day' WHERE id = $1`,
+    [webhookId],
+  );
+  return e;
+};
+
+/**
+ * `n` counted sends (failed and maybe sent: outside the one-live-row-per-post index) of e's
+ * user, each to its own address, about a role of another post, timed `ago` before now.
+ */
+const seedCounted = async (e: Emailable, n: number, ago: string) => {
+  const post = await seedPost({
+    verdict: 'hiring',
+    roles: [{ roleKey: 'other', email: 'x@other.test' }],
+  });
+  const role = await seedPostRole(post, 'other');
+  await sql(
+    `INSERT INTO public.email_sends
+       ("userId", "profileId", "jobId", "postJobId", source, status, "toAddress", "toNormalized",
+        "maybeSent", "claimedAt", "dueAt")
+     SELECT $1, $2, $3, $4, 'auto', 'failed', 'c' || g || '-' || $6 || '@counted.test',
+            'c' || g || '-' || $6 || '@counted.test', true, now() - $5::interval, now() - $5::interval
+       FROM generate_series(1, $7::int) g`,
+    [
+      e.user.id,
+      e.profileId,
+      role.jobId,
+      post.jobId,
+      ago,
+      ago.replace(/\W/g, ''),
+      n,
+    ],
+  );
+};
+
+describe('email_enqueue_match', () => {
+  it('two qualified roles of one post enqueued in one transaction leave one row', async () => {
+    const e = await seedHooked({ siblings: ['sibling'] });
+    const siblingMatch = await seedMatchOn(
+      e.user.id,
+      e.profileId,
+      e.siblings[0],
+      { outcome: 'qualified' },
+    );
+    const r = await withSendingOn(async (c) => {
+      const first = await enqueue(c, e.matchId);
+      const second = await enqueue(c, siblingMatch);
+      const block = await blockOn(c, e.user.id, e.siblings[0].jobId);
+      const { rows } = await c.query(
+        `SELECT id FROM public.email_sends WHERE "userId" = $1 AND "postJobId" = $2`,
+        [e.user.id, e.post.jobId],
+      );
+      return { first, second, block: block.block, rows };
+    });
+    expect(r.first).not.toBeNull();
+    expect(r.second).toBeNull();
+    expect(r.block).toBe('post_emailed');
+    expect(r.rows).toEqual([{ id: r.first }]);
+  });
+
+  it('a switched-on user gets a pending row with the role facts and no webhook delivery', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const hook = await c.query<{ id: string | null }>(
+        `SELECT public.webhook_enqueue_match($1, 'decision') AS id`,
+        [e.matchId],
+      );
+      return {
+        row: await rowOf(c, id),
+        hook: hook.rows[0].id,
+        deliveries: await deliveriesOf(c, e.role.jobId),
+        again: await enqueue(c, e.matchId),
+      };
+    });
+    expect(r.row).toMatchObject({
+      userId: e.user.id,
+      profileId: e.profileId,
+      jobId: e.role.jobId,
+      postJobId: e.post.jobId,
+      matchId: e.matchId,
+      source: 'auto',
+      status: 'pending',
+      toAddress: e.address,
+      toNormalized: e.address,
+      roleTitle: 'Senior Backend Engineer',
+      titleKey: 'seniorbackendengineer',
+      attempts: 0,
+    });
+    expect(r.hook).toBeNull();
+    expect(r.deliveries).toEqual([]);
+    expect(r.again).toBeNull();
+  });
+
+  it('a user not switched on gets a webhook delivery and no row', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(
+      async (c) => {
+        const id = await enqueue(c, e.matchId);
+        const hook = await c.query<{ id: string | null }>(
+          `SELECT public.webhook_enqueue_match($1, 'decision') AS id`,
+          [e.matchId],
+        );
+        const { rows } = await c.query(
+          `SELECT id FROM public.email_sends WHERE "userId" = $1`,
+          [e.user.id],
+        );
+        return { id, hook: hook.rows[0].id, rows };
+      },
+      { sendingOn: false, firstOnAt: null },
+    );
+    expect(r.id).toBeNull();
+    expect(r.hook).not.toBeNull();
+    expect(r.rows).toEqual([]);
+  });
+
+  it('a held role is due a minute later', async () => {
+    const e = await seedHooked();
+    await seedSend(e, { to: e.address, ago: '1 hour' });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const { rows } = await c.query<{ ahead: boolean }>(
+        `SELECT "dueAt" > now() + interval '50 seconds' AS ahead FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      return rows[0].ahead;
+    });
+    expect(r).toBe(true);
+  });
+
+  it('an approved review of an emailable role creates a row and no delivery', async () => {
+    const e = await seedHooked();
+    await sql(
+      `UPDATE public.job_matches
+          SET outcome = 'review', "reviewRule" = 'seniority', "reviewField" = 'seniority'
+        WHERE id = $1`,
+      [e.matchId],
+    );
+    const r = await withSendingOn(async (c) => {
+      await actAs(c, e.user.id);
+      await c.query(
+        `INSERT INTO public.match_reviews ("userId", "profileId", "matchId", "jobId", choice, rule, field)
+         VALUES ($1, $2, $3, $4, 'qualified', 'seniority', 'seniority')`,
+        [e.user.id, e.profileId, e.matchId, e.role.jobId],
+      );
+      await c.query('RESET ROLE');
+      const { rows } = await c.query(
+        `SELECT status, source FROM public.email_sends WHERE "jobId" = $1`,
+        [e.role.jobId],
+      );
+      return { rows, deliveries: await deliveriesOf(c, e.role.jobId) };
+    });
+    expect(r.rows).toEqual([{ status: 'pending', source: 'auto' }]);
+    expect(r.deliveries).toEqual([]);
+  });
+});
+
+describe('email_claim', () => {
+  it('sending: attempts + 1 and claimedAt now; a second claim is none', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const first = await claim(c, id);
+      const row = await rowOf(c, id);
+      const { rows } = await c.query<{ now: Date }>(`SELECT now() AS now`);
+      return { first, row, now: rows[0].now, second: await claim(c, id) };
+    });
+    expect(r.first).toEqual({ result: 'sending', reason: null });
+    expect(r.row).toMatchObject({ status: 'sending', attempts: 1 });
+    // claimedAt is now(), rounded to the column's milliseconds.
+    expect(
+      Math.abs((r.row.claimedAt?.getTime() ?? 0) - r.now.getTime()),
+    ).toBeLessThanOrEqual(1);
+    expect(r.second).toEqual({ result: 'none', reason: null });
+  });
+
+  it('none: a row not yet due, or unknown', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `UPDATE public.email_sends SET "dueAt" = now() + interval '1 minute' WHERE id = $1`,
+        [id],
+      );
+      return {
+        notDue: await claim(c, id),
+        unknown: await claim(c, '00000000-0000-0000-0000-000000000000'),
+        row: await rowOf(c, id),
+      };
+    });
+    expect(r.notDue).toEqual({ result: 'none', reason: null });
+    expect(r.unknown).toEqual({ result: 'none', reason: null });
+    expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
+  });
+
+  it('busy: another row of the user is sending', async () => {
+    const e = await seedHooked();
+    await seedSend(e, {
+      to: 'busy@elsewhere.test',
+      ago: '10 seconds',
+      status: 'sending',
+    });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      return { claim: await claim(c, id), row: await rowOf(c, id) };
+    });
+    expect(r.claim).toEqual({ result: 'busy', reason: null });
+    expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
+  });
+
+  it('held: sending off at the engine pushes dueAt a minute ahead', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const result = await claim(c, id, false);
+      const { rows } = await c.query<{ ahead: boolean }>(
+        `SELECT "dueAt" > now() + interval '50 seconds' AS ahead FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      return { result, ahead: rows[0].ahead, row: await rowOf(c, id) };
+    });
+    expect(r.result).toEqual({ result: 'held', reason: 'sending_off' });
+    expect(r.ahead).toBe(true);
+    expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
+  });
+
+  it('held: the daily cap reached after enqueue', async () => {
+    const e = await seedHooked();
+    await seedSend(e, { to: 'other@elsewhere.test', ago: '1 hour' });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await settings(c, e.user.id, `"dailyCap" = 1`);
+      const result = await claim(c, id);
+      const { rows } = await c.query<{ ahead: boolean }>(
+        `SELECT "dueAt" > now() + interval '50 seconds' AS ahead FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      return { result, ahead: rows[0].ahead, row: await rowOf(c, id) };
+    });
+    expect(r.result).toEqual({ result: 'held', reason: 'daily_cap' });
+    expect(r.ahead).toBe(true);
+    expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
+  });
+
+  it('held: a hand row (its rules come with the hand send)', async () => {
+    const e = await seedHooked();
+    const id = await seedSend(e, {
+      to: e.address,
+      ago: '1 second',
+      status: 'pending',
+      source: 'hand',
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+    const r = await withSendingOn(async (c) => ({
+      claim: await claim(c, id),
+      row: await rowOf(c, id),
+    }));
+    expect(r.claim.result).toBe('held');
+    expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
+  });
+
+  it('skipped: an address blocked after enqueue, with a not_emailed delivery', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, $2)`,
+        [e.user.id, e.address],
+      );
+      return {
+        id,
+        claim: await claim(c, id),
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'blocked_address' });
+    expect(r.row).toMatchObject({
+      status: 'skipped',
+      reason: 'blocked_address',
+      attempts: 0,
+    });
+    expect(r.deliveries).toMatchObject([
+      {
+        kind: 'match',
+        trigger: 'not_emailed',
+        emailSendId: r.id,
+        matchId: e.matchId,
+        profileId: e.profileId,
+        status: 'pending',
+      },
+    ]);
+  });
+
+  it('skipped too_old: the post turned 3 days old after enqueue', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `UPDATE public.normalized_jobs SET "postedAt" = now() - interval '3 days 1 second' WHERE id = $1`,
+        [e.role.jobId],
+      );
+      return {
+        claim: await claim(c, id),
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'too_old' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'too_old' });
+    expect(r.deliveries).toMatchObject([{ trigger: 'not_emailed' }]);
+  });
+
+  it('skipped rescued: a rescue after enqueue sends nothing and no delivery', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `INSERT INTO public.post_rescues ("userId", "jobId", origin, snapshot)
+         VALUES ($1, $2, 'disqualified', '{}')`,
+        [e.user.id, e.role.jobId],
+      );
+      return {
+        claim: await claim(c, id),
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'rescued' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'rescued' });
+    expect(r.deliveries).toEqual([]);
+  });
+
+  it('skipped group_decided: a decision by hand after enqueue, and no delivery', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `INSERT INTO public.job_decisions ("userId", "jobId", status) VALUES ($1, $2, 'applied')`,
+        [e.user.id, e.role.jobId],
+      );
+      return {
+        claim: await claim(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'group_decided' });
+    expect(r.deliveries).toEqual([]);
+  });
+
+  describe('burst guard', () => {
+    it('10 sends in 24 h against an average of 0 pause the user with burst; Resume lets the next one go', async () => {
+      const e = await seedHooked();
+      await seedCounted(e, 10, '1 hour');
+      const r = await withSendingOn(async (c) => {
+        const id = await enqueued(c, e.matchId);
+        const tripped = await claim(c, id);
+        const paused = (
+          await c.query<{
+            paused: boolean;
+            pausedReason: string | null;
+            stamped: boolean;
+          }>(
+            `SELECT paused, "pausedReason", "pausedAt" IS NOT NULL AS stamped
+               FROM public.email_settings WHERE "userId" = $1`,
+            [e.user.id],
+          )
+        ).rows[0];
+        const held = await rowOf(c, id);
+        // While paused by the guard, the role is held with burst.
+        await due(c, id);
+        const whilePaused = await claim(c, id);
+        // Resume: the trigger stamps resumedAt now, so only later sends count.
+        await c.query(
+          `UPDATE public.email_settings SET paused = false WHERE "userId" = $1`,
+          [e.user.id],
+        );
+        await due(c, id);
+        return {
+          tripped,
+          paused,
+          held,
+          whilePaused,
+          resumed: await claim(c, id),
+        };
+      });
+      expect(r.tripped).toEqual({ result: 'held', reason: 'burst' });
+      expect(r.paused).toEqual({
+        paused: true,
+        pausedReason: 'burst',
+        stamped: true,
+      });
+      expect(r.held).toMatchObject({ status: 'pending', attempts: 0 });
+      expect(r.whilePaused).toEqual({ result: 'held', reason: 'burst' });
+      expect(r.resumed).toEqual({ result: 'sending', reason: null });
+    });
+
+    it('9 sends in 24 h stay under the floor of 10', async () => {
+      const e = await seedHooked();
+      await seedCounted(e, 9, '1 hour');
+      const r = await withSendingOn(async (c) =>
+        claim(c, await enqueued(c, e.matchId)),
+      );
+      expect(r).toEqual({ result: 'sending', reason: null });
+    });
+
+    it('10 sends in 24 h stay under 3 times an average of 4 over the previous 7 days', async () => {
+      const e = await seedHooked();
+      await seedCounted(e, 10, '1 hour');
+      await seedCounted(e, 28, '3 days');
+      const r = await withSendingOn(async (c) =>
+        claim(c, await enqueued(c, e.matchId)),
+      );
+      expect(r).toEqual({ result: 'sending', reason: null });
+    });
+
+    it('10 sends in 24 h trip against an average of 3', async () => {
+      const e = await seedHooked();
+      await seedCounted(e, 10, '1 hour');
+      await seedCounted(e, 21, '3 days');
+      const r = await withSendingOn(async (c) =>
+        claim(c, await enqueued(c, e.matchId)),
+      );
+      expect(r).toEqual({ result: 'held', reason: 'burst' });
+    });
+  });
+});
+
+describe('outcomes', () => {
+  it('email_record_sent stores the content, decides applied/email and creates one emailed delivery', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `SELECT public.email_record_sent($1, 'Application to X', 'Hello', 'sam.pdf', 'msg-1', 'thr-1', '{"a":1}'::jsonb)`,
+        [id],
+      );
+      const again = (
+        await c.query<{ id: string | null }>(
+          `SELECT public.email_settle_webhook($1) AS id`,
+          [id],
+        )
+      ).rows[0].id;
+      const decision = (
+        await c.query(
+          `SELECT status, source FROM public.job_decisions WHERE "userId" = $1 AND "jobId" = $2`,
+          [e.user.id, e.role.jobId],
+        )
+      ).rows;
+      const row = await rowOf(c, id);
+      const deliveries = await deliveriesOf(c, e.role.jobId);
+      await actAs(c, e.user.id);
+      const extras = (
+        await c.query(
+          `SELECT "emailPending" FROM public.post_list_extras($1::uuid[])`,
+          [[e.role.jobId]],
+        )
+      ).rows;
+      return { id, again, decision, row, deliveries, extras };
+    });
+    expect(r.row).toMatchObject({
+      status: 'sent',
+      subject: 'Application to X',
+      body: 'Hello',
+      attachmentFilename: 'sam.pdf',
+      gmailMessageId: 'msg-1',
+      gmailThreadId: 'thr-1',
+      matchReasons: { a: 1 },
+    });
+    expect(r.row.sentAt).not.toBeNull();
+    expect(r.decision).toEqual([{ status: 'applied', source: 'email' }]);
+    expect(r.deliveries).toMatchObject([
+      {
+        trigger: 'emailed',
+        emailSendId: r.id,
+        matchId: e.matchId,
+        profileId: e.profileId,
+      },
+    ]);
+    expect(r.again).toBeNull();
+    expect(r.extras).toEqual([{ emailPending: false }]);
+  });
+
+  it('email_record_sent keeps an earlier decision', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `INSERT INTO public.job_decisions ("userId", "jobId", status, source) VALUES ($1, $2, 'applied', 'app')`,
+        [e.user.id, e.role.jobId],
+      );
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [id],
+      );
+      return (
+        await c.query(
+          `SELECT source FROM public.job_decisions WHERE "userId" = $1 AND "jobId" = $2`,
+          [e.user.id, e.role.jobId],
+        )
+      ).rows;
+    });
+    expect(r).toEqual([{ source: 'app' }]);
+  });
+
+  it('a hand row sent creates an emailed delivery', async () => {
+    const e = await seedHooked();
+    const id = await seedSend(e, {
+      to: e.address,
+      ago: '1 second',
+      status: 'sending',
+      source: 'hand',
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+    const r = await withSendingOn(async (c) => {
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [id],
+      );
+      return deliveriesOf(c, e.role.jobId);
+    });
+    expect(r).toMatchObject([{ trigger: 'emailed', emailSendId: id }]);
+  });
+
+  it('email_record_failure with a retry time goes back to pending, due then', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `SELECT public.email_record_failure($1, 'gmail 503', now() + interval '5 minutes')`,
+        [id],
+      );
+      const { rows } = await c.query<{ ok: boolean }>(
+        `SELECT abs(extract(epoch FROM "dueAt" - (now() + interval '5 minutes'))) < 0.001 AS ok
+           FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      return {
+        row: await rowOf(c, id),
+        dueOk: rows[0].ok,
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.row).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'gmail 503',
+    });
+    expect(r.dueOk).toBe(true);
+    expect(r.deliveries).toEqual([]);
+  });
+
+  it('email_record_failure without a retry fails the row with a not_emailed delivery', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(`SELECT public.email_record_failure($1, $2, NULL)`, [
+        id,
+        'x'.repeat(300),
+      ]);
+      return {
+        id,
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.row).toMatchObject({ status: 'failed', maybeSent: false });
+    expect(r.row.lastError).toHaveLength(200);
+    expect(r.deliveries).toMatchObject([
+      { trigger: 'not_emailed', emailSendId: r.id },
+    ]);
+  });
+
+  it('email_hold_no_gmail puts the row back, attempt not counted', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(`SELECT public.email_hold_no_gmail($1)`, [id]);
+      const { rows } = await c.query<{ ahead: boolean }>(
+        `SELECT "dueAt" > now() + interval '50 seconds' AS ahead FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      return { row: await rowOf(c, id), ahead: rows[0].ahead };
+    });
+    expect(r.row).toMatchObject({ status: 'pending', attempts: 0 });
+    expect(r.ahead).toBe(true);
+  });
+
+  it('a settled row gets no delivery while the webhook is off', async () => {
+    const e = await seedHooked();
+    await sql(
+      `UPDATE public.webhooks SET enabled = false WHERE "userId" = $1`,
+      [e.user.id],
+    );
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(`SELECT public.email_record_failure($1, 'x', NULL)`, [id]);
+      return deliveriesOf(c, e.role.jobId);
+    });
+    expect(r).toEqual([]);
+  });
+});
+
+describe('email_recover_stuck', () => {
+  it('a 6-minute-old sending row becomes failed and maybe sent with one not_emailed delivery; a second run does nothing', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `UPDATE public.email_sends SET "claimedAt" = now() - interval '6 minutes' WHERE id = $1`,
+        [id],
+      );
+      const first = (
+        await c.query<{ n: number }>(`SELECT public.email_recover_stuck() AS n`)
+      ).rows[0].n;
+      const row = await rowOf(c, id);
+      await c.query(`SELECT public.email_recover_stuck()`);
+      return {
+        id,
+        first,
+        row,
+        after: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.first).toBeGreaterThanOrEqual(1);
+    expect(r.row).toMatchObject({
+      status: 'failed',
+      maybeSent: true,
+      lastError: 'may have been sent, check Gmail',
+    });
+    expect(r.after).toEqual(r.row);
+    expect(r.deliveries).toMatchObject([
+      { trigger: 'not_emailed', emailSendId: r.id },
+    ]);
+  });
+
+  it('leaves a 4-minute-old sending row', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await claim(c, id);
+      await c.query(
+        `UPDATE public.email_sends SET "claimedAt" = now() - interval '4 minutes' WHERE id = $1`,
+        [id],
+      );
+      await c.query(`SELECT public.email_recover_stuck()`);
+      return rowOf(c, id);
+    });
+    expect(r.status).toBe('sending');
+  });
+});
+
+describe('the sweeps', () => {
+  it('email_sweep_settle: a held row whose limit clears as its post turns 3 days old is skipped too_old, with exactly one not_emailed delivery', async () => {
+    const e = await seedHooked();
+    await seedSend(e, { to: e.address, ago: '23 hours' });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const held = await blockOn(c, e.user.id, e.role.jobId);
+      // The limit clears and the post turns 3 days old before the sweep.
+      await c.query(
+        `UPDATE public.email_sends SET "sentAt" = now() - interval '25 hours'
+          WHERE "userId" = $1 AND status = 'sent'`,
+        [e.user.id],
+      );
+      await c.query(
+        `UPDATE public.normalized_jobs SET "postedAt" = now() - interval '3 days 1 second' WHERE id = $1`,
+        [e.role.jobId],
+      );
+      await c.query(`SELECT public.email_sweep_settle()`);
+      await c.query(`SELECT public.email_sweep_settle()`);
+      return {
+        id,
+        held: held.block,
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.held).toBe('address_today');
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'too_old' });
+    expect(r.deliveries).toMatchObject([
+      { trigger: 'not_emailed', emailSendId: r.id, matchId: e.matchId },
+    ]);
+  });
+
+  it('email_sweep_settle: a pending row now blocked for good is skipped with the code', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `INSERT INTO public.blocked_authors ("userId", "authorKey") VALUES ($1, 'profile:poster')`,
+        [e.user.id],
+      );
+      await c.query(`SELECT public.email_sweep_settle()`);
+      return rowOf(c, id);
+    });
+    expect(r).toMatchObject({ status: 'skipped', reason: 'blocked_author' });
+  });
+
+  it('email_sweep_settle leaves a held row of a fresh post', async () => {
+    const e = await seedHooked();
+    await seedSend(e, { to: e.address, ago: '1 hour' });
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(`SELECT public.email_sweep_settle()`);
+      return rowOf(c, id);
+    });
+    expect(r.status).toBe('pending');
+  });
+
+  it('email_sweep_enqueue creates the row of a qualified fresh role with none', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const n = (
+        await c.query<{ n: number }>(
+          `SELECT public.email_sweep_enqueue(100000) AS n`,
+        )
+      ).rows[0].n;
+      const { rows } = await c.query(
+        `SELECT status FROM public.email_sends WHERE "jobId" = $1`,
+        [e.role.jobId],
+      );
+      return { n, rows };
+    });
+    expect(r.n).toBeGreaterThanOrEqual(1);
+    expect(r.rows).toEqual([{ status: 'pending' }]);
+  });
+
+  it('email_list_due returns one row per user, the oldest due; email_next_due the same', async () => {
+    const e = await seedHooked();
+    const f = await seedHooked();
+    const older = await seedSend(e, {
+      to: 'a@x.test',
+      ago: '10 minutes',
+      status: 'pending',
+    });
+    const newer = await seedSend(e, {
+      to: 'b@x.test',
+      ago: '5 minutes',
+      status: 'pending',
+    });
+    const other = await seedSend(f, {
+      to: 'c@x.test',
+      ago: '1 minute',
+      status: 'pending',
+    });
+    const r = await withSendingOn(async (c) => {
+      const { rows } = await c.query<{ id: string }>(
+        `SELECT id FROM public.email_list_due(100000) id`,
+      );
+      const next = (
+        await c.query<{ id: string | null }>(
+          `SELECT public.email_next_due($1) AS id`,
+          [e.user.id],
+        )
+      ).rows[0].id;
+      return { ids: rows.map((x) => x.id), next };
+    });
+    expect(r.ids).toContain(older);
+    expect(r.ids).toContain(other);
+    expect(r.ids).not.toContain(newer);
+    expect(r.ids.indexOf(older)).toBeLessThan(r.ids.indexOf(other));
+    expect(r.next).toBe(older);
+  });
+});
+
+describe('grants', () => {
+  const FUNCTIONS = [
+    'email_enqueue_match(uuid)',
+    'email_claim(uuid, boolean)',
+    'email_record_sent(uuid, text, text, text, text, text, jsonb)',
+    'email_record_failure(uuid, text, timestamptz)',
+    'email_hold_no_gmail(uuid)',
+    'email_settle_webhook(uuid)',
+    'email_recover_stuck()',
+    'email_sweep_enqueue(integer)',
+    'email_sweep_settle()',
+    'email_list_due(integer)',
+    'email_next_due(uuid)',
+    'email_counted_sends(uuid, timestamptz, timestamptz)',
+    'email_burst_trips(uuid)',
+  ];
+
+  it('every function is engine-only, runs as its owner, with an empty search_path', async () => {
+    const rows = await withCatalog(async (c) => {
+      const out: unknown[] = [];
+      for (const f of FUNCTIONS) {
+        const { rows } = await c.query(
+          `SELECT p.prosecdef AS definer, p.proconfig AS config,
+                  has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+                  has_function_privilege('anon', p.oid, 'EXECUTE') AS anon
+             FROM pg_proc p WHERE p.oid = $1::regprocedure`,
+          [`public.${f}`],
+        );
+        out.push({ f, ...rows[0] });
+      }
+      return out;
+    });
+    for (const f of FUNCTIONS) {
+      expect(rows).toContainEqual({
+        f,
+        definer: true,
+        config: ['search_path=""'],
+        authed: false,
+        anon: false,
+      });
+    }
+  });
+
+  it('a signed-in user cannot claim', async () => {
+    const e = await seedHooked();
+    const { error } = await e.user.client.rpc('email_claim', {
+      p_id: e.matchId,
+      p_sending_on: true,
+    });
+    expect(error).not.toBeNull();
+    const { error: adminError } = await admin().rpc('email_next_due', {
+      p_user: e.user.id,
+    });
+    expect(adminError).toBeNull();
+  });
+});

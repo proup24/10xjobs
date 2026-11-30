@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'0a54d92152ce40d9a4b5f39d74cda376c8f28a119e29c73cf5853eec25abdf6d'>;
+  StorageHashBase<'2ca1f02a659d009525703ba6c1edfec4e23caa93f7535e76f415ca2f8f095f82'>;
 export type ExecutionHash =
   ExecutionHashBase<'2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94'>;
 export type ProfileHash =
@@ -810,7 +810,9 @@ export namespace Models {
     postJob: public_NormalizedJob;
     profile: public_Profile;
     user: public_User;
-    readonly [RelationKeys]?: 'job' | 'match' | 'postJob' | 'profile' | 'user';
+    webhookDeliveries: public_WebhookDelivery[];
+    readonly [RelationKeys]?:
+      'job' | 'match' | 'postJob' | 'profile' | 'user' | 'webhookDeliveries';
   };
   export type public_EmailSettings = {
     createdAt: FieldOutputTypes['public']['EmailSettings']['createdAt'];
@@ -1532,6 +1534,7 @@ export namespace Models {
     attempts: FieldOutputTypes['public']['WebhookDelivery']['attempts'];
     createdAt: FieldOutputTypes['public']['WebhookDelivery']['createdAt'];
     deliveredAt: FieldOutputTypes['public']['WebhookDelivery']['deliveredAt'];
+    emailSendId: FieldOutputTypes['public']['WebhookDelivery']['emailSendId'];
     id: FieldOutputTypes['public']['WebhookDelivery']['id'];
     jobId: FieldOutputTypes['public']['WebhookDelivery']['jobId'];
     kind: FieldOutputTypes['public']['WebhookDelivery']['kind'];
@@ -1546,12 +1549,13 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['WebhookDelivery']['updatedAt'];
     userId: FieldOutputTypes['public']['WebhookDelivery']['userId'];
     webhookId: FieldOutputTypes['public']['WebhookDelivery']['webhookId'];
+    emailSend: public_EmailSend | null;
     job: public_NormalizedJob | null;
     match: public_JobMatch | null;
     profile: public_Profile | null;
     user: public_User;
     webhook: public_Webhook;
-    readonly [RelationKeys]?: 'job' | 'match' | 'profile' | 'user' | 'webhook';
+    readonly [RelationKeys]?: 'emailSend' | 'job' | 'match' | 'profile' | 'user' | 'webhook';
   };
   export type public_WorkAuthorization = {
     createdAt: FieldOutputTypes['public']['WorkAuthorization']['createdAt'];
@@ -7255,6 +7259,12 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly emailSendId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -7355,6 +7365,12 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [
+                {
+                  readonly name: 'webhook_deliveries_emailSendId_idx_45158f2d';
+                  readonly prefix: 'webhook_deliveries_emailSendId_idx';
+                  readonly columns: readonly ['emailSendId'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'webhook_deliveries_jobId_idx_623c8f77';
                   readonly prefix: 'webhook_deliveries_jobId_idx';
@@ -7457,6 +7473,18 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'job_matches';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'webhook_deliveries';
+                    readonly columns: readonly ['emailSendId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'email_sends';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -8918,6 +8946,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['userId'];
                   readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly webhookDeliveries: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'WebhookDelivery';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['emailSendId'];
                 };
               };
             };
@@ -13245,6 +13284,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly emailSendId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -13311,6 +13354,18 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly emailSend: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EmailSend';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['emailSendId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly job: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -13376,6 +13431,7 @@ type ContractBase = Omit<
                 readonly attempts: { readonly column: 'attempts' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly deliveredAt: { readonly column: 'deliveredAt' };
+                readonly emailSendId: { readonly column: 'emailSendId' };
                 readonly id: { readonly column: 'id' };
                 readonly jobId: { readonly column: 'jobId' };
                 readonly kind: { readonly column: 'kind' };

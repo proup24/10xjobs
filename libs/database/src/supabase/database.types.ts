@@ -2705,6 +2705,7 @@ export type Database = {
           attempts: number;
           createdAt: string;
           deliveredAt: string | null;
+          emailSendId: string | null;
           id: string;
           jobId: string | null;
           kind: string;
@@ -2725,6 +2726,7 @@ export type Database = {
           attempts?: number;
           createdAt?: string;
           deliveredAt?: string | null;
+          emailSendId?: string | null;
           id?: string;
           jobId?: string | null;
           kind: string;
@@ -2744,6 +2746,7 @@ export type Database = {
           attempts?: number;
           createdAt?: string;
           deliveredAt?: string | null;
+          emailSendId?: string | null;
           id?: string;
           jobId?: string | null;
           kind?: string;
@@ -2760,6 +2763,13 @@ export type Database = {
           webhookId?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'webhook_deliveries_emailSendId_fkey';
+            columns: ['emailSendId'];
+            isOneToOne: false;
+            referencedRelation: 'email_sends';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'webhook_deliveries_jobId_fkey';
             columns: ['jobId'];
@@ -2913,14 +2923,50 @@ export type Database = {
         Returns: string;
       };
       email_block_is_hold: { Args: { code: string }; Returns: boolean };
+      email_burst_trips: { Args: { p_user: string }; Returns: boolean };
+      email_claim: {
+        Args: { p_id: string; p_sending_on: boolean };
+        Returns: {
+          reason: string;
+          result: string;
+        }[];
+      };
+      email_counted_sends: {
+        Args: { p_after: string; p_until: string; p_user: string };
+        Returns: number;
+      };
       email_default_placeholders: {
         Args: Record<PropertyKey, never>;
         Returns: string[];
       };
+      email_enqueue_match: { Args: { p_match_id: string }; Returns: string };
+      email_hold_no_gmail: { Args: { p_id: string }; Returns: undefined };
+      email_list_due: { Args: { p_limit: number }; Returns: string[] };
+      email_next_due: { Args: { p_user: string }; Returns: string };
       email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
       email_profile_for: {
         Args: { p_job: string; p_user: string };
         Returns: string;
+      };
+      email_record_failure: {
+        Args: { p_error: string; p_id: string; p_retry_at?: string };
+        Returns: undefined;
+      };
+      email_record_sent: {
+        Args: {
+          p_body: string;
+          p_filename: string;
+          p_id: string;
+          p_message_id: string;
+          p_reasons: Json;
+          p_subject: string;
+          p_thread_id: string;
+        };
+        Returns: undefined;
+      };
+      email_recover_stuck: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
       };
       email_role_facts: {
         Args: { p_job: string };
@@ -2945,6 +2991,9 @@ export type Database = {
         Returns: boolean;
       };
       email_sending_on: { Args: Record<PropertyKey, never>; Returns: boolean };
+      email_settle_webhook: { Args: { p_id: string }; Returns: string };
+      email_sweep_enqueue: { Args: { p_limit: number }; Returns: number };
+      email_sweep_settle: { Args: Record<PropertyKey, never>; Returns: number };
       email_template_valid: {
         Args: { body: string; subject: string };
         Returns: boolean;

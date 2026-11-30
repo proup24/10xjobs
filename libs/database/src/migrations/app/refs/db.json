@@ -1,5 +1,5 @@
 {
-  "hash": "0a54d92152ce40d9a4b5f39d74cda376c8f28a119e29c73cf5853eec25abdf6d",
+  "hash": "2ca1f02a659d009525703ba6c1edfec4e23caa93f7535e76f415ca2f8f095f82",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -54,6 +54,7 @@
     "email-setup-triggers",
     "email-sending-setup",
     "email-sends-functions",
-    "post-email-block"
+    "post-email-block",
+    "email-queue"
   ]
 }

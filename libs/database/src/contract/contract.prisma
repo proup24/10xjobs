@@ -372,6 +372,7 @@ model EmailSend {
   sentAt             TimestamptzJsDate(3)?
   // The match's checks at send time.
   matchReasons       Jsonb?
+  webhookDeliveries  WebhookDelivery[]
   +Timestamps
 
   @@check(expression: sql`source IN ('auto','hand')`, name: "email_sends_source")
@@ -1627,8 +1628,12 @@ model WebhookDelivery {
   // jobs no longer active): the row stays as the "already sent" record.
   matchId        Uuid?
   match          JobMatch?             @relation(fields: [matchId], references: [id], onDelete: SetNull)
-  // 'decision' or 'review'; null for test rows.
+  // 'decision' or 'review' (the match), 'emailed' or 'not_emailed' (a post role's email settled,
+  // see email_settle_webhook); null for test rows.
   trigger        String?
+  // The email_sends row an 'emailed' or 'not_emailed' delivery reports; null otherwise.
+  emailSendId    Uuid?
+  emailSend      EmailSend?            @relation(fields: [emailSendId], references: [id], onDelete: SetNull)
   // 'pending', 'sending', 'delivered', 'failed' (gave up) or 'skipped' (webhook off or gone).
   status         String                @default("pending")
   attempts       Int                   @default(0)
@@ -1642,11 +1647,12 @@ model WebhookDelivery {
   +Timestamps
 
   @@check(expression: sql`kind IN ('match', 'test')`, name: "webhook_deliveries_kind")
-  @@check(expression: sql`trigger IN ('decision', 'review')`, name: "webhook_deliveries_trigger")
+  @@check(expression: sql`trigger IN ('decision', 'review', 'emailed', 'not_emailed')`, name: "webhook_deliveries_trigger")
   @@check(expression: sql`status IN ('pending', 'sending', 'delivered', 'failed', 'skipped')`, name: "webhook_deliveries_status")
   @@check(expression: sql`kind <> 'match' OR ("profileId" IS NOT NULL AND "jobId" IS NOT NULL AND trigger IS NOT NULL)`, name: "webhook_deliveries_match_complete")
   @@index([profileId, jobId], where: sql`kind = 'match'`, unique: true, name: "webhook_deliveries_match_once")
   @@index([webhookId, status, createdAt])
+  @@index([emailSendId])
   @@map("webhook_deliveries")
   @@rls
 }
