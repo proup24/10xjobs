@@ -280,6 +280,8 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
     await sql`TRUNCATE silenced_authors, processing_attempts, job_extractions, cities, normalized_job_sources, normalized_jobs, normalized_versions, raw_item_sightings, raw_item_versions, raw_items, collection_batches, search_segment_runs CASCADE`;
     // The seeded rows stay; only what a test proposed or counted is undone.
     await sql`DELETE FROM tech_tags WHERE status = 'proposed'`;
+    // `bun` is not seeded; a test that approves it must not leak it into the next.
+    await sql`DELETE FROM tech_tags WHERE code = 'bun'`;
     await sql`DELETE FROM role_kinds WHERE status = 'proposed'`;
     await sql`DELETE FROM seniorities WHERE status = 'proposed'`;
     await sql`DELETE FROM arrangements WHERE status = 'proposed'`;
@@ -1727,9 +1729,9 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       expect(regionCountries.get('EMEA')).toContain('DE');
     });
 
-    it('snapshot holds the 17 seeded engineering role kinds', async () => {
+    it('snapshot holds the 18 seeded engineering role kinds', async () => {
       const { engineeringRoleKinds } = await vocab.snapshot();
-      expect(engineeringRoleKinds.size).toBe(17);
+      expect(engineeringRoleKinds.size).toBe(18);
       expect(engineeringRoleKinds.has('backend_engineer')).toBe(true);
       expect(engineeringRoleKinds.has('other')).toBe(false);
     });

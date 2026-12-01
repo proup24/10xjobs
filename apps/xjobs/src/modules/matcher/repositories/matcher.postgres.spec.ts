@@ -1196,6 +1196,11 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile({ postSearch: true });
       await connect(p.userId);
       const r = await roleJob({ contactEmail: 'jobs@acme.test' });
+      // First seen after the posts switch went on, or the switch gate holds it back.
+      await db.orm.public.NormalizedJob.where({ id: r.id }).updateAll({
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+      });
       const { emailIds } = await repo.upsertMatches([row(p, r)]);
       const rows = await emailRows();
       expect(rows).toHaveLength(1);
