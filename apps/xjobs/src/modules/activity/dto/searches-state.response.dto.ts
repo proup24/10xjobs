@@ -17,6 +17,15 @@ export class SearchScopeStateResponseDto {
   lastActiveAt!: string | null;
 }
 
+export class PostsStateResponseDto extends SearchScopeStateResponseDto {
+  @ApiProperty({
+    enum: ['none', 'sending', 'expired', 'paused'],
+    description:
+      "The user's Gmail sending: none (not connected), sending, expired (revoked or token expired) or paused (sending settings paused)",
+  })
+  gmail!: 'none' | 'sending' | 'expired' | 'paused';
+}
+
 export class SearchesStateResponseDto {
   @ApiProperty({
     type: SearchScopeStateResponseDto,
@@ -31,8 +40,8 @@ export class SearchesStateResponseDto {
   indeed!: SearchScopeStateResponseDto;
 
   @ApiProperty({
-    type: SearchScopeStateResponseDto,
+    type: PostsStateResponseDto,
     description: 'Social post searches',
   })
-  posts!: SearchScopeStateResponseDto;
+  posts!: PostsStateResponseDto;
 }

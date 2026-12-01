@@ -102,6 +102,41 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
   }
 
+  /** A Gmail connection (and optionally sending settings) for the user. */
+  async function seedGmail(
+    userId: string,
+    over: {
+      status?: 'connected' | 'revoked';
+      expiresAt?: Date | null;
+      sendingSince?: Date | null;
+      paused?: 'user' | 'burst';
+    } = {},
+  ) {
+    await exec(
+      db.raw
+        .sql`INSERT INTO gmail_connections ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", "expiresAt", status, "sendingSince", "createdAt", "updatedAt")
+          VALUES (${userId}::uuid, 'me@gmail.test', 'not-a-token', '{}', now(),
+            ${(over.expiresAt ?? hoursBefore(-24 * 7)).toISOString()}::timestamptz,
+            ${over.status ?? 'connected'}::text,
+            NULLIF(${over.sendingSince?.toISOString() ?? ''}::text, '')::timestamptz, now(), now())`,
+    );
+    if (over.paused)
+      await exec(
+        db.raw
+          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "createdAt", "updatedAt")
+            VALUES (${userId}::uuid, true, ${over.paused}::text, now(), now())`,
+      );
+  }
+
+  /** A user with a published profile and a linked posts builder, no match, no signal. */
+  async function postsUser() {
+    const userId = await seedUser();
+    const profileId = await seedProfile(userId);
+    const builderId = await seedBuilder({ channel: POSTS });
+    await link(profileId, builderId);
+    return { userId, profileId, builderId };
+  }
+
   async function seedUser(searchesResumedAt: Date | null = null) {
     const userId = randomUUID();
     await exec(
@@ -743,6 +778,86 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect(await paused()).toEqual([]);
   });
 
+  describe('posts follow Gmail', () => {
+    it('Gmail sending keeps posts running with a waiting role and no activity', async () => {
+      const u = await waitingUser(25, 'posts');
+      await seedGmail(u.userId);
+      expect(await pausedIn(POSTS)).toEqual([]);
+      expect((await states(u.userId)).posts).toMatchObject({ paused: false });
+    });
+
+    it('a connected Gmail with sendingSince null counts as sending', async () => {
+      const u = await waitingUser(25, 'posts');
+      await seedGmail(u.userId, { sendingSince: null });
+      expect(await pausedIn(POSTS)).toEqual([]);
+    });
+
+    it('expired Gmail pauses posts with no waiting role', async () => {
+      const u = await postsUser();
+      await seedGmail(u.userId, { expiresAt: hoursBefore(1) });
+      expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+      expect((await states(u.userId)).posts.paused).toBe(true);
+    });
+
+    it('expired Gmail with a posts decision in the span keeps posts running', async () => {
+      const u = await waitingUser(25, 'posts');
+      await seedGmail(u.userId, { expiresAt: hoursBefore(1) });
+      expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+      await repo.resume(u.userId, 'posts', hoursBefore(2));
+      expect(await pausedIn(POSTS)).toEqual([]);
+    });
+
+    it('a revoked Gmail counts as expired', async () => {
+      const u = await postsUser();
+      await seedGmail(u.userId, { status: 'revoked' });
+      expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+      expect((await states(u.userId)).posts).toMatchObject({
+        paused: true,
+        gmail: 'expired',
+      });
+    });
+
+    it.each(['user', 'burst'] as const)(
+      'Gmail with sending paused (%s) follows the waiting rule',
+      async (reason) => {
+        const idle = await postsUser();
+        await seedGmail(idle.userId, { paused: reason });
+        expect(await pausedIn(POSTS)).toEqual([]);
+        const waiting = await waitingUser(25, 'posts');
+        await seedGmail(waiting.userId, { paused: reason });
+        expect(await pausedIn(POSTS)).toEqual([waiting.builderId]);
+      },
+    );
+
+    it('Gmail never affects board or indeed', async () => {
+      const b = await waitingUser(25, 'board');
+      const i = await waitingUser(25, 'indeed');
+      await seedGmail(b.userId);
+      await seedGmail(i.userId, { status: 'revoked' });
+      expect(await pausedIn(BOARD)).toEqual([b.builderId]);
+      expect(await pausedIn(INDEED)).toEqual([i.builderId]);
+      const idle = await seedUser();
+      const idleProfile = await seedProfile(idle);
+      await link(idleProfile, await seedBuilder({ channel: BOARD }));
+      await seedGmail(idle, { status: 'revoked' });
+      expect(await pausedIn(BOARD)).toEqual([b.builderId]);
+    });
+
+    it('userStates: posts.gmail is each of none, sending, expired, paused', async () => {
+      const none = await postsUser();
+      const sending = await postsUser();
+      await seedGmail(sending.userId);
+      const expired = await postsUser();
+      await seedGmail(expired.userId, { expiresAt: hoursBefore(1) });
+      const stopped = await postsUser();
+      await seedGmail(stopped.userId, { paused: 'user' });
+      expect((await states(none.userId)).posts.gmail).toBe('none');
+      expect((await states(sending.userId)).posts.gmail).toBe('sending');
+      expect((await states(expired.userId)).posts.gmail).toBe('expired');
+      expect((await states(stopped.userId)).posts.gmail).toBe('paused');
+    });
+  });
+
   describe('each signal keeps the user active', () => {
     it.each(['applied', 'dismissed', 'expired'] as const)(
       'a %s decision',
@@ -1256,7 +1371,11 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect(await states(userId)).toEqual({
       board: { paused: false, lastActiveAt: hoursBefore(40) },
       indeed: { paused: false, lastActiveAt: hoursBefore(50) },
-      posts: { paused: false, lastActiveAt: hoursBefore(50) },
+      posts: {
+        paused: false,
+        lastActiveAt: hoursBefore(50),
+        gmail: 'none',
+      },
     });
     // A view is not a signal; a review newer than the decision is, for its job's scopes.
     const viewJob = await seedJob({ channels: [BOARD, INDEED] });
@@ -1317,7 +1436,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect(await states(await seedUser())).toEqual({
       board: none,
       indeed: none,
-      posts: none,
+      posts: { ...none, gmail: 'none' },
     });
   });
 
@@ -1335,7 +1454,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect(await states(userId)).toEqual({
       board: none,
       indeed: none,
-      posts: none,
+      posts: { ...none, gmail: 'none' },
     });
   });
 

@@ -1,15 +1,18 @@
 /** In-memory activity repository for unit tests; not part of the application build. */
 import type { Channel } from 'src/common/enums';
-import { ActivityRepository, type SearchesState } from '../activity.repository';
-import { SEARCH_SCOPES, type SearchScope } from '../activity.sql';
+import {
+  ActivityRepository,
+  type SearchesStates,
+} from '../activity.repository';
+import type { SearchScope } from '../activity.sql';
 
-type States = Record<SearchScope, SearchesState>;
+type States = SearchesStates;
 
 function idle(): States {
   return {
     board: { paused: false, lastActiveAt: null },
     indeed: { paused: false, lastActiveAt: null },
-    posts: { paused: false, lastActiveAt: null },
+    posts: { paused: false, lastActiveAt: null, gmail: 'none' },
   };
 }
 
@@ -25,9 +28,11 @@ export class FakeActivityRepository extends ActivityRepository {
 
   async userStates(userId: string): Promise<States> {
     const states = this.states.get(userId) ?? idle();
-    const copy = {} as States;
-    for (const scope of SEARCH_SCOPES) copy[scope] = { ...states[scope] };
-    return copy;
+    return {
+      board: { ...states.board },
+      indeed: { ...states.indeed },
+      posts: { ...states.posts },
+    };
   }
 
   /** Records the call; the scope is no longer paused and was last active at `at` at the latest. */
@@ -35,10 +40,10 @@ export class FakeActivityRepository extends ActivityRepository {
     this.resumed.push({ userId, scope, at });
     const states = await this.userStates(userId);
     const last = states[scope].lastActiveAt;
-    states[scope] = {
+    Object.assign(states[scope], {
       paused: false,
       lastActiveAt: last && last > at ? last : at,
-    };
+    });
     this.states.set(userId, states);
   }
 }

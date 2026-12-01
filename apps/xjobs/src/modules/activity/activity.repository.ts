@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Channel } from 'src/common/enums';
 import { DatabaseService } from 'src/database';
 import {
+  type GmailState,
   pausedBuildersCte,
   pausedScopesCte,
   SEARCH_SCOPES,
@@ -19,6 +20,13 @@ export interface SearchesState {
   paused: boolean;
   /** The latest of the scope's pause signals over all time; null when none. */
   lastActiveAt: Date | null;
+}
+
+/** The posts scope also carries the user's Gmail state. */
+export interface SearchesStates {
+  board: SearchesState;
+  indeed: SearchesState;
+  posts: SearchesState & { gmail: GmailState };
 }
 
 /**
@@ -41,7 +49,7 @@ export abstract class ActivityRepository {
     userId: string,
     at: Date,
     hours: number,
-  ): Promise<Record<SearchScope, SearchesState>>;
+  ): Promise<SearchesStates>;
   /** Records a resume of `scope` at `at`; never moves its row back. */
   abstract resume(userId: string, scope: SearchScope, at: Date): Promise<void>;
 }
@@ -72,7 +80,7 @@ export class PrismaActivityRepository extends ActivityRepository {
     userId: string,
     at: Date,
     hours: number,
-  ): Promise<Record<SearchScope, SearchesState>> {
+  ): Promise<SearchesStates> {
     const { db } = this.database;
     const { raw } = db;
     const rows = await db.query(
@@ -87,11 +95,17 @@ export class PrismaActivityRepository extends ActivityRepository {
                JOIN public.profiles p ON p.id = l."profileId" AND p.state = 'published'
               WHERE p."userId" = u.id)) AS paused,
           (SELECT max(sg."at") FROM scope_signals sg
-            WHERE sg."userId" = u.id AND sg.scope = s.scope) AS "lastActiveAt"
+            WHERE sg."userId" = u.id AND sg.scope = s.scope) AS "lastActiveAt",
+          COALESCE((SELECT g.gmail FROM gmail_states g WHERE g."userId" = u.id), 'none') AS gmail
         FROM public.users u
         CROSS JOIN search_scopes s
         WHERE u.id = ${userId}::uuid`
-        .returnsRow({ scope: TEXT, paused: BOOL, lastActiveAt: TIMESTAMP })
+        .returnsRow({
+          scope: TEXT,
+          paused: BOOL,
+          lastActiveAt: TIMESTAMP,
+          gmail: TEXT,
+        })
         .build(),
     );
     const states = {} as Record<SearchScope, SearchesState>;
@@ -102,7 +116,11 @@ export class PrismaActivityRepository extends ActivityRepository {
         lastActiveAt: (row?.lastActiveAt as Date | null | undefined) ?? null,
       };
     }
-    return states;
+    const gmail =
+      (rows.find((r) => r.scope === 'posts')?.gmail as
+        | GmailState
+        | undefined) ?? 'none';
+    return { ...states, posts: { ...states.posts, gmail } };
   }
 
   async resume(userId: string, scope: SearchScope, at: Date): Promise<void> {

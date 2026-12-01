@@ -16,6 +16,7 @@ function setup(hours = 24) {
 }
 
 const idle = { paused: false, lastActiveAt: null };
+const idlePosts = { ...idle, gmail: 'none' };
 
 describe('SearchesController', () => {
   it('GET returns the three scopes', async () => {
@@ -29,18 +30,35 @@ describe('SearchesController', () => {
       posts: {
         paused: true,
         lastActiveAt: new Date('2026-11-21T10:00:00.000Z'),
+        gmail: 'none',
       },
     });
     await expect(controller.state('u1')).resolves.toEqual({
       board: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
       indeed: idle,
-      posts: { paused: true, lastActiveAt: '2026-11-21T10:00:00.000Z' },
+      posts: {
+        paused: true,
+        lastActiveAt: '2026-11-21T10:00:00.000Z',
+        gmail: 'none',
+      },
     });
     await expect(controller.state('nobody')).resolves.toEqual({
       board: idle,
       indeed: idle,
-      posts: idle,
+      posts: idlePosts,
     });
+  });
+
+  it('GET returns posts.gmail', async () => {
+    const { activity, controller } = setup();
+    activity.states.set('u1', {
+      board: { paused: false, lastActiveAt: null },
+      indeed: { paused: false, lastActiveAt: null },
+      posts: { paused: true, lastActiveAt: null, gmail: 'expired' },
+    });
+    const result = await controller.state('u1');
+    expect(result.posts.gmail).toBe('expired');
+    expect(result.board).not.toHaveProperty('gmail');
   });
 
   it('POST resume passes the scope', async () => {
@@ -48,7 +66,7 @@ describe('SearchesController', () => {
     activity.states.set('u1', {
       board: { paused: true, lastActiveAt: null },
       indeed: { paused: true, lastActiveAt: null },
-      posts: { paused: true, lastActiveAt: null },
+      posts: { paused: true, lastActiveAt: null, gmail: 'none' },
     });
     const result = await controller.resume('u1', { scope: 'indeed' });
     expect(activity.resumed.map((r) => [r.userId, r.scope])).toEqual([

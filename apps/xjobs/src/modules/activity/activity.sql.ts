@@ -34,6 +34,30 @@ export function scopeOfChannel(channel: Channel): SearchScope | null {
   return CHANNEL_SCOPES[channel] ?? null;
 }
 
+/** The user's Gmail sending, as `posts` pauses see it. */
+export type GmailState = 'none' | 'sending' | 'expired' | 'paused';
+
+/**
+ * The CTE `gmail_states ("userId", gmail)`: one row per user with a Gmail connection (no row
+ * means `none`). `expired`: revoked, or its token expired at or before `at`; else `paused`
+ * when the user's sending settings are paused (any reason; no settings row is not paused);
+ * else `sending`. `sendingSince` and the kill switch are not read.
+ */
+export function gmailStatesCte(raw: Raw, at: Date): Cte {
+  const t = at.toISOString();
+  return raw.sql`gmail_states AS (
+    SELECT c."userId",
+           CASE WHEN c.status = 'revoked'
+                  OR (c."expiresAt" IS NOT NULL AND c."expiresAt" <= ${t}::timestamptz)
+                  THEN 'expired'
+                WHEN COALESCE(es.paused, false) THEN 'paused'
+                ELSE 'sending' END AS gmail
+      FROM public.gmail_connections c
+      LEFT JOIN public.email_settings es ON es."userId" = c."userId")`.returnsRow(
+    { userId: UUID, gmail: TEXT },
+  );
+}
+
 /**
  * The users' searches that pause at `at`, as the CTE `paused_scopes ("userId", scope)`, one
  * row per paused (user, scope): the only definition of a paused scope. Spliced in as
@@ -58,6 +82,10 @@ export function scopeOfChannel(channel: Channel): SearchScope | null {
  * - a resume of the scope (`search_resumes`; the profile trigger writes all three on an edit).
  * Job views and bare webhook callbacks are not signals (2026-12-01). A waiting match implies
  * a published profile.
+ *
+ * `posts` follows Gmail (`gmailStatesCte`, defined here too): while Gmail is `sending` the
+ * scope is never paused; with Gmail `expired` it pauses on the signals alone, with no waiting
+ * match needed; otherwise (`paused`, `none`) the waiting rule applies, as for the others.
  */
 export function pausedScopesCte(raw: Raw, at: Date, hours: number): Cte {
   const t = at.toISOString();
@@ -91,7 +119,7 @@ export function pausedScopesCte(raw: Raw, at: Date, hours: number): Cte {
     SELECT p."userId", s.scope, p."publishedAt"
       FROM public.profiles p CROSS JOIN search_scopes s
      WHERE p.state = 'published'
-  ), paused_scopes AS (
+  ), ${gmailStatesCte(raw, at)}, paused_scopes AS (
     SELECT u.id AS "userId", s.scope
       FROM public.users u
       CROSS JOIN search_scopes s
@@ -101,8 +129,13 @@ export function pausedScopesCte(raw: Raw, at: Date, hours: number): Cte {
              SELECT 1 FROM scope_signals sg
               WHERE sg."userId" = u.id AND sg.scope = s.scope
                 AND sg."at" > w."since" AND sg."at" <= w."at")
-       -- The waiting rule. A per-scope condition (e.g. for posts) goes here.
-       AND EXISTS (
+       -- Posts follow Gmail: sending never pauses, expired needs no waiting match.
+       AND NOT (s.scope = 'posts' AND EXISTS (
+             SELECT 1 FROM gmail_states g WHERE g."userId" = u.id AND g.gmail = 'sending'))
+       AND ((s.scope = 'posts' AND EXISTS (
+             SELECT 1 FROM gmail_states g WHERE g."userId" = u.id AND g.gmail = 'expired'))
+        -- The waiting rule.
+        OR EXISTS (
              SELECT 1 FROM public.job_matches m
                JOIN public.profiles p ON p.id = m."profileId" AND p.state = 'published'
                JOIN public.normalized_jobs j ON j.id = m."jobId"
@@ -136,7 +169,7 @@ export function pausedScopesCte(raw: Raw, at: Date, hours: number): Cte {
                 AND (CASE s.scope WHEN 'board' THEN p."boardSearch"
                                   WHEN 'indeed' THEN p."indeedSearch"
                                   ELSE p."postSearch" END)
-                AND public.job_switch_first_seen(m."jobId", s.scope) IS NOT NULL))`.returnsRow(
+                AND public.job_switch_first_seen(m."jobId", s.scope) IS NOT NULL)))`.returnsRow(
     { userId: UUID, scope: TEXT },
   );
 }

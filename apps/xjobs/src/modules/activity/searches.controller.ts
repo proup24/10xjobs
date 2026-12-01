@@ -16,22 +16,26 @@ import {
 } from 'src/common/decorators';
 import { UserGuard } from 'src/common/guards';
 import { ENGINE_KEY_AND_BEARER } from 'src/swagger/security';
-import { ActivityRepository, type SearchesState } from './activity.repository';
-import { SEARCH_SCOPES, type SearchScope } from './activity.sql';
+import { ActivityRepository, type SearchesStates } from './activity.repository';
+import type { GmailState, SearchScope } from './activity.sql';
 import { ResumeSearchesDto } from './dto/resume-searches.dto';
 import { SearchesStateResponseDto } from './dto/searches-state.response.dto';
 
 type ScopeView = { paused: boolean; lastActiveAt: string | null };
-type SearchesView = Record<SearchScope, ScopeView>;
+type SearchesView = Record<SearchScope, ScopeView> & {
+  posts: ScopeView & { gmail: GmailState };
+};
 
-function view(states: Record<SearchScope, SearchesState>): SearchesView {
-  const out = {} as SearchesView;
-  for (const scope of SEARCH_SCOPES)
-    out[scope] = {
-      paused: states[scope].paused,
-      lastActiveAt: states[scope].lastActiveAt?.toISOString() ?? null,
-    };
-  return out;
+function view(states: SearchesStates): SearchesView {
+  const scopeView = (scope: SearchScope): ScopeView => ({
+    paused: states[scope].paused,
+    lastActiveAt: states[scope].lastActiveAt?.toISOString() ?? null,
+  });
+  return {
+    board: scopeView('board'),
+    indeed: scopeView('indeed'),
+    posts: { ...scopeView('posts'), gmail: states.posts.gmail },
+  };
 }
 
 @ApiTags('searches')
