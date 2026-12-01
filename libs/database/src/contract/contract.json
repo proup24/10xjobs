@@ -2208,6 +2208,13 @@
                   "kind": "scalar"
                 }
               },
+              "otherLanguages": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "paused": {
                 "nullable": false,
                 "type": {
@@ -2296,6 +2303,9 @@
                 "dailyCap": {
                   "column": "dailyCap"
                 },
+                "otherLanguages": {
+                  "column": "otherLanguages"
+                },
                 "paused": {
                   "column": "paused"
                 },
@@ -2348,6 +2358,13 @@
                   "kind": "scalar"
                 }
               },
+              "language": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "profileId": {
                 "nullable": true,
                 "type": {
@@ -2359,6 +2376,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "translated": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
@@ -2427,11 +2451,17 @@
                 "id": {
                   "column": "id"
                 },
+                "language": {
+                  "column": "language"
+                },
                 "profileId": {
                   "column": "profileId"
                 },
                 "subject": {
                   "column": "subject"
+                },
+                "translated": {
+                  "column": "translated"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -12188,6 +12218,11 @@
                   "prefix": "email_settings_daily_cap_range"
                 },
                 {
+                  "expression": "\"otherLanguages\" IN ('translate','as_is')",
+                  "name": "email_settings_other_languages_f278150a",
+                  "prefix": "email_settings_other_languages"
+                },
+                {
                   "expression": "\"pausedReason\" IN ('user','burst')",
                   "name": "email_settings_paused_reason_85617238",
                   "prefix": "email_settings_paused_reason"
@@ -12217,6 +12252,15 @@
                   "default": {
                     "kind": "literal",
                     "value": 50
+                  },
+                  "nullable": false
+                },
+                "otherLanguages": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "translate"
                   },
                   "nullable": false
                 },
@@ -12313,6 +12357,11 @@
             "email_templates": {
               "checks": [
                 {
+                  "expression": "language ~ '^[a-z]{2}$'",
+                  "name": "email_templates_language_e9feb7cd",
+                  "prefix": "email_templates_language"
+                },
+                {
                   "expression": "public.email_template_valid(subject, body)",
                   "name": "email_templates_valid_e4fe57e5",
                   "prefix": "email_templates_valid"
@@ -12345,6 +12394,15 @@
                   },
                   "nullable": false
                 },
+                "language": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "en"
+                  },
+                  "nullable": false
+                },
                 "profileId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -12353,6 +12411,15 @@
                 "subject": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": false
+                },
+                "translated": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
                   "nullable": false
                 },
                 "updatedAt": {
@@ -12437,9 +12504,10 @@
                 },
                 {
                   "columns": [
-                    "userId"
+                    "userId",
+                    "language"
                   ],
-                  "name": "email_templates_user_wide_e33d8c88",
+                  "name": "email_templates_user_wide_7fd0dd5c",
                   "prefix": "email_templates_user_wide",
                   "unique": true,
                   "where": "\"profileId\" IS NULL"
@@ -12454,7 +12522,8 @@
                 {
                   "columns": [
                     "userId",
-                    "profileId"
+                    "profileId",
+                    "language"
                   ]
                 }
               ]
@@ -18790,7 +18859,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "326b2d370ae92092484a28ebb92a50427d1d8064230838c487079fb356ab185b"
+    "storageHash": "8b9944c4dd2a8686ddc968afd267b8e53dee91a6ee36130d454fe0c74bff21c1"
   },
   "execution": {
     "executionHash": "2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94",

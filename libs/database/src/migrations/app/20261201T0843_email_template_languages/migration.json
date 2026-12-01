@@ -1,0 +1,9 @@
+{
+  "from": "326b2d370ae92092484a28ebb92a50427d1d8064230838c487079fb356ab185b",
+  "to": "8b9944c4dd2a8686ddc968afd267b8e53dee91a6ee36130d454fe0c74bff21c1",
+  "providedInvariants": [
+    "email-template-languages"
+  ],
+  "createdAt": "2026-12-01T08:43:05.413Z",
+  "migrationHash": "292bd9b221b4ed35e4d4601b132837b4815e0ba6860b209f69fe0e1f1f87760f"
+}

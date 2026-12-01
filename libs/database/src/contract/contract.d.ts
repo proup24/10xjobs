@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'326b2d370ae92092484a28ebb92a50427d1d8064230838c487079fb356ab185b'>;
+  StorageHashBase<'8b9944c4dd2a8686ddc968afd267b8e53dee91a6ee36130d454fe0c74bff21c1'>;
 export type ExecutionHash =
   ExecutionHashBase<'2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94'>;
 export type ProfileHash =
@@ -817,6 +817,7 @@ export namespace Models {
   export type public_EmailSettings = {
     createdAt: FieldOutputTypes['public']['EmailSettings']['createdAt'];
     dailyCap: FieldOutputTypes['public']['EmailSettings']['dailyCap'];
+    otherLanguages: FieldOutputTypes['public']['EmailSettings']['otherLanguages'];
     paused: FieldOutputTypes['public']['EmailSettings']['paused'];
     pausedAt: FieldOutputTypes['public']['EmailSettings']['pausedAt'];
     pausedReason: FieldOutputTypes['public']['EmailSettings']['pausedReason'];
@@ -831,8 +832,10 @@ export namespace Models {
     body: FieldOutputTypes['public']['EmailTemplate']['body'];
     createdAt: FieldOutputTypes['public']['EmailTemplate']['createdAt'];
     id: FieldOutputTypes['public']['EmailTemplate']['id'];
+    language: FieldOutputTypes['public']['EmailTemplate']['language'];
     profileId: FieldOutputTypes['public']['EmailTemplate']['profileId'];
     subject: FieldOutputTypes['public']['EmailTemplate']['subject'];
+    translated: FieldOutputTypes['public']['EmailTemplate']['translated'];
     updatedAt: FieldOutputTypes['public']['EmailTemplate']['updatedAt'];
     userId: FieldOutputTypes['public']['EmailTemplate']['userId'];
     profile: public_Profile | null;
@@ -2835,6 +2838,16 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly otherLanguages: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'translate'>;
+                  };
+                  readonly many: false;
+                };
                 readonly paused: {
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
@@ -2934,6 +2947,16 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly language: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'en'>;
+                  };
+                  readonly many: false;
+                };
                 readonly profileId: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -2944,6 +2967,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly translated: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -2962,7 +2995,9 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['userId', 'profileId'] }];
+              uniques: readonly [
+                { readonly columns: readonly ['userId', 'profileId', 'language'] },
+              ];
               indexes: readonly [
                 {
                   readonly name: 'email_templates_profileId_userId_idx_2d3ae1fb';
@@ -2977,9 +3012,9 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'email_templates_user_wide_e33d8c88';
+                  readonly name: 'email_templates_user_wide_7fd0dd5c';
                   readonly prefix: 'email_templates_user_wide';
-                  readonly columns: readonly ['userId'];
+                  readonly columns: readonly ['userId', 'language'];
                   readonly where: '"profileId" IS NULL';
                   readonly unique: true;
                 },
@@ -9052,6 +9087,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly otherLanguages: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly paused: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
@@ -9111,6 +9150,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly dailyCap: { readonly column: 'dailyCap' };
+                readonly otherLanguages: { readonly column: 'otherLanguages' };
                 readonly paused: { readonly column: 'paused' };
                 readonly pausedAt: { readonly column: 'pausedAt' };
                 readonly pausedReason: { readonly column: 'pausedReason' };
@@ -9139,6 +9179,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly language: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly profileId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -9146,6 +9190,10 @@ type ContractBase = Omit<
               readonly subject: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly translated: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly updatedAt: {
                 readonly nullable: false;
@@ -9190,8 +9238,10 @@ type ContractBase = Omit<
                 readonly body: { readonly column: 'body' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly id: { readonly column: 'id' };
+                readonly language: { readonly column: 'language' };
                 readonly profileId: { readonly column: 'profileId' };
                 readonly subject: { readonly column: 'subject' };
+                readonly translated: { readonly column: 'translated' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
               };

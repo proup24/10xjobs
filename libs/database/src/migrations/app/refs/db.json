@@ -1,5 +1,5 @@
 {
-  "hash": "326b2d370ae92092484a28ebb92a50427d1d8064230838c487079fb356ab185b",
+  "hash": "8b9944c4dd2a8686ddc968afd267b8e53dee91a6ee36130d454fe0c74bff21c1",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -61,6 +61,7 @@
     "email-hand-options-rescuable",
     "email-hand-fixes",
     "channel-switches",
-    "channel-switch-gates"
+    "channel-switch-gates",
+    "email-template-languages"
   ]
 }
