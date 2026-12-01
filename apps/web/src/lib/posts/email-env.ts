@@ -8,7 +8,10 @@ type Client = SupabaseClient<Database>;
 const WEEK_MS = 7 * 24 * 3600_000;
 
 /** The statuses `post_email_block` calls settled (`email_settled`). */
-const SETTLED = ['sent', 'failed', 'skipped', 'cancelled', 'held'];
+const SETTLED = ['sent', 'failed', 'skipped', 'cancelled'];
+
+/** The most held auto rows read, whatever their age: a held post stays in Matches until acted on. */
+const HELD_LIMIT = 200;
 
 /** The most question quotes read for the held roles of the page. */
 const QUESTION_LIMIT = 500;
@@ -27,7 +30,7 @@ export async function loadEmailEnv(
   now: Date,
 ): Promise<EmailEnv> {
   const since = new Date(now.getTime() - WEEK_MS).toISOString();
-  const [status, sends] = await Promise.all([
+  const [status, sends, heldSends] = await Promise.all([
     loadSendingStatus(),
     supabase
       .from('email_sends')
@@ -39,9 +42,26 @@ export async function loadEmailEnv(
       .gte('createdAt', since)
       .order('createdAt', { ascending: false })
       .limit(200),
+    supabase
+      .from('email_sends')
+      .select(
+        'jobId, toNormalized, sentAt, claimedAt, status, maybeSent, reason',
+      )
+      .eq('userId', userId)
+      .eq('status', 'held')
+      .eq('source', 'auto')
+      .order('createdAt', { ascending: false })
+      .limit(HELD_LIMIT),
   ]);
+  if (heldSends.error)
+    console.error('held email sends read failed', heldSends.error.code);
   if (sends.error) console.error('email sends read failed', sends.error.code);
-  const rows = sends.data ?? [];
+  // Held rows have no age window; a role keeps its newest held row.
+  const seenHeld = new Set<string>();
+  const heldRows = (heldSends.data ?? []).filter(
+    (h) => !seenHeld.has(h.jobId) && seenHeld.add(h.jobId),
+  );
+  const rows = [...(sends.data ?? []), ...heldRows];
   // The saved questions of the held roles, in one read as the user (RLS), never one per row.
   const heldJobs = [
     ...new Set(rows.filter((s) => s.status === 'held').map((s) => s.jobId)),

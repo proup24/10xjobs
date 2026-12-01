@@ -142,6 +142,9 @@ export function PostRow({
               {q}
             </li>
           ))}
+          {(emailCtx.questionsMore ?? 0) > 0 && (
+            <li>+{emailCtx.questionsMore} more</li>
+          )}
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

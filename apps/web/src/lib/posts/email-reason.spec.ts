@@ -140,6 +140,32 @@ describe('emailReasonText', () => {
     expect(ctx.questions).toEqual(['Why us?', 'Salary?']);
   });
 
+  it('shows at most 3 distinct quotes, cut at 160 characters, and counts the rest', () => {
+    const long = 'x'.repeat(200);
+    const e = {
+      ...NO_EMAIL_ENV,
+      settled: [
+        {
+          jobId: 'j',
+          status: 'held',
+          maybeSent: false,
+          reason: 'needs_answers',
+        },
+      ],
+      questions: [long, 'A', 'A', 'B', 'C', 'D'].map((quote) => ({
+        jobId: 'j',
+        quote,
+      })),
+    };
+    const ctx = emailContextFor(e, {
+      jobId: 'j',
+      profileIds: [],
+      profileLabels: {},
+    });
+    expect(ctx.questions).toEqual(['x'.repeat(160) + '…', 'A', 'B']);
+    expect(ctx.questionsMore).toBe(2);
+  });
+
   it('same_role names the date; no_resume names the profile', () => {
     expect(emailReasonText('same_role', {})).toBe(
       'Same role emailed to this address recently',

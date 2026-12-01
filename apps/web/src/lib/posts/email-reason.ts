@@ -17,7 +17,15 @@ export type EmailReasonContext = {
   settled?: { status: string; maybeSent: boolean; reason?: string | null };
   /** The quotes of the post's saved questions (a held email), in the order they were saved. */
   questions?: string[];
+  /** How many more saved questions there are than `questions` shows. */
+  questionsMore?: number;
 };
+
+/** The most quotes a row shows, and the longest one (the UI also truncates). */
+export const MAX_QUOTES = 3;
+const MAX_QUOTE_CHARS = 160;
+const cutQuote = (q: string): string =>
+  q.length > MAX_QUOTE_CHARS ? `${q.slice(0, MAX_QUOTE_CHARS)}…` : q;
 
 const HELD_REASONS: Record<string, string> = {
   needs_answers: 'Email held: the post asks a question to answer first',
@@ -196,6 +204,17 @@ export function emailContextFor(
   const own = o.jobId ? env.settled.filter((s) => s.jobId === o.jobId) : [];
   // Newest first, then the most telling: a stable sort keeps the newest among equals.
   const settled = [...own].sort((a, b) => settledRank(a) - settledRank(b))[0];
+  // Held roles only; the same question repeated by several held rows shows once.
+  const quotes =
+    settled?.status === 'held' && o.jobId
+      ? [
+          ...new Set(
+            env.questions
+              .filter((q) => q.jobId === o.jobId)
+              .map((q) => q.quote),
+          ),
+        ]
+      : [];
   return {
     gmail: env.gmail,
     sendingOn: env.sendingOn,
@@ -209,9 +228,7 @@ export function emailContextFor(
           ...(settled.reason != null && { reason: settled.reason }),
         }
       : undefined,
-    questions:
-      settled?.status === 'held' && o.jobId
-        ? env.questions.filter((q) => q.jobId === o.jobId).map((q) => q.quote)
-        : undefined,
+    questions: quotes.slice(0, MAX_QUOTES).map(cutQuote),
+    questionsMore: Math.max(0, quotes.length - MAX_QUOTES),
   };
 }

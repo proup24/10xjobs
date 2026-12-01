@@ -29,14 +29,26 @@ function client(
   const tables: string[] = [];
   const builder = (rows: unknown[], err: unknown) => {
     const q: Record<string, unknown> = {};
+    const mine: Array<[string, unknown[]]> = [];
     for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order'])
       q[m] = (...args: unknown[]) => {
         calls.push([m, args]);
+        mine.push([m, args]);
         return q;
       };
     q.limit = (...args: unknown[]) => {
       calls.push(['limit', args]);
-      return Promise.resolve({ data: rows, error: err });
+      // The held read asks for held rows only; the windowed read never gets them.
+      const held = mine.some(
+        ([m, a]) => m === 'eq' && a[0] === 'status' && a[1] === 'held',
+      );
+      const own = ((rows ?? []) as { status?: string }[]).filter((r) =>
+        held ? r.status === 'held' : r.status !== 'held',
+      );
+      return Promise.resolve({
+        data: held || mine.length ? own : rows,
+        error: err,
+      });
     };
     return q;
   };
@@ -74,7 +86,7 @@ describe('loadEmailEnv', () => {
     expect(c.calls).toContainEqual(['eq', ['userId', 'u1']]);
     expect(c.calls).toContainEqual([
       'in',
-      ['status', ['sent', 'failed', 'skipped', 'cancelled', 'held']],
+      ['status', ['sent', 'failed', 'skipped', 'cancelled']],
     ]);
     expect(c.calls).toContainEqual([
       'gte',
@@ -133,7 +145,7 @@ describe('loadEmailEnv', () => {
     const env = await loadEmailEnv(c as never, 'u1', NOW);
     expect(c.tables.filter((t) => t === 'email_questions')).toHaveLength(1);
     expect(c.calls).toContainEqual(['in', ['postJobId', ['j5', 'j6']]]);
-    expect(env.settled[0]).toEqual({
+    expect(env.settled.find((s) => s.jobId === 'j5')).toEqual({
       jobId: 'j5',
       status: 'held',
       maybeSent: false,
@@ -143,6 +155,38 @@ describe('loadEmailEnv', () => {
       { jobId: 'j5', quote: 'Why us?' },
       { jobId: 'j6', quote: 'Salary?' },
     ]);
+  });
+
+  it('reads held auto rows with no age window, so an old held post keeps its reason and quotes', async () => {
+    const c = client(
+      [
+        send({
+          jobId: 'old',
+          status: 'held',
+          reason: 'needs_answers',
+          sentAt: null,
+          createdAt: '2026-10-01T00:00:00Z',
+        }),
+      ],
+      null,
+      [{ postJobId: 'old', quote: 'Why us?' }],
+    );
+    const env = await loadEmailEnv(c as never, 'u1', NOW);
+    expect(c.calls).toContainEqual(['eq', ['status', 'held']]);
+    expect(c.calls).toContainEqual(['eq', ['source', 'auto']]);
+    // Exactly one read (the windowed one) is bounded by createdAt.
+    expect(
+      c.calls.filter(([m, a]) => m === 'gte' && a[0] === 'createdAt'),
+    ).toHaveLength(1);
+    expect(env.settled).toEqual([
+      {
+        jobId: 'old',
+        status: 'held',
+        maybeSent: false,
+        reason: 'needs_answers',
+      },
+    ]);
+    expect(env.questions).toEqual([{ jobId: 'old', quote: 'Why us?' }]);
   });
 
   it('reads no questions when nothing is held', async () => {
