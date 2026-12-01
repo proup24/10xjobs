@@ -181,6 +181,7 @@ export interface EngineClientDeps {
   apiKey: string | undefined;
   accessToken: () => Promise<string | null>;
   fetch?: typeof fetch;
+  /** Overrides every call's timeout; without it, each call uses its own default. */
   timeoutMs?: number;
   log?: (line: string) => void;
 }
@@ -258,6 +259,11 @@ export type CallbackHeader =
   | 'x-10xjobs-signature';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
+/**
+ * A switch attaches or releases all of its builders before it answers, which
+ * can outlast the default on a profile with many searches.
+ */
+const SEARCH_SWITCH_TIMEOUT_MS = 30_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -637,6 +643,7 @@ export function createEngineClient(deps: EngineClientDeps): EngineClient {
     isValid: (data: unknown) => data is T,
     method: 'GET' | 'PUT',
     enabled?: boolean,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
   ): Promise<EngineResult<T>> {
     let status: number | undefined;
     // Not a UUID: the engine would 400 it, and the raw input stays out of the log.
@@ -672,7 +679,7 @@ export function createEngineClient(deps: EngineClientDeps): EngineClient {
           method,
           headers,
           ...(method === 'PUT' ? { body: JSON.stringify({ enabled }) } : {}),
-          signal: AbortSignal.timeout(deps.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+          signal: AbortSignal.timeout(deps.timeoutMs ?? timeoutMs),
         },
       );
       status = response.status;
@@ -1000,6 +1007,7 @@ export function createEngineClient(deps: EngineClientDeps): EngineClient {
         isSearchSwitchView,
         'PUT',
         enabled,
+        SEARCH_SWITCH_TIMEOUT_MS,
       ),
   };
 }

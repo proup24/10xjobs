@@ -7,6 +7,7 @@ import {
   saveProfileTermsAction,
   deleteProfileAction,
   setSearchSwitchAction,
+  searchSwitchStateAction,
 } from './actions';
 
 const save = vi.hoisted(() => ({
@@ -30,8 +31,9 @@ const revalidatePath = vi.hoisted(() => vi.fn());
 vi.mock('next/cache', () => ({ revalidatePath }));
 
 const setSearchSwitch = vi.hoisted(() => vi.fn());
+const searchSwitches = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/engine/server', () => ({
-  engineClient: async () => ({ setSearchSwitch }),
+  engineClient: async () => ({ setSearchSwitch, searchSwitches }),
 }));
 
 const getClaims = vi.fn();
@@ -204,5 +206,61 @@ describe('setSearchSwitchAction', () => {
       await setSearchSwitchAction(ID, 'posts', 'yes' as unknown as boolean),
     ).toEqual(FAILED);
     expect(setSearchSwitch).not.toHaveBeenCalled();
+  });
+});
+
+describe('searchSwitchStateAction', () => {
+  const FAILED = { status: 'failed' };
+  const views = [
+    { key: 'board', enabled: false, searches: 9, pausedUntil: null },
+    {
+      key: 'posts',
+      enabled: true,
+      searches: 2,
+      pausedUntil: '2026-11-28T00:00:00.000Z',
+    },
+  ];
+
+  it("returns the engine's saved state of that switch", async () => {
+    searchSwitches.mockResolvedValue({ kind: 'ok', data: views });
+    expect(await searchSwitchStateAction(ID, 'posts')).toEqual({
+      status: 'loaded',
+      enabled: true,
+      pausedUntil: '2026-11-28T00:00:00.000Z',
+    });
+    expect(await searchSwitchStateAction(ID, 'board')).toEqual({
+      status: 'loaded',
+      enabled: false,
+      pausedUntil: null,
+    });
+    expect(searchSwitches).toHaveBeenCalledWith(ID);
+  });
+
+  it('fails when the switch is not listed', async () => {
+    searchSwitches.mockResolvedValue({ kind: 'ok', data: views });
+    expect(await searchSwitchStateAction(ID, 'indeed')).toEqual(FAILED);
+  });
+
+  it.each([{ kind: 'not-found' }, { kind: 'unavailable' }])(
+    'maps $kind to failed',
+    async (result) => {
+      searchSwitches.mockResolvedValue(result);
+      expect(await searchSwitchStateAction(ID, 'posts')).toEqual(FAILED);
+    },
+  );
+
+  it('maps a thrown call to failed', async () => {
+    searchSwitches.mockRejectedValue(new Error('boom'));
+    expect(await searchSwitchStateAction(ID, 'posts')).toEqual(FAILED);
+  });
+
+  it('fails bad input without calling the engine', async () => {
+    expect(await searchSwitchStateAction('not-a-uuid', 'posts')).toEqual(
+      FAILED,
+    );
+    expect(
+      await searchSwitchStateAction(ID, 'other' as unknown as 'posts'),
+    ).toEqual(FAILED);
+    expect(searchSwitches).not.toHaveBeenCalled();
   });
 });

@@ -3,8 +3,10 @@
 import { useEffect, useId, useState, useTransition } from 'react';
 import type { SearchSwitchKey, SearchSwitchView } from '@xjobs/engine-client';
 import {
+  searchSwitchStateAction,
   setSearchSwitchAction,
   type SearchSwitchResult,
+  type SearchSwitchStateResult,
 } from '@/app/(app)/preferences/actions';
 import { notifySaveFailed } from '@/components/setup/step-frame';
 import {
@@ -41,8 +43,10 @@ type Props = {
 };
 
 /**
- * Turns one search switch on or off for a profile. Optimistic: the switch flips at once
- * and reverts, with a toast, when the engine refuses or fails.
+ * Turns one search switch on or off for a profile. Optimistic: the switch flips at once.
+ * When the save fails, it shows the state the engine re-reads, since a save the web gave
+ * up on may still have landed, and toasts only when that is not what the user asked for.
+ * When the re-read fails too, it reverts with a toast.
  */
 export function SearchSwitch({ profileId, view, onEnabledChange }: Props) {
   const id = useId();
@@ -82,9 +86,21 @@ export function SearchSwitch({ profileId, view, onEnabledChange }: Props) {
         setPausedUntil(result.pausedUntil);
         return;
       }
-      setEnabled(!next);
-      onEnabledChange?.(view.key, !next);
-      notifySaveFailed();
+      // The engine writes the flag before it attaches or releases the builders. A save the
+      // web gave up on while the engine still runs reads back as the new state; should the
+      // engine then fail, it puts the flag back and this shows the wrong state until a
+      // reload. With set-based builder writes that window is now a fraction of a second.
+      let saved: SearchSwitchStateResult = { status: 'failed' };
+      try {
+        saved = await searchSwitchStateAction(profileId, view.key);
+      } catch {
+        // Treated as unknown below.
+      }
+      const shown = saved.status === 'loaded' ? saved.enabled : !next;
+      if (saved.status === 'loaded') setPausedUntil(saved.pausedUntil);
+      setEnabled(shown);
+      onEnabledChange?.(view.key, shown);
+      if (shown !== next) notifySaveFailed();
     });
   }
 

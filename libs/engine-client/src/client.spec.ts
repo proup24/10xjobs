@@ -379,6 +379,39 @@ describe('engine client search switches', () => {
     );
   });
 
+  it('setSearchSwitch waits 30 s, other calls the default 10 s', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const { client } = setup(() =>
+        json(200, { status: 'success', data: views[0] }),
+      );
+      await client.setSearchSwitch(PID, 'board', false);
+      expect(timeout).toHaveBeenLastCalledWith(30_000);
+      await client.searchSwitches(PID);
+      expect(timeout).toHaveBeenLastCalledWith(10_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  it('a client-wide timeoutMs still bounds setSearchSwitch', async () => {
+    const hanging = vi.fn<typeof fetch>(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason),
+          );
+        }),
+    );
+    const { client } = setup(() => json(200, {}), {
+      fetch: hanging,
+      timeoutMs: 10,
+    });
+    expect(await client.setSearchSwitch(PID, 'board', false)).toEqual({
+      kind: 'unavailable',
+    });
+  });
+
   it('maps 404 to not-found', async () => {
     const { client } = setup(() => json(404, {}));
     expect(await client.setSearchSwitch(PID, 'posts', true)).toEqual({
