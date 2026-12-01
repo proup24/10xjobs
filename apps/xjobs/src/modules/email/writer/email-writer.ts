@@ -15,6 +15,11 @@ export type WriterInput = {
   profile: { position: string; yearsOfExperience: number };
 };
 
+/** A literal post tag in the text would close the fence early: break its `<`. */
+function fenceSafe(text: string): string {
+  return text.replace(/<(\/?post>)/gi, '\u2039$1');
+}
+
 /** Asks Claude for the email's slots. Model errors propagate; nothing is logged here. */
 @Injectable()
 export class EmailWriter {
@@ -30,7 +35,7 @@ export class EmailWriter {
       `Applicant years of experience: ${input.profile.yearsOfExperience}`,
       '',
       '<post>',
-      input.postText,
+      fenceSafe(input.postText),
       '</post>',
     ].join('\n');
     const { output } = await this.model.generate(
