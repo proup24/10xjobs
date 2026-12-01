@@ -174,6 +174,7 @@ function renderView(
 ) {
   render(
     <PostsView
+      tabs={{ indeed: false, posts: true }}
       qualified={groupByJob(QUALIFIED)}
       review={groupByJob(REVIEW)}
       rejected={groupByJob(REJECTED)}
