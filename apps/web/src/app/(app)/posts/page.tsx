@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
+import { SearchesNotice } from '@/components/matches/searches-notice';
 import { PostsView } from '@/components/posts/posts-view';
 import { groupByJob, publishedRows } from '@/lib/matches/group';
 import { loadMatches } from '@/lib/matches/load';
@@ -170,6 +172,12 @@ export default async function Page({
       details={details}
       emailEnv={emailEnv}
       handEmail={handEmail}
+      notice={
+        // Streamed in: the engine's state read never holds up the list.
+        <Suspense fallback={null}>
+          <SearchesNotice />
+        </Suspense>
+      }
     />
   );
 }

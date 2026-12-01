@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { reportMismatchAction } from '@/app/(app)/actions';
 import { BackLink, MatchDetail } from '@/components/matches/match-detail';
@@ -154,6 +155,7 @@ export function PostsView({
   details,
   emailEnv,
   handEmail,
+  notice,
 }: {
   /** Grouped qualified post roles of the last 7 days, post-search profiles only. */
   qualified: MatchedJob[];
@@ -181,6 +183,8 @@ export function PostsView({
   emailEnv?: EmailEnv;
   /** The open job's newest hand email (rescued posts); null or absent when it has none. */
   handEmail?: HandEmail | null;
+  /** Shown under the heading, above the list: the paused searches notice, streamed in. */
+  notice?: ReactNode;
 }) {
   const router = useRouter();
   const now = new Date(nowIso);
@@ -384,6 +388,7 @@ export function PostsView({
         <h1 className="text-title-3">Social posts</h1>
         <SourceSwitch current="posts" />
       </div>
+      {notice}
       <div className="flex flex-col gap-6 md:flex-row">
         <div
           className={cn(
