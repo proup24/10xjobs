@@ -6655,7 +6655,7 @@
         "applyKinds": ["email"],
         "contactEmail": "raju.n@adroitinnovative.com",
         "facts": {
-          "roleKind": "ml_engineer",
+          "roleKind": "ai_engineer",
           "seniority": "senior",
           "arrangement": "remote",
           "isSoftwareEngineeringRole": true
@@ -6714,7 +6714,7 @@
         "reviewedBy": "agreement"
       }
     ],
-    "note": "recruiter lists immediate roles incl. .NET Full Stack Developer (dup of #64) | pre-label: unsure because a staffing recruiter lists 5 unrelated reqs in different cities, likely several unnamed clients (junk sign many_roles_across_companies?)"
+    "note": "recruiter lists immediate roles incl. .NET Full Stack Developer (dup of #64) | pre-label: unsure because a staffing recruiter lists 5 unrelated reqs in different cities, likely several unnamed clients (junk sign many_roles_across_companies?). Label fixed 2026-12-01: Senior AI/ML & Constraint Programming Engineer roleKind ai_engineer, matching the owner ruling on the same role in #64."
   },
   {
     "rawItemId": "01a1fd59-033f-7555-b3f2-aca5608a1193",
