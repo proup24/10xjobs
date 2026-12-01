@@ -96,7 +96,7 @@ _(owner, 2026-12-01)_
 
   [[{fit}]] [[Based on your needs, I believe I can bring real value to {company}.]]
 
-  I have attached my resume to this email, find me on LinkedIn and feel free to connect.
+  I have attached my resume to this email, find me on LinkedIn and feel free to connect: {linkedin}
 
   I'd love to chat with you and your team about the role!
 
@@ -114,7 +114,7 @@ The post's language is the role facts' `postingLanguages`: the first code when `
 
 ### Required subject
 
-When the post requires a subject line, it replaces the template's subject. Blanks are filled from: `users.name`, the profile's position, years of experience, notice period, current location, the role title as posted, and the company. A blank none of these fills makes the email **held for answers** (below), with the blank saved as a required question. A blank is never guessed and never sent empty _(owner)_.
+When the post requires a subject line, it replaces the template's subject. Blanks are filled from: `users.name`, the profile's position, years of experience, notice period, the role title as posted, and the company (the profile stores accepted places, not where the user lives, so a location blank is a question). A blank none of these fills makes the email **held for answers** (below), with the blank saved as a required question. A blank is never guessed and never sent empty _(owner)_.
 
 ### Questions
 
@@ -135,7 +135,7 @@ A `company` that fails its check is dropped, not held: the optional parts holdin
 
 ### When the writer runs
 
-Before the claim, not inside it (my call): the claim's Gmail step is bounded at 4 minutes and a Claude call can take a minute. A pending automatic row is **drafted** first: the writer runs, code renders and checks, and the draft (subject, body, slots, check result) is stored on the row. The claim then sends only a drafted row whose draft passed, and sends exactly the stored draft. The draft records the template version it used; a template edit before the send redrafts it. Drafts that fail with a Claude error (timeout, bad JSON) retry like an engine error; after the retry bound the row is held (`draft_failed`).
+Before the claim, not inside it (my call): the claim's Gmail step is bounded at 4 minutes and a Claude call can take a minute. A pending automatic row that would send now is **drafted** first: the writer runs and code checks its slots; the slots, the language and the check result are stored on the row. The claim then renders the user's template with the stored slots at send time (no Claude call), runs the checks on the rendered email, and sends it. A template edit between draft and send therefore needs no redraft: the slots don't depend on the template. A Claude error (timeout, bad JSON, usage limit) retries the draft later; after 5 tries the row is held (`draft_failed`).
 
 ### Hand sends
 
@@ -158,7 +158,7 @@ The row stores what went out (as today) plus the slots and the check result. App
 
 - The writer returns slots and code renders the template; the writer never writes free text beyond the fit line.
 - Optional parts `[[ ... ]]` in templates.
-- Drafting before the claim; a template edit redrafts.
+- Drafting before the claim; the draft stores only the slots, so the template is rendered at send time and an edit needs no redraft.
 - No question answered in the email until the answer bank (not even from the profile).
 - A held email is cancelled when the user applies by hand.
 - Hand sends stay on today's rendering; `{fit}` must sit in an optional part.
