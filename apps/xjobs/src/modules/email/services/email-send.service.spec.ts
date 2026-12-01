@@ -546,7 +546,7 @@ describe('EmailSendService.send', () => {
 
   it('an invalid template: failed with template invalid', async () => {
     const { repo, gmail, service } = await setup({
-      template: { subject: 'Hi {company}', body: 'Body' },
+      template: { subject: 'Hi {fit}', body: 'Body' },
     });
     expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
     expect(row(repo).lastError).toBe('template invalid');

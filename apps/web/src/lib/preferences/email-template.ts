@@ -102,6 +102,8 @@ export const previewFill = (v: PreviewValues): Record<Placeholder, string> => ({
   role: v.role,
   name: v.name ?? MISSING_NAME,
   linkedin: v.linkedin ?? MISSING_LINKEDIN,
+  company: '',
+  fit: '',
 });
 
 const asTemplate = (input: unknown): Template | null => {

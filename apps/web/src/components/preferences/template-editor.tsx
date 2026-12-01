@@ -42,6 +42,8 @@ const MEANINGS: Record<Placeholder, string> = {
   role: "the role's title from the post",
   name: 'your name',
   linkedin: 'your LinkedIn link',
+  company: "the company's name, when the post names it",
+  fit: 'a sentence on why you fit the role',
 };
 
 const USER_PAGE = '/preferences/email-template';

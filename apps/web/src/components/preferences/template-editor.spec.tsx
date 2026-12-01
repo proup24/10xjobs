@@ -108,13 +108,13 @@ describe('TemplateEditor', () => {
     ).toBe('/preferences/contacts');
   });
 
-  it('saving {company} shows the error under its field and saves nothing', async () => {
+  it('saving {city} shows the error under its field and saves nothing', async () => {
     renderEditor();
-    fireEvent.change(body(), { target: { value: 'At {company}' } });
+    fireEvent.change(body(), { target: { value: 'At {city}' } });
     fireEvent.click(save());
     expect(
       await screen.findByText(
-        'The body has a brace that is not {role}, {name} or {linkedin}.',
+        'The body has a brace that is not {role}, {name}, {linkedin}, {company} or {fit}.',
       ),
     ).toBeTruthy();
     expect(body().getAttribute('aria-invalid')).toBe('true');

@@ -185,6 +185,8 @@ describe('previewFill', () => {
       role: 'R',
       name: MISSING_NAME,
       linkedin: MISSING_LINKEDIN,
+      company: '',
+      fit: '',
     });
     expect(MISSING_NAME).toBe('[missing: your name]');
     expect(MISSING_LINKEDIN).toBe('[missing: your LinkedIn link]');
@@ -195,6 +197,8 @@ describe('previewFill', () => {
       role: 'R',
       name: 'Ada',
       linkedin: 'L',
+      company: '',
+      fit: '',
     });
   });
 });
@@ -202,20 +206,20 @@ describe('previewFill', () => {
 describe('saveTemplate', () => {
   const T = { subject: 'Hi {role}', body: 'Body {name}' };
 
-  it('refuses {company} under its field and writes nothing', async () => {
+  it('refuses {city} under its field and writes nothing', async () => {
     const f = db({});
     expect(
       await saveTemplate(
         f.supabase,
         'u1',
         null,
-        { subject: 'Hi', body: 'At {company}' },
+        { subject: 'Hi', body: 'At {city}' },
         silent,
       ),
     ).toEqual({
       status: 'invalid',
       errors: {
-        body: 'The body has a brace that is not {role}, {name} or {linkedin}.',
+        body: 'The body has a brace that is not {role}, {name}, {linkedin}, {company} or {fit}.',
       },
     });
     expect(f.calls).toHaveLength(0);

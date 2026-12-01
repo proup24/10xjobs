@@ -289,7 +289,7 @@ describe('email_templates', () => {
 
     const bad = await a.client
       .from('email_templates')
-      .update({ subject: 'Hello {company}' })
+      .update({ subject: 'Hello {city}' })
       .eq('userId', a.id)
       .is('profileId', null);
     expect(bad.error?.code).toBe(CHECK);

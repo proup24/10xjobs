@@ -5,7 +5,7 @@ import {
   trimBlank,
   SUBJECT_MAX,
   type Template,
-  usedPlaceholders,
+  requiredPlaceholders,
   validateTemplate,
 } from '@xjobs/email';
 import {
@@ -261,8 +261,11 @@ export class EmailSendService {
       role: (input.roleTitle ?? '').trim(),
       name: trimBlank(input.values.name),
       linkedin: trimBlank(input.values.linkedin),
+      // Filled by the personal-email slice; blank until then.
+      company: '',
+      fit: '',
     };
-    for (const p of usedPlaceholders(input.template)) {
+    for (const p of requiredPlaceholders(input.template)) {
       if (values[p] !== '') continue;
       // No rule holds a role without a title; name and linkedin are the claim's holds.
       if (p === 'role') throw new Fail('template invalid');
