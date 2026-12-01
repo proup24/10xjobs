@@ -153,6 +153,16 @@ describe('loadEmail', () => {
     ]);
   });
 
+  it("shows an unknown required value as 'unsure'", async () => {
+    const c = client([row()], null, {
+      data: [{ quote: 'Send a sample', required: 'maybe' }],
+    });
+    const e = await loadEmail(c as never, 'j1', null);
+    expect(e?.questions).toEqual([
+      { quote: 'Send a sample', required: 'unsure' },
+    ]);
+  });
+
   it('leaves the questions empty, and logs no text, when they cannot be read', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const c = client([row()], null, {
