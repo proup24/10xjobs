@@ -35,6 +35,7 @@ export {
   CLAUDE_BIN,
   checkClaudeCall,
   checkClaudeInstalled,
+  claudeBin,
   describeFailure,
   hasClaudeCredential,
   NO_CLAUDE_CREDENTIAL,
@@ -47,3 +48,10 @@ export {
   type EmailGateSettings,
   emailSendingOn,
 } from './services/email-gate';
+export { createClaudeExtractionModel } from './models/claude-extraction.model';
+export {
+  ClaudeAuthError,
+  ModelOutputError,
+  TransientModelError,
+  UsageLimitError,
+} from './models/errors';

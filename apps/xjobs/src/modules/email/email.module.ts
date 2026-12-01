@@ -2,7 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DatabaseModule } from 'src/database';
 import { GmailCoreModule } from 'src/modules/gmail';
-import { emailGateSettingsFrom } from 'src/modules/processor';
+import type { ProcessorEnvironmentVariables } from 'src/config';
+import {
+  claudeBin,
+  createClaudeExtractionModel,
+  emailGateSettingsFrom,
+} from 'src/modules/processor';
 import { StorageModule } from 'src/modules/storage';
 import {
   EmailSendsRepository,
@@ -13,6 +18,7 @@ import {
   EmailGateService,
   type EmailGateSettings,
 } from './services/email-gate.service';
+import { EMAIL_WRITER_MODEL, EmailWriter } from './writer/email-writer';
 import { EmailSendService } from './services/email-send.service';
 
 /** Sends the users' application emails from their Gmail: gate, claim, one send. */
@@ -26,9 +32,31 @@ import { EmailSendService } from './services/email-send.service';
       useFactory: (config: ConfigService): EmailGateSettings =>
         emailGateSettingsFrom(config),
     },
+    {
+      provide: EMAIL_WRITER_MODEL,
+      inject: [ConfigService],
+      // Same model, effort and timeout as the processor, so the sending key
+      // keeps matching. Building it needs no credential: the runner reads
+      // CLAUDE_CODE_OAUTH_TOKEN / ANTHROPIC_API_KEY only when it is called.
+      useFactory: (
+        config: ConfigService<ProcessorEnvironmentVariables, true>,
+      ) =>
+        createClaudeExtractionModel({
+          model: config.get('PROCESSOR_EXTRACTION_MODEL', { infer: true }),
+          effort: config.get('PROCESSOR_EFFORT', { infer: true }),
+          timeoutMs: config.get('PROCESSOR_CALL_TIMEOUT_MS', { infer: true }),
+          bin: claudeBin(process.env),
+        }),
+    },
+    EmailWriter,
     EmailGateService,
     EmailSendService,
   ],
-  exports: [EmailSendService, EmailGateService, EmailSendsRepository],
+  exports: [
+    EmailWriter,
+    EmailSendService,
+    EmailGateService,
+    EmailSendsRepository,
+  ],
 })
 export class EmailModule {}
