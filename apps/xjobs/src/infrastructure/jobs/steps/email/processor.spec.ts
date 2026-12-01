@@ -188,7 +188,6 @@ describe('kill switch off between enqueue and send', () => {
       storage as never,
       { markRevoked: vi.fn() } as never,
       drafts as never,
-      {} as never,
       () => T0,
     );
     const queue = {

@@ -1,6 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { type Template, validateTemplate } from '@xjobs/email';
 import {
   ClaudeAuthError,
+  ExtractionModel,
+  ModelOutputError,
   ProcessorRepository,
   UsageLimitError,
 } from 'src/modules/processor';
@@ -11,20 +14,21 @@ import {
   EmailSendsRepository,
 } from '../repositories/email-sends.repository';
 import { checkDraft } from '../writer/check-draft';
-import { EmailWriter } from '../writer/email-writer';
+import { EMAIL_WRITER_MODEL, EmailWriter } from '../writer/email-writer';
 import { pickTech } from '../writer/pick-tech';
-import type { WriterOutput } from '../writer/slots';
+import { translateTemplate } from '../writer/translate';
 
 /**
- * `drafted` (the claim may send it), `held` (held for good, by a check, a required question or
- * the last failed try), `deferred` (the writer failed; due again later), `none` (nothing to
- * draft: not a pending automatic row without a draft, or a rule blocks it for the claim).
+ * `drafted` (ready: the claim may send it), `held` (held for good, by a check, a required
+ * question, a failed translation or the last failed try), `deferred` (a Claude call or a step
+ * failed; due again later), `none` (nothing to do: not a due pending automatic row in that
+ * state, or a rule blocks it for the claim).
  */
 export type DraftResult = 'drafted' | 'held' | 'deferred' | 'none';
 
 export interface DraftOutcome {
   result: DraftResult;
-  /** The row's user; null for `none` when the row was not loaded. */
+  /** The row's user; null when the row was not loaded. */
   userId: string | null;
 }
 
@@ -34,7 +38,11 @@ function postLanguage(input: DraftInput): string {
   return l?.confident && l.codes[0] ? l.codes[0] : 'en';
 }
 
-/** Drafts one pending automatic row before its claim: the writer, then the checks. */
+/**
+ * Everything a pending automatic row needs before its claim, so no Claude call runs inside the
+ * claim's Gmail bound: the draft (the writer, then the checks), then the template in the draft's
+ * language (translated once and saved when the user has none and translates).
+ */
 @Injectable()
 export class EmailDraftService {
   private readonly logger = new Logger(EmailDraftService.name);
@@ -43,25 +51,26 @@ export class EmailDraftService {
     private readonly repo: EmailSendsRepository,
     private readonly writer: EmailWriter,
     private readonly processor: ProcessorRepository,
+    @Inject(EMAIL_WRITER_MODEL) private readonly model: ExtractionModel,
   ) {}
 
+  /** Drafts a due pending automatic row with no draft. Never throws but for its own writes. */
   async draft(id: string): Promise<DraftOutcome> {
-    const input = await this.repo.loadForDraft(id);
-    if (!input) return { result: 'none', userId: null };
-    const { userId } = input;
-    const post = await this.processor.loadJob(input.postJobId);
-    if (!post) return { result: 'none', userId };
-    const { postText } = buildPostInput(post);
-    const language = await this.writerLanguage(input);
-    const tech = pickTech(
-      input.techRequirements,
-      input.skills,
-      input.techLabels,
-    );
-
-    let out: WriterOutput;
+    let userId: string | null = null;
     try {
-      out = await this.writer.write({
+      const input = await this.repo.loadForDraft(id);
+      if (!input) return { result: 'none', userId: null };
+      userId = input.userId;
+      const post = await this.processor.loadJob(input.postJobId);
+      if (!post) return this.failed(id, userId, 'post missing');
+      const { postText } = buildPostInput(post);
+      const language = await this.writerLanguage(input);
+      const tech = pickTech(
+        input.techRequirements,
+        input.skills,
+        input.techLabels,
+      );
+      const out = await this.writer.write({
         jobId: input.jobId,
         postText,
         extractedTitle: input.extractedTitle,
@@ -72,30 +81,80 @@ export class EmailDraftService {
           yearsOfExperience: input.yearsOfExperience,
         },
       });
+      const checked = checkDraft(out, {
+        postText,
+        extractedTitle: input.extractedTitle,
+        tech,
+        techForms: input.techForms,
+        years: input.yearsOfExperience,
+      });
+      await this.repo.recordDraft(
+        id,
+        language,
+        checked.slots,
+        checked.questions,
+        checked.hold,
+      );
+      if (checked.hold) {
+        this.logger.log(`Email ${id} (user ${userId}) held: ${checked.hold}`);
+        return { result: 'held', userId };
+      }
+      this.logger.log(`Email ${id} (user ${userId}) drafted (${language})`);
+      return { result: 'drafted', userId };
     } catch (error) {
-      return this.failed(input, error);
+      return this.failed(id, userId, error);
     }
+  }
 
-    const checked = checkDraft(out, {
-      postText,
-      extractedTitle: input.extractedTitle,
-      tech,
-      techForms: input.techForms,
-      years: input.yearsOfExperience,
-    });
-    await this.repo.recordDraft(
-      id,
-      language,
-      checked.slots,
-      checked.questions,
-      checked.hold,
-    );
-    if (checked.hold) {
-      this.logger.log(`Email ${id} (user ${userId}) held: ${checked.hold}`);
-      return { result: 'held', userId };
+  /**
+   * A drafted row whose draft language the user has no template in, and who translates: the
+   * `en` template it would use is translated and saved where it lives (the profile's override,
+   * else user-wide). A translation that fails its checks (or bad output) holds the row
+   * `translation_failed`. `drafted` when the template is ready (or not needed).
+   */
+  async prepareTemplate(id: string): Promise<DraftOutcome> {
+    let userId: string | null = null;
+    try {
+      const t = await this.repo.loadForTranslation(id);
+      if (!t) return { result: 'none', userId: null };
+      userId = t.userId;
+      const ready = { result: 'drafted', userId } as const;
+      if (t.language === 'en' || t.otherLanguages !== 'translate') return ready;
+      if (await this.repo.findTemplate(t.userId, t.profileId, t.language))
+        return ready;
+      // An invalid source fails at send time as `template invalid`.
+      if (!validateTemplate(t.template).ok) return ready;
+      let translated: Template | null;
+      try {
+        translated = await translateTemplate(
+          this.model,
+          t.template,
+          t.language,
+        );
+      } catch (error) {
+        if (!(error instanceof ModelOutputError)) throw error;
+        translated = null;
+      }
+      if (!translated) {
+        await this.repo.recordHeld(id, 'translation_failed');
+        this.logger.warn(
+          `Email ${id} (user ${userId}) held: translation_failed`,
+        );
+        return { result: 'held', userId };
+      }
+      await this.repo.saveTranslation(
+        t.userId,
+        t.templateFromProfile ? t.profileId : null,
+        t.language,
+        translated,
+      );
+      this.logger.log(
+        `Email ${id} (user ${userId}): template translated (${t.language})`,
+      );
+      return ready;
+    } catch (error) {
+      return this.failed(id, userId, error);
     }
-    this.logger.log(`Email ${id} (user ${userId}) drafted (${language})`);
-    return { result: 'drafted', userId };
   }
 
   /**
@@ -114,20 +173,25 @@ export class EmailDraftService {
   }
 
   /**
-   * A usage limit or an auth failure is no fault of the row: due again later, no try counted.
-   * Any other writer error counts a try; the last one holds the row draft_failed.
+   * A usage limit or an auth failure is no fault of the row: due again in 5 minutes, no try
+   * counted. Any other error (a model error, a failed step or write) counts a try; the last one
+   * holds the row draft_failed. `error` is an Error or a code.
    */
   private async failed(
-    input: DraftInput,
+    id: string,
+    userId: string | null,
     error: unknown,
   ): Promise<DraftOutcome> {
-    const { id, userId } = input;
-    const kind = error instanceof Error ? error.name : typeof error;
+    const kind =
+      typeof error === 'string'
+        ? error
+        : error instanceof Error
+          ? error.name
+          : typeof error;
+    const who = `Email ${id} (user ${userId ?? 'unknown'})`;
     if (error instanceof UsageLimitError || error instanceof ClaudeAuthError) {
       await this.repo.delayDraft(id, kind);
-      this.logger.warn(
-        `Email ${id} (user ${userId}): writer unavailable (${kind}), draft delayed`,
-      );
+      this.logger.warn(`${who}: Claude unavailable (${kind}), delayed`);
       return { result: 'deferred', userId };
     }
     const tries = await this.repo.deferDraft(id, kind);
@@ -135,13 +199,11 @@ export class EmailDraftService {
     if (tries >= EMAIL_CONFIG.draftTries) {
       await this.repo.recordHeld(id, 'draft_failed');
       this.logger.warn(
-        `Email ${id} (user ${userId}) held: draft_failed after ${tries} tries (${kind})`,
+        `${who} held: draft_failed after ${tries} tries (${kind})`,
       );
       return { result: 'held', userId };
     }
-    this.logger.warn(
-      `Email ${id} (user ${userId}): writer error (${kind}) on try ${tries}, draft deferred`,
-    );
+    this.logger.warn(`${who}: ${kind} on try ${tries}, deferred`);
     return { result: 'deferred', userId };
   }
 }

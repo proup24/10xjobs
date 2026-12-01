@@ -17,7 +17,6 @@ import {
   type SendResult,
 } from 'src/modules/gmail';
 import { detectPostingLanguages } from 'src/modules/facts/rules/posting-language';
-import { type ExtractionModel, ModelOutputError } from 'src/modules/processor';
 import {
   StorageObjectNotFoundError,
   StorageService,
@@ -29,10 +28,8 @@ import {
   type HoldReason,
   type SendInput,
 } from '../repositories/email-sends.repository';
-import { EMAIL_WRITER_MODEL } from '../writer/email-writer';
 import { fillSubject, noticeText } from '../writer/fill-subject';
-import { translateTemplate } from '../writer/translate';
-import { EmailDraftService } from './email-draft.service';
+import { type DraftOutcome, EmailDraftService } from './email-draft.service';
 import { EmailGateService } from './email-gate.service';
 
 /** The clock; `new Date()` unless a test replaces it. */
@@ -124,7 +121,6 @@ export class EmailSendService {
     private readonly storage: StorageService,
     private readonly connections: GmailConnectionsRepository,
     private readonly drafts: EmailDraftService,
-    @Inject(EMAIL_WRITER_MODEL) private readonly model: ExtractionModel,
     @Optional()
     @Inject(EMAIL_CLOCK)
     private readonly now: () => Date = () => new Date(),
@@ -138,19 +134,15 @@ export class EmailSendService {
    * `abandonBeforeSendMs` or more after the claim: the row goes back to pending instead, so a
    * send never races email_recover_stuck.
    *
-   * A pending automatic row with no draft is drafted first, before the claim, so the writer's
-   * Claude call never runs inside the Gmail bound: held by the draft, it is `skipped`; a draft to
-   * try again is `retry`. With the kill switch off nothing is drafted (the claim holds the row).
+   * An automatic row is drafted and its template translated first, before the claim, so no
+   * Claude call runs inside the Gmail bound (`beforeClaim`): held there, it is `skipped`; to try
+   * again, `retry`. With the kill switch off nothing runs before the claim (it holds the row).
    */
   async send(id: string): Promise<EmailSendOutcome> {
     const on = this.gate.on();
-    if (on && (await this.repo.needsDraft(id))) {
-      const drafted = await this.drafts.draft(id);
-      if (drafted.result === 'held')
-        return { result: 'skipped', userId: drafted.userId };
-      if (drafted.result === 'deferred')
-        return { result: 'retry', userId: drafted.userId };
-      // drafted: claim it now. none: the claim applies the row's rules (a block skips or holds).
+    if (on) {
+      const before = await this.beforeClaim(id);
+      if (before) return before;
     }
     const claim = await this.repo.claim(id, on);
     // Not drafted (a rule blocked the draft and cleared since): drafted on the next try.
@@ -189,6 +181,28 @@ export class EmailSendService {
       }
       return { result: 'retry', userId };
     }
+  }
+
+  /**
+   * The Claude calls an automatic row needs, before its claim: its draft (when it has none),
+   * then its template in the draft's language. Null: claim it (ready, or nothing to do: a hand
+   * row, or a row a rule blocks, which the claim skips or holds). Held: `skipped`; deferred:
+   * `retry`.
+   */
+  private async beforeClaim(id: string): Promise<EmailSendOutcome | null> {
+    if (await this.repo.needsDraft(id)) {
+      const drafted = await this.drafts.draft(id);
+      if (drafted.result === 'none') return null;
+      const outcome = this.draftOutcome(drafted);
+      if (outcome) return outcome;
+    }
+    return this.draftOutcome(await this.drafts.prepareTemplate(id));
+  }
+
+  private draftOutcome(d: DraftOutcome): EmailSendOutcome | null {
+    if (d.result === 'held') return { result: 'skipped', userId: d.userId };
+    if (d.result === 'deferred') return { result: 'retry', userId: d.userId };
+    return null;
   }
 
   /** Runs an outcome write; a throw becomes WriteFailed so nothing writes the row again. */
@@ -356,6 +370,14 @@ export class EmailSendService {
       rendered = { ...rendered, subject };
       if (!sendable(rendered)) throw new Fail('template invalid');
     }
+    // Nothing that looks unfilled goes out: a placeholder, an optional part's bracket or a
+    // blank left by a slot (renderTemplate never re-reads a value). A lone bracket may be text.
+    if (
+      [rendered.subject, rendered.body].some((t) =>
+        /\{[A-Za-z?][^{}]*\}|\[\[|\]\]|___/.test(t),
+      )
+    )
+      throw new Hold('check_failed');
     // The whole body: the fit line alone is too short for the detector. Not sure: it passes.
     const detected = detectPostingLanguages(rendered.body);
     if (detected.confident && detected.codes[0] !== language)
@@ -364,10 +386,10 @@ export class EmailSendService {
   }
 
   /**
-   * The template for the draft's language: `en` is the row's template. Another language: the
-   * user's template in it, else (translate) the row's template translated, saved where it lives
-   * (the profile's override, else user-wide), else (as is) none fits: the fit line was written in
-   * that language, so the row is held.
+   * The template for the draft's language: `en` is the row's template; another language the
+   * user's template in it (translated and saved before the claim when missing). None: with
+   * `translate`, the translation is gone or never made (`translation_failed`); kept as is, the
+   * fit line was written in that language and no template fits it (`wrong_language`).
    */
   private async templateFor(
     input: SendInput,
@@ -383,29 +405,7 @@ export class EmailSendService {
     if (input.otherLanguages !== 'translate') throw new Hold('wrong_language');
     if (!validateTemplate(input.template).ok)
       throw new Fail('template invalid');
-    let translated: Template | null;
-    try {
-      translated = await translateTemplate(
-        this.model,
-        input.template,
-        language,
-      );
-    } catch (error) {
-      // Bad output is a failed translation; any other model error retries (an engine error).
-      if (!(error instanceof ModelOutputError)) throw error;
-      translated = null;
-    }
-    if (!translated) throw new Hold('translation_failed');
-    await this.repo.saveTranslation(
-      input.userId,
-      input.templateFromProfile ? input.profileId : null,
-      language,
-      translated,
-    );
-    this.logger.log(
-      `Email ${input.id} (user ${input.userId}): template translated (${language})`,
-    );
-    return { template: translated, language };
+    throw new Hold('translation_failed');
   }
 
   /** Validates and renders a template; throws Fail, Later or Hold for a value it lacks. */

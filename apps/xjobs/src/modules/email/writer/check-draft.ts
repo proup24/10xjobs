@@ -71,6 +71,8 @@ function namesTechForm(text: string, form: string): boolean {
 
 function fitIsValid(fit: string, ctx: DraftContext): boolean {
   if (fit.length > MAX_FIT || /[\r\n]/.test(fit)) return false;
+  // Brackets or a blank would go out as written: renderTemplate never re-reads a value.
+  if (/[{}[\]<>]|___/.test(fit)) return false;
 
   const pickedLower = new Set(ctx.tech.map((t) => t.toLowerCase()));
   const pickedForms = new Set<string>(pickedLower);

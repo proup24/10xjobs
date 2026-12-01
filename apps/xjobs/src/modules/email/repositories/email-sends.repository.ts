@@ -22,6 +22,20 @@ export type HoldReason =
 /** email_settings.otherLanguages: a post in a language the user has no template in. */
 export type OtherLanguages = 'translate' | 'as_is';
 
+/** What translating a drafted row's template before its claim needs. */
+export interface TranslationInput {
+  id: string;
+  userId: string;
+  /** The draft's language. */
+  language: string;
+  /** The profile the claim will send with (email_profile_for), else the row's. */
+  profileId: string | null;
+  otherLanguages: OtherLanguages;
+  /** The English template that profile would use (override, user's, DEFAULT_TEMPLATE). */
+  template: Template;
+  templateFromProfile: boolean;
+}
+
 /** Everything the writer and the draft checks need for one pending automatic row. */
 export interface DraftInput {
   id: string;
@@ -133,6 +147,8 @@ export abstract class EmailSendsRepository {
    * (a blocked row is left to the claim); null otherwise.
    */
   abstract loadForDraft(id: string): Promise<DraftInput | null>;
+  /** A due, pending, drafted automatic row's translation input; null otherwise. */
+  abstract loadForTranslation(id: string): Promise<TranslationInput | null>;
   /** email_record_draft: the slots and questions; with `hold`, the row is held too. */
   abstract recordDraft(
     id: string,
@@ -218,7 +234,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
     const [row] = await this.db.query(
       raw.sql`SELECT EXISTS (SELECT 1 FROM email_sends s
           WHERE s.id = ${id}::uuid AND s.status = 'pending' AND s.source = 'auto'
-            AND s."draftedAt" IS NULL) AS yes`
+            AND s."draftedAt" IS NULL AND s."dueAt" <= now()) AS yes`
         .returnsRow({ yes: BOOL })
         .build(),
     );
@@ -240,12 +256,13 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
           COALESCE(es."otherLanguages", 'translate') AS "otherLanguages"
         FROM email_sends s
         CROSS JOIN LATERAL (SELECT email_profile_for(s."userId", s."jobId") AS id) p
-        JOIN profiles pr ON pr.id = p.id
+        JOIN profiles pr ON pr.id = p.id AND pr."userId" = s."userId"
         LEFT JOIN role_kinds rk ON rk.code = pr.position
         LEFT JOIN job_facts jf ON jf."jobId" = s."jobId"
         LEFT JOIN email_settings es ON es."userId" = s."userId"
         WHERE s.id = ${id}::uuid AND s.status = 'pending' AND s.source = 'auto'
-          AND s."draftedAt" IS NULL AND post_email_block(s."userId", s."jobId") IS NULL`
+          AND s."draftedAt" IS NULL AND s."dueAt" <= now()
+          AND post_email_block(s."userId", s."jobId") IS NULL`
         .returnsRow({
           id: UUID,
           userId: UUID,
@@ -299,6 +316,51 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
       position: r.position as string,
       yearsOfExperience: r.yearsOfExperience as number,
       otherLanguages: otherLanguagesOf(r.otherLanguages),
+    };
+  }
+
+  async loadForTranslation(id: string): Promise<TranslationInput | null> {
+    const { raw } = this.db;
+    const [r] = await this.db.query(
+      raw.sql`SELECT s.id, s."userId", s."draftLanguage" AS language, p.id AS "profileId",
+          COALESCE(es."otherLanguages", 'translate') AS "otherLanguages",
+          t.subject, t.body, t."profileId" IS NOT NULL AS "templateFromProfile"
+        FROM email_sends s
+        CROSS JOIN LATERAL (
+          SELECT COALESCE(email_profile_for(s."userId", s."jobId"), s."profileId") AS id) p
+        LEFT JOIN email_settings es ON es."userId" = s."userId"
+        LEFT JOIN LATERAL (
+          SELECT t.subject, t.body, t."profileId" FROM email_templates t
+           WHERE t."userId" = s."userId" AND t.language = 'en'
+             AND (t."profileId" = p.id OR t."profileId" IS NULL)
+           ORDER BY t."profileId" IS NULL
+           LIMIT 1) t ON true
+        WHERE s.id = ${id}::uuid AND s.status = 'pending' AND s.source = 'auto'
+          AND s."draftedAt" IS NOT NULL AND s."dueAt" <= now()`
+        .returnsRow({
+          id: UUID,
+          userId: UUID,
+          language: TEXT,
+          profileId: UUID,
+          otherLanguages: TEXT,
+          subject: TEXT,
+          body: TEXT,
+          templateFromProfile: BOOL,
+        })
+        .build(),
+    );
+    if (!r) return null;
+    const subject = r.subject as string | null;
+    const body = r.body as string | null;
+    const own = subject !== null && body !== null;
+    return {
+      id: r.id as string,
+      userId: r.userId as string,
+      language: (r.language as string | null) ?? 'en',
+      profileId: (r.profileId as string | null) ?? null,
+      otherLanguages: otherLanguagesOf(r.otherLanguages),
+      template: own ? { subject, body } : { ...DEFAULT_TEMPLATE },
+      templateFromProfile: own && r.templateFromProfile === true,
     };
   }
 

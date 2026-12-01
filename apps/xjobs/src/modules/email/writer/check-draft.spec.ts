@@ -172,6 +172,16 @@ describe('checkDraft', () => {
     );
   });
 
+  it.each([
+    'I know TypeScript and Postgres {name}.',
+    'I know TypeScript and Postgres [[well]].',
+    'I know TypeScript and Postgres <b>well</b>.',
+    'I know TypeScript and Postgres at ___.',
+    'I know TypeScript and Postgres [x].',
+  ])('holds check_failed on a bracket or blank in the fit: %s', (fit) => {
+    expect(run({ fit }).hold).toBe('check_failed');
+  });
+
   it('holds check_failed when fit omits a picked tech', () => {
     expect(run({ fit: 'I know TypeScript well.' }).hold).toBe('check_failed');
   });

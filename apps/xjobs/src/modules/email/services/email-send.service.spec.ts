@@ -293,6 +293,7 @@ async function setup(
     repo,
     new EmailWriter(fake.model),
     processor,
+    fake.model,
   );
   const service = new EmailSendService(
     repo,
@@ -302,7 +303,6 @@ async function setup(
     storage,
     connections,
     drafts,
-    fake.model,
     clock,
   );
   return {
@@ -796,8 +796,8 @@ describe('EmailSendService.send', () => {
     expect(gmail.calls).toHaveLength(0);
   });
 
-  it('a role title with braces renders and sends as written', async () => {
-    const { repo, gmail, service } = await setup();
+  it('hand: a role title with braces renders and sends as written', async () => {
+    const { repo, gmail, service } = await setup({ source: 'hand' });
     setTitle(repo, 'Engineer {Remote}');
     expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
     expect(row(repo).sent?.subject).toBe('Application to Engineer {Remote}');
@@ -894,6 +894,7 @@ describe('EmailSendService.send', () => {
     });
     expect(repo.calls).toEqual([
       'needsDraft',
+      'loadForTranslation',
       'claim',
       'loadForSend',
       'recordFailure',
@@ -909,6 +910,7 @@ describe('EmailSendService.send', () => {
     expect((await service.send(ROW)).result).toBe('uncertain');
     expect(repo.calls).toEqual([
       'needsDraft',
+      'loadForTranslation',
       'claim',
       'loadForSend',
       'holdNoGmail',
@@ -923,6 +925,7 @@ describe('EmailSendService.send', () => {
     expect((await service.send(ROW)).result).toBe('uncertain');
     expect(repo.calls).toEqual([
       'needsDraft',
+      'loadForTranslation',
       'claim',
       'loadForSend',
       'recordEngineRetry',
@@ -1194,7 +1197,7 @@ describe('EmailSendService.send: drafting and the language', () => {
     expect(row(repo).reason).toBe('translation_failed');
   });
 
-  it('a translator usage limit retries in a minute, the attempt given back', async () => {
+  it('a translator usage limit delays the row 5 minutes before the claim, no try counted', async () => {
     const { repo, gmail, fake, service } = await setup(french);
     fake.writer = () => FR_OUT;
     fake.translator = () => {
@@ -1205,9 +1208,115 @@ describe('EmailSendService.send: drafting and the language', () => {
       status: 'pending',
       attempts: 0,
       draftAttempts: 0,
+      lastError: 'UsageLimitError',
     });
-    expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + MIN));
+    expect(row(repo).draft?.language).toBe('fr');
+    expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + 5 * MIN));
+    expect(repo.calls).not.toContain('claim');
     expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a transient translator error counts a try; the 5th holds draft_failed', async () => {
+    const { repo, gmail, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    fake.translator = () => {
+      throw new TransientModelError('timeout');
+    };
+    for (let i = 1; i <= 4; i += 1) {
+      expect(await service.send(ROW)).toEqual({
+        result: 'retry',
+        userId: USER,
+      });
+      expect(row(repo)).toMatchObject({ status: 'pending', draftAttempts: i });
+      now = row(repo).dueAt;
+    }
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({ status: 'held', reason: 'draft_failed' });
+    // Drafted once; only the translation was tried again.
+    expect(fake.writes).toBe(1);
+    expect(fake.translations).toBe(5);
+    expect(repo.calls).not.toContain('claim');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a translation gone by the send holds translation_failed', async () => {
+    const { repo, gmail, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    // Saved before the claim, deleted before the send.
+    repo.saveTranslation = async () => undefined;
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({
+      status: 'held',
+      reason: 'translation_failed',
+      attempts: 1,
+    });
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a step that throws before the claim defers the row with a try', async () => {
+    const { repo, gmail, service } = await setup({ drafted: false });
+    repo.loadForDraft = async () => {
+      throw new Error('db down');
+    };
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: null });
+    expect(row(repo)).toMatchObject({
+      status: 'pending',
+      draftAttempts: 1,
+      lastError: 'Error',
+    });
+    expect(repo.calls).not.toContain('claim');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a post gone before the draft defers the row with a try', async () => {
+    const { repo, processor, service } = await setup({ drafted: false });
+    processor.jobs.delete(POST);
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({
+      draftAttempts: 1,
+      lastError: 'post missing',
+    });
+  });
+
+  it('a row not yet due is not drafted', async () => {
+    const { repo, fake, service } = await setup({ drafted: false });
+    row(repo).dueAt = new Date(T0.getTime() + MIN);
+    expect(await service.send(ROW)).toEqual({ result: 'none', userId: null });
+    expect(fake.writes).toBe(0);
+  });
+
+  it.each([
+    ['a placeholder', 'Engineer {Remote}'],
+    ['an optional bracket', 'Engineer [[x]]'],
+    ['a blank', 'Engineer ___'],
+  ])(
+    'auto: %s left in the rendered email holds check_failed',
+    async (_l, title) => {
+      const { repo, gmail, service } = await setup();
+      setTitle(repo, title);
+      expect(await service.send(ROW)).toEqual({
+        result: 'skipped',
+        userId: USER,
+      });
+      expect(row(repo)).toMatchObject({
+        status: 'held',
+        reason: 'check_failed',
+      });
+      expect(gmail.calls).toHaveLength(0);
+    },
+  );
+
+  it('auto: a lone bracket in the title goes out', async () => {
+    const { repo, service } = await setup();
+    setTitle(repo, 'Engineer [Remote]');
+    expect((await service.send(ROW)).result).toBe('sent');
+    expect(row(repo).sent?.subject).toBe('Application to Engineer [Remote]');
   });
 
   it('wrong_language holds', async () => {
@@ -1322,7 +1431,12 @@ describe('EmailSendService.send: drafting and the language', () => {
     fake.writer = () => FR_OUT;
     fake.translator = () => ({ subject: 'x', body: 'y' });
     const lines: string[] = [];
-    for (const target of [(service as unknown as { logger: object }).logger])
+    const drafts = (service as unknown as { drafts: { logger: object } })
+      .drafts;
+    for (const target of [
+      (service as unknown as { logger: object }).logger,
+      drafts.logger,
+    ])
       for (const level of ['log', 'warn'] as const)
         vi.spyOn(
           target as Record<string, (m: unknown) => void>,

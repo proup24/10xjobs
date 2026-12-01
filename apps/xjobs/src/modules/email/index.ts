@@ -10,6 +10,7 @@ export {
   type RuntimeState,
   type SendInput,
   type SentContent,
+  type TranslationInput,
 } from './repositories/email-sends.repository';
 export {
   EmailDraftService,

@@ -24,6 +24,7 @@ const POST = '00000000-0000-7000-8000-0000000000b1';
 const ROLE = '00000000-0000-7000-8000-0000000000b2';
 const PROFILE = '00000000-0000-7000-8000-0000000000c1';
 const T0 = new Date('2026-12-01T10:00:00.000Z');
+let now = T0;
 const POST_TEXT =
   'Northwind Labs is hiring a Senior Backend Engineer. TypeScript and Postgres. Remote in Europe.';
 
@@ -113,7 +114,8 @@ function setup(
     source?: 'auto' | 'hand';
   } = {},
 ) {
-  const repo = new MemoryEmailSendsRepository(() => T0);
+  now = T0;
+  const repo = new MemoryEmailSendsRepository(() => now);
   repo.add({
     id: ROW,
     userId: USER,
@@ -144,6 +146,7 @@ function setup(
     repo,
     new EmailWriter(model),
     processor,
+    model,
   );
   return { repo, service, calls, row: () => repo.rows.get(ROW)! };
 }
@@ -236,7 +239,8 @@ describe('EmailDraftService.draft', () => {
         draftAttempts: i,
         lastError: 'TransientModelError',
       });
-      expect(s.row().dueAt).toEqual(new Date(T0.getTime() + 5 * 60_000));
+      expect(s.row().dueAt).toEqual(new Date(now.getTime() + 5 * 60_000));
+      now = s.row().dueAt;
     }
     expect(await s.service.draft(ROW)).toEqual({
       result: 'held',
@@ -268,10 +272,12 @@ describe('EmailDraftService.draft', () => {
         throw make();
       },
     });
-    for (let i = 0; i < 6; i += 1)
+    for (let i = 0; i < 6; i += 1) {
+      now = s.row().dueAt;
       expect((await s.service.draft(ROW)).result).toBe('deferred');
+      expect(s.row().dueAt).toEqual(new Date(now.getTime() + 5 * 60_000));
+    }
     expect(s.row()).toMatchObject({ status: 'pending', draftAttempts: 0 });
-    expect(s.row().dueAt).toEqual(new Date(T0.getTime() + 5 * 60_000));
     expect(s.repo.calls).not.toContain('deferDraft');
   });
 

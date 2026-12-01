@@ -10,6 +10,7 @@ import {
   type RuntimeState,
   type SendInput,
   type SentContent,
+  type TranslationInput,
 } from '../email-sends.repository';
 
 /** The send input fields a test sets on a row; the rest come from the row. */
@@ -177,19 +178,39 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
     return r && r.status === 'pending' && r.source === 'auto' ? r : null;
   }
 
+  private dueAuto(id: string): MemoryRow | null {
+    const r = this.pendingAuto(id);
+    return r && r.dueAt <= this.now() ? r : null;
+  }
+
   async needsDraft(id: string): Promise<boolean> {
     this.calls.push('needsDraft');
-    return this.pendingAuto(id)?.draft === null;
+    return this.dueAuto(id)?.draft === null;
   }
 
   async loadForDraft(id: string): Promise<DraftInput | null> {
     this.calls.push('loadForDraft');
-    const r = this.pendingAuto(id);
+    const r = this.dueAuto(id);
     if (!r || r.draft !== null || !r.draftInput) return null;
     return {
       ...structuredClone(r.draftInput),
       id: r.id,
       userId: r.userId,
+    };
+  }
+
+  async loadForTranslation(id: string): Promise<TranslationInput | null> {
+    this.calls.push('loadForTranslation');
+    const r = this.dueAuto(id);
+    if (!r?.draft) return null;
+    return {
+      id: r.id,
+      userId: r.userId,
+      language: r.draft.language,
+      profileId: r.input.profileId,
+      otherLanguages: r.input.otherLanguages,
+      template: { ...r.input.template },
+      templateFromProfile: r.input.templateFromProfile,
     };
   }
 

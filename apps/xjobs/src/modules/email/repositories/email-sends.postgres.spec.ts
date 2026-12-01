@@ -489,6 +489,41 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
       expect(input?.profile?.position).toBeTruthy();
     });
 
+    it('a row not yet due needs no draft yet', async () => {
+      const s = await seedHandRow({ source: 'auto' });
+      await exec(
+        db.raw
+          .sql`UPDATE email_sends SET "dueAt" = now() + interval '1 minute' WHERE id = ${s.id}::uuid`,
+      );
+      expect(await repo.needsDraft(s.id)).toBe(false);
+      expect(await repo.loadForDraft(s.id)).toBeNull();
+    });
+
+    it('loadForTranslation: a drafted row, its language, profile and en template', async () => {
+      const s = await seedHandRow({ source: 'auto', template: true });
+      expect(await repo.loadForTranslation(s.id)).toBeNull();
+      await repo.recordDraft(s.id, 'fr', SLOTS, []);
+      // email_profile_for finds no qualified match here: the row's profile.
+      expect(await repo.loadForTranslation(s.id)).toEqual({
+        id: s.id,
+        userId: s.userId,
+        language: 'fr',
+        profileId: s.profileId,
+        otherLanguages: 'translate',
+        template: { subject: 'Profile {role}', body: 'Profile body {name}' },
+        templateFromProfile: true,
+      });
+      await exec(
+        db.raw
+          .sql`UPDATE email_sends SET "profileId" = NULL WHERE id = ${s.id}::uuid`,
+      );
+      expect(await repo.loadForTranslation(s.id)).toMatchObject({
+        profileId: null,
+        template: { subject: 'User {role}', body: 'User body {name}' },
+        templateFromProfile: false,
+      });
+    });
+
     it('a hand row never needs a draft and loads none', async () => {
       const s = await seedHandRow();
       expect(await repo.needsDraft(s.id)).toBe(false);
