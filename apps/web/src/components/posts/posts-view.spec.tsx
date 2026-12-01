@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupByJob, type MatchRow } from '@/lib/matches/group';
 import type {
@@ -156,6 +157,7 @@ const EXTRAS: Record<string, PostExtras> = {
 function renderView(
   initial: Partial<PostsViewState> = {},
   open: {
+    notice?: ReactNode;
     selected?: MatchRow[] | null;
     details?: PostDetails | null;
     rescues?: RescueRow[];
@@ -197,9 +199,17 @@ function renderView(
       details={open.details ?? null}
       emailEnv={open.emailEnv}
       handEmail={open.handEmail}
+      notice={open.notice}
     />,
   );
 }
+
+describe('PostsView notice', () => {
+  it('renders the notice under the heading', () => {
+    renderView({}, { notice: <p>paused-notice</p> });
+    expect(screen.getByText('paused-notice')).toBeTruthy();
+  });
+});
 
 const rowsOf = (name: string) =>
   within(screen.getByRole('list', { name })).getAllByRole('listitem');
