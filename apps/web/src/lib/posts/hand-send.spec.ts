@@ -60,6 +60,9 @@ describe('handReasonText', () => {
     expect(handReasonText('post_emailed')).toBe(
       'An email for this post was already sent or is on its way',
     );
+    expect(handReasonText('post_held')).toBe(
+      'Another role of this post is held for you to apply by hand',
+    );
   });
 
   it('words a decided job as the user did it', () => {

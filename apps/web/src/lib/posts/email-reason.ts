@@ -15,8 +15,10 @@ export type EmailReasonContext = {
   profileLabel?: string;
   /** The role's own settled send (`email_settled`), when the page read it. */
   settled?: { status: string; maybeSent: boolean; reason?: string | null };
-  /** The quotes of the post's saved questions (a held email), in the order they were saved. */
+  /** The quotes of the post's saved questions (a held email), newest first. */
   questions?: string[];
+  /** The same quotes uncut, for a tooltip. */
+  questionTitles?: string[];
   /** How many more saved questions there are than `questions` shows. */
   questionsMore?: number;
 };
@@ -70,6 +72,7 @@ const FIXED: Record<string, string> = {
   blocked_author: 'Author blocked',
   blocked_address: 'Address blocked',
   post_emailed: 'Another role of this post is being or was emailed',
+  post_held: 'Another role of this post is held for you to apply by hand',
   webhook_sent: 'Sent to your webhook',
   old_extraction: 'Read by an older version; not emailed',
   group_pending: 'Another post of this listing is being emailed',
@@ -149,7 +152,7 @@ export type EmailEnv = {
     maybeSent: boolean;
     reason?: string | null;
   }[];
-  /** The saved questions of the held roles (`email_questions`), in the order they were saved. */
+  /** The saved questions of the held roles (`email_questions`), newest first. */
   questions: { jobId: string; quote: string }[];
 };
 
@@ -229,6 +232,7 @@ export function emailContextFor(
         }
       : undefined,
     questions: quotes.slice(0, MAX_QUOTES).map(cutQuote),
+    questionTitles: quotes.slice(0, MAX_QUOTES),
     questionsMore: Math.max(0, quotes.length - MAX_QUOTES),
   };
 }

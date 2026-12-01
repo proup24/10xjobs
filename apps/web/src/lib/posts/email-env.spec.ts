@@ -9,6 +9,7 @@ vi.mock('@/lib/sending/status', () => ({
 const NOW = new Date('2026-11-30T12:00:00Z');
 
 const send = (over: Record<string, unknown> = {}) => ({
+  id: 's1',
   jobId: 'j1',
   toNormalized: 'a@x.test',
   sentAt: '2026-11-29T10:00:00Z',
@@ -123,12 +124,14 @@ describe('loadEmailEnv', () => {
     const c = client(
       [
         send({
+          id: 's5',
           jobId: 'j5',
           status: 'held',
           reason: 'needs_answers',
           sentAt: null,
         }),
         send({
+          id: 's6',
           jobId: 'j6',
           status: 'held',
           reason: 'needs_answers',
@@ -138,19 +141,24 @@ describe('loadEmailEnv', () => {
       ],
       null,
       [
-        { postJobId: 'j5', quote: 'Why us?' },
-        { postJobId: 'j6', quote: 'Salary?' },
+        // email_questions.postJobId is the post's id: it differs from the role's.
+        { emailSendId: 's5', postJobId: 'p5', quote: 'Why us?' },
+        { emailSendId: 's6', postJobId: 'p6', quote: 'Salary?' },
       ],
     );
     const env = await loadEmailEnv(c as never, 'u1', NOW);
     expect(c.tables.filter((t) => t === 'email_questions')).toHaveLength(1);
-    expect(c.calls).toContainEqual(['in', ['postJobId', ['j5', 'j6']]]);
+    expect(c.calls).toContainEqual(['in', ['emailSendId', ['s5', 's6']]]);
     expect(env.settled.find((s) => s.jobId === 'j5')).toEqual({
       jobId: 'j5',
       status: 'held',
       maybeSent: false,
       reason: 'needs_answers',
     });
+    expect(c.calls).toContainEqual([
+      'order',
+      ['createdAt', { ascending: false }],
+    ]);
     expect(env.questions).toEqual([
       { jobId: 'j5', quote: 'Why us?' },
       { jobId: 'j6', quote: 'Salary?' },
@@ -161,6 +169,7 @@ describe('loadEmailEnv', () => {
     const c = client(
       [
         send({
+          id: 'sold',
           jobId: 'old',
           status: 'held',
           reason: 'needs_answers',
@@ -169,7 +178,7 @@ describe('loadEmailEnv', () => {
         }),
       ],
       null,
-      [{ postJobId: 'old', quote: 'Why us?' }],
+      [{ emailSendId: 'sold', postJobId: 'pold', quote: 'Why us?' }],
     );
     const env = await loadEmailEnv(c as never, 'u1', NOW);
     expect(c.calls).toContainEqual(['eq', ['status', 'held']]);

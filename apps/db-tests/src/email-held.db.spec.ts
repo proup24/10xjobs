@@ -81,7 +81,7 @@ describe('email_record_held', () => {
     });
   });
 
-  it("blocks the post's other role with post_emailed", async () => {
+  it("blocks the post's other role with post_held", async () => {
     const e = await seedHooked({ siblings: ['sibling'] });
     await seedMatchOn(e.user.id, e.profileId, e.siblings[0], {
       outcome: 'qualified',
@@ -91,7 +91,7 @@ describe('email_record_held', () => {
       await held(c, id);
       return blockOn(c, e.user.id, e.siblings[0].jobId);
     });
-    expect(r.block).toBe('post_emailed');
+    expect(r.block).toBe('post_held');
   });
 
   it('makes a not_emailed delivery', async () => {
@@ -124,6 +124,17 @@ describe('email_record_held', () => {
     expect(r.status).toBe('sent');
   });
 
+  it('refuses a reason that is not a hold reason', async () => {
+    const e = await seedHooked();
+    await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await expect(held(c, id, 'because')).rejects.toThrow(
+        /unknown hold reason/,
+      );
+      await c.query('ROLLBACK');
+    });
+  });
+
   it('is engine-only', async () => {
     const e = await seedEmailable();
     await withSendingOn(async (c) => {
@@ -143,7 +154,7 @@ describe('email_record_held', () => {
 });
 
 describe('a held row', () => {
-  it('blocks a hand send of a rescued sibling role with post_emailed', async () => {
+  it('blocks a hand send of a rescued sibling role with post_held', async () => {
     const e = await seedHooked({
       siblings: ['sibling'],
       descriptionText:
@@ -167,7 +178,7 @@ describe('a held row', () => {
       );
       return rows[0].r;
     });
-    expect(r).toEqual({ ok: false, reason: 'post_emailed' });
+    expect(r).toEqual({ ok: false, reason: 'post_held' });
   });
 
   it('is cancelled by a group decision, with no webhook', async () => {
@@ -308,6 +319,67 @@ describe('email_record_draft and email_defer_draft', () => {
     ]);
     expect(r.second).toEqual([{ quote: 'Portfolio' }]);
     expect(r.own).toEqual([{ quote: 'Portfolio' }]);
+  });
+
+  it('record_draft with a hold saves the draft and questions and holds the row in one call', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(
+        `SELECT public.email_record_draft($1, 'en', '{}'::jsonb, $2::jsonb, 'needs_answers')`,
+        [
+          id,
+          JSON.stringify([{ quote: 'Salary?', required: 'yes', why: 'asks' }]),
+        ],
+      );
+      const q = (
+        await c.query(
+          `SELECT quote FROM public.email_questions WHERE "emailSendId" = $1`,
+          [id],
+        )
+      ).rows;
+      const d = (
+        await c.query(
+          `SELECT trigger, "emailSendId" FROM public.webhook_deliveries WHERE "jobId" = $1`,
+          [e.role.jobId],
+        )
+      ).rows;
+      return { id, row: await rowOf(c, id), q, d };
+    });
+    expect(r.row).toMatchObject({
+      status: 'held',
+      reason: 'needs_answers',
+      claimedAt: null,
+      draftLanguage: 'en',
+    });
+    expect(r.q).toEqual([{ quote: 'Salary?' }]);
+    expect(r.d).toEqual([{ trigger: 'not_emailed', emailSendId: r.id }]);
+  });
+
+  it('record_draft with an unknown hold reason raises and saves nothing', async () => {
+    const e = await seedHooked();
+    await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await expect(
+        c.query(
+          `SELECT public.email_record_draft($1, 'en', '{}'::jsonb, '[]'::jsonb, 'because')`,
+          [id],
+        ),
+      ).rejects.toThrow(/unknown hold reason/);
+      await c.query('ROLLBACK');
+    });
+  });
+
+  it('defer_draft returns 0 for a row that is not pending', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await held(c, id);
+      return (
+        await c.query(`SELECT public.email_defer_draft($1, 'x') AS n`, [id])
+      ).rows[0].n;
+    });
+    expect(r).toBe(0);
   });
 
   it('record_draft acts only on a pending auto row', async () => {

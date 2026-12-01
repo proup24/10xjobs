@@ -127,12 +127,18 @@ BEGIN
     RETURN 'blocked_address';
   END IF;
 
-  -- Rule 8: one email per post: no other role of the post is pending, sending, held, sent or maybe
-  -- sent. This role's own row is not a block.
+  -- Rule 8: one email per post: no other role of the post is pending, sending, sent or maybe
+  -- sent (post_emailed), or held for the user to apply by hand (post_held: nothing went out).
+  -- This role's own row is not a block.
   IF EXISTS (SELECT 1 FROM public.email_sends s
               WHERE s."userId" = p_user AND s."postJobId" = v_post AND s."jobId" <> p_job
-                AND (s.status IN ('pending', 'sending', 'sent', 'held') OR s."maybeSent")) THEN
+                AND (s.status IN ('pending', 'sending', 'sent') OR s."maybeSent")) THEN
     RETURN 'post_emailed';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.email_sends s
+              WHERE s."userId" = p_user AND s."postJobId" = v_post AND s."jobId" <> p_job
+                AND s.status = 'held') THEN
+    RETURN 'post_held';
   END IF;
 
   -- This role's own email is settled: held, sent, failed, skipped or cancelled, it can no longer be
@@ -477,8 +483,13 @@ BEGIN
   PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
   IF EXISTS (SELECT 1 FROM public.email_sends s
               WHERE s."userId" = v_user AND s."postJobId" = v_post
-                AND (s.status IN ('pending', 'sending', 'sent', 'held') OR s."maybeSent")) THEN
+                AND (s.status IN ('pending', 'sending', 'sent') OR s."maybeSent")) THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'post_emailed');
+  END IF;
+  -- A held row of the post is live in email_sends_live_post but nothing went out.
+  IF EXISTS (SELECT 1 FROM public.email_sends s
+              WHERE s."userId" = v_user AND s."postJobId" = v_post AND s.status = 'held') THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'post_held');
   END IF;
   v_code := public.email_hand_block(v_user, p_job, p_address, p_profile, v_title);
   IF v_code IS NOT NULL THEN
@@ -487,6 +498,7 @@ BEGIN
   IF public.email_burst_trips(v_user) THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'burst');
   END IF;
+
 
   v_to := public.email_post_address_as_written(p_job, p_address);
   SELECT f."roleKind", f.seniority, f."mainStack"
@@ -513,8 +525,12 @@ $function$;
 REVOKE EXECUTE ON FUNCTION public.email_hand_send(uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.email_hand_send(uuid, text, text, uuid) TO authenticated;`;
 
+// The hold reasons (spec "Held for answers, and held by a failed check").
+// email_record_draft saves the draft and its questions; with p_hold it also holds the row in the
+// same call and lock (same effects as email_record_held), so a crash cannot leave a drafted
+// pending row with a required question for the claim to send.
 const emailRecordDraft = String.raw`CREATE OR REPLACE FUNCTION public.email_record_draft(
-  p_id uuid, p_language text, p_slots jsonb, p_questions jsonb)
+  p_id uuid, p_language text, p_slots jsonb, p_questions jsonb, p_hold text DEFAULT NULL)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -524,6 +540,10 @@ DECLARE
   v_user uuid;
   v_post uuid;
 BEGIN
+  IF p_hold IS NOT NULL AND p_hold NOT IN ('needs_answers', 'draft_failed', 'translation_failed',
+                                           'check_failed', 'wrong_language') THEN
+    RAISE EXCEPTION 'email_record_draft: unknown hold reason %', p_hold;
+  END IF;
   SELECT s."userId", s."postJobId" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;
   IF NOT FOUND THEN
     RETURN;
@@ -542,12 +562,19 @@ BEGIN
   SELECT v_user, p_id, v_post, e.quote, e.required, e.why
     FROM jsonb_to_recordset(COALESCE(p_questions, '[]'::jsonb))
            AS e(quote text, required text, why text);
+  IF p_hold IS NOT NULL THEN
+    UPDATE public.email_sends s
+       SET status = 'held', reason = p_hold, "claimedAt" = NULL, "updatedAt" = now()
+     WHERE s.id = p_id;
+    PERFORM public.email_settle_webhook(p_id);
+  END IF;
 END
 $function$;
-REVOKE EXECUTE ON FUNCTION public.email_record_draft(uuid, text, jsonb, jsonb)
+REVOKE EXECUTE ON FUNCTION public.email_record_draft(uuid, text, jsonb, jsonb, text)
   FROM PUBLIC, anon, authenticated;`;
 
-// A draft that failed: one more try, due in 5 minutes. Returns the tries so far (null for no row).
+// A draft that failed: one more try, due in 5 minutes. Returns the tries so far, or 0 when the
+// row is not a pending automatic one (nothing is counted or deferred).
 const emailDeferDraft = String.raw`CREATE OR REPLACE FUNCTION public.email_defer_draft(p_id uuid, p_error text)
  RETURNS integer
  LANGUAGE plpgsql
@@ -562,7 +589,7 @@ BEGIN
          "lastError" = left(p_error, 200), "updatedAt" = now()
    WHERE s.id = p_id AND s.status = 'pending' AND s.source = 'auto'
   RETURNING s."draftAttempts" INTO v_n;
-  RETURN v_n;
+  RETURN COALESCE(v_n, 0);
 END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_defer_draft(uuid, text) FROM PUBLIC, anon, authenticated;`;
@@ -580,6 +607,10 @@ DECLARE
   v_user uuid;
   v_post uuid;
 BEGIN
+  IF p_reason NOT IN ('needs_answers', 'draft_failed', 'translation_failed', 'check_failed',
+                      'wrong_language') THEN
+    RAISE EXCEPTION 'email_record_held: unknown hold reason %', p_reason;
+  END IF;
   SELECT s."userId", s."postJobId" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;
   IF NOT FOUND THEN
     RETURN;

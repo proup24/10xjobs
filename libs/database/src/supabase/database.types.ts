@@ -3081,6 +3081,7 @@ export type Database = {
       };
       email_record_draft: {
         Args: {
+          p_hold?: string;
           p_id: string;
           p_language: string;
           p_questions: Json;

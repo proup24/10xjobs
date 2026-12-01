@@ -314,7 +314,9 @@ describe('PostsView', () => {
         'Email held: the post asks a question to answer first',
       ),
     ).toBeTruthy();
-    expect(within(q1).getByText('Why do you want to join us?')).toBeTruthy();
+    expect(
+      within(q1).getByText('Why do you want to join us?').getAttribute('title'),
+    ).toBe('Why do you want to join us?');
     expect(within(q1).queryByText('Not this role')).toBeNull();
   });
 

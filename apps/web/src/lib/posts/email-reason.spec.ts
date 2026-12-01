@@ -29,6 +29,7 @@ describe('emailReasonText', () => {
     ['blocked_author', 'Author blocked'],
     ['blocked_address', 'Address blocked'],
     ['post_emailed', 'Another role of this post is being or was emailed'],
+    ['post_held', 'Another role of this post is held for you to apply by hand'],
     ['webhook_sent', 'Sent to your webhook'],
     ['old_extraction', 'Read by an older version; not emailed'],
     ['group_pending', 'Another post of this listing is being emailed'],
@@ -163,6 +164,7 @@ describe('emailReasonText', () => {
       profileLabels: {},
     });
     expect(ctx.questions).toEqual(['x'.repeat(160) + '…', 'A', 'B']);
+    expect(ctx.questionTitles).toEqual([long, 'A', 'B']);
     expect(ctx.questionsMore).toBe(2);
   });
 

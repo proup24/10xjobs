@@ -7,7 +7,10 @@ type Client = SupabaseClient<Database>;
 
 const WEEK_MS = 7 * 24 * 3600_000;
 
-/** The statuses `post_email_block` calls settled (`email_settled`). */
+/**
+ * The statuses read in the week window. `post_email_block` also calls a role's own `held` row
+ * settled (`email_settled`); those are read apart, with no age window (`heldSends`).
+ */
 const SETTLED = ['sent', 'failed', 'skipped', 'cancelled'];
 
 /** The most held auto rows read, whatever their age: a held post stays in Matches until acted on. */
@@ -35,7 +38,7 @@ export async function loadEmailEnv(
     supabase
       .from('email_sends')
       .select(
-        'jobId, toNormalized, sentAt, claimedAt, status, maybeSent, reason',
+        'id, jobId, toNormalized, sentAt, claimedAt, status, maybeSent, reason',
       )
       .eq('userId', userId)
       .in('status', SETTLED)
@@ -45,7 +48,7 @@ export async function loadEmailEnv(
     supabase
       .from('email_sends')
       .select(
-        'jobId, toNormalized, sentAt, claimedAt, status, maybeSent, reason',
+        'id, jobId, toNormalized, sentAt, claimedAt, status, maybeSent, reason',
       )
       .eq('userId', userId)
       .eq('status', 'held')
@@ -63,16 +66,20 @@ export async function loadEmailEnv(
   );
   const rows = [...(sends.data ?? []), ...heldRows];
   // The saved questions of the held roles, in one read as the user (RLS), never one per row.
-  const heldJobs = [
-    ...new Set(rows.filter((s) => s.status === 'held').map((s) => s.jobId)),
-  ];
-  const questions = heldJobs.length
+  // email_questions.postJobId is the POST's id, not the role's: read by the held send's id and
+  // map each question back to its send's role.
+  const held = rows.filter((s) => s.status === 'held');
+  const heldJobOf = new Map(held.map((s) => [s.id, s.jobId]));
+  const questions = held.length
     ? await supabase
         .from('email_questions')
-        .select('postJobId, quote')
+        .select('emailSendId, quote')
         .eq('userId', userId)
-        .in('postJobId', heldJobs)
-        .order('createdAt', { ascending: true })
+        .in(
+          'emailSendId',
+          held.map((s) => s.id),
+        )
+        .order('createdAt', { ascending: false })
         .limit(QUESTION_LIMIT)
     : null;
   if (questions?.error)
@@ -100,9 +107,9 @@ export async function loadEmailEnv(
       maybeSent: s.maybeSent,
       reason: s.reason,
     })),
-    questions: (questions?.data ?? []).map((q) => ({
-      jobId: q.postJobId,
-      quote: q.quote,
-    })),
+    questions: (questions?.data ?? []).flatMap((q) => {
+      const jobId = heldJobOf.get(q.emailSendId);
+      return jobId ? [{ jobId, quote: q.quote }] : [];
+    }),
   };
 }

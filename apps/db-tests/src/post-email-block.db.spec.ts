@@ -44,6 +44,7 @@ const NEVER = [
   'blocked_author',
   'blocked_address',
   'post_emailed',
+  'post_held',
   'email_settled',
   'webhook_sent',
   'not_switched_on',

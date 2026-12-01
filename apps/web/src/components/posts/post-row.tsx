@@ -138,7 +138,11 @@ export function PostRow({
       {notEmailed && emailCtx.questions && emailCtx.questions.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-muted-foreground">
           {emailCtx.questions.map((q, i) => (
-            <li key={i} className="truncate">
+            <li
+              key={i}
+              className="truncate"
+              title={emailCtx.questionTitles?.[i] ?? q}
+            >
               {q}
             </li>
           ))}
