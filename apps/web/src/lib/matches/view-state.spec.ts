@@ -33,6 +33,20 @@ describe('readViewState', () => {
       readViewState(new URLSearchParams(href.split('?')[1]), defaults),
     ).toEqual(state);
   });
+  it('builds the href on a base path', () => {
+    const base = {
+      list: 'matches',
+      tab: '24h',
+      profile: 'all',
+      source: 'all',
+    } as const;
+    expect(viewStateHref({ ...base, job: null }, defaults, '/indeed')).toBe(
+      '/indeed',
+    );
+    expect(viewStateHref({ ...base, job: 'j1' }, defaults, '/indeed')).toBe(
+      '/indeed?job=j1',
+    );
+  });
   it('omits defaults from the href', () => {
     expect(
       viewStateHref(
