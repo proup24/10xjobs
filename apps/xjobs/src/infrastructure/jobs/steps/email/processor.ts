@@ -16,9 +16,11 @@ const sendPayload = z.object({ emailId: z.string().min(1) });
 const logger = new Logger('EmailProcessor');
 
 /**
- * The outcomes after which the user's next due row goes right away. Not after `busy` (another
- * row of the user is sending and will chain), `none` or `gone` (nothing ran), or `uncertain`
- * (the row stays `sending`, so the user's next claim would only be busy until recovery).
+ * The outcomes after which the user's next due row goes right away (`skipped` includes a row
+ * held for good by its draft or a send-time check, `retry` a draft to try again). Not after
+ * `busy` (another row of the user is sending and will chain), `none` or `gone` (nothing ran),
+ * or `uncertain` (the row stays `sending`, so the user's next claim would only be busy until
+ * recovery).
  */
 const CHAINS: ReadonlySet<EmailSendResult> = new Set([
   'sent',

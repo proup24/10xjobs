@@ -4,10 +4,18 @@ export {
   EmailSendsRepository,
   type Claim,
   type ClaimOutcome,
+  type DraftInput,
+  type HoldReason,
+  type OtherLanguages,
   type RuntimeState,
   type SendInput,
   type SentContent,
 } from './repositories/email-sends.repository';
+export {
+  EmailDraftService,
+  type DraftOutcome,
+  type DraftResult,
+} from './services/email-draft.service';
 export {
   EMAIL_GATE_SETTINGS,
   EmailGateService,

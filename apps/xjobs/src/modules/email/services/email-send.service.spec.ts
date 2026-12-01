@@ -1,5 +1,6 @@
+import { Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import { DEFAULT_TEMPLATE } from '@xjobs/email';
+import { DEFAULT_TEMPLATE, renderTemplate, type Template } from '@xjobs/email';
 import type { GmailConfig } from 'src/config/environment.validation';
 import {
   GmailAccessTokens,
@@ -12,8 +13,21 @@ import { encryptToken } from 'src/modules/gmail/crypto/token-cipher';
 import { MemoryGmailConnectionsRepository } from 'src/modules/gmail/repositories/testing/memory-gmail-connections.repository';
 import { RESUMES_BUCKET } from 'src/modules/users/services/profiles.service';
 import { MemoryStorageService } from 'src/modules/storage/testing';
+import {
+  type ExtractionModel,
+  ModelOutputError,
+  TransientModelError,
+  UsageLimitError,
+} from 'src/modules/processor';
+import { postDetail } from 'src/modules/processor/rules/post-input.testing';
+import { MemoryProcessorRepository } from 'src/modules/processor/testing/fakes';
 import { EMAIL_CONFIG } from '../config/email.config';
+import type { DraftInput } from '../repositories/email-sends.repository';
 import { MemoryEmailSendsRepository } from '../repositories/testing/memory-email-sends.repository';
+import { EmailWriter } from '../writer/email-writer';
+import type { DraftSlots, WriterOutput } from '../writer/slots';
+import { translationSchema } from '../writer/translate';
+import { EmailDraftService } from './email-draft.service';
 import type { EmailGateService } from './email-gate.service';
 import { EmailSendService } from './email-send.service';
 
@@ -37,6 +51,126 @@ const cfg: GmailConfig = {
 
 let now = T0;
 const clock = () => now;
+
+const POST = '00000000-0000-7000-8000-0000000000b1';
+const POST2 = '00000000-0000-7000-8000-0000000000b2';
+const PROFILE = '00000000-0000-7000-8000-0000000000c1';
+
+/** The draft of a row the engine drafted earlier: the role's title, nothing else. */
+const DRAFTED: { language: string; slots: DraftSlots } = {
+  language: 'en',
+  slots: {
+    company: null,
+    title: 'Senior Backend Engineer',
+    requiredSubject: null,
+    fit: null,
+    tech: [],
+  },
+};
+
+const EN_POST =
+  'Northwind Labs is hiring a Senior Backend Engineer. TypeScript and Postgres, remote in Europe.';
+const FR_POST =
+  'Chez Atelier Lumen, nous recrutons un Développeur Back-end confirmé. Stack : TypeScript, Postgres.';
+const EN_OUT: WriterOutput = {
+  company: 'Northwind Labs',
+  titleAsPosted: 'Senior Backend Engineer',
+  requiredSubject: null,
+  fit: 'I have built TypeScript services on Postgres for 7 years.',
+  questions: [],
+};
+const FR_OUT: WriterOutput = {
+  company: 'Atelier Lumen',
+  titleAsPosted: 'Développeur Back-end confirmé',
+  requiredSubject: null,
+  fit: 'Je conçois des services TypeScript sur Postgres depuis 7 ans, ce qui correspond à votre besoin.',
+  questions: [],
+};
+/** DEFAULT_TEMPLATE in French, as the translator returns it. */
+const FR_TEMPLATE: Template = {
+  subject: 'Candidature au poste de {role}[[ chez {company}]]',
+  body: [
+    'Bonjour,',
+    '',
+    'Je vous contacte au sujet du poste de {role}[[ chez {company}]] que vous avez publié sur LinkedIn.',
+    '',
+    "[[{fit}]] [[D'après vos besoins, je pense pouvoir apporter une vraie valeur à {company}.]]",
+    '',
+    "J'ai joint mon CV à cet e-mail, retrouvez-moi sur LinkedIn et n'hésitez pas à me contacter : {linkedin}",
+    '',
+    "J'aimerais beaucoup échanger avec vous et votre équipe à propos de ce poste !",
+    '',
+    'Cordialement,',
+    '{name}',
+  ].join('\n'),
+};
+
+/** What loadForDraft returns for a row, by the post's language. */
+const draftInput = (
+  over: Partial<Omit<DraftInput, 'id' | 'userId'>> = {},
+): Omit<DraftInput, 'id' | 'userId'> => ({
+  jobId: POST,
+  postJobId: POST,
+  profileId: PROFILE,
+  extractedTitle: 'Backend Engineer',
+  techRequirements: [
+    {
+      technology: { code: 'ts', text: 'TypeScript' },
+      kind: 'main',
+      importance: 9,
+    },
+    {
+      technology: { code: 'pg', text: 'Postgres' },
+      kind: 'must',
+      importance: 7,
+    },
+  ],
+  postingLanguages: { codes: ['en'], confident: true },
+  skills: [
+    { technology: 'ts', mastery: 8 },
+    { technology: 'pg', mastery: 6 },
+  ],
+  techLabels: new Map([
+    ['ts', 'TypeScript'],
+    ['pg', 'Postgres'],
+  ]),
+  techForms: [
+    { code: 'ts', forms: ['TypeScript'] },
+    { code: 'pg', forms: ['Postgres', 'PostgreSQL'] },
+  ],
+  position: 'Backend engineer',
+  yearsOfExperience: 7,
+  otherLanguages: 'translate',
+  ...over,
+});
+
+const meta = {
+  model: 'm',
+  providerRequestId: null,
+  inputTokens: 0,
+  outputTokens: 0,
+  cachedInputTokens: 0,
+  costUsd: 0,
+  latencyMs: 0,
+};
+
+/** The writer's and the translator's model: one answer (or throw) per call kind. */
+class FakeModel {
+  writes = 0;
+  translations = 0;
+  writer: () => unknown = () => EN_OUT;
+  translator: () => unknown = () => FR_TEMPLATE;
+  readonly model = {
+    generate: async (_input: unknown, req: { schema: unknown }) => {
+      if (req.schema === translationSchema) {
+        this.translations += 1;
+        return { output: this.translator(), meta };
+      }
+      this.writes += 1;
+      return { output: this.writer(), meta };
+    },
+  } as unknown as ExtractionModel;
+}
 
 class FakeGoogle extends GoogleOAuthClient {
   calls = 0;
@@ -79,17 +213,30 @@ async function setup(
     gmailConfig?: GmailConfig | null;
     /** The connection's address; the row's From is always sam@gmail.com. */
     connectionAddress?: string;
+    /** An automatic row comes drafted (DRAFTED) unless this is false. */
+    drafted?: boolean;
+    draftInput?: Partial<Omit<DraftInput, 'id' | 'userId'>>;
+    otherLanguages?: 'translate' | 'as_is';
   } = {},
 ) {
   now = T0;
   const ciphertext = encryptToken('rt-secret', cfg.tokenKey);
   const repo = new MemoryEmailSendsRepository(clock);
+  const source = opts.source ?? 'auto';
   repo.add({
     id: ROW,
     userId: USER,
-    source: opts.source ?? 'auto',
+    source,
     dueAt: T0,
     createdAt: T0,
+    draft:
+      source === 'auto' && opts.drafted !== false
+        ? structuredClone(DRAFTED)
+        : null,
+    draftInput: draftInput({
+      otherLanguages: opts.otherLanguages ?? 'translate',
+      ...opts.draftInput,
+    }),
     input: {
       toAddress: 'Jobs@Acme.test',
       roleTitle: 'Senior Backend Engineer',
@@ -98,6 +245,14 @@ async function setup(
       from: 'sam@gmail.com',
       refreshTokenCiphertext: ciphertext,
       template: opts.template ?? DEFAULT_TEMPLATE,
+      templateFromProfile: false,
+      profileId: PROFILE,
+      profile: {
+        position: 'Backend engineer',
+        yearsOfExperience: 7,
+        noticePeriodDays: 30,
+      },
+      otherLanguages: opts.otherLanguages ?? 'translate',
       values: {
         name: 'Sam Sender',
         linkedin: 'https://www.linkedin.com/in/sam',
@@ -122,6 +277,23 @@ async function setup(
   const tokens = new GmailAccessTokens(connections, gmailConfig, google, clock);
   const gmail = new FakeGmail();
   const gate = { on: () => opts.on ?? true } as unknown as EmailGateService;
+  const processor = new MemoryProcessorRepository(clock);
+  processor.addJob({
+    id: POST,
+    kind: 'post',
+    postSources: [postDetail({ text: EN_POST })],
+  });
+  processor.addJob({
+    id: POST2,
+    kind: 'post',
+    postSources: [postDetail({ text: FR_POST })],
+  });
+  const fake = new FakeModel();
+  const drafts = new EmailDraftService(
+    repo,
+    new EmailWriter(fake.model),
+    processor,
+  );
   const service = new EmailSendService(
     repo,
     gate,
@@ -129,12 +301,38 @@ async function setup(
     gmail,
     storage,
     connections,
+    drafts,
+    fake.model,
     clock,
   );
-  return { repo, storage, connections, google, tokens, gmail, service };
+  return {
+    repo,
+    storage,
+    connections,
+    google,
+    tokens,
+    gmail,
+    service,
+    fake,
+    processor,
+  };
 }
 
 const row = (repo: MemoryEmailSendsRepository) => repo.rows.get(ROW)!;
+
+/** The role title as a hand row (roleTitle) and as a drafted automatic row (the slots) carry it. */
+function setTitle(repo: MemoryEmailSendsRepository, title: string): void {
+  const r = row(repo);
+  r.input.roleTitle = title;
+  if (r.draft) r.draft.slots.title = title;
+}
+
+// Quiet: the tests that check the logs spy on the service's logger.
+beforeEach(() => {
+  for (const level of ['log', 'warn'] as const)
+    vi.spyOn(Logger.prototype, level).mockImplementation(() => undefined);
+});
+afterEach(() => vi.restoreAllMocks());
 
 describe('EmailSendService.send', () => {
   it('sends and records the ids, subject and body as put in the MIME', async () => {
@@ -338,6 +536,7 @@ describe('EmailSendService.send', () => {
       source: 'auto',
       dueAt: T0,
       createdAt: T0,
+      draft: structuredClone(DRAFTED),
       input: { ...row(repo).input },
     });
     expect(await service.send(ROW2)).toMatchObject({ result: 'sent' });
@@ -556,14 +755,14 @@ describe('EmailSendService.send', () => {
 
   it('a rendered subject over the limit: failed with template invalid', async () => {
     const { repo, gmail, service } = await setup();
-    repo.rows.get(ROW)!.input.roleTitle = 'x'.repeat(200);
+    setTitle(repo, 'x'.repeat(200));
     expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
     expect(row(repo).lastError).toBe('template invalid');
     expect(gmail.calls).toHaveLength(0);
   });
 
-  it('fills {company} from the role job and drops the fit part', async () => {
-    const { repo, service } = await setup();
+  it('hand: fills {company} from the role job and drops the fit part', async () => {
+    const { repo, service } = await setup({ source: 'hand' });
     repo.rows.get(ROW)!.input.company = 'Acme';
     expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
     expect(row(repo).sent?.subject).toBe(
@@ -586,8 +785,9 @@ describe('EmailSendService.send', () => {
     expect(row(repo).sent?.body).not.toContain(' at ');
   });
 
-  it('a bare {company} with no company fails once with missing company', async () => {
+  it('hand: a bare {company} with no company fails once with missing company', async () => {
     const { repo, gmail, service } = await setup({
+      source: 'hand',
       template: { subject: 'Hi {role}', body: 'At {company}' },
     });
     expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
@@ -598,7 +798,7 @@ describe('EmailSendService.send', () => {
 
   it('a role title with braces renders and sends as written', async () => {
     const { repo, gmail, service } = await setup();
-    repo.rows.get(ROW)!.input.roleTitle = 'Engineer {Remote}';
+    setTitle(repo, 'Engineer {Remote}');
     expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
     expect(row(repo).sent?.subject).toBe('Application to Engineer {Remote}');
     expect(row(repo).sent?.body).toContain(
@@ -609,7 +809,7 @@ describe('EmailSendService.send', () => {
 
   it('a role title with a line break: failed with template invalid', async () => {
     const { repo, gmail, service } = await setup();
-    repo.rows.get(ROW)!.input.roleTitle = 'Engineer\nBcc: x@y.z';
+    setTitle(repo, 'Engineer\nBcc: x@y.z');
     expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
     expect(row(repo).lastError).toBe('template invalid');
     expect(gmail.calls).toHaveLength(0);
@@ -692,7 +892,12 @@ describe('EmailSendService.send', () => {
       result: 'uncertain',
       userId: USER,
     });
-    expect(repo.calls).toEqual(['claim', 'loadForSend', 'recordFailure']);
+    expect(repo.calls).toEqual([
+      'needsDraft',
+      'claim',
+      'loadForSend',
+      'recordFailure',
+    ]);
     expect(row(repo).status).toBe('sending');
     expect(gmail.calls).toHaveLength(1);
   });
@@ -702,7 +907,12 @@ describe('EmailSendService.send', () => {
     google.results = [{ ok: false, kind: 'invalid_grant', status: 400 }];
     repo.failNext.holdNoGmail = new Error('connection lost');
     expect((await service.send(ROW)).result).toBe('uncertain');
-    expect(repo.calls).toEqual(['claim', 'loadForSend', 'holdNoGmail']);
+    expect(repo.calls).toEqual([
+      'needsDraft',
+      'claim',
+      'loadForSend',
+      'holdNoGmail',
+    ]);
     expect(gmail.calls).toHaveLength(0);
   });
 
@@ -711,7 +921,12 @@ describe('EmailSendService.send', () => {
     storage.get = () => Promise.reject(new Error('storage down'));
     repo.failNext.recordEngineRetry = new Error('connection lost');
     expect((await service.send(ROW)).result).toBe('uncertain');
-    expect(repo.calls).toEqual(['claim', 'loadForSend', 'recordEngineRetry']);
+    expect(repo.calls).toEqual([
+      'needsDraft',
+      'claim',
+      'loadForSend',
+      'recordEngineRetry',
+    ]);
     expect(row(repo).status).toBe('sending');
   });
 
@@ -776,5 +991,349 @@ describe('EmailSendService.send', () => {
       expect(all).not.toContain(secret);
     expect(all).toContain(ROW);
     expect(all).toContain(USER);
+  });
+});
+
+describe('EmailSendService.send: drafting and the language', () => {
+  /** A second undrafted French row of the user, on its own post. */
+  function addFrenchRow(repo: MemoryEmailSendsRepository): void {
+    const first = row(repo);
+    repo.add({
+      id: ROW2,
+      userId: USER,
+      source: 'auto',
+      dueAt: now,
+      createdAt: now,
+      draftInput: draftInput({
+        jobId: POST2,
+        postJobId: POST2,
+        postingLanguages: { codes: ['fr'], confident: true },
+      }),
+      input: structuredClone(first.input),
+    });
+  }
+
+  const french = {
+    drafted: false,
+    draftInput: {
+      jobId: POST2,
+      postJobId: POST2,
+      postingLanguages: { codes: ['fr'], confident: true },
+    },
+  };
+
+  it('drafts then sends exactly the rendered slots', async () => {
+    const { repo, gmail, fake, service } = await setup({ drafted: false });
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(fake.writes).toBe(1);
+    expect(row(repo).draft?.language).toBe('en');
+    const expected = renderTemplate(DEFAULT_TEMPLATE, {
+      role: 'Senior Backend Engineer',
+      company: 'Northwind Labs',
+      fit: EN_OUT.fit!,
+      name: 'Sam Sender',
+      linkedin: 'https://www.linkedin.com/in/sam',
+    });
+    expect(row(repo).sent).toMatchObject({
+      subject: 'Application to Senior Backend Engineer at Northwind Labs',
+      body: expected.body,
+    });
+    expect(expected.body).toContain(`\n${EN_OUT.fit} Based on your needs`);
+    expect(gmail.calls).toHaveLength(1);
+    // Drafted before the claim, never inside it.
+    expect(repo.calls.indexOf('recordDraft')).toBeLessThan(
+      repo.calls.indexOf('claim'),
+    );
+  });
+
+  it('holds needs_answers and saves questions', async () => {
+    const { repo, gmail, fake, service } = await setup({ drafted: false });
+    fake.writer = () => ({
+      ...EN_OUT,
+      questions: [
+        { quote: 'remote in Europe', required: 'yes', why: 'must say' },
+        { quote: 'TypeScript and Postgres', required: 'unsure', why: 'maybe' },
+      ],
+    });
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({
+      status: 'held',
+      reason: 'needs_answers',
+    });
+    expect(row(repo).questions).toEqual([
+      { quote: 'remote in Europe', required: 'yes', why: 'must say' },
+      { quote: 'TypeScript and Postgres', required: 'unsure', why: 'maybe' },
+    ]);
+    expect(repo.calls).not.toContain('claim');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('defers on a transient model error and holds draft_failed at 5', async () => {
+    const { repo, gmail, fake, service } = await setup({ drafted: false });
+    fake.writer = () => {
+      throw new TransientModelError('timeout');
+    };
+    for (let i = 1; i <= 4; i += 1) {
+      expect(await service.send(ROW)).toEqual({
+        result: 'retry',
+        userId: USER,
+      });
+      expect(row(repo)).toMatchObject({ status: 'pending', draftAttempts: i });
+      now = row(repo).dueAt;
+    }
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({ status: 'held', reason: 'draft_failed' });
+    expect(fake.writes).toBe(5);
+    expect(repo.calls).not.toContain('claim');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a usage limit retries later without counting a try', async () => {
+    const { repo, fake, service } = await setup({ drafted: false });
+    fake.writer = () => {
+      throw new UsageLimitError('limit', null);
+    };
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({ status: 'pending', draftAttempts: 0 });
+    expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + 5 * MIN));
+  });
+
+  it('translates once and sends the French email', async () => {
+    const { repo, gmail, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(fake.translations).toBe(1);
+    expect(repo.templates).toEqual([
+      {
+        userId: USER,
+        profileId: null,
+        language: 'fr',
+        template: FR_TEMPLATE,
+        translated: true,
+      },
+    ]);
+    expect(row(repo).sent?.subject).toBe(
+      'Candidature au poste de Développeur Back-end confirmé chez Atelier Lumen',
+    );
+    expect(row(repo).sent?.body).toContain(FR_OUT.fit);
+    expect(gmail.calls).toHaveLength(1);
+  });
+
+  it('reuses a saved translation', async () => {
+    const { repo, gmail, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    expect((await service.send(ROW)).result).toBe('sent');
+    addFrenchRow(repo);
+    expect(await service.send(ROW2)).toEqual({ result: 'sent', userId: USER });
+    expect(fake.writes).toBe(2);
+    expect(fake.translations).toBe(1);
+    expect(repo.templates).toHaveLength(1);
+    expect(repo.rows.get(ROW2)!.sent?.subject).toBe(
+      'Candidature au poste de Développeur Back-end confirmé chez Atelier Lumen',
+    );
+    expect(gmail.calls).toHaveLength(2);
+  });
+
+  it("a profile override's translation is saved as that profile's", async () => {
+    const { repo, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    row(repo).input.templateFromProfile = true;
+    expect((await service.send(ROW)).result).toBe('sent');
+    expect(repo.templates.map((t) => t.profileId)).toEqual([PROFILE]);
+  });
+
+  it('as_is writes the fit line in en', async () => {
+    const { repo, gmail, fake, service } = await setup({
+      ...french,
+      otherLanguages: 'as_is',
+    });
+    fake.writer = () => ({ ...EN_OUT, company: 'Atelier Lumen' });
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(row(repo).draft?.language).toBe('en');
+    expect(fake.translations).toBe(0);
+    // The post's title is French; the writer's English one is not in it: Extract's title.
+    expect(row(repo).sent?.subject).toBe(
+      'Application to Backend Engineer at Atelier Lumen',
+    );
+    expect(row(repo).sent?.body).toContain(EN_OUT.fit);
+    expect(gmail.calls).toHaveLength(1);
+  });
+
+  it('translation_failed holds', async () => {
+    const { repo, gmail, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    fake.translator = () => ({
+      ...FR_TEMPLATE,
+      body: FR_TEMPLATE.body.replace('{linkedin}', ''),
+    });
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({
+      status: 'held',
+      reason: 'translation_failed',
+    });
+    expect(repo.templates).toEqual([]);
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('bad translator output holds translation_failed too', async () => {
+    const { repo, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    fake.translator = () => {
+      throw new ModelOutputError('bad json');
+    };
+    expect((await service.send(ROW)).result).toBe('skipped');
+    expect(row(repo).reason).toBe('translation_failed');
+  });
+
+  it('a translator usage limit retries in a minute, the attempt given back', async () => {
+    const { repo, gmail, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    fake.translator = () => {
+      throw new UsageLimitError('limit', null);
+    };
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      draftAttempts: 0,
+    });
+    expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + MIN));
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('wrong_language holds', async () => {
+    const { repo, gmail, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    // A "French" template the user wrote in English.
+    repo.templates.push({
+      userId: USER,
+      profileId: null,
+      language: 'fr',
+      template: DEFAULT_TEMPLATE,
+      translated: false,
+    });
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({
+      status: 'held',
+      reason: 'wrong_language',
+    });
+    expect(fake.translations).toBe(0);
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('unconfident language uses en', async () => {
+    const { repo, gmail, fake, service } = await setup({
+      drafted: false,
+      template: { subject: 'Hi {role}', body: 'Bonjour {name}' },
+      draftInput: {
+        jobId: POST2,
+        postJobId: POST2,
+        postingLanguages: { codes: ['fr'], confident: false },
+      },
+    });
+    fake.writer = () => FR_OUT;
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(row(repo).draft?.language).toBe('en');
+    expect(fake.translations).toBe(0);
+    // The body is too short for the detector to be sure: the check passes.
+    expect(row(repo).sent?.body).toBe('Bonjour Sam Sender');
+    expect(gmail.calls).toHaveLength(1);
+  });
+
+  it('hand rows never draft', async () => {
+    const { repo, gmail, fake, service } = await setup({ source: 'hand' });
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(fake.writes).toBe(0);
+    expect(repo.calls).not.toContain('loadForDraft');
+    expect(row(repo).draft).toBeNull();
+    expect(gmail.calls).toHaveLength(1);
+  });
+
+  it('gate off: no draft, the claim holds as before', async () => {
+    const { repo, fake, service } = await setup({ on: false, drafted: false });
+    expect(await service.send(ROW)).toEqual({ result: 'held', userId: USER });
+    expect(fake.writes).toBe(0);
+    expect(row(repo).status).toBe('pending');
+  });
+
+  it('a claim refusing an undrafted row (not_drafted) retries', async () => {
+    const { repo, gmail, service } = await setup({ drafted: false });
+    // A rule blocked the row at draft time; it cleared before the claim.
+    row(repo).draftInput = null;
+    const before = row(repo).dueAt;
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({ status: 'pending', attempts: 0 });
+    expect(row(repo).dueAt).toEqual(before);
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('auto: a bare {company} with no company holds check_failed', async () => {
+    const { repo, gmail, service } = await setup({
+      template: { subject: 'Hi {role}', body: 'At {company}' },
+    });
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(row(repo)).toMatchObject({ status: 'held', reason: 'check_failed' });
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a required subject replaces the template subject, filled', async () => {
+    const { repo, service } = await setup();
+    row(repo).draft!.slots.requiredSubject = {
+      quote: 'Subject: [Role] - [Name] - [Notice]',
+      template: 'Subject: {role} - {name} - {notice}',
+    };
+    expect((await service.send(ROW)).result).toBe('sent');
+    expect(row(repo).sent?.subject).toBe(
+      'Subject: Senior Backend Engineer - Sam Sender - 30 days',
+    );
+  });
+
+  it('a required subject that cannot be filled holds needs_answers', async () => {
+    const { repo, gmail, service } = await setup();
+    row(repo).draft!.slots.requiredSubject = {
+      quote: '[Role] at [Company]',
+      template: '{role} at {company}',
+    };
+    expect((await service.send(ROW)).result).toBe('skipped');
+    expect(row(repo)).toMatchObject({
+      status: 'held',
+      reason: 'needs_answers',
+    });
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('logs ids and codes only', async () => {
+    const { repo, service, fake } = await setup(french);
+    fake.writer = () => FR_OUT;
+    fake.translator = () => ({ subject: 'x', body: 'y' });
+    const lines: string[] = [];
+    for (const target of [(service as unknown as { logger: object }).logger])
+      for (const level of ['log', 'warn'] as const)
+        vi.spyOn(
+          target as Record<string, (m: unknown) => void>,
+          level,
+        ).mockImplementation((m: unknown) => void lines.push(String(m)));
+    await service.send(ROW);
+    expect(row(repo).reason).toBe('translation_failed');
+    const all = lines.join('\n');
+    expect(all).toContain(ROW);
+    expect(all).toContain('translation_failed');
+    for (const text of ['Atelier', 'Candidature', 'Bonjour', 'jobs@', 'Sam'])
+      expect(all).not.toContain(text);
   });
 });
