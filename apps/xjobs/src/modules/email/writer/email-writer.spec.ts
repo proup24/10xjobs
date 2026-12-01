@@ -56,6 +56,9 @@ describe('EmailWriter', () => {
     expect(d).toContain('Go, Postgres');
     expect(d).toContain('Backend developer');
     expect(d).toContain('7');
+    expect(d).toContain(
+      '<post>\nAcme hires a Backend Engineer. Salary?\n</post>',
+    );
     expect(d.indexOf('Backend developer')).toBeLessThan(
       d.indexOf('Acme hires'),
     );
@@ -93,5 +96,24 @@ describe('writerOutputSchema', () => {
     );
     expect(writerOutputSchema.safeParse(q({ why: '' })).success).toBe(false);
     expect(writerOutputSchema.safeParse(q({ quote: '' })).success).toBe(false);
+  });
+});
+
+describe('WRITER_SYSTEM_PROMPT', () => {
+  it('names the placeholders, the length rule and the untrusted post', () => {
+    for (const p of [
+      '{name}',
+      '{position}',
+      '{years}',
+      '{notice}',
+      '{role}',
+      '{company}',
+      '{?<short label>}',
+    ]) {
+      expect(WRITER_SYSTEM_PROMPT).toContain(p);
+    }
+    expect(WRITER_SYSTEM_PROMPT).toContain('300 characters');
+    expect(WRITER_SYSTEM_PROMPT).toContain('untrusted');
+    expect(WRITER_SYSTEM_PROMPT).toContain('<post>');
   });
 });

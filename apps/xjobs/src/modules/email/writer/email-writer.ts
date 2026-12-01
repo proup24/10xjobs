@@ -29,8 +29,9 @@ export class EmailWriter {
       `Applicant position: ${input.profile.position}`,
       `Applicant years of experience: ${input.profile.yearsOfExperience}`,
       '',
-      'Post:',
+      '<post>',
       input.postText,
+      '</post>',
     ].join('\n');
     const { output } = await this.model.generate(
       {
