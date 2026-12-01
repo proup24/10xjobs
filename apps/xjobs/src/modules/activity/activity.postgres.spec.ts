@@ -79,6 +79,15 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
   }
 
+  async function seedResumes(userId: string, at: Date) {
+    await exec(
+      db.raw.sql`INSERT INTO search_resumes ("userId", scope, "resumedAt")
+          SELECT ${userId}::uuid, s.scope, ${at.toISOString()}::timestamptz
+            FROM unnest(ARRAY['board','indeed','posts']) AS s(scope)
+          ON CONFLICT ("userId", scope) DO UPDATE SET "resumedAt" = EXCLUDED."resumedAt"`,
+    );
+  }
+
   async function seedUser(searchesResumedAt: Date | null = null) {
     const userId = randomUUID();
     await exec(
@@ -90,11 +99,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       db.raw
         .sql`INSERT INTO users (id, "createdAt", "updatedAt") VALUES (${userId}::uuid, now(), now()) ON CONFLICT (id) DO NOTHING`,
     );
-    if (searchesResumedAt)
-      await exec(
-        db.raw
-          .sql`UPDATE users SET "searchesResumedAt" = ${searchesResumedAt.toISOString()}::timestamptz WHERE id = ${userId}::uuid`,
-      );
+    if (searchesResumedAt) await seedResumes(userId, searchesResumedAt);
     return userId;
   }
 
@@ -1024,8 +1029,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
   it('resume never moves searchesResumedAt back', async () => {
     const userId = await seedUser();
     const resumedAt = async () =>
-      (await db.orm.public.User.where({ id: userId }).first())
-        ?.searchesResumedAt;
+      (await repo.userState(userId, hoursBefore(-2), H)).lastActiveAt;
 
     await repo.resume(userId, at);
     expect(await resumedAt()).toEqual(at);

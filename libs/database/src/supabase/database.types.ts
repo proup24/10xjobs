@@ -2460,6 +2460,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      search_resumes: {
+        Row: {
+          resumedAt: string;
+          scope: string;
+          userId: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          resumedAt: string;
+          scope: string;
+          userId: string;
+        };
+        Update: {
+          resumedAt?: string;
+          scope?: string;
+          userId?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'search_resumes_userId_fkey';
+            columns: ['userId'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       search_segment_runs: {
         Row: {
           apifyRunId: string | null;
@@ -2638,7 +2665,6 @@ export type Database = {
           id: string;
           name: string | null;
           residenceCountry: string | null;
-          searchesResumedAt: string | null;
           updatedAt: string;
         };
         ComputedFields: never;
@@ -2650,7 +2676,6 @@ export type Database = {
           id: string;
           name?: string | null;
           residenceCountry?: string | null;
-          searchesResumedAt?: string | null;
           updatedAt?: string;
         };
         Update: {
@@ -2661,7 +2686,6 @@ export type Database = {
           id?: string;
           name?: string | null;
           residenceCountry?: string | null;
-          searchesResumedAt?: string | null;
           updatedAt?: string;
         };
         Relationships: [];

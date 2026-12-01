@@ -60,7 +60,9 @@ export function pausedUsersCte(raw: Raw, at: Date, hours: number): Cte {
                 -- match_details' seen filter: a match the profile doesn't see (its channels'
                 -- switches are off, e.g. a posts-off profile's post roles) is not in the list.
                 AND public.profile_sees_job(m."profileId", m."jobId"))
-       AND (u."searchesResumedAt" > w."since" AND u."searchesResumedAt" <= w."at") IS NOT TRUE
+       AND NOT EXISTS (
+             SELECT 1 FROM public.search_resumes sr
+              WHERE sr."userId" = u.id AND sr."resumedAt" > w."since" AND sr."resumedAt" <= w."at")
        AND NOT EXISTS (
              SELECT 1 FROM public.job_decisions d
               WHERE d."userId" = u.id AND d."decidedAt" > w."since" AND d."decidedAt" <= w."at")

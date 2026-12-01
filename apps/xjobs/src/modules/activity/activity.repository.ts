@@ -35,7 +35,7 @@ export abstract class ActivityRepository {
     at: Date,
     hours: number,
   ): Promise<SearchesState>;
-  /** Records a resume at `at`; never moves `searchesResumedAt` back. */
+  /** Records a resume at `at`; resumes every scope and never moves a row back. */
   abstract resume(userId: string, at: Date): Promise<void>;
 }
 
@@ -78,7 +78,7 @@ export class PrismaActivityRepository extends ActivityRepository {
                JOIN public.profiles p ON p.id = l."profileId" AND p.state = 'published'
               WHERE p."userId" = u.id)) AS paused,
           GREATEST(
-            u."searchesResumedAt",
+            (SELECT max(sr."resumedAt") FROM public.search_resumes sr WHERE sr."userId" = u.id),
             (SELECT max(d."decidedAt") FROM public.job_decisions d WHERE d."userId" = u.id),
             (SELECT max(r."createdAt") FROM public.match_reviews r WHERE r."userId" = u.id),
             (SELECT max(GREATEST(p."publishedAt", p."boardSearchOnAt",
@@ -101,9 +101,14 @@ export class PrismaActivityRepository extends ActivityRepository {
   async resume(userId: string, at: Date): Promise<void> {
     const { db } = this.database;
     await db.execute(
-      db.raw.sql`UPDATE public.users
-          SET "searchesResumedAt" = GREATEST("searchesResumedAt", ${at.toISOString()}::timestamptz)
-        WHERE id = ${userId}::uuid`
+      db.raw
+        .sql`INSERT INTO public.search_resumes ("userId", scope, "resumedAt")
+        SELECT u.id, s.scope, ${at.toISOString()}::timestamptz
+          FROM public.users u
+          CROSS JOIN unnest(ARRAY['board','indeed','posts']) AS s(scope)
+         WHERE u.id = ${userId}::uuid
+        ON CONFLICT ("userId", scope) DO UPDATE
+          SET "resumedAt" = GREATEST(public.search_resumes."resumedAt", EXCLUDED."resumedAt")`
         .affectedCount()
         .build(),
     );

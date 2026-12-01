@@ -1,0 +1,284 @@
+[
+  {
+    "id": "table.search_resumes",
+    "label": "Create table \"search_resumes\"",
+    "summary": "Creates table \"search_resumes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "search_resumes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"search_resumes\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"search_resumes\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"search_resumes\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"search_resumes\"",
+        "sql": "CREATE TABLE \"public\".\"search_resumes\" (\n  \"resumedAt\" timestamptz(3) NOT NULL,\n  \"scope\" text NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"userId\", \"scope\"),\n  CONSTRAINT \"search_resumes_scope_5449c3d9\" CHECK (scope IN ('board','indeed','posts'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"search_resumes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"search_resumes\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"search_resumes\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.search_resumes.search_resumes_userId_idx_a489d58a",
+    "label": "Create index \"search_resumes_userId_idx_a489d58a\" on \"search_resumes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "search_resumes_userId_idx_a489d58a",
+        "table": "search_resumes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"search_resumes_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"search_resumes_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"search_resumes_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"search_resumes_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"search_resumes_userId_idx_a489d58a\" ON \"public\".\"search_resumes\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"search_resumes_userId_idx_a489d58a\" exists on \"search_resumes\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"search_resumes_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"search_resumes\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.search_resumes.search_resumes_userId_fkey",
+    "label": "Add foreign key \"search_resumes_userId_fkey\" on \"search_resumes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "search_resumes_userId_fkey",
+        "table": "search_resumes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"search_resumes_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "search_resumes_userId_fkey",
+          "public",
+          "\"public\".\"search_resumes\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"search_resumes_userId_fkey\" on \"search_resumes\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"search_resumes_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"search_resumes\"\nADD CONSTRAINT \"search_resumes_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"search_resumes_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "search_resumes_userId_fkey",
+          "public",
+          "\"public\".\"search_resumes\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.search_resumes",
+    "label": "Enable row-level security on \"search_resumes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "search_resumes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"search_resumes\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "search_resumes"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"search_resumes\"",
+        "sql": "ALTER TABLE \"public\".\"search_resumes\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"search_resumes\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "search_resumes"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.search_resumes_backfill",
+    "invariantId": "search-resumes-backfill",
+    "label": "copy searchesResumedAt into all three scopes",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "search_resumes"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "copy users.searchesResumedAt into search_resumes",
+        "sql": "INSERT INTO public.search_resumes (\"userId\", scope, \"resumedAt\")\n  SELECT u.id, s.scope, u.\"searchesResumedAt\"\n    FROM public.users u\n    CROSS JOIN unnest(ARRAY['board','indeed','posts']) AS s(scope)\n   WHERE u.\"searchesResumedAt\" IS NOT NULL;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "functions.search_resumes_bump",
+    "invariantId": "search-resumes-bump",
+    "label": "bump_profile_match_version writes search_resumes",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace bump_profile_match_version()",
+        "sql": "CREATE OR REPLACE FUNCTION public.bump_profile_match_version() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  IF TG_TABLE_NAME = 'profiles' THEN\n    -- BEFORE UPDATE. A (re)publish asks for a recheck: demand was empty while it was unpublished.\n    IF OLD.state IS DISTINCT FROM 'published' AND NEW.state = 'published' THEN\n      NEW.\"prefilterCheckedVersion\" := NULL;\n    END IF;\n    -- Every column bumps unless listed here, so a new column bumps by default.\n    IF (to_jsonb(NEW) - ARRAY['resumeKey','resumeFilename','resumeSizeBytes','resumeSha256','resumeUploadedAt','state','publishedAt','matchVersion','searchesVersion','postSearch','indeedSearch','boardSearch','boardSearchOnAt','postSearchOnAt','indeedSearchOnAt','prefilterCheckedVersion','createdAt','updatedAt'])\n       IS DISTINCT FROM\n       (to_jsonb(OLD) - ARRAY['resumeKey','resumeFilename','resumeSizeBytes','resumeSha256','resumeUploadedAt','state','publishedAt','matchVersion','searchesVersion','postSearch','indeedSearch','boardSearch','boardSearchOnAt','postSearchOnAt','indeedSearchOnAt','prefilterCheckedVersion','createdAt','updatedAt']) THEN\n      NEW.\"matchVersion\" := OLD.\"matchVersion\" + 1;\n      IF OLD.state = 'published' AND NEW.state = 'published' THEN\n        INSERT INTO public.search_resumes (\"userId\", scope, \"resumedAt\")\n          SELECT NEW.\"userId\", s.scope, now() FROM unnest(ARRAY['board','indeed','posts']) AS s(scope)\n          ON CONFLICT (\"userId\", scope) DO UPDATE\n            SET \"resumedAt\" = GREATEST(public.search_resumes.\"resumedAt\", EXCLUDED.\"resumedAt\");\n      END IF;\n    END IF;\n    RETURN NEW;\n  END IF;\n  -- profile_skills, AFTER each row: OLD is null on insert, NEW on delete.\n  UPDATE public.profiles SET \"matchVersion\" = \"matchVersion\" + 1\n    WHERE id IN (OLD.\"profileId\", NEW.\"profileId\");\n  INSERT INTO public.search_resumes (\"userId\", scope, \"resumedAt\")\n    SELECT u.\"userId\", s.scope, now()\n      FROM (SELECT DISTINCT p.\"userId\" FROM public.profiles p\n             WHERE p.id IN (OLD.\"profileId\", NEW.\"profileId\") AND p.state = 'published') u\n      CROSS JOIN unnest(ARRAY['board','indeed','posts']) AS s(scope)\n    ON CONFLICT (\"userId\", scope) DO UPDATE\n      SET \"resumedAt\" = GREATEST(public.search_resumes.\"resumedAt\", EXCLUDED.\"resumedAt\");\n  RETURN NULL;\nEND $$;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "dropColumn.users.searchesResumedAt",
+    "label": "Drop column \"searchesResumedAt\" from \"users\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "searchesResumedAt",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"searchesResumedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "searchesResumedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"searchesResumedAt\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"searchesResumedAt\"",
+        "sql": "ALTER TABLE \"public\".\"users\" DROP COLUMN \"searchesResumedAt\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"searchesResumedAt\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "searchesResumedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"searchesResumedAt\" on \"users\""
+        }
+      }
+    ]
+  }
+]
