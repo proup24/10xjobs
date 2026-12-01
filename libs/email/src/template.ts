@@ -57,7 +57,15 @@ function checkField(
     return { ok: false, field, message: 'The subject must be one line.' };
   }
   let open = false;
+  let openAt = 0;
   for (const m of text.matchAll(BRACKETS)) {
+    if (m[0] === ']]' && open && /[\r\n]/.test(text.slice(openAt, m.index))) {
+      return {
+        ok: false,
+        field,
+        message: '[[ ]] must open and close on one line.',
+      };
+    }
     if (m[0] === '[[' ? open : !open) {
       return {
         ok: false,
@@ -66,6 +74,7 @@ function checkField(
       };
     }
     open = m[0] === '[[';
+    openAt = m.index;
   }
   if (open) {
     return {
@@ -143,6 +152,7 @@ export function renderTemplate(
   // Fill after dropping, so a value holding [[ ]] or {x} is never re-read.
   const render = (s: string) =>
     s
+      .replace(/\r\n/g, '\n')
       .split('\n')
       .map((line) => renderLine(line, values))
       .join('\n')

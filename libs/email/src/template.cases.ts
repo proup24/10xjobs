@@ -53,6 +53,11 @@ export const TEMPLATE_CASES: Array<{
   }),
   bad('nested [[', { ...fine, body: '[[a {role} [[b {name}]]]]' }, 'body'),
   bad('unbalanced ]]', { ...fine, body: '{role}]]' }, 'body'),
+  bad(
+    'optional part over two lines',
+    { ...fine, body: '[[Hi {name},\nthanks]]' },
+    'body',
+  ),
   bad('unclosed [[', { ...fine, body: '[[{role}' }, 'body'),
   bad(
     'optional part without a placeholder',

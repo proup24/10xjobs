@@ -150,4 +150,11 @@ describe('renderTemplate', () => {
     expect(r.body).toContain('LinkedIn.\n\nI have attached');
     expect(r.body).not.toMatch(/^\s+$/m);
   });
+  it('treats CRLF like LF so a dropped line is tidied', () => {
+    const r = renderTemplate(
+      { subject: 'S', body: 'a\r\n[[{fit}]] \r\n\r\n\r\nb' },
+      { role: 'R', name: 'N', linkedin: 'L', company: 'C', fit: '' },
+    );
+    expect(r.body).toBe('a\n\nb');
+  });
 });
