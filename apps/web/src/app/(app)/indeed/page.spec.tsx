@@ -46,10 +46,14 @@ vi.mock('../preferences/data', () => ({
   }),
 }));
 const viewProps = vi.hoisted(() => ({
-  last: null as null | { jobs: { jobId: string }[]; notice: ReactNode },
+  last: null as null | {
+    jobs: { jobId: string }[];
+    notice: ReactNode;
+    basePath?: string;
+  },
 }));
 vi.mock('@/components/matches/matches-view', () => ({
-  MatchesView: (props: { jobs: { jobId: string }[]; notice: ReactNode }) => {
+  MatchesView: (props: NonNullable<typeof viewProps.last>) => {
     viewProps.last = props;
     return (
       <>
@@ -97,10 +101,32 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const renderPage = async () =>
-  render(await Page({ searchParams: Promise.resolve({}) }));
+const renderPage = async (sp: Record<string, string> = {}) =>
+  render(await Page({ searchParams: Promise.resolve(sp) }));
 
 describe('Indeed page', () => {
+  it('redirects to the job board when no profile has Indeed on', async () => {
+    profiles.items = [
+      {
+        id: 'p1',
+        position: 'Engineer',
+        state: 'published',
+        postSearch: false,
+        boardSearch: true,
+        indeedSearch: false,
+      },
+    ];
+    await expect(renderPage({ tab: '7d' })).rejects.toThrow(
+      'redirect /?tab=7d',
+    );
+    await expect(renderPage()).rejects.toThrow('redirect /');
+  });
+
+  it('gives the view the /indeed base path', async () => {
+    await renderPage();
+    expect(viewProps.last?.basePath).toBe('/indeed');
+  });
+
   it('lists only Indeed jobs', async () => {
     reads.qualified = [
       row('board-job', 'LINKEDIN_JOB_BOARD'),

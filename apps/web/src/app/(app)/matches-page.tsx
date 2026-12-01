@@ -107,6 +107,11 @@ export async function MatchesPage({
     await decidedJobId(supabase, selected),
   );
   if (decided) redirect(decided);
+  // No profile has Indeed on: the tab is not offered, as /posts without post search.
+  if (scope === 'indeed' && !tabs.indeed) {
+    const q = toParams(await searchParams).toString();
+    redirect(q ? `/?${q}` : '/');
+  }
   // A job only Indeed found, opened on the job board by link, lives on the Indeed tab.
   if (
     scope === 'board' &&
@@ -154,6 +159,7 @@ export async function MatchesPage({
       selected={selected}
       postings={postings}
       listingSearchesOff={listingSearchesOff}
+      basePath={scope === 'indeed' ? '/indeed' : '/'}
       notice={
         <>
           {(tabs.indeed || tabs.posts) && (
