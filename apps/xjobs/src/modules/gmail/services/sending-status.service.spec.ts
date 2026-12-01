@@ -113,6 +113,14 @@ describe('SendingStatusService', () => {
     expect((await service.status(USER)).missing).toEqual(['linkedin']);
   });
 
+  it('placeholders inside [[ ]] are not required', async () => {
+    reads.byUser.set(USER, {
+      name: '',
+      templates: [{ subject: 'Hi {role}', body: 'Hello[[ {name}]]' }],
+    });
+    expect((await service.status(USER)).missing).toEqual([]);
+  });
+
   it('treats a whitespace-only name as missing', async () => {
     reads.byUser.set(USER, { name: '  \n ', hasLinkedin: true });
     expect((await service.status(USER)).missing).toEqual(['name']);

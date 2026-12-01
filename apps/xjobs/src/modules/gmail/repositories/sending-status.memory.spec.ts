@@ -25,7 +25,9 @@ describe('memory sending status repository', () => {
       repo.byUser.set(id, {
         paused: s.settings?.paused,
         pausedReason: s.settings?.pausedReason,
-        templates: s.templates,
+        templates: s.templates
+          ?.filter((t) => (t.language ?? 'en') === 'en')
+          .map(({ subject, body }) => ({ subject, body })),
         name: s.name,
         hasLinkedin: s.contacts
           ? ([...s.contacts]

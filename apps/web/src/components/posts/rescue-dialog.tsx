@@ -116,7 +116,8 @@ function HandEmailFields({
         // preview says so in place of a blank.
         name: hand.values.name ?? '[missing: your name]',
         linkedin: hand.values.linkedin ?? '[missing: your LinkedIn link]',
-        company: '',
+        company: hand.company?.trim() ?? '',
+        // Written per post by a later task; its optional part drops until then.
         fit: '',
       })
     : null;

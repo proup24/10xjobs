@@ -164,6 +164,31 @@ describe('loadHandOptions', () => {
     });
   });
 
+  it('reads only the English templates and passes the role job company on', async () => {
+    const { supabase, from } = client(
+      {},
+      {
+        email_hand_options: {
+          data: { ...options, company: 'Acme' },
+          error: null,
+        },
+      },
+    );
+    const got = await loadHandOptions(supabase, JOB);
+    expect(got?.company).toBe('Acme');
+    const idx = from.mock.calls.findIndex((c) => c[0] === 'email_templates');
+    const b = from.mock.results[idx].value as { eq: ReturnType<typeof vi.fn> };
+    expect(b.eq).toHaveBeenCalledWith('language', 'en');
+  });
+
+  it('a missing company is null', async () => {
+    const { supabase } = client(
+      {},
+      { email_hand_options: { data: options, error: null } },
+    );
+    expect((await loadHandOptions(supabase, JOB))?.company).toBeNull();
+  });
+
   it('falls back to the default template', async () => {
     const { supabase } = client(
       {},
@@ -337,6 +362,10 @@ describe('handMissing', () => {
   const values = { name: 'Ada', linkedin: 'https://li/ada' };
   it('null when the template has what it uses', () => {
     expect(handMissing(tpl('{name} {linkedin}'), values, [])).toBeNull();
+    // {name} inside an optional part holds nothing.
+    expect(
+      handMissing(tpl('Hi[[ {name}]]'), { ...values, name: null }, []),
+    ).toBeNull();
   });
   it('a used placeholder with no value blocks, name first', () => {
     expect(

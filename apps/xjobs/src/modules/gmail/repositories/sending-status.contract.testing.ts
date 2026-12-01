@@ -11,7 +11,7 @@ export interface SendingStatusSeed {
     /** Hours since the owner last resumed sending, when they did. */
     resumedHoursAgo?: number;
   };
-  templates?: Array<{ subject: string; body: string }>;
+  templates?: Array<{ subject: string; body: string; language?: string }>;
   name?: string | null;
   linkedin?: boolean;
   /** Extra LinkedIn contacts: [value, isPrimary, ageDays]; the primary-first rule reads them. */
@@ -73,6 +73,18 @@ export function sendingStatusContract(
       noResume: [],
       everOn: false,
     });
+  });
+
+  it('reads only the English templates', async () => {
+    const userId = await seed({
+      templates: [
+        { subject: 'Hi {role}', body: 'Bye {name}' },
+        { subject: 'Salut {role}', body: 'Lien: {linkedin}', language: 'fr' },
+      ],
+    });
+    expect((await getRepo().read(userId)).templates).toEqual([
+      { subject: 'Hi {role}', body: 'Bye {name}' },
+    ]);
   });
 
   it("does not read another user's rows", async () => {

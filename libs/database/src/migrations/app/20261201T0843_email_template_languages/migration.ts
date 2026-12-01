@@ -401,6 +401,181 @@ END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.post_email_block(uuid, uuid) FROM PUBLIC, anon, authenticated;`;
 
+const emailHandBlock = String.raw`CREATE OR REPLACE FUNCTION public.email_hand_block(
+  p_user uuid, p_job uuid, p_address text, p_profile uuid, p_title text)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_to text := public.normalize_email_address(p_address);
+  v_post_sources jsonb;
+  v_paused boolean;
+  v_paused_reason text;
+  v_cap int;
+  v_connected boolean := false;
+  v_conn_status text;
+  v_conn_expires timestamptz;
+  v_template text;
+  v_uses text[];
+  v_kind text;
+  v_seniority text;
+  v_stack text[];
+  v_today int;
+  v_week int;
+BEGIN
+  -- The address is one of the post's (compared normalized).
+  IF v_to IS NULL OR NOT EXISTS (
+       SELECT 1 FROM unnest(public.email_post_addresses(p_job)) a(address)
+        WHERE public.normalize_email_address(a.address) = v_to) THEN
+    RETURN 'not_in_post';
+  END IF;
+
+  -- The stops: the kill switch, the user's pause, the burst guard's pause, Gmail, the resume.
+  IF NOT public.email_sending_on() THEN
+    RETURN 'sending_off';
+  END IF;
+  SELECT s.paused, s."pausedReason", s."dailyCap"
+    INTO v_paused, v_paused_reason, v_cap
+    FROM public.email_settings s WHERE s."userId" = p_user;
+  IF COALESCE(v_paused, false) AND v_paused_reason IS DISTINCT FROM 'burst' THEN
+    RETURN 'paused';
+  END IF;
+  IF COALESCE(v_paused, false) THEN
+    RETURN 'burst';
+  END IF;
+  SELECT true, g.status, g."expiresAt" INTO v_connected, v_conn_status, v_conn_expires
+    FROM public.gmail_connections g WHERE g."userId" = p_user;
+  IF NOT COALESCE(v_connected, false) OR v_conn_status = 'revoked' OR v_conn_expires <= now() THEN
+    RETURN 'no_gmail';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.profiles pr
+                  WHERE pr.id = p_profile AND pr."userId" = p_user
+                    AND pr."resumeKey" IS NOT NULL) THEN
+    RETURN 'no_resume';
+  END IF;
+
+  -- The English template in use (the profile's override, else the user's, else DEFAULT_TEMPLATE);
+  -- {name} and {linkedin} need a value only outside an optional [[ ]] part, as in post_email_block.
+  SELECT t.subject || E'\n' || t.body INTO v_template
+    FROM public.email_templates t
+   WHERE t."userId" = p_user AND t.language = 'en'
+     AND (t."profileId" = p_profile OR t."profileId" IS NULL)
+   ORDER BY t."profileId" IS NULL
+   LIMIT 1;
+  v_uses := ARRAY(SELECT x FROM unnest(public.email_template_placeholders(
+                     COALESCE(v_template, public.email_default_template_text()), true)) x
+                   WHERE x IN ('name', 'linkedin'));
+  IF 'name' = ANY (v_uses) AND NOT EXISTS (
+       SELECT 1 FROM public.users u
+        WHERE u.id = p_user
+          AND regexp_replace(COALESCE(u.name, ''), '^[${ws}]+|[${ws}]+$', '', 'g') <> '') THEN
+    RETURN 'missing_name';
+  END IF;
+  IF 'linkedin' = ANY (v_uses) AND COALESCE((
+       SELECT regexp_replace(c.value, '^[${ws}]+|[${ws}]+$', '', 'g')
+         FROM public.contacts c
+        WHERE c."userId" = p_user AND c.kind = 'linkedin'
+        ORDER BY c."isPrimary" DESC, c."createdAt", c.id
+        LIMIT 1), '') = '' THEN
+    RETURN 'missing_linkedin';
+  END IF;
+
+  -- No blocked author among the post's author keys; not a blocked address (stored normalized).
+  SELECT p."postSources" INTO v_post_sources
+    FROM public.normalized_jobs j
+    JOIN public.normalized_jobs p ON p.id = COALESCE(j."parentJobId", j.id)
+   WHERE j.id = p_job;
+  IF EXISTS (SELECT 1 FROM public.blocked_authors b
+              WHERE b."userId" = p_user
+                AND b."authorKey" = ANY (public.post_author_keys(v_post_sources))) THEN
+    RETURN 'blocked_author';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.blocked_addresses a
+              WHERE a."userId" = p_user AND a.address = v_to) THEN
+    RETURN 'blocked_address';
+  END IF;
+
+  -- No email to this address about the same role in the last 7 days.
+  SELECT f."roleKind", f.seniority, f."mainStack"
+    INTO v_kind, v_seniority, v_stack
+    FROM public.email_role_facts(p_job) f;
+  IF EXISTS (SELECT 1 FROM public.email_sends s
+              WHERE s."userId" = p_user AND s."toNormalized" = v_to
+                AND (s.status = 'sent' OR (s.status = 'failed' AND s."maybeSent"))
+                AND COALESCE(s."sentAt", s."claimedAt") > now() - interval '7 days'
+                AND public.email_same_role(s."titleKey", s."roleKind", s.seniority, s."mainStack",
+                                           public.email_title_key(p_title), v_kind, v_seniority,
+                                           COALESCE(v_stack, '{}'::text[]))) THEN
+    RETURN 'same_role';
+  END IF;
+
+  -- At most 1 email to this address in 24 hours and 5 in 7 days; the user's daily cap in 24 hours.
+  SELECT count(*) FILTER (WHERE COALESCE(s."sentAt", s."claimedAt") > now() - interval '24 hours'),
+         count(*)
+    INTO v_today, v_week
+    FROM public.email_sends s
+   WHERE s."userId" = p_user AND s."toNormalized" = v_to
+     AND (s.status = 'sent' OR (s.status = 'failed' AND s."maybeSent"))
+     AND COALESCE(s."sentAt", s."claimedAt") > now() - interval '7 days';
+  IF v_today >= 1 THEN
+    RETURN 'address_today';
+  END IF;
+  IF v_week >= 5 THEN
+    RETURN 'address_week';
+  END IF;
+  IF public.email_counted_sends(p_user, now() - interval '24 hours', now()) >= COALESCE(v_cap, 50) THEN
+    RETURN 'daily_cap';
+  END IF;
+
+  -- No decision on this job.
+  IF EXISTS (SELECT 1 FROM public.job_decisions d
+              WHERE d."userId" = p_user AND d."jobId" = p_job) THEN
+    RETURN 'group_decided';
+  END IF;
+
+  RETURN NULL;
+END
+$function$;
+REVOKE EXECUTE ON FUNCTION public.email_hand_block(uuid, uuid, text, uuid, text)
+  FROM PUBLIC, anon, authenticated;`;
+
+// email_hand_options (20261130T1023_email_hand_fixes) also returns the role job's company, so the
+// hand-send preview fills {company} as the engine does.
+const emailHandOptions = String.raw`CREATE OR REPLACE FUNCTION public.email_hand_options(p_job uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_user uuid := auth.uid();
+BEGIN
+  IF v_user IS NULL OR NOT (public.email_hand_rescued(v_user, p_job)
+                            OR public.post_rescuable(v_user, p_job)) THEN
+    RAISE EXCEPTION 'not rescued';
+  END IF;
+  RETURN jsonb_build_object(
+    'addresses', to_jsonb(public.email_post_addresses(p_job)),
+    'title', (SELECT f.title FROM public.email_role_facts(p_job) f),
+    'company', (SELECT j."companyName" FROM public.normalized_jobs j WHERE j.id = p_job),
+    'profiles', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object('id', pr.id,
+                                          'label', COALESCE(rk.label, pr.position),
+                                          'hasResume', pr."resumeKey" IS NOT NULL,
+                                          'resumeFilename', pr."resumeFilename")
+                       ORDER BY array_position(s."profileOrder", pr.id) NULLS LAST,
+                                pr."createdAt", pr.id)
+        FROM public.profiles pr
+        LEFT JOIN public.role_kinds rk ON rk.code = pr.position
+        LEFT JOIN public.email_settings s ON s."userId" = pr."userId"
+       WHERE pr."userId" = v_user AND pr.state = 'published'), '[]'::jsonb));
+END
+$function$;
+REVOKE EXECUTE ON FUNCTION public.email_hand_options(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.email_hand_options(uuid) TO authenticated;`;
+
 // otherLanguages joins the columns owners may write (20261130T0146_email_sending_setup).
 const emailOtherLanguagesGrant = String.raw`GRANT INSERT ("otherLanguages"), UPDATE ("otherLanguages") ON public.email_settings TO authenticated;`;
 
@@ -512,6 +687,15 @@ export default class M extends Migration<Start, End> {
             description:
               'replace post_email_block: the English template, required placeholders',
             sql: postEmailBlock,
+          },
+          {
+            description:
+              'replace email_hand_block: the English template, required placeholders',
+            sql: emailHandBlock,
+          },
+          {
+            description: 'replace email_hand_options: the role job company',
+            sql: emailHandOptions,
           },
           {
             description: 'let owners write otherLanguages',
