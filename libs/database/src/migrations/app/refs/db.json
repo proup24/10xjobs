@@ -63,6 +63,7 @@
     "channel-switches",
     "channel-switch-gates",
     "email-template-languages",
+    "search-resumes-no-grants",
     "search-resumes-backfill",
     "search-resumes-bump"
   ]

@@ -188,6 +188,28 @@
     ]
   },
   {
+    "id": "grants.search_resumes",
+    "invariantId": "search-resumes-no-grants",
+    "label": "search_resumes is engine-only: no client grants",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "search_resumes"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "revoke anon and authenticated grants",
+        "sql": "REVOKE ALL ON public.search_resumes FROM anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
     "id": "data.search_resumes_backfill",
     "invariantId": "search-resumes-backfill",
     "label": "copy searchesResumedAt into all three scopes",

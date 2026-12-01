@@ -3,8 +3,9 @@
   "to": "0fa64049620b34a6c608ed02ffe2855f7c32debb776607dd5f4c3ea06fc13ad6",
   "providedInvariants": [
     "search-resumes-backfill",
-    "search-resumes-bump"
+    "search-resumes-bump",
+    "search-resumes-no-grants"
   ],
   "createdAt": "2026-12-01T12:55:26.205Z",
-  "migrationHash": "d287c2970f6c4232ac3408de4c5fe35a27da91d77e94d9f15e32a2e099e3b6e7"
+  "migrationHash": "3228ffac105cb543257fb64284008644866ba2dcad9428a8f94c2b5fda9486c6"
 }

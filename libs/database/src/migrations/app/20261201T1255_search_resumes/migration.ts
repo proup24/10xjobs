@@ -14,7 +14,8 @@ import {
 } from '@prisma/orm-postgres/migration';
 
 // NOTE: advancing the `db` ref in ../refs/db.json writes `invariants: []`; re-add every earlier
-// invariant and the two of this migration (search-resumes-backfill, search-resumes-bump).
+// invariant and the three of this migration (search-resumes-no-grants, search-resumes-backfill,
+// search-resumes-bump).
 // users."searchesResumedAt" becomes search_resumes, one row per (user, scope). Behaviour is
 // unchanged for now: every writer writes all three scopes and every reader takes any scope.
 // bump_profile_match_version is the latest definition (20261130T0858_channel_switches) with its
@@ -54,6 +55,9 @@ BEGIN
       SET "resumedAt" = GREATEST(public.search_resumes."resumedAt", EXCLUDED."resumedAt");
   RETURN NULL;
 END $$;`;
+
+// Engine-only: RLS on, no policies, no grants (as email_runtime).
+const revokeClientGrants = `REVOKE ALL ON public.search_resumes FROM anon, authenticated;`;
 
 const backfill = `INSERT INTO public.search_resumes ("userId", scope, "resumedAt")
   SELECT u.id, s.scope, u."searchesResumedAt"
@@ -114,6 +118,28 @@ export default class M extends Migration<Start, End> {
       this.enableRowLevelSecurity({
         schema: 'public',
         table: 'search_resumes',
+      }),
+      rawSql({
+        id: 'grants.search_resumes',
+        invariantId: 'search-resumes-no-grants',
+        label: 'search_resumes is engine-only: no client grants',
+        operationClass: 'data',
+        target: {
+          id: 'postgres',
+          details: {
+            schema: 'public',
+            objectType: 'table',
+            name: 'search_resumes',
+          },
+        },
+        precheck: [],
+        execute: [
+          {
+            description: 'revoke anon and authenticated grants',
+            sql: revokeClientGrants,
+          },
+        ],
+        postcheck: [],
       }),
       rawSql({
         id: 'data.search_resumes_backfill',
