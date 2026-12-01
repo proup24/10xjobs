@@ -757,4 +757,222 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
       }).all(),
     ).toHaveLength(1);
   });
+
+  /** One board recipe per channel and place: 27 places make 81 builders. */
+  const boardAt = (channel: Channel, location: string) =>
+    toRecipe({
+      channel,
+      position: input.position,
+      location,
+      experience: 'senior',
+      type: Arrangement.remote,
+      technologies: ['nestjs'],
+      domain: SkillDomain.backend,
+      languages: input.languages,
+    });
+  const BOARD_CHANNELS = [
+    Channel.LINKEDIN_JOB_BOARD,
+    Channel.LINKEDIN_JOB_BOARD_CHEAP,
+    Channel.LINKEDIN_JOB_BOARD_BEBITY,
+  ];
+  const boardOf = (places: string[]) =>
+    places.flatMap((place) =>
+      BOARD_CHANNELS.map((channel) => boardAt(channel, place)),
+    );
+  const placesOf = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, i) => `place-${from + i}`);
+  const boardOnly = {
+    boardSearch: true,
+    postSearch: false,
+    indeedSearch: false,
+  };
+
+  /** Every builder's count and active flag match its links. */
+  async function expectCountsMatchLinks(): Promise<void> {
+    const links = await db.orm.public.ProfileQuerySearchBuilder.all();
+    for (const builder of await db.orm.public.QuerySearchBuilder.all()) {
+      const used = links.filter((link) => link.queryId === builder.id).length;
+      expect(builder).toMatchObject({
+        associatedProfiles: used,
+        isActive: used > 0 && !builder.isDeleted,
+      });
+    }
+  }
+
+  async function linkedHashes(profileId: string): Promise<string[]> {
+    const links = await db.orm.public.ProfileQuerySearchBuilder.where({
+      profileId,
+    }).all();
+    const builders = await db.orm.public.QuerySearchBuilder.all();
+    const hashById = new Map(builders.map((row) => [row.id, row.hash]));
+    return links.map((link) => hashById.get(link.queryId)!).sort();
+  }
+
+  const hashesOf = (recipes: { hash: string }[]) =>
+    recipes.map((recipe) => recipe.hash).sort();
+
+  it('attaches and detaches 81 board builders, some shared with another profile', async () => {
+    const [id, other] = [await profile(), await profile()];
+    const mine = boardOf(placesOf(0, 27));
+    // The other profile shares the first 9 places and has one of its own.
+    const theirs = boardOf([...placesOf(0, 9), 'elsewhere']);
+    expect(mine).toHaveLength(81);
+
+    expect(await repo.attach(other, theirs)).toEqual({
+      created: 30,
+      existing: 0,
+    });
+    expect(await repo.attach(id, mine)).toEqual({ created: 54, existing: 27 });
+    // Idempotent: a second attach links and counts nothing more.
+    expect(await repo.attach(id, mine)).toEqual({ created: 0, existing: 81 });
+    expect(await linkedHashes(id)).toEqual(hashesOf(mine));
+    await expectCountsMatchLinks();
+    for (const recipe of boardOf(placesOf(0, 9)))
+      expect(await builderOf(recipe)).toMatchObject({
+        associatedProfiles: 2,
+        isActive: true,
+      });
+
+    expect(await repo.detachChannels(id, BOARD_CHANNELS)).toBe(81);
+    expect(await repo.detachChannels(id, BOARD_CHANNELS)).toBe(0);
+    expect(await linkedHashes(id)).toEqual([]);
+    expect(await linkedHashes(other)).toEqual(hashesOf(theirs));
+    await expectCountsMatchLinks();
+    for (const recipe of boardOf(placesOf(0, 9)))
+      expect(await builderOf(recipe)).toMatchObject({
+        associatedProfiles: 1,
+        isActive: true,
+      });
+    for (const recipe of boardOf(placesOf(9, 27)))
+      expect(await builderOf(recipe)).toMatchObject({
+        associatedProfiles: 0,
+        isActive: false,
+      });
+
+    // Re-attached, then released by detach, a swap and releaseAndDelete.
+    await repo.attach(id, mine);
+    expect(await repo.detach(id)).toBe(81);
+    await repo.attach(id, mine);
+    const next = boardOf(placesOf(20, 30));
+    expect(
+      await repo.replace(id, next, {
+        searchesVersion: 1,
+        switches: boardOnly,
+      }),
+    ).toEqual({ created: 9, existing: 21, released: 60, skipped: null });
+    expect(await linkedHashes(id)).toEqual(hashesOf(next));
+    await expectCountsMatchLinks();
+    expect(await repo.releaseAndDelete(id)).toBe(true);
+    await expectCountsMatchLinks();
+    expect(await linkedHashes(other)).toEqual(hashesOf(theirs));
+  }, 30_000);
+
+  it('attach stores every column of a new builder from its recipe', async () => {
+    const id = await profile();
+    const recipe = boardAt(Channel.LINKEDIN_JOB_BOARD, 'paris, france');
+    await repo.attach(id, [recipe]);
+    const row = await builderOf(recipe);
+    expect(row).toMatchObject({
+      channel: recipe.channel,
+      location: recipe.location,
+      experience: recipe.experience,
+      technologies: recipe.technologies,
+      domain: recipe.domain,
+      type: recipe.type,
+      keyword: recipe.keyword,
+      version: recipe.version,
+      params: recipe.params,
+      hash: recipe.hash,
+      associatedProfiles: 1,
+      isActive: true,
+      isDeleted: false,
+      coveredUntil: null,
+      claimRunId: null,
+      pausedAt: null,
+    });
+    // A UUIDv7, like the ids the ORM writes.
+    expect(row!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab]/);
+  });
+
+  it('attach never links a soft-deleted builder and counts it existing', async () => {
+    const [id, other] = [await profile(), await profile()];
+    const [a, b] = [ashby('emea'), ashby('paris')];
+    await repo.attach(other, [a]);
+    await repo.softDelete((await builderOf(a))!.id);
+
+    expect(await repo.attach(id, [a, b])).toEqual({ created: 1, existing: 1 });
+
+    expect(await linkedHashes(id)).toEqual([b.hash]);
+    expect(await builderOf(a)).toMatchObject({
+      associatedProfiles: 0,
+      isActive: false,
+      isDeleted: true,
+    });
+    expect(await builderOf(b)).toMatchObject({
+      associatedProfiles: 1,
+      isActive: true,
+    });
+  });
+
+  it('attach and release take as many statements for 81 builders as for 3', async () => {
+    let statements = 0;
+    const silent = () => undefined;
+    const counted = createDatabaseClient(
+      {
+        url: url!,
+        connectionTimeoutMs: 3000,
+        idleTimeoutMs: 1000,
+        slowQueryMs: 60000,
+        logQueries: true,
+      },
+      {
+        log: silent,
+        warn: silent,
+        error: silent,
+        debug: () => {
+          statements += 1;
+        },
+      },
+    );
+    const countedRepo = new PrismaQuerySearchRepository({
+      db: counted,
+    } as DatabaseService);
+    const count = async (work: () => Promise<unknown>) => {
+      statements = 0;
+      await work();
+      return statements;
+    };
+    const swap = { searchesVersion: 1, switches: boardOnly };
+    try {
+      const [small, large] = [await profile(), await profile()];
+      const attach = [
+        await count(() => countedRepo.attach(small, boardOf(placesOf(0, 1)))),
+        await count(() =>
+          countedRepo.attach(large, boardOf(placesOf(100, 127))),
+        ),
+      ];
+      const replace = [
+        await count(() =>
+          countedRepo.replace(small, boardOf(placesOf(1, 2)), swap),
+        ),
+        await count(() =>
+          countedRepo.replace(large, boardOf(placesOf(110, 137)), swap),
+        ),
+      ];
+      const detachChannels = [
+        await count(() => countedRepo.detachChannels(small, BOARD_CHANNELS)),
+        await count(() => countedRepo.detachChannels(large, BOARD_CHANNELS)),
+      ];
+      expect(attach[1]).toBe(attach[0]);
+      expect(replace[1]).toBe(replace[0]);
+      expect(detachChannels[1]).toBe(detachChannels[0]);
+      // A handful of statements, transaction control included.
+      expect(Math.max(...attach, ...replace, ...detachChannels)).toBeLessThan(
+        15,
+      );
+      await expectCountsMatchLinks();
+    } finally {
+      await counted.close();
+    }
+  });
 });

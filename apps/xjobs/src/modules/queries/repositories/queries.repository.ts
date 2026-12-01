@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import type { Channel, Seniority } from 'src/common/enums';
+import type { Channel } from 'src/common/enums';
 import {
   DatabaseService,
   isRetryableTransactionError,
@@ -90,6 +91,32 @@ class SwapSkipped extends Error {
 const MAX_TRANSACTION_RETRIES = 3;
 const RETRY_BASE_DELAY_MS = 10;
 
+const UUID = 'pg/uuid@1';
+const TEXT = 'pg/text@1';
+
+/**
+ * `count` UUIDv7 ids of this millisecond in ascending order, the kind the ORM
+ * writes on create: rows inserted together keep the order they are given in.
+ */
+function uuidV7s(count: number): string[] {
+  const ms = Date.now();
+  const ids: Buffer[] = [];
+  for (let i = 0; i < count; i++) {
+    const bytes = randomBytes(16);
+    bytes.writeUIntBE(ms, 0, 6);
+    bytes[6] = 0x70 | (bytes[6] & 0x0f);
+    bytes[8] = 0x80 | (bytes[8] & 0x3f);
+    ids.push(bytes);
+  }
+  return ids
+    .sort(Buffer.compare)
+    .map((bytes) => bytes.toString('hex'))
+    .map(
+      (hex) =>
+        `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
+    );
+}
+
 @Injectable()
 export class PrismaQuerySearchRepository extends QuerySearchRepository {
   constructor(private readonly database: DatabaseService) {
@@ -116,23 +143,43 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
     }
   }
 
-  /** Adds `delta` associations to a locked builder; active only while used and not deleted. */
+  /**
+   * Adds `sign` times one association per entry of `queryIds` to those
+   * builders (an id listed twice moves by two); each stays active only while
+   * used and not deleted, and never drops below 0. The rows are locked in id
+   * order first, so concurrent calls queue on them in the same order.
+   */
   private static async adjust(
     tx: DatabaseTransaction,
-    queryId: string,
-    delta: number,
+    queryIds: string[],
+    sign: 1 | -1,
   ): Promise<void> {
-    const builder = await tx.orm.public.QuerySearchBuilder.where({
-      id: queryId,
-    })
-      .forUpdate()
-      .first();
-    if (!builder) throw new Error(`Query search builder ${queryId} vanished`);
-    const associatedProfiles = Math.max(0, builder.associatedProfiles + delta);
-    await tx.orm.public.QuerySearchBuilder.where({ id: queryId }).update({
-      associatedProfiles,
-      isActive: associatedProfiles > 0 && !builder.isDeleted,
-    });
+    if (queryIds.length === 0) return;
+    const ids = JSON.stringify(queryIds);
+    const locked = await tx.query(
+      tx.raw.sql`SELECT id FROM query_search_builder
+        WHERE id IN (SELECT value::uuid FROM jsonb_array_elements_text(${ids}::jsonb))
+        ORDER BY id
+        FOR UPDATE`
+        .returnsRow({ id: UUID })
+        .build(),
+    );
+    if (locked.length !== new Set(queryIds).size)
+      throw new Error('Query search builders vanished while adjusting counts');
+    // SET reads the row as it was before this UPDATE, so both columns use the old count.
+    await tx.execute(
+      tx.raw.sql`UPDATE query_search_builder b SET
+          "associatedProfiles" = GREATEST(0, b."associatedProfiles" + ${sign}::int * d.n),
+          "isActive" = GREATEST(0, b."associatedProfiles" + ${sign}::int * d.n) > 0 AND NOT b."isDeleted",
+          "updatedAt" = now()
+        FROM (
+          SELECT value::uuid AS id, count(*)::int AS n
+          FROM jsonb_array_elements_text(${ids}::jsonb) GROUP BY value
+        ) d
+        WHERE b.id = d.id`
+        .affectedCount()
+        .build(),
+    );
   }
 
   attach(
@@ -145,105 +192,140 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
   }
 
   // Builder locks of two profiles' swaps can cross; the 40P01 retry in `transaction` covers it.
+  /**
+   * Two statements, plus `adjust`'s two when anything was linked, whatever
+   * the number of recipes: insert the missing builders, link the profile to
+   * every wanted builder that is not deleted and not yet linked, then count
+   * the new links on their builders.
+   */
   private static async attachIn(
     tx: DatabaseTransaction,
     profileId: string,
     recipes: QuerySearchRecipe[],
   ): Promise<QuerySearchAttachResult> {
+    if (recipes.length === 0) return { created: 0, existing: 0 };
     // A stable order keeps concurrent syncs from locking builders crosswise.
-    const wanted = [...recipes].sort((a, b) =>
+    const byHash = new Map<string, QuerySearchRecipe>();
+    for (const recipe of recipes)
+      if (!byHash.has(recipe.hash)) byHash.set(recipe.hash, recipe);
+    const wanted = [...byHash.values()].sort((a, b) =>
       a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0,
     );
-    const orm = tx.orm.public;
-    const result: QuerySearchAttachResult = { created: 0, existing: 0 };
-
-    for (const recipe of wanted) {
-      let builder = await orm.QuerySearchBuilder.where({
+    const builderIds = uuidV7s(wanted.length);
+    const linkIds = uuidV7s(wanted.length);
+    // `position`, `languages` and `experienceLevel` only shape the keyword and are not columns.
+    const rows = JSON.stringify(
+      wanted.map((recipe, index) => ({
+        id: builderIds[index],
+        linkId: linkIds[index],
+        channel: recipe.channel,
+        location: recipe.location,
+        experience: recipe.experience,
+        technologies: recipe.technologies,
+        domain: recipe.domain,
+        type: recipe.type,
+        keyword: recipe.keyword,
+        version: recipe.version,
+        params: recipe.params,
         hash: recipe.hash,
-      }).first();
-      if (!builder) {
-        // `position` only shapes the keyword and is not a column.
-        const {
-          position: _position,
-          languages: _languages,
-          experienceLevel: _experienceLevel,
-          ...columns
-        } = recipe;
-        builder = await orm.QuerySearchBuilder.create({
-          ...columns,
-          // A seniority code; the column still holds the Seniority enum's values.
-          experience: columns.experience as Seniority,
-          // Channel builders emit plain JSON; the column type is the JSON union.
-          params: columns.params as QuerySearchBuilderRow['params'],
-          associatedProfiles: 0,
-          isActive: false,
-          isDeleted: false,
-        });
-        result.created += 1;
-      } else {
-        result.existing += 1;
-      }
-      if (builder.isDeleted) continue;
-      const linked = await orm.ProfileQuerySearchBuilder.where({
-        profileId,
-        queryId: builder.id,
-      }).first();
-      if (linked) continue;
-      await orm.ProfileQuerySearchBuilder.create({
-        profileId,
-        queryId: builder.id,
-      });
-      await PrismaQuerySearchRepository.adjust(tx, builder.id, 1);
-    }
+      })),
+    );
 
+    // A builder another transaction is creating waits for it, then counts as existing.
+    const inserted = await tx.query(
+      tx.raw.sql`INSERT INTO query_search_builder
+          (id, channel, location, experience, technologies, domain, type,
+           keyword, version, params, hash, "associatedProfiles", "isActive", "isDeleted")
+        SELECT r.id, r.channel, r.location, r.experience, r.technologies,
+          r.domain, r.type, r.keyword, r.version, r.params, r.hash, 0, false, false
+        FROM jsonb_to_recordset(${rows}::jsonb) AS r(
+          id uuid, channel text, location text, experience text, technologies text[],
+          domain text, type text, keyword text, version int, params jsonb, hash text)
+        ORDER BY r.hash
+        ON CONFLICT (hash) DO NOTHING
+        RETURNING hash`
+        .returnsRow({ hash: TEXT })
+        .build(),
+    );
+    // A recipe listed twice counted as existing the second time; it still does.
+    const created = inserted.length;
+    const result: QuerySearchAttachResult = {
+      created,
+      existing: recipes.length - created,
+    };
+
+    // Soft-deleted builders are never linked; a link already there is kept as is.
+    const linked = await tx.query(
+      tx.raw
+        .sql`INSERT INTO profile_query_search_builders (id, "profileId", "queryId")
+        SELECT r."linkId", ${profileId}::uuid, b.id
+        FROM jsonb_to_recordset(${rows}::jsonb) AS r("linkId" uuid, hash text)
+        JOIN query_search_builder b ON b.hash = r.hash
+        WHERE NOT b."isDeleted"
+        ORDER BY b.id
+        ON CONFLICT ("profileId", "queryId") DO NOTHING
+        RETURNING "queryId"`
+        .returnsRow({ queryId: UUID })
+        .build(),
+    );
+    await PrismaQuerySearchRepository.adjust(
+      tx,
+      linked.map((row) => row.queryId as string),
+      1,
+    );
     return result;
   }
 
   // Same note as `attachIn`: a deadlock here is retried by `transaction`.
-  /** Unlinks the profile's builders (all, or those `keep` rejects); returns how many. */
-  private static async releaseIn(
+  /** Unlinks the profile's builders (all, or those whose hash `keepHashes` lacks); returns how many. */
+  private static releaseIn(
     tx: DatabaseTransaction,
     profileId: string,
     keepHashes?: Set<string>,
   ): Promise<number> {
-    const orm = tx.orm.public;
-    const links = await orm.ProfileQuerySearchBuilder.where({ profileId })
-      .orderBy((link) => link.queryId.asc())
-      .all();
-    let dropped = links;
-    if (keepHashes && links.length) {
-      const builders = await orm.QuerySearchBuilder.where((row) =>
-        row.id.in(links.map((link) => link.queryId)),
-      ).all();
-      const kept = new Set(
-        builders
-          .filter((builder) => keepHashes.has(builder.hash))
-          .map((builder) => builder.id),
-      );
-      dropped = links.filter((link) => !kept.has(link.queryId));
-    }
-    return PrismaQuerySearchRepository.unlink(tx, dropped);
+    return PrismaQuerySearchRepository.unlink(tx, profileId, {
+      keepHashes: keepHashes ? [...keepHashes] : [],
+    });
   }
 
   /**
-   * Deletes `links` and takes one association off each builder whose link this
-   * call removed; returns how many it removed. A link another transaction
-   * already deleted (an overlapping detach or swap) is not counted twice.
+   * Deletes the profile's links, except those to a builder whose hash is in
+   * `keepHashes` and, given `channels`, those to a builder on another
+   * channel; takes one association off each builder whose link this call
+   * removed and returns how many it removed. The links are locked in
+   * `queryId` order first; one another transaction already deleted (an
+   * overlapping detach or swap) is waited for, then skipped, so it is not
+   * counted twice. One statement, plus `adjust`'s two when any was removed.
    */
   private static async unlink(
     tx: DatabaseTransaction,
-    links: { id: string; queryId: string }[],
+    profileId: string,
+    which: { keepHashes?: readonly string[]; channels?: readonly Channel[] },
   ): Promise<number> {
-    let removed = 0;
-    for (const link of links) {
-      const deleted = await tx.orm.public.ProfileQuerySearchBuilder.where({
-        id: link.id,
-      }).delete();
-      if (!deleted) continue;
-      await PrismaQuerySearchRepository.adjust(tx, link.queryId, -1);
-      removed += 1;
-    }
-    return removed;
+    const keep = JSON.stringify(which.keepHashes ?? []);
+    const anyChannel = which.channels === undefined;
+    const channels = JSON.stringify(which.channels ?? []);
+    const removed = await tx.query(
+      tx.raw.sql`DELETE FROM profile_query_search_builders
+        WHERE id IN (
+          SELECT l.id FROM profile_query_search_builders l
+          JOIN query_search_builder b ON b.id = l."queryId"
+          WHERE l."profileId" = ${profileId}::uuid
+            AND NOT (b.hash IN (SELECT jsonb_array_elements_text(${keep}::jsonb)))
+            AND (${anyChannel}::boolean
+              OR b.channel IN (SELECT jsonb_array_elements_text(${channels}::jsonb)))
+          ORDER BY l."queryId"
+          FOR UPDATE OF l)
+        RETURNING "queryId"`
+        .returnsRow({ queryId: UUID })
+        .build(),
+    );
+    await PrismaQuerySearchRepository.adjust(
+      tx,
+      removed.map((row) => row.queryId as string),
+      -1,
+    );
+    return removed.length;
   }
 
   /**
@@ -355,13 +437,9 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
   }
 
   detach(profileId: string): Promise<number> {
-    return this.transaction(async (tx) => {
-      const orm = tx.orm.public;
-      const links = await orm.ProfileQuerySearchBuilder.where({ profileId })
-        .orderBy((link) => link.queryId.asc())
-        .all();
-      return PrismaQuerySearchRepository.unlink(tx, links);
-    });
+    return this.transaction((tx) =>
+      PrismaQuerySearchRepository.releaseIn(tx, profileId),
+    );
   }
 
   detachChannels(
@@ -369,22 +447,9 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
     channels: readonly Channel[],
   ): Promise<number> {
     if (channels.length === 0) return Promise.resolve(0);
-    return this.transaction(async (tx) => {
-      const orm = tx.orm.public;
-      const links = await orm.ProfileQuerySearchBuilder.where({ profileId })
-        .orderBy((link) => link.queryId.asc())
-        .all();
-      const builders = links.length
-        ? await orm.QuerySearchBuilder.where((row) =>
-            row.channel.in([...channels]),
-          )
-            .where((row) => row.id.in(links.map((link) => link.queryId)))
-            .all()
-        : [];
-      const onChannel = new Set(builders.map((builder) => builder.id));
-      const dropped = links.filter((link) => onChannel.has(link.queryId));
-      return PrismaQuerySearchRepository.unlink(tx, dropped);
-    });
+    return this.transaction((tx) =>
+      PrismaQuerySearchRepository.unlink(tx, profileId, { channels }),
+    );
   }
 
   async list(
