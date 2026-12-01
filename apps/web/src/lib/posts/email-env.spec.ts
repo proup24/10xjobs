@@ -15,23 +15,41 @@ const send = (over: Record<string, unknown> = {}) => ({
   claimedAt: '2026-11-29T09:59:00Z',
   status: 'sent',
   maybeSent: false,
+  reason: null,
   ...over,
 });
 
-/** A query builder that records each call in order and resolves at `limit`. */
-function client(data: unknown[], error: unknown = null) {
+/** A query builder per table that records each call in order and resolves at `limit`. */
+function client(
+  data: unknown[],
+  error: unknown = null,
+  questions: unknown[] = [],
+) {
   const calls: Array<[string, unknown[]]> = [];
-  const q: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order'])
-    q[m] = (...args: unknown[]) => {
-      calls.push([m, args]);
-      return q;
+  const tables: string[] = [];
+  const builder = (rows: unknown[], err: unknown) => {
+    const q: Record<string, unknown> = {};
+    for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order'])
+      q[m] = (...args: unknown[]) => {
+        calls.push([m, args]);
+        return q;
+      };
+    q.limit = (...args: unknown[]) => {
+      calls.push(['limit', args]);
+      return Promise.resolve({ data: rows, error: err });
     };
-  q.limit = (...args: unknown[]) => {
-    calls.push(['limit', args]);
-    return Promise.resolve({ data, error });
+    return q;
   };
-  return { from: vi.fn(() => q), calls };
+  return {
+    from: vi.fn((t: string) => {
+      tables.push(t);
+      return t === 'email_questions'
+        ? builder(questions, null)
+        : builder(data, error);
+    }),
+    calls,
+    tables,
+  };
 }
 
 beforeEach(() => {
@@ -56,7 +74,7 @@ describe('loadEmailEnv', () => {
     expect(c.calls).toContainEqual(['eq', ['userId', 'u1']]);
     expect(c.calls).toContainEqual([
       'in',
-      ['status', ['sent', 'failed', 'skipped', 'cancelled']],
+      ['status', ['sent', 'failed', 'skipped', 'cancelled', 'held']],
     ]);
     expect(c.calls).toContainEqual([
       'gte',
@@ -82,11 +100,56 @@ describe('loadEmailEnv', () => {
       { toNormalized: 'b@x.test', sentAt: '2026-11-28T10:00:00Z' },
     ]);
     expect(env.settled).toEqual([
-      { jobId: 'j3', status: 'skipped', maybeSent: false },
-      { jobId: 'j2', status: 'failed', maybeSent: true },
-      { jobId: 'j4', status: 'failed', maybeSent: false },
-      { jobId: 'j1', status: 'sent', maybeSent: false },
+      { jobId: 'j3', status: 'skipped', maybeSent: false, reason: null },
+      { jobId: 'j2', status: 'failed', maybeSent: true, reason: null },
+      { jobId: 'j4', status: 'failed', maybeSent: false, reason: null },
+      { jobId: 'j1', status: 'sent', maybeSent: false, reason: null },
     ]);
+  });
+
+  it('loads the quotes of held roles in one batch, never for a role that is not held', async () => {
+    const c = client(
+      [
+        send({
+          jobId: 'j5',
+          status: 'held',
+          reason: 'needs_answers',
+          sentAt: null,
+        }),
+        send({
+          jobId: 'j6',
+          status: 'held',
+          reason: 'needs_answers',
+          sentAt: null,
+        }),
+        send({ jobId: 'j1' }),
+      ],
+      null,
+      [
+        { postJobId: 'j5', quote: 'Why us?' },
+        { postJobId: 'j6', quote: 'Salary?' },
+      ],
+    );
+    const env = await loadEmailEnv(c as never, 'u1', NOW);
+    expect(c.tables.filter((t) => t === 'email_questions')).toHaveLength(1);
+    expect(c.calls).toContainEqual(['in', ['postJobId', ['j5', 'j6']]]);
+    expect(env.settled[0]).toEqual({
+      jobId: 'j5',
+      status: 'held',
+      maybeSent: false,
+      reason: 'needs_answers',
+    });
+    expect(env.questions).toEqual([
+      { jobId: 'j5', quote: 'Why us?' },
+      { jobId: 'j6', quote: 'Salary?' },
+    ]);
+  });
+
+  it('reads no questions when nothing is held', async () => {
+    const c = client([send()]);
+    const env = await loadEmailEnv(c as never, 'u1', NOW);
+    expect(c.tables).not.toContain('email_questions');
+    expect(env.questions).toEqual([]);
   });
 
   it('passes on the engine facts, everOn included', async () => {
@@ -124,6 +187,7 @@ describe('loadEmailEnv', () => {
       noResume: [],
       sends: [],
       settled: [],
+      questions: [],
     });
   });
 });
