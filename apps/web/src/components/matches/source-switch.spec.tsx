@@ -23,14 +23,18 @@ describe('SourceSwitch', () => {
         .getAttribute('aria-current'),
     ).toBe('page');
     expect(
-      screen.getByRole('link', { name: 'Job board' }).getAttribute('aria-current'),
+      screen
+        .getByRole('link', { name: 'Job board' })
+        .getAttribute('aria-current'),
     ).toBeNull();
   });
 
   it('marks Job board current on the job board', () => {
     render(<SourceSwitch current="job_board" />);
     expect(
-      screen.getByRole('link', { name: 'Job board' }).getAttribute('aria-current'),
+      screen
+        .getByRole('link', { name: 'Job board' })
+        .getAttribute('aria-current'),
     ).toBe('page');
   });
 });

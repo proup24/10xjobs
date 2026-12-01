@@ -2,7 +2,7 @@
 
 Found 2026-12-01. The owner wanted their social posts search back on without restarting their job board searches, and couldn't.
 
-**Planned.** See the [spec](../../superpowers/specs/2026-12-01-paused-per-list-design.md) and the [plan](../../superpowers/plans/2026-12-01-paused-per-channel.md).
+**PR 1 built** (per-scope engine pause, API and the Job board and Social posts notices; the Indeed tab is PR 2). See the [spec](../../superpowers/specs/2026-12-01-paused-per-list-design.md) and the [plan](../../superpowers/plans/2026-12-01-paused-per-channel.md).
 
 ## Background
 

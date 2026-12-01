@@ -131,7 +131,7 @@ export default async function Page({
           {posts && <SourceSwitch current="job_board" />}
           {/* Streamed in: the engine's state read never holds up the list. */}
           <Suspense fallback={null}>
-            <SearchesNotice />
+            <SearchesNotice scope="board" />
           </Suspense>
         </>
       }

@@ -869,13 +869,21 @@ describe('engine client admin review', () => {
   });
 });
 
+const SCOPES_VIEW = {
+  board: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
+  indeed: { paused: false, lastActiveAt: null },
+  posts: { paused: true, lastActiveAt: null, gmail: 'expired' },
+};
+
 describe('engine client searches', () => {
-  it('searchesState maps 200', async () => {
-    const view = { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' };
+  it('searchesState maps the three scopes', async () => {
     const { client, fetchMock } = setup(() =>
-      json(200, { status: 'success', data: view }),
+      json(200, { status: 'success', data: SCOPES_VIEW }),
     );
-    expect(await client.searchesState()).toEqual({ kind: 'ok', data: view });
+    expect(await client.searchesState()).toEqual({
+      kind: 'ok',
+      data: SCOPES_VIEW,
+    });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://engine.test/api/me/searches');
     expect(init?.method).toBe('GET');
@@ -884,25 +892,38 @@ describe('engine client searches', () => {
     expect(headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
   });
 
-  it('resumeSearches posts and maps 200', async () => {
-    const view = { paused: false, lastActiveAt: null };
+  it('resumeSearches posts the scope', async () => {
     const { client, fetchMock } = setup(() =>
-      json(200, { status: 'success', data: view }),
+      json(200, { status: 'success', data: SCOPES_VIEW }),
     );
-    expect(await client.resumeSearches()).toEqual({ kind: 'ok', data: view });
+    expect(await client.resumeSearches('posts')).toEqual({
+      kind: 'ok',
+      data: SCOPES_VIEW,
+    });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://engine.test/api/me/searches/resume');
     expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({ scope: 'posts' });
   });
 
   it('resumeSearches maps 503 to an error result', async () => {
     const { client } = setup(() => json(503, { code: 'SERVICE_UNAVAILABLE' }));
-    expect(await client.resumeSearches()).toEqual({ kind: 'unavailable' });
+    expect(await client.resumeSearches('board')).toEqual({
+      kind: 'unavailable',
+    });
   });
 
   it('searchesState rejects a malformed body', async () => {
     const { client } = setup(() =>
       json(200, { status: 'success', data: { paused: 'yes' } }),
+    );
+    expect(await client.searchesState()).toEqual({ kind: 'unavailable' });
+  });
+
+  it('searchesState rejects a body without posts.gmail', async () => {
+    const { gmail: _gmail, ...posts } = SCOPES_VIEW.posts;
+    const { client } = setup(() =>
+      json(200, { status: 'success', data: { ...SCOPES_VIEW, posts } }),
     );
     expect(await client.searchesState()).toEqual({ kind: 'unavailable' });
   });
