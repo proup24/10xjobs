@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -16,15 +17,21 @@ import {
 import { UserGuard } from 'src/common/guards';
 import { ENGINE_KEY_AND_BEARER } from 'src/swagger/security';
 import { ActivityRepository, type SearchesState } from './activity.repository';
+import { SEARCH_SCOPES, type SearchScope } from './activity.sql';
+import { ResumeSearchesDto } from './dto/resume-searches.dto';
 import { SearchesStateResponseDto } from './dto/searches-state.response.dto';
 
-type SearchesView = { paused: boolean; lastActiveAt: string | null };
+type ScopeView = { paused: boolean; lastActiveAt: string | null };
+type SearchesView = Record<SearchScope, ScopeView>;
 
-function view(state: SearchesState): SearchesView {
-  return {
-    paused: state.paused,
-    lastActiveAt: state.lastActiveAt?.toISOString() ?? null,
-  };
+function view(states: Record<SearchScope, SearchesState>): SearchesView {
+  const out = {} as SearchesView;
+  for (const scope of SEARCH_SCOPES)
+    out[scope] = {
+      paused: states[scope].paused,
+      lastActiveAt: states[scope].lastActiveAt?.toISOString() ?? null,
+    };
+  return out;
 }
 
 @ApiTags('searches')
@@ -45,25 +52,29 @@ export class SearchesController {
 
   @ApiSuccessResponse(SearchesStateResponseDto, {
     description:
-      "Whether the user's searches are paused, and their last activity",
+      "Per scope (board, indeed, posts): whether the user's searches are paused, and their last activity",
   })
   @Get()
   async state(@CurrentUser() userId: string): Promise<SearchesView> {
     return view(
-      await this.activity.userState(userId, new Date(), this.hours()),
+      await this.activity.userStates(userId, new Date(), this.hours()),
     );
   }
 
   @ApiSuccessResponse(SearchesStateResponseDto, {
     description:
-      "Resumes the user's searches; a user who is not paused is left as is. Returns the state after the resume",
+      "Resumes one scope of the user's searches; a scope that is not paused is left as is. Returns every scope's state after the resume",
   })
+  @ApiErrorResponses(HttpStatus.BAD_REQUEST)
   @HttpCode(HttpStatus.OK)
   @Post('resume')
-  async resume(@CurrentUser() userId: string): Promise<SearchesView> {
+  async resume(
+    @CurrentUser() userId: string,
+    @Body() body: ResumeSearchesDto,
+  ): Promise<SearchesView> {
     const now = new Date();
-    await this.activity.resume(userId, now);
-    return view(await this.activity.userState(userId, now, this.hours()));
+    await this.activity.resume(userId, body.scope, now);
+    return view(await this.activity.userStates(userId, now, this.hours()));
   }
 
   private hours(): number {
