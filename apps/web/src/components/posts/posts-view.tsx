@@ -156,6 +156,7 @@ export function PostsView({
   emailEnv,
   handEmail,
   notice,
+  tabs,
 }: {
   /** Grouped qualified post roles of the last 7 days, post-search profiles only. */
   qualified: MatchedJob[];
@@ -185,6 +186,8 @@ export function PostsView({
   handEmail?: HandEmail | null;
   /** Shown under the heading, above the list: the paused searches notice, streamed in. */
   notice?: ReactNode;
+  /** Which sibling Matches tabs exist, for the switch. */
+  tabs: { indeed: boolean; posts: boolean };
 }) {
   const router = useRouter();
   const now = new Date(nowIso);
@@ -386,7 +389,7 @@ export function PostsView({
         )}
       >
         <h1 className="text-title-3">Social posts</h1>
-        <SourceSwitch current="posts" />
+        <SourceSwitch current="posts" tabs={tabs} />
       </div>
       {notice}
       <div className="flex flex-col gap-6 md:flex-row">

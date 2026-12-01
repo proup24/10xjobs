@@ -66,6 +66,7 @@ export default async function Page({
     }));
   // With post search off everywhere there are no social posts: the job board is all of Matches.
   if (profiles.length === 0) redirect('/');
+  const tabs = { indeed: items.some((p) => p.indeedSearch), posts: true };
 
   const now = new Date();
   const since = new Date(now.getTime() - WEEK_MS);
@@ -172,6 +173,7 @@ export default async function Page({
       details={details}
       emailEnv={emailEnv}
       handEmail={handEmail}
+      tabs={tabs}
       notice={
         // Streamed in: the engine's state read never holds up the list.
         <Suspense fallback={null}>
