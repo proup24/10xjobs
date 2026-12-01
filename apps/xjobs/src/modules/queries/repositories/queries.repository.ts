@@ -96,7 +96,10 @@ const TEXT = 'pg/text@1';
 
 /**
  * `count` UUIDv7 ids of this millisecond in ascending order, the kind the ORM
- * writes on create: rows inserted together keep the order they are given in.
+ * writes on create (`@onCreate(uuid(7))`). Builders created together share
+ * `createdAt` (the transaction's `now()`), so `listActive` breaks the tie by
+ * id; handed out in hash order, these ids keep that order the old one-by-one
+ * creation gave.
  */
 function uuidV7s(count: number): string[] {
   const ms = Date.now();
@@ -147,7 +150,10 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
    * Adds `sign` times one association per entry of `queryIds` to those
    * builders (an id listed twice moves by two); each stays active only while
    * used and not deleted, and never drops below 0. The rows are locked in id
-   * order first, so concurrent calls queue on them in the same order.
+   * order first, so concurrent calls queue on them in the same order. NO KEY
+   * UPDATE, since no key column changes: it does not conflict with the KEY
+   * SHARE that another transaction's link insert (its foreign key check)
+   * holds on the same builders, which FOR UPDATE would deadlock against.
    */
   private static async adjust(
     tx: DatabaseTransaction,
@@ -160,7 +166,7 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
       tx.raw.sql`SELECT id FROM query_search_builder
         WHERE id IN (SELECT value::uuid FROM jsonb_array_elements_text(${ids}::jsonb))
         ORDER BY id
-        FOR UPDATE`
+        FOR NO KEY UPDATE`
         .returnsRow({ id: UUID })
         .build(),
     );
@@ -191,12 +197,17 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
     );
   }
 
-  // Builder locks of two profiles' swaps can cross; the 40P01 retry in `transaction` covers it.
   /**
-   * Two statements, plus `adjust`'s two when anything was linked, whatever
-   * the number of recipes: insert the missing builders, link the profile to
-   * every wanted builder that is not deleted and not yet linked, then count
-   * the new links on their builders.
+   * Three statements, plus `adjust`'s two when anything was linked, whatever
+   * the number of recipes: insert the missing builders, lock the wanted ones,
+   * link the profile to every one that is not deleted and not yet linked,
+   * then count the new links on their builders.
+   *
+   * Builder rows are locked in id order and only FOR NO KEY UPDATE, which the
+   * KEY SHARE of other transactions' link inserts does not conflict with, so
+   * two profiles' attaches or an attach and a release take turns instead of
+   * deadlocking. Should locks still cross, the 40P01 retry in `transaction`
+   * re-runs the whole transaction.
    */
   private static async attachIn(
     tx: DatabaseTransaction,
@@ -254,6 +265,16 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
       existing: recipes.length - created,
     };
 
+    // Locked before the link insert reads `isDeleted`: a concurrent softDelete
+    // (FOR UPDATE) commits first, and the insert then sees the builder deleted.
+    await tx.query(
+      tx.raw.sql`SELECT b.id FROM query_search_builder b
+        WHERE b.hash IN (SELECT r.hash FROM jsonb_to_recordset(${rows}::jsonb) AS r(hash text))
+        ORDER BY b.id
+        FOR NO KEY UPDATE`
+        .returnsRow({ id: UUID })
+        .build(),
+    );
     // Soft-deleted builders are never linked; a link already there is kept as is.
     const linked = await tx.query(
       tx.raw

@@ -914,6 +914,73 @@ describe.skipIf(!url)('query search repository in PostgreSQL', () => {
     });
   });
 
+  it('two profiles attach and release 30 shared builders at once without a deadlock', async () => {
+    const [owner, first, second] = [
+      await profile(),
+      await profile(),
+      await profile(),
+    ];
+    const shared = boardOf(placesOf(0, 10));
+    // The builders exist already, as when a second user turns on the same searches.
+    await repo.attach(owner, shared);
+    /** A repository on `client` that counts its transaction attempts (a 40P01 retry adds one). */
+    const counting = (client: DatabaseClient) => {
+      const counter = { attempts: 0 };
+      const repository = new PrismaQuerySearchRepository({
+        db: {
+          transaction: ((work: never) => {
+            counter.attempts += 1;
+            return client.transaction(work);
+          }) as DatabaseClient['transaction'],
+        },
+      } as unknown as DatabaseService);
+      return { repository, counter };
+    };
+    const [one, two] = [counting(db), counting(db2)];
+
+    for (let round = 0; round < 3; round++) {
+      one.counter.attempts = 0;
+      two.counter.attempts = 0;
+      const started = performance.now();
+      expect(
+        await Promise.all([
+          one.repository.attach(first, shared),
+          two.repository.attach(second, shared),
+        ]),
+      ).toEqual([
+        { created: 0, existing: 30 },
+        { created: 0, existing: 30 },
+      ]);
+      // No deadlock: one attempt each, and far below deadlock_timeout (1 s).
+      expect([one.counter.attempts, two.counter.attempts]).toEqual([1, 1]);
+      expect(performance.now() - started).toBeLessThan(800);
+      for (const recipe of shared)
+        expect(await builderOf(recipe)).toMatchObject({
+          associatedProfiles: 3,
+          isActive: true,
+        });
+
+      // An attach crossing a release of the same builders.
+      await repo.detach(second);
+      one.counter.attempts = 0;
+      two.counter.attempts = 0;
+      expect(
+        await Promise.all([
+          one.repository.detach(first),
+          two.repository.attach(second, shared),
+        ]),
+      ).toEqual([30, { created: 0, existing: 30 }]);
+      expect([one.counter.attempts, two.counter.attempts]).toEqual([1, 1]);
+      for (const recipe of shared)
+        expect(await builderOf(recipe)).toMatchObject({
+          associatedProfiles: 2,
+          isActive: true,
+        });
+      await repo.detach(second);
+      await expectCountsMatchLinks();
+    }
+  }, 30_000);
+
   it('attach and release take as many statements for 81 builders as for 3', async () => {
     let statements = 0;
     const silent = () => undefined;

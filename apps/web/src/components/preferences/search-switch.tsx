@@ -86,6 +86,10 @@ export function SearchSwitch({ profileId, view, onEnabledChange }: Props) {
         setPausedUntil(result.pausedUntil);
         return;
       }
+      // The engine writes the flag before it attaches or releases the builders. A save the
+      // web gave up on while the engine still runs reads back as the new state; should the
+      // engine then fail, it puts the flag back and this shows the wrong state until a
+      // reload. With set-based builder writes that window is now a fraction of a second.
       let saved: SearchSwitchStateResult = { status: 'failed' };
       try {
         saved = await searchSwitchStateAction(profileId, view.key);
