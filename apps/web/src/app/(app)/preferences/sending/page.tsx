@@ -4,6 +4,7 @@ import { GmailCard, GmailNotice } from '@/components/preferences/gmail-card';
 import { ProfileOrder } from '@/components/preferences/profile-order';
 import {
   DailyCapForm,
+  OtherLanguagesChoice,
   PauseSwitch,
 } from '@/components/preferences/sending-settings-form';
 import { engineClient } from '@/lib/engine/server';
@@ -99,6 +100,21 @@ export default async function Page({
           key={`${settings.paused}:${settings.pausedReason}`}
           paused={settings.paused}
           pausedReason={settings.pausedReason}
+        />
+      </section>
+
+      <section
+        aria-labelledby="languages-title"
+        className="flex flex-col gap-4"
+      >
+        <Heading
+          id="languages-title"
+          title="Posts in other languages"
+          lead="What an email gets when the post is not in English."
+        />
+        <OtherLanguagesChoice
+          key={settings.otherLanguages}
+          otherLanguages={settings.otherLanguages}
         />
       </section>
 

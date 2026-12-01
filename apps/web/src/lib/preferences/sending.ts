@@ -21,11 +21,16 @@ export const DAILY_CAP_MAX = 100;
 export const INVALID_CAP = 'Enter a whole number from 1 to 100.';
 export const INVALID_ADDRESS = 'Enter an email address.';
 
+export const OTHER_LANGUAGES = ['translate', 'as_is'] as const;
+export type OtherLanguages = (typeof OTHER_LANGUAGES)[number];
+
 export type SendingSettings = {
   dailyCap: number;
   paused: boolean;
   pausedReason: 'user' | 'burst' | null;
   profileOrder: string[];
+  /** What a post in another language gets: the template translated, or the template as is. */
+  otherLanguages: OtherLanguages;
 };
 
 export type BlockedAddress = { id: string; address: string; createdAt: string };
@@ -111,7 +116,7 @@ export async function loadSendingSettings(
 ): Promise<SendingSettings> {
   const r = await supabase
     .from('email_settings')
-    .select('dailyCap, paused, pausedReason, profileOrder')
+    .select('dailyCap, paused, pausedReason, profileOrder, otherLanguages')
     .maybeSingle();
   if (r.error) throw loadError('email settings read', r.error);
   if (!r.data)
@@ -120,6 +125,7 @@ export async function loadSendingSettings(
       paused: false,
       pausedReason: null,
       profileOrder: [],
+      otherLanguages: 'translate',
     };
   const reason = r.data.pausedReason;
   return {
@@ -127,6 +133,7 @@ export async function loadSendingSettings(
     paused: r.data.paused,
     pausedReason: reason === 'user' || reason === 'burst' ? reason : null,
     profileOrder: r.data.profileOrder ?? [],
+    otherLanguages: r.data.otherLanguages === 'as_is' ? 'as_is' : 'translate',
   };
 }
 
@@ -152,7 +159,7 @@ const invalid = (key: string, message: string): SaveResult => ({
 });
 
 /**
- * Saves the daily cap, the pause switch, or both: only the fields given are written, so a
+ * Saves the daily cap, the pause switch, the other-languages choice, or any of them: only the fields given are written, so a
  * cap save never touches a pause (a burst pause set meanwhile stays). Only `paused` is
  * written for a pause: the table's trigger records when and why. A user with no row gets
  * the column defaults for the field not given.
@@ -166,9 +173,12 @@ export async function saveSendingSettings(
   const log = logger(deps);
   if (typeof input !== 'object' || input === null) return FAILED;
   const i = input as Record<string, unknown>;
-  const row: { userId: string; dailyCap?: number; paused?: boolean } = {
-    userId,
-  };
+  const row: {
+    userId: string;
+    dailyCap?: number;
+    paused?: boolean;
+    otherLanguages?: OtherLanguages;
+  } = { userId };
   if (i.dailyCap !== undefined) {
     const cap = i.dailyCap;
     if (
@@ -184,7 +194,17 @@ export async function saveSendingSettings(
     if (typeof i.paused !== 'boolean') return FAILED;
     row.paused = i.paused;
   }
-  if (row.dailyCap === undefined && row.paused === undefined) return FAILED;
+  if (i.otherLanguages !== undefined) {
+    if (!OTHER_LANGUAGES.includes(i.otherLanguages as OtherLanguages))
+      return FAILED;
+    row.otherLanguages = i.otherLanguages as OtherLanguages;
+  }
+  if (
+    row.dailyCap === undefined &&
+    row.paused === undefined &&
+    row.otherLanguages === undefined
+  )
+    return FAILED;
   const r = await supabase
     .from('email_settings')
     .upsert(row, { onConflict: 'userId' });

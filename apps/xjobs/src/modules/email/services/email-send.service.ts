@@ -261,8 +261,8 @@ export class EmailSendService {
       role: (input.roleTitle ?? '').trim(),
       name: trimBlank(input.values.name),
       linkedin: trimBlank(input.values.linkedin),
-      // Filled by the personal-email slice; blank until then.
-      company: '',
+      company: (input.company ?? '').trim(),
+      // Written per post by a later task; blank (its optional part drops) until then.
       fit: '',
     };
     for (const p of requiredPlaceholders(input.template)) {

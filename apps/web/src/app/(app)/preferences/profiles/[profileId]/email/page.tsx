@@ -1,7 +1,7 @@
 import { ProfileTemplate } from '@/components/preferences/template-editor';
 import {
   loadPreviewValues,
-  loadTemplate,
+  loadTemplates,
 } from '@/lib/preferences/email-template';
 import { SECTION_TITLES, preferencesTitle } from '@/lib/preferences/titles';
 import { requireOwnProfile } from '../../../guard';
@@ -18,8 +18,8 @@ export default async function Page({
   const { supabase, profileId } = await requireOwnProfile(
     (await params).profileId,
   );
-  const [{ template, source }, preview] = await Promise.all([
-    loadTemplate(supabase, profileId),
+  const [{ templates, source }, preview] = await Promise.all([
+    loadTemplates(supabase, profileId),
     loadPreviewValues(supabase),
   ]);
   return (
@@ -28,7 +28,7 @@ export default async function Page({
       key={source}
       profileId={profileId}
       source={source}
-      template={template}
+      templates={templates}
       preview={preview}
     />
   );

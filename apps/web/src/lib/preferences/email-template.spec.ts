@@ -5,10 +5,13 @@ import {
   FALLBACK_ROLE,
   MISSING_LINKEDIN,
   MISSING_NAME,
+  SAMPLE_COMPANY,
+  SAMPLE_FIT,
   clearProfileTemplate,
   copyTemplateToProfile,
   loadPreviewValues,
   loadTemplate,
+  loadTemplates,
   previewFill,
   saveTemplate,
 } from './email-template';
@@ -179,14 +182,67 @@ describe('loadPreviewValues', () => {
   });
 });
 
+describe('loadTemplates', () => {
+  const FR_USER = {
+    ...USER_ROW,
+    id: 'row-fr',
+    language: 'fr',
+    translated: true,
+    subject: 'FR {role}',
+    body: 'FR {name}',
+  };
+  const FR_PROFILE = {
+    ...PROFILE_ROW,
+    id: 'row-p1-fr',
+    language: 'fr',
+    translated: false,
+  };
+
+  it('lists en first, then the saved languages; en is the default when it has no row', async () => {
+    const f = db({ templates: [FR_USER] });
+    const { templates, source } = await loadTemplates(f.supabase, null);
+    expect(templates.map((t) => [t.language, t.translated])).toEqual([
+      ['en', false],
+      ['fr', true],
+    ]);
+    expect(templates[0].template).toEqual(DEFAULT_TEMPLATE);
+    expect(source).toBe('user');
+  });
+
+  it("a profile's row wins over the user's per language", async () => {
+    const f = db({ templates: [USER_ROW, FR_USER, PROFILE_ROW, FR_PROFILE] });
+    const { templates, source } = await loadTemplates(f.supabase, P1);
+    expect(templates.map((t) => t.template.subject)).toEqual([
+      'P1 {role}',
+      'P1 {role}',
+    ]);
+    expect(templates[1]).toMatchObject({ language: 'fr', translated: false });
+    expect(source).toBe('profile');
+    const g = await loadTemplates(f.supabase, P2);
+    expect(g.templates.map((t) => t.template.subject)).toEqual([
+      'User {role}',
+      'FR {role}',
+    ]);
+    expect(g.source).toBe('user');
+  });
+
+  it('the user page never shows a profile row', async () => {
+    const f = db({ templates: [PROFILE_ROW] });
+    const { templates, source } = await loadTemplates(f.supabase, null);
+    expect(templates).toHaveLength(1);
+    expect(templates[0].template).toEqual(DEFAULT_TEMPLATE);
+    expect(source).toBe('default');
+  });
+});
+
 describe('previewFill', () => {
   it('puts a visible marker where a value is missing', () => {
     expect(previewFill({ role: 'R', name: null, linkedin: null })).toEqual({
       role: 'R',
       name: MISSING_NAME,
       linkedin: MISSING_LINKEDIN,
-      company: '',
-      fit: '',
+      company: SAMPLE_COMPANY,
+      fit: SAMPLE_FIT,
     });
     expect(MISSING_NAME).toBe('[missing: your name]');
     expect(MISSING_LINKEDIN).toBe('[missing: your LinkedIn link]');
@@ -197,8 +253,8 @@ describe('previewFill', () => {
       role: 'R',
       name: 'Ada',
       linkedin: 'L',
-      company: '',
-      fit: '',
+      company: 'Acme',
+      fit: "I've worked with TypeScript and Node.js, both of which your post lists.",
     });
   });
 });
@@ -245,8 +301,10 @@ describe('saveTemplate', () => {
     expect(insert.payload).toEqual({
       userId: 'u1',
       profileId: null,
+      language: 'en',
       subject: 'Hi {role}',
       body: 'Body {name}',
+      translated: false,
     });
     expect(f.queries('email_templates', 'update')).toHaveLength(0);
   });
@@ -260,6 +318,7 @@ describe('saveTemplate', () => {
     expect(update.payload).toEqual({
       subject: 'Hi {role}',
       body: 'Body {name}',
+      translated: false,
     });
     expect(update.filters).toContainEqual(['eq', 'id', 'row-user']);
     expect(f.queries('email_templates', 'insert')).toHaveLength(0);
@@ -289,10 +348,30 @@ describe('saveTemplate', () => {
     expect(upsert.payload).toEqual({
       userId: 'u1',
       profileId: P1,
+      language: 'en',
       subject: 'Hi {role}',
       body: 'Body {name}',
+      translated: false,
     });
-    expect(upsert.options).toEqual({ onConflict: 'userId,profileId' });
+    expect(upsert.options).toEqual({ onConflict: 'userId,profileId,language' });
+  });
+
+  it('saves in the language given and refuses a code that is not two lowercase letters', async () => {
+    const f = db({});
+    expect(await saveTemplate(f.supabase, 'u1', P1, T, silent, 'fr')).toEqual(
+      SAVED,
+    );
+    expect(f.queries('email_templates', 'upsert')[0].payload).toMatchObject({
+      language: 'fr',
+      translated: false,
+    });
+    for (const bad of ['FR', 'fra', 'f', '', 1]) {
+      const g = db({});
+      expect(await saveTemplate(g.supabase, 'u1', P1, T, silent, bad)).toEqual({
+        status: 'failed',
+      });
+      expect(g.queries('email_templates')).toHaveLength(0);
+    }
   });
 
   it("another user's profile fails without a write", async () => {
@@ -324,23 +403,31 @@ describe('switching a profile between templates', () => {
       SAVED,
     );
     const [insert] = f.queries('email_templates', 'insert');
-    expect(insert.payload).toEqual({
-      userId: 'u1',
-      profileId: P1,
-      subject: 'User {role}',
-      body: 'User body {name}',
-    });
+    expect(insert.payload).toEqual([
+      {
+        userId: 'u1',
+        profileId: P1,
+        language: 'en',
+        translated: false,
+        subject: 'User {role}',
+        body: 'User body {name}',
+      },
+    ]);
   });
 
   it('copyTemplateToProfile copies the default when the user has none', async () => {
     const f = db({ templates: [] });
     await copyTemplateToProfile(f.supabase, 'u1', P1, silent);
     const [insert] = f.queries('email_templates', 'insert');
-    expect(insert.payload).toEqual({
-      userId: 'u1',
-      profileId: P1,
-      ...DEFAULT_TEMPLATE,
-    });
+    expect(insert.payload).toEqual([
+      {
+        userId: 'u1',
+        profileId: P1,
+        language: 'en',
+        translated: false,
+        ...DEFAULT_TEMPLATE,
+      },
+    ]);
   });
 
   it('copyTemplateToProfile keeps a row the profile already has', async () => {

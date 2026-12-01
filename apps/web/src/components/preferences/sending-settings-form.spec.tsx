@@ -6,7 +6,11 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DailyCapForm, PauseSwitch } from './sending-settings-form';
+import {
+  DailyCapForm,
+  OtherLanguagesChoice,
+  PauseSwitch,
+} from './sending-settings-form';
 
 const saveSendingSettings = vi.hoisted(() => vi.fn());
 vi.mock('@/app/(app)/preferences/sending/actions', () => ({
@@ -111,5 +115,41 @@ describe('PauseSwitch', () => {
     fireEvent.click(pauseSwitch());
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(pauseSwitch().getAttribute('aria-checked')).toBe('false');
+  });
+});
+
+describe('OtherLanguagesChoice', () => {
+  const radio = (name: string) =>
+    screen.getByRole('radio', { name: new RegExp(`^${name}`) });
+
+  it('shows the saved choice', () => {
+    render(<OtherLanguagesChoice otherLanguages="translate" />);
+    expect(radio('Translate my template').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(radio('Use my template as is').getAttribute('aria-checked')).toBe(
+      'false',
+    );
+  });
+
+  it('saves the choice only', async () => {
+    render(<OtherLanguagesChoice otherLanguages="translate" />);
+    fireEvent.click(radio('Use my template as is'));
+    await waitFor(() =>
+      expect(saveSendingSettings).toHaveBeenCalledWith({
+        otherLanguages: 'as_is',
+      }),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it('a failed save reverts and toasts', async () => {
+    saveSendingSettings.mockResolvedValue({ status: 'failed' });
+    render(<OtherLanguagesChoice otherLanguages="translate" />);
+    fireEvent.click(radio('Use my template as is'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(radio('Translate my template').getAttribute('aria-checked')).toBe(
+      'true',
+    );
   });
 });

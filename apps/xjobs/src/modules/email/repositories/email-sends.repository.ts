@@ -29,6 +29,8 @@ export interface SendInput {
   /** As written in the post. */
   toAddress: string;
   roleTitle: string | null;
+  /** The role job's company name; null when it has none. */
+  company: string | null;
   /** Counts this attempt (the claim added it). */
   attempts: number;
   /** The row's createdAt: a hand retry never goes out 24 h after it. */
@@ -38,7 +40,7 @@ export interface SendInput {
   /** The user's Gmail address; null when the connection is gone. */
   from: string | null;
   refreshTokenCiphertext: string | null;
-  /** The profile's override, else the user's template, else DEFAULT_TEMPLATE. */
+  /** The English template: the profile's override, else the user's, else DEFAULT_TEMPLATE. */
   template: Template;
   /** `users.name` and the primary (else oldest) LinkedIn contact, trimmed; '' when none. */
   values: { name: string; linkedin: string };
@@ -137,7 +139,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
   async loadForSend(id: string): Promise<SendInput | null> {
     const { raw } = this.db;
     const [r] = await this.db.query(
-      raw.sql`SELECT s.id, s."userId", s.source, s."toAddress", s."roleTitle", s.attempts,
+      raw.sql`SELECT s.id, s."userId", s.source, s."toAddress", s."roleTitle", j."companyName" AS company, s.attempts,
           s."createdAt" AS "firstDueAt", j."postedAt",
           g.address AS "from", g."refreshTokenCiphertext",
           t.subject, t.body, u.name,
@@ -153,7 +155,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
         LEFT JOIN job_matches m ON m.id = s."matchId"
         LEFT JOIN LATERAL (
           SELECT t.subject, t.body FROM email_templates t
-           WHERE t."userId" = s."userId"
+           WHERE t."userId" = s."userId" AND t.language = 'en'
              AND (t."profileId" = s."profileId" OR t."profileId" IS NULL)
            ORDER BY t."profileId" IS NULL
            LIMIT 1) t ON true
@@ -164,6 +166,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
           source: TEXT,
           toAddress: TEXT,
           roleTitle: TEXT,
+          company: TEXT,
           attempts: INT,
           firstDueAt: TIMESTAMPTZ,
           postedAt: TIMESTAMPTZ,
@@ -190,6 +193,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
       source: r.source === 'hand' ? 'hand' : 'auto',
       toAddress: r.toAddress as string,
       roleTitle: (r.roleTitle as string | null) ?? null,
+      company: (r.company as string | null) ?? null,
       attempts: r.attempts as number,
       firstDueAt: r.firstDueAt as Date,
       postedAt: (r.postedAt as Date | null) ?? null,
