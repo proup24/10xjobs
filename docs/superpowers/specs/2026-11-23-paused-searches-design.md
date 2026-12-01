@@ -123,3 +123,7 @@ Two more signals count as activity, as part 1 of the [activity signals spec](202
 - A review choice: `match_reviews."createdAt"`, when the user picks qualified or rejected on a review.
 
 Both are read by `pausedUsersCte` with the same 24-hour window as the other signals. Part 2 of that spec changes the webhook signal: signed callbacks (`webhook_callbacks."receivedAt"`) replace delivered webhooks as the signal, reversing the last non-goal. The partial index `webhook_deliveries_user_delivered`, which only the old rule read, was dropped in the `webhook_callbacks` migration.
+
+## Amended 2026-12-01
+
+Job views and bare webhook callbacks no longer count as activity, and turning on a published profile's search switch does. The [decisive activity signals spec](2026-12-01-decisive-activity-signals-design.md) is the record.

@@ -11,7 +11,7 @@ const TIMESTAMP = 'pg/timestamptz-date@1';
 export interface SearchesState {
   /** Paused, and at least one of their builders is paused (any channel). */
   paused: boolean;
-  /** The latest of every activity signal over all time; null when none. */
+  /** The latest of every pause signal over all time; null when none. */
   lastActiveAt: Date | null;
 }
 
@@ -80,10 +80,10 @@ export class PrismaActivityRepository extends ActivityRepository {
           GREATEST(
             u."searchesResumedAt",
             (SELECT max(d."decidedAt") FROM public.job_decisions d WHERE d."userId" = u.id),
-            (SELECT max(v."viewedAt") FROM public.job_views v WHERE v."userId" = u.id),
             (SELECT max(r."createdAt") FROM public.match_reviews r WHERE r."userId" = u.id),
-            (SELECT max(x."receivedAt") FROM public.webhook_callbacks x WHERE x."userId" = u.id),
-            (SELECT max(p."publishedAt") FROM public.profiles p
+            (SELECT max(GREATEST(p."publishedAt", p."boardSearchOnAt",
+                                 p."postSearchOnAt", p."indeedSearchOnAt"))
+               FROM public.profiles p
               WHERE p."userId" = u.id AND p.state = 'published')) AS "lastActiveAt"
         FROM public.users u
         WHERE u.id = ${userId}::uuid`

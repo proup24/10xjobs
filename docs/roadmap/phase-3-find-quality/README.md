@@ -35,6 +35,7 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 11  | [Monday checks](11-monday-checks.md)                                           | Ops     | Checks run 2026-11-24; slice 09 check 3 open                                          |
 | 12  | [Activity signals for paused searches](12-activity-signals.md)                 | Harvest | Built (PRs 133, 141); verified on dev 2026-11-26                                      |
 | 13  | [Slice 03 rollout checks](13-slice-03-rollout-checks.md)                       | Ops     | Planned; first weekday after the deploys                                              |
+| 14  | [Decisive activity signals](14-decisive-activity-signals.md)                   | Harvest | Planned                                                                               |
 
 ## Follow-ups from slice 02
 

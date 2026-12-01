@@ -17,10 +17,11 @@ const TEXT = 'pg/text@1';
  * `at − hours`; the list of `match_details` and the web page; a post role
  * counts unless it is Email pending or has a live rescue, of itself or of
  * its post; only a match the profile sees, as `match_details` hides the rest) and none of the
- * six activity signals falls in `(at − hours, at]`: a decision of any status,
- * a job view, a review choice, a webhook callback, a resume, or a
- * published profile's `publishedAt`. A waiting match implies a published
- * profile.
+ * activity signal falls in `(at − hours, at]`: a decision of any status
+ * (from the app, email or a webhook's feedback), a review choice, a resume, or
+ * a published profile's `publishedAt` or switch turn-on. Job views and bare
+ * webhook callbacks are not signals (2026-12-01). A waiting match implies a
+ * published profile.
  */
 export function pausedUsersCte(raw: Raw, at: Date, hours: number): Cte {
   const t = at.toISOString();
@@ -64,19 +65,15 @@ export function pausedUsersCte(raw: Raw, at: Date, hours: number): Cte {
              SELECT 1 FROM public.job_decisions d
               WHERE d."userId" = u.id AND d."decidedAt" > w."since" AND d."decidedAt" <= w."at")
        AND NOT EXISTS (
-             SELECT 1 FROM public.job_views v
-              WHERE v."userId" = u.id AND v."viewedAt" > w."since" AND v."viewedAt" <= w."at")
-       AND NOT EXISTS (
              SELECT 1 FROM public.match_reviews r
               WHERE r."userId" = u.id AND r."createdAt" > w."since" AND r."createdAt" <= w."at")
        AND NOT EXISTS (
-             SELECT 1 FROM public.webhook_callbacks x
-              WHERE x."userId" = u.id
-                AND x."receivedAt" > w."since" AND x."receivedAt" <= w."at")
-       AND NOT EXISTS (
              SELECT 1 FROM public.profiles p
               WHERE p."userId" = u.id AND p.state = 'published'
-                AND p."publishedAt" > w."since" AND p."publishedAt" <= w."at"))`.returnsRow(
+                AND ((p."publishedAt" > w."since" AND p."publishedAt" <= w."at")
+                     OR (p."boardSearchOnAt" > w."since" AND p."boardSearchOnAt" <= w."at")
+                     OR (p."postSearchOnAt" > w."since" AND p."postSearchOnAt" <= w."at")
+                     OR (p."indeedSearchOnAt" > w."since" AND p."indeedSearchOnAt" <= w."at"))))`.returnsRow(
     { userId: UUID },
   );
 }

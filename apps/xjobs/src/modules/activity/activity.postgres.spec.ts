@@ -456,6 +456,25 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
   }
 
+  type SwitchColumn = 'boardSearchOnAt' | 'postSearchOnAt' | 'indeedSearchOnAt';
+
+  /** Sets a switch on-time directly (the trigger only rewrites it when a switch flips). */
+  async function seedSwitchOn(
+    profileId: string,
+    column: SwitchColumn,
+    onAt: Date,
+  ): Promise<void> {
+    const col = {
+      boardSearchOnAt: db.raw
+        .sql`UPDATE profiles SET "boardSearchOnAt" = ${onAt.toISOString()}::timestamptz WHERE id = ${profileId}::uuid`,
+      postSearchOnAt: db.raw
+        .sql`UPDATE profiles SET "postSearchOnAt" = ${onAt.toISOString()}::timestamptz WHERE id = ${profileId}::uuid`,
+      indeedSearchOnAt: db.raw
+        .sql`UPDATE profiles SET "indeedSearchOnAt" = ${onAt.toISOString()}::timestamptz WHERE id = ${profileId}::uuid`,
+    }[column];
+    await exec(col);
+  }
+
   async function seedBuilder(
     over: { channel?: Channel; isActive?: boolean; isDeleted?: boolean } = {},
   ): Promise<string> {
@@ -632,16 +651,59 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       },
     );
 
-    it('a webhook callback', async () => {
+    it('a bare webhook callback no longer counts', async () => {
       const u = await waitingUser(25);
       await seedCallback(u.userId, hoursBefore(1));
-      expect(await paused()).toEqual([]);
+      expect(await paused()).toEqual([u.builderId]);
     });
 
-    it('a job view', async () => {
+    it('a job view no longer counts', async () => {
       const u = await waitingUser(25);
       // The viewed job is the matched one: RLS only lets a user view a job they have a match for.
       await seedView(u.userId, u.job.jobId, hoursBefore(1));
+      expect(await paused()).toEqual([u.builderId]);
+    });
+
+    it.each(['boardSearchOnAt', 'postSearchOnAt', 'indeedSearchOnAt'] as const)(
+      'turning on %s',
+      async (column) => {
+        const u = await waitingUser(25);
+        await seedSwitchOn(u.profileId, column, hoursBefore(1));
+        expect(await paused()).toEqual([]);
+      },
+    );
+
+    it('a switch turned on and off again still counts', async () => {
+      const u = await waitingUser(25);
+      await seedSwitchOn(u.profileId, 'postSearchOnAt', hoursBefore(1));
+      await exec(
+        db.raw
+          .sql`UPDATE profiles SET "postSearch" = false WHERE id = ${u.profileId}::uuid`,
+      );
+      expect(await paused()).toEqual([]);
+    });
+
+    it('a switch turned on in a draft profile is not a signal', async () => {
+      const u = await waitingUser(25);
+      const draftId = await seedProfile(u.userId, { state: 'draft' });
+      await seedSwitchOn(draftId, 'boardSearchOnAt', hoursBefore(1));
+      expect(await paused()).toEqual([u.builderId]);
+    });
+
+    it('a callback that wrote a decision counts', async () => {
+      // The webhook-source decision keeps the user active; the bare callback alone would not.
+      const u = await waitingUser(25);
+      await seedCallback(u.userId, hoursBefore(1));
+      await seedDecision(
+        u.userId,
+        (await seedJob()).jobId,
+        'applied',
+        hoursBefore(1),
+      );
+      await exec(
+        db.raw
+          .sql`UPDATE job_decisions SET source = 'webhook' WHERE "userId" = ${u.userId}::uuid`,
+      );
       expect(await paused()).toEqual([]);
     });
 
@@ -662,10 +724,14 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       expect(await paused()).toEqual([]);
     });
 
-    it('a view wakes a paused user on the next tick', async () => {
+    it('turning a switch on wakes a paused user on the next tick', async () => {
       const u = await waitingUser(25);
       expect(await paused()).toEqual([u.builderId]);
-      await seedView(u.userId, u.job.jobId, new Date(at.getTime() + 60_000));
+      await seedSwitchOn(
+        u.profileId,
+        'boardSearchOnAt',
+        new Date(at.getTime() + 60_000),
+      );
       const later = new Date(at.getTime() + 120_000);
       expect([...(await repo.pausedBuilderIds(BOARD, later, H))]).toEqual([]);
     });
@@ -696,9 +762,6 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
         'applied',
         hoursBefore(H),
       );
-      await seedCallback(u.userId, hoursBefore(H));
-      await seedCallback(u.userId, hoursBefore(-1));
-      await seedView(u.userId, u.job.jobId, hoursBefore(H));
       const reviewJob = await seedJob();
       const reviewMatch = await seedMatch(u.userId, u.profileId, reviewJob, {
         outcome: 'review',
@@ -713,6 +776,19 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       );
       expect(await paused()).toEqual([u.builderId]);
     });
+
+    it.each(['boardSearchOnAt', 'postSearchOnAt', 'indeedSearchOnAt'] as const)(
+      'a %s exactly H hours before, or after the tick, is not a signal',
+      async (column) => {
+        const edge = await waitingUser(30);
+        await seedSwitchOn(edge.profileId, column, hoursBefore(H));
+        const after = await waitingUser(30);
+        await seedSwitchOn(after.profileId, column, hoursBefore(-1));
+        expect(await paused()).toEqual(
+          expect.arrayContaining([edge.builderId, after.builderId]),
+        );
+      },
+    );
   });
 
   it('a delivered match webhook no longer counts', async () => {
@@ -875,6 +951,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       'expired',
       hoursBefore(40),
     );
+    // Not signals: a bare callback.
     await seedCallback(userId, hoursBefore(30));
     // Not signals: any delivery (delivered, failed, test), a draft's publishedAt.
     await seedDelivery(userId, profileId, { deliveredAt: hoursBefore(1) });
@@ -890,13 +967,13 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
 
     expect(await repo.userState(userId, at, H)).toEqual({
       paused: false,
-      lastActiveAt: hoursBefore(30),
+      lastActiveAt: hoursBefore(40),
     });
-    // A view newer than every other signal, then a review newer still.
+    // A view is not a signal; a review newer than the decision is.
     const viewJob = await seedJob();
     await seedView(userId, viewJob.jobId, hoursBefore(20));
     expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
-      hoursBefore(20),
+      hoursBefore(40),
     );
     const reviewMatch = await seedMatch(userId, profileId, viewJob, {
       outcome: 'review',
@@ -912,7 +989,33 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
       hoursBefore(10),
     );
+    await seedSwitchOn(profileId, 'indeedSearchOnAt', hoursBefore(5));
+    expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
+      hoursBefore(5),
+    );
+    // A draft's switch on-time is not a signal.
+    const draftId = await seedProfile(userId, { state: 'draft' });
+    await seedSwitchOn(draftId, 'boardSearchOnAt', hoursBefore(1));
+    expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
+      hoursBefore(5),
+    );
     expect(await repo.userState(await seedUser(), at, H)).toEqual({
+      paused: false,
+      lastActiveAt: null,
+    });
+  });
+
+  it('userState: views and pings alone give no lastActiveAt', async () => {
+    const userId = await seedUser();
+    const profileId = await seedProfile(userId, { publishedAt: null });
+    // The fixture stamps the switch on-times at 2000-01-01; no switch was ever turned on here.
+    await exec(
+      db.raw
+        .sql`UPDATE profiles SET "boardSearchOnAt" = NULL, "postSearchOnAt" = NULL, "indeedSearchOnAt" = NULL WHERE id = ${profileId}::uuid`,
+    );
+    await seedView(userId, (await seedJob()).jobId, hoursBefore(2));
+    await seedCallback(userId, hoursBefore(2));
+    expect(await repo.userState(userId, at, H)).toEqual({
       paused: false,
       lastActiveAt: null,
     });
