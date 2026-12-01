@@ -7,6 +7,7 @@ import {
 } from './emails';
 
 const row = (over: Record<string, unknown> = {}) => ({
+  id: 's1',
   jobId: 'j1',
   source: 'auto',
   status: 'sent',
@@ -22,19 +23,36 @@ const row = (over: Record<string, unknown> = {}) => ({
 });
 
 /** A query builder that records each call and resolves when awaited (or at `limit`). */
-function client(data: unknown[], error: unknown = null) {
+function client(
+  data: unknown[],
+  error: unknown = null,
+  questions: { data: unknown[]; error?: unknown } = { data: [] },
+) {
   const calls: Array<[string, unknown[]]> = [];
-  const result = { data, error };
-  const q: Record<string, unknown> = {
-    then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
-      Promise.resolve(result).then(ok, ko),
+  const qcalls: Array<[string, unknown[]]> = [];
+  const build = (result: unknown, log: typeof calls) => {
+    const q: Record<string, unknown> = {
+      then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
+        Promise.resolve(result).then(ok, ko),
+    };
+    for (const m of ['select', 'eq', 'in', 'or', 'order', 'limit'])
+      q[m] = vi.fn((...args: unknown[]) => {
+        log.push([m, args]);
+        return q;
+      });
+    return q;
   };
-  for (const m of ['select', 'eq', 'or', 'order', 'limit'])
-    q[m] = vi.fn((...args: unknown[]) => {
-      calls.push([m, args]);
-      return q;
-    });
-  return { from: vi.fn(() => q), q, calls };
+  const q = build({ data, error }, calls);
+  const qq = build(
+    { data: questions.data, error: questions.error ?? null },
+    qcalls,
+  );
+  return {
+    from: vi.fn((t: string) => (t === 'email_questions' ? qq : q)),
+    q,
+    calls,
+    qcalls,
+  };
 }
 
 const selected = (c: ReturnType<typeof client>) =>
@@ -111,7 +129,40 @@ describe('loadEmail', () => {
       threadId: 't1',
       fromAddress: 'me@gmail.com',
       maybeSent: false,
+      questions: [],
     });
+  });
+
+  it("reads the post's questions by the record's send id, oldest first", async () => {
+    const c = client([row()], null, {
+      data: [
+        { quote: 'Include your salary', required: 'yes' },
+        { quote: 'Tell us a joke', required: 'unsure' },
+      ],
+    });
+    const e = await loadEmail(c as never, 'j1', null);
+    expect(c.from).toHaveBeenCalledWith('email_questions');
+    expect(c.qcalls).toContainEqual(['eq', ['emailSendId', 's1']]);
+    expect(c.qcalls).toContainEqual([
+      'order',
+      ['createdAt', { ascending: true }],
+    ]);
+    expect(e?.questions).toEqual([
+      { quote: 'Include your salary', required: 'yes' },
+      { quote: 'Tell us a joke', required: 'unsure' },
+    ]);
+  });
+
+  it('leaves the questions empty, and logs no text, when they cannot be read', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const c = client([row()], null, {
+      data: [],
+      error: { code: '42501', message: 'secret quote' },
+    });
+    const e = await loadEmail(c as never, 'j1', null);
+    expect(e?.questions).toEqual([]);
+    expect(JSON.stringify(spy.mock.calls)).not.toContain('secret quote');
+    spy.mockRestore();
   });
 
   it('is null for a job without one', async () => {
