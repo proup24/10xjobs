@@ -3559,14 +3559,14 @@
         "applyKinds": ["email"],
         "contactEmail": "careers@nexoratechinc.com",
         "facts": {
-          "roleKind": "platform_engineer",
+          "roleKind": "other",
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
         "reviewedBy": "owner"
       }
     ],
-    "note": "company relays SAP Basis Administrator, send resumes to careers@ email. Owner ruled 2026-11-24 (role facts, Extract's reading): SAP Basis Administrator: roleKind platform_engineer."
+    "note": "company relays SAP Basis Administrator, send resumes to careers@ email. Owner ruled 2026-11-24 (role facts, Extract's reading): SAP Basis Administrator: roleKind platform_engineer. Owner changed 2026-12-01: roleKind other, matching #8 (same post)."
   },
   {
     "rawItemId": "01a2027c-5a3e-73ab-b699-c0eb3893f010",
