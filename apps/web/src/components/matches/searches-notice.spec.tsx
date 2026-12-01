@@ -8,22 +8,31 @@ vi.mock('@/app/(app)/searches-actions', () => ({
   resumeSearchesAction: vi.fn(),
 }));
 
+const view = (over: Record<string, unknown> = {}) => ({
+  board: { paused: false, lastActiveAt: null },
+  indeed: { paused: false, lastActiveAt: null },
+  posts: { paused: false, lastActiveAt: null, gmail: 'none' },
+  ...over,
+});
+
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
-const renderNotice = async () => {
-  const node = await SearchesNotice();
+const renderNotice = async (scope: 'board' | 'indeed' | 'posts' = 'board') => {
+  const node = await SearchesNotice({ scope });
   render(<>{node}</>);
   return node;
 };
 const resumeButton = () =>
-  screen.queryByRole('button', { name: 'Resume searches' });
+  screen.queryByRole('button', { name: 'Resume job board searches' });
 
 describe('SearchesNotice', () => {
   it('shows the notice when searches are paused', async () => {
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
-      data: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
+      data: view({
+        board: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
+      }),
     });
     await renderNotice();
     expect(resumeButton()).toBeTruthy();
@@ -33,9 +42,27 @@ describe('SearchesNotice', () => {
   it('renders nothing when searches are running', async () => {
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
-      data: { paused: false, lastActiveAt: null },
+      data: view({ board: { paused: false, lastActiveAt: null } }),
     });
     expect(await renderNotice()).toBeNull();
+  });
+
+  it('renders the posts notice only when posts is paused', async () => {
+    engine.searchesState.mockResolvedValue({
+      kind: 'ok',
+      data: view({ board: { paused: true, lastActiveAt: null } }),
+    });
+    expect(await renderNotice('posts')).toBeNull();
+    engine.searchesState.mockResolvedValue({
+      kind: 'ok',
+      data: view({
+        posts: { paused: true, lastActiveAt: null, gmail: 'none' },
+      }),
+    });
+    await renderNotice('posts');
+    expect(
+      screen.getByRole('button', { name: 'Resume post searches' }),
+    ).toBeTruthy();
   });
 
   it('renders nothing when the state read fails', async () => {

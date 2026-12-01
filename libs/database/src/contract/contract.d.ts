@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8b9944c4dd2a8686ddc968afd267b8e53dee91a6ee36130d454fe0c74bff21c1'>;
+  StorageHashBase<'0fa64049620b34a6c608ed02ffe2855f7c32debb776607dd5f4c3ea06fc13ad6'>;
 export type ExecutionHash =
   ExecutionHashBase<'2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94'>;
 export type ProfileHash =
@@ -1410,6 +1410,13 @@ export namespace Models {
     extractions: public_JobExtraction[];
     readonly [RelationKeys]?: 'extractions';
   };
+  export type public_SearchResume = {
+    resumedAt: FieldOutputTypes['public']['SearchResume']['resumedAt'];
+    scope: FieldOutputTypes['public']['SearchResume']['scope'];
+    userId: FieldOutputTypes['public']['SearchResume']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_SearchSegmentRun = {
     apifyRunId: FieldOutputTypes['public']['SearchSegmentRun']['apifyRunId'];
     capped: FieldOutputTypes['public']['SearchSegmentRun']['capped'];
@@ -1474,7 +1481,6 @@ export namespace Models {
     id: FieldOutputTypes['public']['User']['id'];
     name: FieldOutputTypes['public']['User']['name'];
     residenceCountry: FieldOutputTypes['public']['User']['residenceCountry'];
-    searchesResumedAt: FieldOutputTypes['public']['User']['searchesResumedAt'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     blockedAddresses: public_BlockedAddress[];
     blockedAuthors: public_BlockedAuthor[];
@@ -1486,6 +1492,7 @@ export namespace Models {
     jobViews: public_JobView[];
     matchReviews: public_MatchReview[];
     postRescues: public_PostRescue[];
+    searchResumes: public_SearchResume[];
     webhookCallbacks: public_WebhookCallback[];
     webhookDeliveries: public_WebhookDelivery[];
     webhooks: public_Webhook[];
@@ -1500,6 +1507,7 @@ export namespace Models {
       | 'jobViews'
       | 'matchReviews'
       | 'postRescues'
+      | 'searchResumes'
       | 'webhookCallbacks'
       | 'webhookDeliveries'
       | 'webhooks';
@@ -1624,6 +1632,7 @@ export declare const models: {
     RegionCountry: Models.public_RegionCountry;
     RegionTerm: Models.public_RegionTerm;
     RoleKind: Models.public_RoleKind;
+    SearchResume: Models.public_SearchResume;
     SearchSegmentRun: Models.public_SearchSegmentRun;
     SeniorityTerm: Models.public_SeniorityTerm;
     SilencedAuthor: Models.public_SilencedAuthor;
@@ -6786,6 +6795,53 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly search_resumes: {
+              columns: {
+                readonly resumedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly scope: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['userId', 'scope'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'search_resumes_userId_idx_a489d58a';
+                  readonly prefix: 'search_resumes_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'search_resumes';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly search_segment_runs: {
               columns: {
                 readonly apifyRunId: {
@@ -7150,13 +7206,6 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
-                  readonly many: false;
-                };
-                readonly searchesResumedAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly updatedAt: {
@@ -7981,6 +8030,10 @@ type ContractBase = Omit<
     };
     readonly regions: { readonly namespace: 'public' & NamespaceId; readonly model: 'RegionTerm' };
     readonly role_kinds: { readonly namespace: 'public' & NamespaceId; readonly model: 'RoleKind' };
+    readonly search_resumes: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SearchResume';
+    };
     readonly search_segment_runs: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'SearchSegmentRun';
@@ -12638,6 +12691,46 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly SearchResume: {
+            readonly fields: {
+              readonly resumedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly scope: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'search_resumes';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly resumedAt: { readonly column: 'resumedAt' };
+                readonly scope: { readonly column: 'scope' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
           readonly SearchSegmentRun: {
             readonly fields: {
               readonly apifyRunId: {
@@ -12988,14 +13081,6 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly searchesResumedAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -13117,6 +13202,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly searchResumes: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SearchResume';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly webhookCallbacks: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -13162,7 +13258,6 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly name: { readonly column: 'name' };
                 readonly residenceCountry: { readonly column: 'residenceCountry' };
-                readonly searchesResumedAt: { readonly column: 'searchesResumedAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };

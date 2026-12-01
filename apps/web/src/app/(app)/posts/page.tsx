@@ -175,7 +175,7 @@ export default async function Page({
       notice={
         // Streamed in: the engine's state read never holds up the list.
         <Suspense fallback={null}>
-          <SearchesNotice />
+          <SearchesNotice scope="posts" />
         </Suspense>
       }
     />

@@ -215,14 +215,22 @@ describe('Social posts page', () => {
     profiles.items = [profile(true)];
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
-      data: { paused: true, lastActiveAt: '2026-11-27T17:41:00.000Z' },
+      data: {
+        board: { paused: false, lastActiveAt: null },
+        indeed: { paused: false, lastActiveAt: null },
+        posts: {
+          paused: true,
+          lastActiveAt: '2026-11-27T17:41:00.000Z',
+          gmail: 'none',
+        },
+      },
     });
     // act lets the streamed (async) notice settle.
     await act(async () => {
       await renderPage();
     });
     expect(
-      await screen.findByRole('button', { name: 'Resume searches' }),
+      await screen.findByRole('button', { name: 'Resume post searches' }),
     ).toBeTruthy();
   });
 
@@ -232,7 +240,7 @@ describe('Social posts page', () => {
     await renderPage();
     expect(screen.getByRole('heading', { name: 'Social posts' })).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: 'Resume searches' }),
+      screen.queryByRole('button', { name: 'Resume post searches' }),
     ).toBeNull();
   });
 });

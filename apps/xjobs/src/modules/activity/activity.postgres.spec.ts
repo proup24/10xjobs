@@ -18,6 +18,20 @@ const H = 24;
 const hoursBefore = (hours: number) =>
   new Date(at.getTime() - hours * 3600_000);
 const BOARD = Channel.LINKEDIN_JOB_BOARD;
+const INDEED = Channel.INDEED;
+const POSTS = Channel.LINKEDIN_POSTS;
+type Scope = 'board' | 'indeed' | 'posts';
+const CHANNEL_OF: Record<Scope, Channel> = {
+  board: BOARD,
+  indeed: INDEED,
+  posts: POSTS,
+};
+const SWITCH_ON_AT: Record<Scope, SwitchColumn> = {
+  board: 'boardSearchOnAt',
+  indeed: 'indeedSearchOnAt',
+  posts: 'postSearchOnAt',
+};
+type SwitchColumn = 'boardSearchOnAt' | 'postSearchOnAt' | 'indeedSearchOnAt';
 
 describe.skipIf(!url)('activity in PostgreSQL', () => {
   let db: DatabaseClient;
@@ -79,6 +93,50 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
   }
 
+  async function seedResumes(userId: string, at: Date) {
+    await exec(
+      db.raw.sql`INSERT INTO search_resumes ("userId", scope, "resumedAt")
+          SELECT ${userId}::uuid, s.scope, ${at.toISOString()}::timestamptz
+            FROM unnest(ARRAY['board','indeed','posts']) AS s(scope)
+          ON CONFLICT ("userId", scope) DO UPDATE SET "resumedAt" = EXCLUDED."resumedAt"`,
+    );
+  }
+
+  /** A Gmail connection (and optionally sending settings) for the user. */
+  async function seedGmail(
+    userId: string,
+    over: {
+      status?: 'connected' | 'revoked';
+      expiresAt?: Date | null;
+      sendingSince?: Date | null;
+      paused?: 'user' | 'burst';
+    } = {},
+  ) {
+    await exec(
+      db.raw
+        .sql`INSERT INTO gmail_connections ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", "expiresAt", status, "sendingSince", "createdAt", "updatedAt")
+          VALUES (${userId}::uuid, 'me@gmail.test', 'not-a-token', '{}', now(),
+            ${(over.expiresAt ?? hoursBefore(-24 * 7)).toISOString()}::timestamptz,
+            ${over.status ?? 'connected'}::text,
+            NULLIF(${over.sendingSince?.toISOString() ?? ''}::text, '')::timestamptz, now(), now())`,
+    );
+    if (over.paused)
+      await exec(
+        db.raw
+          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "createdAt", "updatedAt")
+            VALUES (${userId}::uuid, true, ${over.paused}::text, now(), now())`,
+      );
+  }
+
+  /** A user with a published profile and a linked posts builder, no match, no signal. */
+  async function postsUser() {
+    const userId = await seedUser();
+    const profileId = await seedProfile(userId);
+    const builderId = await seedBuilder({ channel: POSTS });
+    await link(profileId, builderId);
+    return { userId, profileId, builderId };
+  }
+
   async function seedUser(searchesResumedAt: Date | null = null) {
     const userId = randomUUID();
     await exec(
@@ -90,11 +148,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       db.raw
         .sql`INSERT INTO users (id, "createdAt", "updatedAt") VALUES (${userId}::uuid, now(), now()) ON CONFLICT (id) DO NOTHING`,
     );
-    if (searchesResumedAt)
-      await exec(
-        db.raw
-          .sql`UPDATE users SET "searchesResumedAt" = ${searchesResumedAt.toISOString()}::timestamptz WHERE id = ${userId}::uuid`,
-      );
+    if (searchesResumedAt) await seedResumes(userId, searchesResumedAt);
     return userId;
   }
 
@@ -137,11 +191,11 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     // stamp the on-times now, and the may-act gate refuses jobs first seen earlier).
     await exec(
       db.raw
-        .sql`UPDATE profiles SET "postSearch" = true WHERE id = ${profile.id}::uuid`,
+        .sql`UPDATE profiles SET "postSearch" = true, "indeedSearch" = true WHERE id = ${profile.id}::uuid`,
     );
     await exec(
       db.raw
-        .sql`UPDATE profiles SET "boardSearchOnAt" = timestamptz '2000-01-01', "postSearchOnAt" = timestamptz '2000-01-01' WHERE id = ${profile.id}::uuid`,
+        .sql`UPDATE profiles SET "boardSearchOnAt" = timestamptz '2000-01-01', "postSearchOnAt" = timestamptz '2000-01-01', "indeedSearchOnAt" = timestamptz '2000-01-01' WHERE id = ${profile.id}::uuid`,
     );
     return profile.id;
   }
@@ -162,6 +216,8 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       postRole?: boolean;
       /** A post role whose hiring post states a contact email: Email pending for its matched user. */
       emailPending?: boolean;
+      /** The channels whose raw items found a listing (default the job board). */
+      channels?: Channel[];
     } = {},
   ): Promise<Job> {
     const postRole = over.postRole || over.emailPending;
@@ -268,8 +324,11 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
         currentExtractionId: post.id,
       });
     }
-    // A listing is found by the job board, so the profile sees it while the board is on.
-    if (!postRole) await seedBoardSighting(job.id);
+    // A listing is found by its channels (the job board by default), so the profile sees it
+    // while one of their switches is on.
+    if (!postRole)
+      for (const channel of over.channels ?? [BOARD])
+        await seedSighting(job.id, channel);
     if (over.factsClosed !== undefined)
       await exec(
         db.raw.sql`INSERT INTO job_facts
@@ -280,11 +339,34 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     return { jobId: job.id, extractionId: extraction.id };
   }
 
-  /** One LINKEDIN_JOB_BOARD raw item linked to the job: the channel the board switch covers. */
-  async function seedBoardSighting(jobId: string): Promise<void> {
+  /** A Junk post: a `post` job with no role, which no switch's `job_switch_first_seen` maps. */
+  async function seedJunkPost(): Promise<string> {
+    const post = await db.orm.public.NormalizedJob.create({
+      jobKey: randomUUID(),
+      kind: 'post',
+      status: 'active',
+      mergedIntoId: null,
+      title: 'Junk post',
+      companyName: 'Acme',
+      descriptionText: 'Not hiring.',
+      postingUrl: `https://www.linkedin.com/feed/update/${randomUUID()}`,
+      closed: false,
+      fieldSources: {},
+      firstSeenAt: hoursBefore(20 * 24),
+      lastSeenAt: hoursBefore(1),
+      processingStatus: 'processed',
+      processingReason: null,
+      processingRequestedAt: hoursBefore(20 * 24),
+      normalizerVersion: 1,
+    } as never);
+    return post.id;
+  }
+
+  /** One raw item of `channel` linked to the job: the scope that channel's switch covers. */
+  async function seedSighting(jobId: string, channel: Channel): Promise<void> {
     const seen = hoursBefore(20 * 24);
     const item = await db.orm.public.RawItem.create({
-      channel: BOARD,
+      channel,
       sourceKey: randomUUID(),
       kind: 'job',
       firstSeenAt: seen,
@@ -292,7 +374,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       latestVersionId: null,
     } as never);
     const run = await db.orm.public.SearchSegmentRun.create({
-      channel: BOARD,
+      channel,
       segmentKey: 'k',
       segmentHash: randomUUID(),
       queryIds: [],
@@ -309,9 +391,9 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       error: null,
     } as never);
     const batch = await db.orm.public.CollectionBatch.create({
-      channel: BOARD,
+      channel,
       segmentRunId: run.id,
-      storageKey: `${BOARD}/x/${run.id}.json`,
+      storageKey: `${channel}/x/${run.id}.json`,
       formatVersion: 1,
       observedAt: seen,
       itemCount: 1,
@@ -456,8 +538,6 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
   }
 
-  type SwitchColumn = 'boardSearchOnAt' | 'postSearchOnAt' | 'indeedSearchOnAt';
-
   /** Sets a switch on-time directly (the trigger only rewrites it when a switch flips). */
   async function seedSwitchOn(
     profileId: string,
@@ -506,24 +586,62 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
   }
 
-  /** A user with a published profile, one linked builder and one qualified match decided `waited` hours before `at`. */
-  async function waitingUser(waited = 25) {
+  /** A job that waits only in `scope`: a board-only or Indeed-only listing, or a post role. */
+  function scopeJob(scope: Scope): Promise<Job> {
+    if (scope === 'posts') return seedJob({ postRole: true });
+    return seedJob({ channels: [CHANNEL_OF[scope]] });
+  }
+
+  /**
+   * A user with a published profile, one linked builder of the scope's channel and one
+   * qualified match in that scope decided `waited` hours before `at`.
+   */
+  async function waitingUser(waited = 25, scope: Scope = 'board') {
     const userId = await seedUser();
     const profileId = await seedProfile(userId);
-    const builderId = await seedBuilder();
+    const builderId = await seedBuilder({ channel: CHANNEL_OF[scope] });
     await link(profileId, builderId);
-    const job = await seedJob();
+    const job = await scopeJob(scope);
     await seedMatch(userId, profileId, job, { decidedAt: hoursBefore(waited) });
     return { userId, profileId, builderId, job };
   }
 
-  const paused = async () => [...(await repo.pausedBuilderIds(BOARD, at, H))];
+  /** A user with a waiting match and a linked builder in each of the three scopes. */
+  async function waitingEverywhere() {
+    const userId = await seedUser();
+    const profileId = await seedProfile(userId);
+    const builders = {} as Record<Scope, string>;
+    for (const scope of ['board', 'indeed', 'posts'] as const) {
+      builders[scope] = await seedBuilder({ channel: CHANNEL_OF[scope] });
+      await link(profileId, builders[scope]);
+      await seedMatch(userId, profileId, await scopeJob(scope), {
+        decidedAt: hoursBefore(25),
+      });
+    }
+    return { userId, profileId, builders };
+  }
+
+  const pausedIn = async (channel: Channel, when = at) =>
+    [...(await repo.pausedBuilderIds(channel, when, H))].sort();
+  const paused = () => pausedIn(BOARD);
+  const states = (userId: string, when = at) =>
+    repo.userStates(userId, when, H);
+  /** Which of the three scopes' builders are paused, as `{ board, indeed, posts }`. */
+  async function pausedScopes(builders: Record<Scope, string>) {
+    return {
+      board: (await pausedIn(BOARD)).includes(builders.board),
+      indeed: (await pausedIn(INDEED)).includes(builders.indeed),
+      posts: (await pausedIn(POSTS)).includes(builders.posts),
+    };
+  }
 
   it('pauses a user whose match waited 25h with no signal', async () => {
     const u = await waitingUser(25);
     expect(await paused()).toEqual([u.builderId]);
-    expect(await repo.userState(u.userId, at, H)).toMatchObject({
-      paused: true,
+    expect(await states(u.userId)).toMatchObject({
+      board: { paused: true },
+      indeed: { paused: false },
+      posts: { paused: false },
     });
   });
 
@@ -535,34 +653,45 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
   it('does not pause a match that waited 23h', async () => {
     const u = await waitingUser(23);
     expect(await paused()).toEqual([]);
-    expect((await repo.userState(u.userId, at, H)).paused).toBe(false);
+    expect((await states(u.userId)).board.paused).toBe(false);
   });
 
-  it('pauses a user whose only waiting qualified match is a post role with no email', async () => {
-    const userId = await seedUser();
-    const profileId = await seedProfile(userId);
-    const builderId = await seedBuilder();
-    await link(profileId, builderId);
-    const role = await seedJob({ postRole: true });
-    await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
-    expect(await paused()).toEqual([builderId]);
-    expect((await repo.userState(userId, at, H)).paused).toBe(true);
+  it('pauses board but not indeed when only a board match waits', async () => {
+    const u = await waitingUser(25);
+    const indeed = await seedBuilder({ channel: INDEED });
+    await link(u.profileId, indeed);
+    expect(await pausedIn(BOARD)).toEqual([u.builderId]);
+    expect(await pausedIn(INDEED)).toEqual([]);
+  });
+
+  it('pauses indeed when an Indeed-only match waits', async () => {
+    const u = await waitingUser(25, 'indeed');
+    expect(await pausedIn(INDEED)).toEqual([u.builderId]);
+    expect(await states(u.userId)).toMatchObject({
+      board: { paused: false },
+      indeed: { paused: true },
+    });
+  });
+
+  it('pauses posts when its only waiting qualified match is a post role with no email', async () => {
+    const u = await waitingUser(25, 'posts');
+    expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+    expect(await states(u.userId)).toMatchObject({
+      board: { paused: false },
+      posts: { paused: true },
+    });
   });
 
   // match_details hides what the profile doesn't see; the sweep gives a posts-off profile its
   // post-role rows, but nothing in them waits for the user.
   it('does not count a qualified post role hidden by post search off as waiting', async () => {
-    const userId = await seedUser();
-    const profileId = await seedProfile(userId);
-    await link(profileId, await seedBuilder());
-    const role = await seedJob({ postRole: true });
-    await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
+    const u = await waitingUser(25, 'posts');
     await exec(
       db.raw
-        .sql`UPDATE profiles SET "postSearch" = false WHERE id = ${profileId}::uuid`,
+        .sql`UPDATE profiles SET "postSearch" = false WHERE id = ${u.profileId}::uuid`,
     );
-    expect(await paused()).toEqual([]);
-    expect((await repo.userState(userId, at, H)).paused).toBe(false);
+    expect(await pausedIn(POSTS)).toEqual([]);
+    expect((await states(u.userId)).posts.paused).toBe(false);
   });
 
   it('does not count a listing hidden by the board switch off as waiting', async () => {
@@ -574,49 +703,62 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect(await paused()).toEqual([]);
   });
 
+  it('a waiting match counts for a scope only while that switch is on', async () => {
+    const userId = await seedUser();
+    const profileId = await seedProfile(userId);
+    const board = await seedBuilder({ channel: BOARD });
+    const indeed = await seedBuilder({ channel: INDEED });
+    await link(profileId, board);
+    await link(profileId, indeed);
+    await exec(
+      db.raw
+        .sql`UPDATE profiles SET "boardSearch" = false WHERE id = ${profileId}::uuid`,
+    );
+    await seedMatch(
+      userId,
+      profileId,
+      await seedJob({ channels: [BOARD, INDEED] }),
+      { decidedAt: hoursBefore(25) },
+    );
+    expect(await pausedIn(BOARD)).toEqual([]);
+    expect(await pausedIn(INDEED)).toEqual([indeed]);
+  });
+
   it('does not pause a user whose only waiting match is Email pending', async () => {
     const userId = await seedUser();
     const profileId = await seedProfile(userId);
-    await link(profileId, await seedBuilder());
+    await link(profileId, await seedBuilder({ channel: POSTS }));
     const role = await seedJob({ emailPending: true });
     await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
     await switchOn(userId, role);
-    expect(await paused()).toEqual([]);
-    expect((await repo.userState(userId, at, H)).paused).toBe(false);
+    expect(await pausedIn(POSTS)).toEqual([]);
+    expect((await states(userId)).posts.paused).toBe(false);
   });
 
   it('does not count a live rescue as a waiting match', async () => {
-    const userId = await seedUser();
-    const profileId = await seedProfile(userId);
-    await link(profileId, await seedBuilder());
-    const role = await seedJob({ postRole: true });
-    await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
+    const u = await waitingUser(25, 'posts');
     await exec(
       db.raw
         .sql`INSERT INTO post_rescues (id, "userId", "jobId", origin, snapshot, "createdAt", "updatedAt")
-        VALUES (${randomUUID()}::uuid, ${userId}::uuid, ${role.jobId}::uuid, 'junk', '{}'::jsonb, now(), now())`,
+        VALUES (${randomUUID()}::uuid, ${u.userId}::uuid, ${u.job.jobId}::uuid, 'junk', '{}'::jsonb, now(), now())`,
     );
-    expect(await paused()).toEqual([]);
+    expect(await pausedIn(POSTS)).toEqual([]);
   });
 
   it('does not count a role whose post has a live Junk rescue as a waiting match', async () => {
-    const userId = await seedUser();
-    const profileId = await seedProfile(userId);
-    await link(profileId, await seedBuilder());
-    const role = await seedJob({ postRole: true });
-    await seedMatch(userId, profileId, role, { decidedAt: hoursBefore(25) });
+    const u = await waitingUser(25, 'posts');
     const [{ parentJobId }] = await db.query(
       db.raw
-        .sql`SELECT "parentJobId" FROM normalized_jobs WHERE id = ${role.jobId}::uuid`
+        .sql`SELECT "parentJobId" FROM normalized_jobs WHERE id = ${u.job.jobId}::uuid`
         .returnsRow({ parentJobId: 'pg/uuid@1' })
         .build(),
     );
     await exec(
       db.raw
         .sql`INSERT INTO post_rescues (id, "userId", "jobId", origin, snapshot, "createdAt", "updatedAt")
-        VALUES (${randomUUID()}::uuid, ${userId}::uuid, ${parentJobId}::uuid, 'junk', '{}'::jsonb, now(), now())`,
+        VALUES (${randomUUID()}::uuid, ${u.userId}::uuid, ${parentJobId}::uuid, 'junk', '{}'::jsonb, now(), now())`,
     );
-    expect(await paused()).toEqual([]);
+    expect(await pausedIn(POSTS)).toEqual([]);
   });
 
   it('does not pause an empty or fully decided list', async () => {
@@ -634,6 +776,86 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
 
     expect(await paused()).toEqual([]);
+  });
+
+  describe('posts follow Gmail', () => {
+    it('Gmail sending keeps posts running with a waiting role and no activity', async () => {
+      const u = await waitingUser(25, 'posts');
+      await seedGmail(u.userId);
+      expect(await pausedIn(POSTS)).toEqual([]);
+      expect((await states(u.userId)).posts).toMatchObject({ paused: false });
+    });
+
+    it('a connected Gmail with sendingSince null counts as sending', async () => {
+      const u = await waitingUser(25, 'posts');
+      await seedGmail(u.userId, { sendingSince: null });
+      expect(await pausedIn(POSTS)).toEqual([]);
+    });
+
+    it('expired Gmail pauses posts with no waiting role', async () => {
+      const u = await postsUser();
+      await seedGmail(u.userId, { expiresAt: hoursBefore(1) });
+      expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+      expect((await states(u.userId)).posts.paused).toBe(true);
+    });
+
+    it('expired Gmail with a posts decision in the span keeps posts running', async () => {
+      const u = await waitingUser(25, 'posts');
+      await seedGmail(u.userId, { expiresAt: hoursBefore(1) });
+      expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+      await repo.resume(u.userId, 'posts', hoursBefore(2));
+      expect(await pausedIn(POSTS)).toEqual([]);
+    });
+
+    it('a revoked Gmail counts as expired', async () => {
+      const u = await postsUser();
+      await seedGmail(u.userId, { status: 'revoked' });
+      expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+      expect((await states(u.userId)).posts).toMatchObject({
+        paused: true,
+        gmail: 'expired',
+      });
+    });
+
+    it.each(['user', 'burst'] as const)(
+      'Gmail with sending paused (%s) follows the waiting rule',
+      async (reason) => {
+        const idle = await postsUser();
+        await seedGmail(idle.userId, { paused: reason });
+        expect(await pausedIn(POSTS)).toEqual([]);
+        const waiting = await waitingUser(25, 'posts');
+        await seedGmail(waiting.userId, { paused: reason });
+        expect(await pausedIn(POSTS)).toEqual([waiting.builderId]);
+      },
+    );
+
+    it('Gmail never affects board or indeed', async () => {
+      const b = await waitingUser(25, 'board');
+      const i = await waitingUser(25, 'indeed');
+      await seedGmail(b.userId);
+      await seedGmail(i.userId, { status: 'revoked' });
+      expect(await pausedIn(BOARD)).toEqual([b.builderId]);
+      expect(await pausedIn(INDEED)).toEqual([i.builderId]);
+      const idle = await seedUser();
+      const idleProfile = await seedProfile(idle);
+      await link(idleProfile, await seedBuilder({ channel: BOARD }));
+      await seedGmail(idle, { status: 'revoked' });
+      expect(await pausedIn(BOARD)).toEqual([b.builderId]);
+    });
+
+    it('userStates: posts.gmail is each of none, sending, expired, paused', async () => {
+      const none = await postsUser();
+      const sending = await postsUser();
+      await seedGmail(sending.userId);
+      const expired = await postsUser();
+      await seedGmail(expired.userId, { expiresAt: hoursBefore(1) });
+      const stopped = await postsUser();
+      await seedGmail(stopped.userId, { paused: 'user' });
+      expect((await states(none.userId)).posts.gmail).toBe('none');
+      expect((await states(sending.userId)).posts.gmail).toBe('sending');
+      expect((await states(expired.userId)).posts.gmail).toBe('expired');
+      expect((await states(stopped.userId)).posts.gmail).toBe('paused');
+    });
   });
 
   describe('each signal keeps the user active', () => {
@@ -664,21 +886,43 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       expect(await paused()).toEqual([u.builderId]);
     });
 
-    it.each(['boardSearchOnAt', 'postSearchOnAt', 'indeedSearchOnAt'] as const)(
-      'turning on %s',
-      async (column) => {
-        const u = await waitingUser(25);
-        await seedSwitchOn(u.profileId, column, hoursBefore(1));
-        expect(await paused()).toEqual([]);
+    it.each(['board', 'indeed', 'posts'] as const)(
+      'turning on the %s switch keeps that scope active',
+      async (scope) => {
+        const u = await waitingUser(25, scope);
+        await seedSwitchOn(u.profileId, SWITCH_ON_AT[scope], hoursBefore(1));
+        expect(await pausedIn(CHANNEL_OF[scope])).toEqual([]);
       },
     );
 
-    it('a switch turned on and off again still counts', async () => {
-      const u = await waitingUser(25);
+    it('a post switch turn-on keeps only posts active', async () => {
+      const u = await waitingEverywhere();
       await seedSwitchOn(u.profileId, 'postSearchOnAt', hoursBefore(1));
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: true,
+        indeed: true,
+        posts: false,
+      });
+    });
+
+    it('an Indeed switch turn-on keeps only indeed active', async () => {
+      const u = await waitingEverywhere();
+      await seedSwitchOn(u.profileId, 'indeedSearchOnAt', hoursBefore(1));
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: true,
+        indeed: false,
+        posts: true,
+      });
+    });
+
+    it('a switch turned on and off again still counts', async () => {
+      // The switch is on another published profile, so turning it off hides nothing waiting.
+      const u = await waitingUser(25);
+      const other = await seedProfile(u.userId);
+      await seedSwitchOn(other, 'boardSearchOnAt', hoursBefore(1));
       await exec(
         db.raw
-          .sql`UPDATE profiles SET "postSearch" = false WHERE id = ${u.profileId}::uuid`,
+          .sql`UPDATE profiles SET "boardSearch" = false WHERE id = ${other}::uuid`,
       );
       expect(await paused()).toEqual([]);
     });
@@ -724,6 +968,87 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       expect(await paused()).toEqual([]);
     });
 
+    it('a review choice on an Indeed-only job keeps indeed active, not board', async () => {
+      const u = await waitingEverywhere();
+      const job = await scopeJob('indeed');
+      const matchId = await seedMatch(u.userId, u.profileId, job, {
+        outcome: 'review',
+        decidedAt: hoursBefore(25),
+      });
+      await seedReview(
+        u.userId,
+        u.profileId,
+        matchId,
+        job.jobId,
+        hoursBefore(1),
+      );
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: true,
+        indeed: false,
+        posts: true,
+      });
+    });
+
+    it('a decision on an Indeed-only job keeps indeed active, not board', async () => {
+      const u = await waitingEverywhere();
+      await seedDecision(
+        u.userId,
+        (await scopeJob('indeed')).jobId,
+        'applied',
+        hoursBefore(1),
+      );
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: true,
+        indeed: false,
+        posts: true,
+      });
+    });
+
+    it("a shared job's decision keeps board and indeed active", async () => {
+      const u = await waitingEverywhere();
+      await seedDecision(
+        u.userId,
+        (await seedJob({ channels: [BOARD, INDEED] })).jobId,
+        'dismissed',
+        hoursBefore(1),
+      );
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: false,
+        indeed: false,
+        posts: true,
+      });
+    });
+
+    it('a decision on a post role keeps only posts active', async () => {
+      const u = await waitingEverywhere();
+      await seedDecision(
+        u.userId,
+        (await scopeJob('posts')).jobId,
+        'applied',
+        hoursBefore(1),
+      );
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: true,
+        indeed: true,
+        posts: false,
+      });
+    });
+
+    it('a decision on a Junk post keeps posts active', async () => {
+      const u = await waitingEverywhere();
+      await seedDecision(
+        u.userId,
+        await seedJunkPost(),
+        'dismissed',
+        hoursBefore(1),
+      );
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: true,
+        indeed: true,
+        posts: false,
+      });
+    });
+
     it('turning a switch on wakes a paused user on the next tick', async () => {
       const u = await waitingUser(25);
       expect(await paused()).toEqual([u.builderId]);
@@ -733,13 +1058,23 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
         new Date(at.getTime() + 60_000),
       );
       const later = new Date(at.getTime() + 120_000);
-      expect([...(await repo.pausedBuilderIds(BOARD, later, H))]).toEqual([]);
+      expect(await pausedIn(BOARD, later)).toEqual([]);
     });
 
     it('a resume', async () => {
       const u = await waitingUser(25);
-      await repo.resume(u.userId, hoursBefore(1));
+      await repo.resume(u.userId, 'board', hoursBefore(1));
       expect(await paused()).toEqual([]);
+    });
+
+    it('a resume of posts keeps only posts active', async () => {
+      const u = await waitingEverywhere();
+      await repo.resume(u.userId, 'posts', hoursBefore(1));
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: true,
+        indeed: true,
+        posts: false,
+      });
     });
 
     it('a profile published in the span', async () => {
@@ -752,6 +1087,19 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
         decidedAt: hoursBefore(25),
       });
       expect(await paused()).toEqual([]);
+    });
+
+    it('publishing keeps all three active', async () => {
+      const u = await waitingEverywhere();
+      await exec(
+        db.raw
+          .sql`UPDATE profiles SET "publishedAt" = ${hoursBefore(1).toISOString()}::timestamptz WHERE id = ${u.profileId}::uuid`,
+      );
+      expect(await pausedScopes(u.builders)).toEqual({
+        board: false,
+        indeed: false,
+        posts: false,
+      });
     });
 
     it('not a signal exactly H hours before, nor one after the tick', async () => {
@@ -777,15 +1125,19 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       expect(await paused()).toEqual([u.builderId]);
     });
 
-    it.each(['boardSearchOnAt', 'postSearchOnAt', 'indeedSearchOnAt'] as const)(
-      'a %s exactly H hours before, or after the tick, is not a signal',
-      async (column) => {
-        const edge = await waitingUser(30);
-        await seedSwitchOn(edge.profileId, column, hoursBefore(H));
-        const after = await waitingUser(30);
-        await seedSwitchOn(after.profileId, column, hoursBefore(-1));
-        expect(await paused()).toEqual(
-          expect.arrayContaining([edge.builderId, after.builderId]),
+    it.each(['board', 'indeed', 'posts'] as const)(
+      'a %s switch on-time exactly H hours before, or after the tick, is not a signal',
+      async (scope) => {
+        const edge = await waitingUser(30, scope);
+        await seedSwitchOn(edge.profileId, SWITCH_ON_AT[scope], hoursBefore(H));
+        const after = await waitingUser(30, scope);
+        await seedSwitchOn(
+          after.profileId,
+          SWITCH_ON_AT[scope],
+          hoursBefore(-1),
+        );
+        expect(await pausedIn(CHANNEL_OF[scope])).toEqual(
+          [edge.builderId, after.builderId].sort(),
         );
       },
     );
@@ -842,7 +1194,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     await seedMatch(userId, draft, await seedJob(), { decidedAt: old });
 
     expect(await paused()).toEqual([]);
-    expect((await repo.userState(userId, at, H)).paused).toBe(false);
+    expect((await states(userId)).board.paused).toBe(false);
   });
 
   // The Matches list hides closed jobs (match_details `closed`), so they never wait.
@@ -861,7 +1213,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       });
 
       expect(await paused()).toEqual([]);
-      expect((await repo.userState(userId, at, H)).paused).toBe(false);
+      expect((await states(userId)).board.paused).toBe(false);
     },
   );
 
@@ -898,20 +1250,57 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect(await paused()).toEqual([idle.builderId]);
   });
 
-  it('pauses per user across profiles', async () => {
+  it('a board builder ignores an owner paused only in posts', async () => {
+    // A is paused in board. B is paused in posts but active in board (a board decision).
+    const a = await waitingUser(25);
+    const b = await waitingUser(25, 'posts');
+    await seedMatch(b.userId, b.profileId, await scopeJob('board'), {
+      decidedAt: hoursBefore(25),
+    });
+    await seedDecision(
+      b.userId,
+      (await scopeJob('board')).jobId,
+      'applied',
+      hoursBefore(1),
+    );
+    await link(b.profileId, a.builderId);
+
+    expect(await pausedIn(BOARD)).toEqual([]);
+    expect(await pausedIn(POSTS)).toEqual([b.builderId]);
+  });
+
+  it('never pauses Greenhouse or Ashby builders', async () => {
+    const u = await waitingEverywhere();
+    const greenhouse = await seedBuilder({ channel: Channel.GREEN_HOUSE });
+    const ashby = await seedBuilder({ channel: Channel.ASHBY });
+    await link(u.profileId, greenhouse);
+    await link(u.profileId, ashby);
+
+    expect(await pausedScopes(u.builders)).toEqual({
+      board: true,
+      indeed: true,
+      posts: true,
+    });
+    expect(await pausedIn(Channel.GREEN_HOUSE)).toEqual([]);
+    expect(await pausedIn(Channel.ASHBY)).toEqual([]);
+  });
+
+  it('pauses per scope across profiles', async () => {
     const u = await waitingUser(25);
     const second = await seedProfile(u.userId);
     const secondBuilder = await seedBuilder();
     await link(second, secondBuilder);
-    const posts = await seedBuilder({ channel: Channel.LINKEDIN_POSTS });
+    const posts = await seedBuilder({ channel: POSTS });
     await link(second, posts);
 
-    expect((await paused()).sort()).toEqual(
-      [u.builderId, secondBuilder].sort(),
-    );
-    expect([
-      ...(await repo.pausedBuilderIds(Channel.LINKEDIN_POSTS, at, H)),
-    ]).toEqual([posts]);
+    expect(await paused()).toEqual([u.builderId, secondBuilder].sort());
+    // Nothing waits in posts yet.
+    expect(await pausedIn(POSTS)).toEqual([]);
+    // A post role waiting on the first profile pauses the second profile's posts builder.
+    await seedMatch(u.userId, u.profileId, await scopeJob('posts'), {
+      decidedAt: hoursBefore(25),
+    });
+    expect(await pausedIn(POSTS)).toEqual([posts]);
   });
 
   it('pauses only active builders with a published owner', async () => {
@@ -925,26 +1314,40 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     expect(await paused()).toEqual([u.builderId]);
   });
 
-  it('userState: paused only when a builder of theirs is paused', async () => {
+  it('userStates: paused only when a builder of theirs in that scope is paused', async () => {
     const active = await waitingUser(25);
-    await repo.resume(active.userId, hoursBefore(1));
+    await repo.resume(active.userId, 'board', hoursBefore(1));
     const idle = await seedUser();
     const idleProfile = await seedProfile(idle);
     await link(idleProfile, active.builderId);
     await seedMatch(idle, idleProfile, await seedJob(), {
       decidedAt: hoursBefore(25),
     });
+    // Paused in indeed too, but with no Indeed builder of theirs.
+    await seedMatch(idle, idleProfile, await scopeJob('indeed'), {
+      decidedAt: hoursBefore(25),
+    });
 
-    expect(await repo.userState(idle, at, H)).toMatchObject({
-      paused: false,
+    expect(await states(idle)).toMatchObject({
+      board: { paused: false },
+      indeed: { paused: false },
     });
   });
 
-  it('userState: lastActiveAt is the latest signal', async () => {
+  it('userStates: lastActiveAt per scope is the latest signal of that scope', async () => {
     const userId = await seedUser(hoursBefore(50));
     const profileId = await seedProfile(userId, {
       publishedAt: hoursBefore(100),
     });
+    const last = async () => {
+      const s = await states(userId);
+      return {
+        board: s.board.lastActiveAt,
+        indeed: s.indeed.lastActiveAt,
+        posts: s.posts.lastActiveAt,
+      };
+    };
+    // A decision on a board-only job sets only board.
     await seedDecision(
       userId,
       (await seedJob()).jobId,
@@ -965,16 +1368,23 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     });
     await seedProfile(userId, { state: 'draft', publishedAt: hoursBefore(2) });
 
-    expect(await repo.userState(userId, at, H)).toEqual({
-      paused: false,
-      lastActiveAt: hoursBefore(40),
+    expect(await states(userId)).toEqual({
+      board: { paused: false, lastActiveAt: hoursBefore(40) },
+      indeed: { paused: false, lastActiveAt: hoursBefore(50) },
+      posts: {
+        paused: false,
+        lastActiveAt: hoursBefore(50),
+        gmail: 'none',
+      },
     });
-    // A view is not a signal; a review newer than the decision is.
-    const viewJob = await seedJob();
+    // A view is not a signal; a review newer than the decision is, for its job's scopes.
+    const viewJob = await seedJob({ channels: [BOARD, INDEED] });
     await seedView(userId, viewJob.jobId, hoursBefore(20));
-    expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
-      hoursBefore(40),
-    );
+    expect(await last()).toEqual({
+      board: hoursBefore(40),
+      indeed: hoursBefore(50),
+      posts: hoursBefore(50),
+    });
     const reviewMatch = await seedMatch(userId, profileId, viewJob, {
       outcome: 'review',
       decidedAt: hoursBefore(90),
@@ -986,26 +1396,51 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       viewJob.jobId,
       hoursBefore(10),
     );
-    expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
-      hoursBefore(10),
-    );
+    expect(await last()).toEqual({
+      board: hoursBefore(10),
+      indeed: hoursBefore(10),
+      posts: hoursBefore(50),
+    });
+    // A switch on-time counts for its own scope.
     await seedSwitchOn(profileId, 'indeedSearchOnAt', hoursBefore(5));
-    expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
-      hoursBefore(5),
+    // A posts resume counts only for posts.
+    await repo.resume(userId, 'posts', hoursBefore(8));
+    expect(await last()).toEqual({
+      board: hoursBefore(10),
+      indeed: hoursBefore(5),
+      posts: hoursBefore(8),
+    });
+    // A Junk post decision counts for posts.
+    await seedDecision(
+      userId,
+      await seedJunkPost(),
+      'dismissed',
+      hoursBefore(7),
     );
+    expect((await last()).posts).toEqual(hoursBefore(7));
     // A draft's switch on-time is not a signal.
     const draftId = await seedProfile(userId, { state: 'draft' });
     await seedSwitchOn(draftId, 'boardSearchOnAt', hoursBefore(1));
-    expect((await repo.userState(userId, at, H)).lastActiveAt).toEqual(
-      hoursBefore(5),
+    expect((await last()).board).toEqual(hoursBefore(10));
+    // publishedAt counts for all three.
+    await exec(
+      db.raw
+        .sql`UPDATE profiles SET "publishedAt" = ${hoursBefore(3).toISOString()}::timestamptz WHERE id = ${profileId}::uuid`,
     );
-    expect(await repo.userState(await seedUser(), at, H)).toEqual({
-      paused: false,
-      lastActiveAt: null,
+    expect(await last()).toEqual({
+      board: hoursBefore(3),
+      indeed: hoursBefore(3),
+      posts: hoursBefore(3),
+    });
+    const none = { paused: false, lastActiveAt: null };
+    expect(await states(await seedUser())).toEqual({
+      board: none,
+      indeed: none,
+      posts: { ...none, gmail: 'none' },
     });
   });
 
-  it('userState: views and pings alone give no lastActiveAt', async () => {
+  it('userStates: views and pings alone give no lastActiveAt', async () => {
     const userId = await seedUser();
     const profileId = await seedProfile(userId, { publishedAt: null });
     // The fixture stamps the switch on-times at 2000-01-01; no switch was ever turned on here.
@@ -1015,23 +1450,31 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     );
     await seedView(userId, (await seedJob()).jobId, hoursBefore(2));
     await seedCallback(userId, hoursBefore(2));
-    expect(await repo.userState(userId, at, H)).toEqual({
-      paused: false,
-      lastActiveAt: null,
+    const none = { paused: false, lastActiveAt: null };
+    expect(await states(userId)).toEqual({
+      board: none,
+      indeed: none,
+      posts: { ...none, gmail: 'none' },
     });
   });
 
-  it('resume never moves searchesResumedAt back', async () => {
+  it('resume records only its scope and never moves the row back', async () => {
     const userId = await seedUser();
-    const resumedAt = async () =>
-      (await db.orm.public.User.where({ id: userId }).first())
-        ?.searchesResumedAt;
+    const later = hoursBefore(-2);
+    const lastActive = async () => {
+      const s = await states(userId, later);
+      return [
+        s.board.lastActiveAt,
+        s.indeed.lastActiveAt,
+        s.posts.lastActiveAt,
+      ];
+    };
 
-    await repo.resume(userId, at);
-    expect(await resumedAt()).toEqual(at);
-    await repo.resume(userId, hoursBefore(1));
-    expect(await resumedAt()).toEqual(at);
-    await repo.resume(userId, hoursBefore(-1));
-    expect(await resumedAt()).toEqual(hoursBefore(-1));
+    await repo.resume(userId, 'indeed', at);
+    expect(await lastActive()).toEqual([null, at, null]);
+    await repo.resume(userId, 'indeed', hoursBefore(1));
+    expect(await lastActive()).toEqual([null, at, null]);
+    await repo.resume(userId, 'indeed', hoursBefore(-1));
+    expect(await lastActive()).toEqual([null, hoursBefore(-1), null]);
   });
 });

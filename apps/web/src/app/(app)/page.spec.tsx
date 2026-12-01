@@ -73,17 +73,21 @@ const renderPage = async () =>
   render(await Page({ searchParams: Promise.resolve({}) }));
 
 const resumeButton = () =>
-  screen.queryByRole('button', { name: 'Resume searches' });
+  screen.queryByRole('button', { name: 'Resume job board searches' });
 
 describe('Matches page', () => {
   it('streams in the notice when searches are paused', async () => {
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
-      data: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
+      data: {
+        board: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
+        indeed: { paused: false, lastActiveAt: null },
+        posts: { paused: false, lastActiveAt: null, gmail: 'none' },
+      },
     });
     await renderPage();
     expect(
-      await screen.findByRole('button', { name: 'Resume searches' }),
+      await screen.findByRole('button', { name: 'Resume job board searches' }),
     ).toBeTruthy();
   });
 
