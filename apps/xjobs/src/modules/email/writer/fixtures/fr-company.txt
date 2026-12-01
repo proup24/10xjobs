@@ -1,0 +1,5 @@
+Chez Atelier Lumen, nous recrutons un Développeur Back-end confirmé (Casablanca ou télétravail).
+
+Stack : Node.js, PostgreSQL, Docker. Expérience de 3 ans minimum.
+
+Envoyez votre candidature à recrutement@lumen.example.

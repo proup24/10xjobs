@@ -1,0 +1,5 @@
+Northwind Labs is hiring a Senior Backend Engineer (remote, EU time zones).
+
+You will build payment services in TypeScript and Postgres, with Kafka for events. 5+ years of backend experience expected.
+
+Send your CV to jobs@northwind.example.
