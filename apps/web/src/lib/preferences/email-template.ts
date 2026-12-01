@@ -29,6 +29,14 @@ export type PreviewValues = {
   linkedin: string | null;
 };
 
+/** The preview's sample company and fit line: shown only in the editor, never saved. */
+export const SAMPLE_COMPANY = 'Acme';
+export const SAMPLE_FIT =
+  "I've worked with TypeScript and Node.js, both of which your post lists.";
+/** The language every user has a template in; the others are added on top. */
+export const BASE_LANGUAGE = 'en';
+const LANGUAGE = /^[a-z]{2}$/;
+
 /** The preview's role when the user has no qualified post role yet. */
 export const FALLBACK_ROLE = 'Senior Full Stack Engineer';
 /** Shown in the preview only, in place of a value the user hasn't given; never saved. */
@@ -51,7 +59,8 @@ export async function loadTemplate(
 ): Promise<{ template: Template; source: TemplateSource }> {
   const r = await supabase
     .from('email_templates')
-    .select('profileId, subject, body');
+    .select('profileId, subject, body')
+    .eq('language', BASE_LANGUAGE);
   if (r.error) throw loadError('email templates read', r.error);
   const rows = r.data ?? [];
   const own =
@@ -62,6 +71,64 @@ export async function loadTemplate(
   const user = rows.find((t) => t.profileId === null);
   if (user) return { template: pick(user), source: 'user' };
   return { template: DEFAULT_TEMPLATE, source: 'default' };
+}
+
+export type LanguageTemplate = {
+  language: string;
+  template: Template;
+  /** Claude translated it from the English one and the user has not edited it since. */
+  translated: boolean;
+};
+
+/**
+ * Every language the user (`profileId` null) or the profile sends in: `en` first (the default
+ * when there is no row), then the saved languages in alphabetical order. Per language a
+ * profile's own row wins over the user's.
+ */
+export async function loadTemplates(
+  supabase: Client,
+  profileId: string | null,
+): Promise<{ templates: LanguageTemplate[]; source: TemplateSource }> {
+  const r = await supabase
+    .from('email_templates')
+    .select('profileId, language, translated, subject, body');
+  if (r.error) throw loadError('email templates read', r.error);
+  const rows = r.data ?? [];
+  const byLanguage = new Map<string, LanguageTemplate>();
+  const scopes: Array<string | null> =
+    profileId === null ? [null] : [null, profileId];
+  // The user's rows first, then the profile's over them.
+  for (const scope of scopes) {
+    for (const t of rows) {
+      if (t.profileId !== scope) continue;
+      const language = t.language ?? BASE_LANGUAGE;
+      byLanguage.set(language, {
+        language,
+        template: pick(t),
+        translated: t.translated ?? false,
+      });
+    }
+  }
+  if (!byLanguage.has(BASE_LANGUAGE))
+    byLanguage.set(BASE_LANGUAGE, {
+      language: BASE_LANGUAGE,
+      template: DEFAULT_TEMPLATE,
+      translated: false,
+    });
+  const templates = [...byLanguage.values()].sort((a, b) =>
+    a.language === BASE_LANGUAGE
+      ? -1
+      : b.language === BASE_LANGUAGE
+        ? 1
+        : a.language.localeCompare(b.language),
+  );
+  const source: TemplateSource =
+    profileId !== null && rows.some((t) => t.profileId === profileId)
+      ? 'profile'
+      : rows.some((t) => t.profileId === null)
+        ? 'user'
+        : 'default';
+  return { templates, source };
 }
 
 const pick = (t: Template): Template => ({ subject: t.subject, body: t.body });
@@ -102,6 +169,8 @@ export const previewFill = (v: PreviewValues): Record<Placeholder, string> => ({
   role: v.role,
   name: v.name ?? MISSING_NAME,
   linkedin: v.linkedin ?? MISSING_LINKEDIN,
+  company: SAMPLE_COMPANY,
+  fit: SAMPLE_FIT,
 });
 
 const asTemplate = (input: unknown): Template | null => {
@@ -111,6 +180,9 @@ const asTemplate = (input: unknown): Template | null => {
     ? { subject, body }
     : null;
 };
+
+const asLanguage = (language: unknown): string | null =>
+  typeof language === 'string' && LANGUAGE.test(language) ? language : null;
 
 /** The profile is one RLS returns to this user. */
 async function ownsProfile(
@@ -134,7 +206,7 @@ async function ownsProfile(
  * Saves the user's template (`profileId` null) or a profile's, after `validateTemplate`:
  * a refusal is `invalid` under its field, with nothing written. The user-wide row has no
  * conflict target PostgREST can name (a partial unique index), so it is read, then updated
- * or inserted; an insert that loses a race updates the row that won.
+ * or inserted, per language; an insert that loses a race updates the row that won.
  */
 export async function saveTemplate(
   supabase: Client,
@@ -142,22 +214,25 @@ export async function saveTemplate(
   profileId: unknown,
   input: unknown,
   deps: Deps = {},
+  language: unknown = BASE_LANGUAGE,
 ): Promise<SaveResult> {
   const log = logger(deps);
   const t = asTemplate(input);
-  if (!t || (profileId !== null && !isUuid(profileId))) return FAILED;
+  const lang = asLanguage(language);
+  if (!t || !lang || (profileId !== null && !isUuid(profileId))) return FAILED;
   const check = validateTemplate(t);
   if (!check.ok)
     return { status: 'invalid', errors: { [check.field]: check.message } };
-  const fields = { subject: t.subject, body: t.body };
+  // A save makes the template the user's own: it is no longer Claude's translation.
+  const fields = { subject: t.subject, body: t.body, translated: false };
 
   if (profileId !== null) {
     if (!(await ownsProfile(supabase, profileId, log))) return FAILED;
     const r = await supabase
       .from('email_templates')
       .upsert(
-        { userId, profileId, ...fields },
-        { onConflict: 'userId,profileId' },
+        { userId, profileId, language: lang, ...fields },
+        { onConflict: 'userId,profileId,language' },
       );
     return r.error ? failure(log, 'upsert', r.error, PREFIX) : SAVED;
   }
@@ -166,6 +241,7 @@ export async function saveTemplate(
     .from('email_templates')
     .select('id')
     .is('profileId', null)
+    .eq('language', lang)
     .maybeSingle();
   if (read.error) return failure(log, 'read', read.error, PREFIX);
   if (read.data) {
@@ -177,7 +253,7 @@ export async function saveTemplate(
   }
   const ins = await supabase
     .from('email_templates')
-    .insert({ userId, profileId: null, ...fields });
+    .insert({ userId, profileId: null, language: lang, ...fields });
   if (!ins.error) return SAVED;
   if (ins.error.code !== '23505')
     return failure(log, 'insert', ins.error, PREFIX);
@@ -186,7 +262,8 @@ export async function saveTemplate(
     .from('email_templates')
     .update(fields)
     .eq('userId', userId)
-    .is('profileId', null);
+    .is('profileId', null)
+    .eq('language', lang);
   return r.error ? failure(log, 'update', r.error, PREFIX) : SAVED;
 }
 
@@ -203,16 +280,23 @@ export async function copyTemplateToProfile(
   const log = logger(deps);
   if (!isUuid(profileId)) return FAILED;
   if (!(await ownsProfile(supabase, profileId, log))) return FAILED;
-  let template: Template;
+  let templates: LanguageTemplate[];
   try {
-    ({ template } = await loadTemplate(supabase, null));
+    ({ templates } = await loadTemplates(supabase, null));
   } catch {
     log(`${PREFIX}: copy read failed`);
     return FAILED;
   }
-  const r = await supabase
-    .from('email_templates')
-    .insert({ userId, profileId, ...template });
+  // One row per language, so the profile keeps each of the user's languages.
+  const r = await supabase.from('email_templates').insert(
+    templates.map((t) => ({
+      userId,
+      profileId,
+      language: t.language,
+      translated: t.translated,
+      ...t.template,
+    })),
+  );
   if (!r.error || r.error.code === '23505') return SAVED;
   return failure(log, 'copy insert', r.error, PREFIX);
 }

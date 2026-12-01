@@ -282,8 +282,10 @@ model EmailSettings {
   pausedAt     TimestamptzJsDate(3)?
   resumedAt    TimestamptzJsDate(3)?
   profileOrder Uuid[]                @default([])
+  otherLanguages String              @default("translate")
   +Timestamps
 
+  @@check(expression: sql`"otherLanguages" IN ('translate','as_is')`, name: "email_settings_other_languages")
   @@check(expression: sql`"dailyCap" BETWEEN 1 AND 100`, name: "email_settings_daily_cap_range")
   @@check(expression: sql`"pausedReason" IN ('user','burst')`, name: "email_settings_paused_reason")
   @@map("email_settings")
@@ -398,21 +400,25 @@ policy_select email_sends_owner_read {
 }
 
 // An application email template: the user-wide one (profileId null) or one per profile.
-// email_template_valid mirrors @xjobs/email's validateTemplate. One per (userId, profileId),
-// nulls included: the unique pair covers profile rows, the partial index the user-wide one.
+// email_template_valid mirrors @xjobs/email's validateTemplate. One per (userId, profileId,
+// language), nulls included: the unique triple covers profile rows, the partial index the
+// user-wide one. `translated` marks a template Claude translated from the English one.
 model EmailTemplate {
   id        Uuid     @id @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
   userId    Uuid
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   profileId Uuid?
   profile   Profile? @relation(fields: [profileId, userId], references: [id, userId], onDelete: Cascade)
+  language  String   @default("en")
+  translated Boolean  @default(false)
   subject   String
   body      String
   +Timestamps
 
   @@check(expression: sql`public.email_template_valid(subject, body)`, name: "email_templates_valid")
-  @@unique([userId, profileId])
-  @@index([userId], where: sql`"profileId" IS NULL`, unique: true, name: "email_templates_user_wide")
+  @@check(expression: sql`language ~ '^[a-z]{2}$'`, name: "email_templates_language")
+  @@unique([userId, profileId, language])
+  @@index([userId, language], where: sql`"profileId" IS NULL`, unique: true, name: "email_templates_user_wide")
   @@map("email_templates")
   @@rls
 }

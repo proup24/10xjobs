@@ -14,11 +14,13 @@ import {
   FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import {
   DAILY_CAP_MAX,
   DAILY_CAP_MIN,
   INVALID_CAP,
+  type OtherLanguages,
   type SendingSettings,
 } from '@/lib/preferences/sending';
 
@@ -144,5 +146,75 @@ export function PauseSwitch({
         </FieldDescription>
       </FieldContent>
     </Field>
+  );
+}
+
+const OTHER_LANGUAGES_OPTIONS: Array<{
+  value: OtherLanguages;
+  label: string;
+  hint: string;
+}> = [
+  {
+    value: 'translate',
+    label: 'Translate my template',
+    hint: "Claude translates your template into the post's language the first time it is needed. You can edit the result.",
+  },
+  {
+    value: 'as_is',
+    label: 'Use my template as is',
+    hint: 'Posts in any language get your English template.',
+  },
+];
+
+/**
+ * What a post in another language gets, saved as it changes and put back with a toast on a
+ * failure. It sends this choice only. Key it on the server value so a refresh re-syncs it.
+ */
+export function OtherLanguagesChoice({
+  otherLanguages,
+  labelledBy,
+}: Pick<SendingSettings, 'otherLanguages'> & {
+  /** The id of the heading that names the group. */
+  labelledBy?: string;
+}) {
+  const router = useRouter();
+  const id = useId();
+  const [value, setValue] = useState<OtherLanguages>(otherLanguages);
+
+  async function onChange(next: OtherLanguages) {
+    const before = value;
+    setValue(next);
+    let saved = false;
+    try {
+      saved =
+        (await saveSendingSettings({ otherLanguages: next })).status ===
+        'saved';
+    } catch {
+      // Treated as a failure below.
+    }
+    if (saved) {
+      router.refresh();
+      return;
+    }
+    setValue(before);
+    notifySaveFailed();
+  }
+
+  return (
+    <RadioGroup
+      aria-labelledby={labelledBy}
+      value={value}
+      onValueChange={(v) => void onChange(v as OtherLanguages)}
+    >
+      {OTHER_LANGUAGES_OPTIONS.map((o) => (
+        <Field key={o.value} orientation="horizontal">
+          <RadioGroupItem id={`${id}-${o.value}`} value={o.value} />
+          <FieldContent>
+            <FieldLabel htmlFor={`${id}-${o.value}`}>{o.label}</FieldLabel>
+            <FieldDescription>{o.hint}</FieldDescription>
+          </FieldContent>
+        </Field>
+      ))}
+    </RadioGroup>
   );
 }

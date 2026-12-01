@@ -44,7 +44,7 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         .build(),
     );
     const templates = await db.query(
-      raw.sql`SELECT subject, body FROM email_templates WHERE "userId" = ${userId}::uuid`
+      raw.sql`SELECT subject, body FROM email_templates WHERE "userId" = ${userId}::uuid AND language = 'en'`
         .returnsRow({ subject: TEXT, body: TEXT })
         .build(),
     );

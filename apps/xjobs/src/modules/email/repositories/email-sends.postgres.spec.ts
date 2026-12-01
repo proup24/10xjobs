@@ -303,6 +303,19 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
       body: 'User body {name}',
     });
     expect(input?.resume).toBeNull();
+    // Only the English template is read here; another language never wins.
+    await exec(
+      db.raw.sql`INSERT INTO email_templates ("userId", language, subject, body)
+        SELECT "userId", 'fr', 'FR {role}', 'FR {name}' FROM email_sends WHERE id = ${s.id}::uuid`,
+    );
+    expect((await repo.loadForSend(s.id))?.template.subject).toBe(
+      'User {role}',
+    );
+    await exec(
+      db.raw.sql`UPDATE normalized_jobs SET "companyName" = 'Acme'
+        WHERE id = (SELECT "jobId" FROM email_sends WHERE id = ${s.id}::uuid)`,
+    );
+    expect((await repo.loadForSend(s.id))?.company).toBe('Acme');
   });
 
   it('recordFailure with a retry: pending again; without: failed', async () => {

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Database } from '@xjobs/database/types';
 import {
   DEFAULT_TEMPLATE,
-  usedPlaceholders,
+  requiredPlaceholders,
   type Template,
 } from '@xjobs/email';
 import { emailReasonText, type EmailReasonContext } from './email-reason';
@@ -26,6 +26,8 @@ export type HandOptions = {
   addresses: string[];
   /** Extract's role title; null when the post has none (the user types one). */
   title: string | null;
+  /** The role job's company, as the engine fills `{company}` with it; null when it has none. */
+  company: string | null;
   profiles: HandProfile[];
   /** The values the preview fills `{name}` and `{linkedin}` with; null where the user has none. */
   values: { name: string | null; linkedin: string | null };
@@ -58,6 +60,7 @@ export type HandSendResult =
 const OptionsRow = z.object({
   addresses: z.array(z.string()),
   title: z.string().nullable(),
+  company: z.string().nullable().default(null),
   profiles: z.array(
     z.object({
       id: z.string(),
@@ -124,8 +127,10 @@ export function handMissing(
   template: Template,
   values: HandOptions['values'],
   missing: ReadonlyArray<'name' | 'linkedin'>,
+  company: string | null,
 ): string | null {
-  const used = usedPlaceholders(template);
+  // Only placeholders outside [[ ]] hold the email, as in the engine.
+  const used = requiredPlaceholders(template);
   if (used.includes('name') && (!values.name || missing.includes('name')))
     return handReasonText('missing_name');
   if (
@@ -133,6 +138,9 @@ export function handMissing(
     (!values.linkedin || missing.includes('linkedin'))
   )
     return handReasonText('missing_linkedin');
+  // A bare {company} on a role with no company would fail the send: say how to make it optional.
+  if (used.includes('company') && !company?.trim())
+    return 'This post names no company. Wrap {company} in [[ ]] in your template';
   return null;
 }
 
@@ -204,7 +212,11 @@ export async function loadHandOptions(
   const parsed = OptionsRow.safeParse(r.data);
   if (!parsed.success) return null;
   const [templates, user, contacts] = await Promise.all([
-    supabase.from('email_templates').select('profileId, subject, body'),
+    // Only the English template: the one the engine sends with until it is language-aware.
+    supabase
+      .from('email_templates')
+      .select('profileId, subject, body')
+      .eq('language', 'en'),
     supabase.from('users').select('name').maybeSingle(),
     supabase
       .from('contacts')
@@ -220,6 +232,7 @@ export async function loadHandOptions(
   return {
     addresses: parsed.data.addresses,
     title: parsed.data.title,
+    company: parsed.data.company,
     profiles: parsed.data.profiles.map((p) => {
       const own = rows.find((t) => t.profileId === p.id);
       return {

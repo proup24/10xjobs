@@ -31,6 +31,12 @@ const PREVIEW = {
   linkedin: 'https://linkedin.com/in/ada',
 };
 const T = { subject: 'Application to {role}', body: 'Hi,\n\n{name}' };
+const EN = { language: 'en', template: T, translated: false };
+const FR = {
+  language: 'fr',
+  template: { subject: 'Candidature: {role}', body: 'Bonjour,\n\n{name}' },
+  translated: true,
+};
 
 beforeEach(() => {
   for (const fn of Object.values(actions))
@@ -48,7 +54,7 @@ function renderEditor(
     <UnsavedChangesProvider>
       <TemplateEditor
         profileId={null}
-        template={T}
+        templates={[EN]}
         preview={PREVIEW}
         {...props}
       />
@@ -66,9 +72,120 @@ describe('TemplateEditor', () => {
     renderEditor();
     expect(subject().value).toBe(T.subject);
     expect(body().value).toBe(T.body);
+  });
+
+  it('lists five placeholders with their meanings and explains [[ ]]', () => {
+    renderEditor();
+    for (const p of ['role', 'name', 'linkedin', 'company', 'fit'])
+      expect(screen.getByText(`{${p}}`)).toBeTruthy();
     expect(screen.getByText("the role's title from the post")).toBeTruthy();
     expect(screen.getByText('your name')).toBeTruthy();
     expect(screen.getByText('your LinkedIn link')).toBeTruthy();
+    expect(
+      screen.getByText('The company, when the post names it'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('One line on why you fit, written per post'),
+    ).toBeTruthy();
+    expect(screen.getByText('[[ ]]')).toBeTruthy();
+  });
+
+  it('the preview fills company and fit with sample values and drops them when absent', () => {
+    renderEditor({
+      templates: [
+        {
+          ...EN,
+          template: {
+            subject: '{role}[[ at {company}]]',
+            body: '[[{fit}]]\nBye {name}',
+          },
+        },
+      ],
+    });
+    expect(within(preview()).getByText('Staff Engineer at Acme')).toBeTruthy();
+    expect(preview().textContent).toContain(
+      "I've worked with TypeScript and Node.js, both of which your post lists.",
+    );
+  });
+
+  it('shows the translated mark only on a translated template', () => {
+    renderEditor({ templates: [EN, FR] });
+    expect(
+      screen.queryByText('Translated by Claude, edit to make it yours'),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'fr' }));
+    expect(
+      screen.getByText('Translated by Claude, edit to make it yours'),
+    ).toBeTruthy();
+    expect(subject().value).toBe(FR.template.subject);
+  });
+
+  it('saves a template per language', async () => {
+    renderEditor({ profileId: P1, templates: [EN, FR] });
+    fireEvent.click(screen.getByRole('tab', { name: 'fr' }));
+    fireEvent.change(subject(), { target: { value: 'Re: {role}' } });
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(actions.saveTemplate).toHaveBeenCalledWith(
+        P1,
+        { subject: 'Re: {role}', body: FR.template.body },
+        'fr',
+      ),
+    );
+  });
+
+  it('disables the other languages and Add language while the form has unsaved edits', () => {
+    renderEditor({ templates: [EN, FR] });
+    const fr = () => screen.getByRole('tab', { name: 'fr' });
+    expect(fr().hasAttribute('disabled')).toBe(false);
+    fireEvent.change(subject(), { target: { value: 'Changed {role}' } });
+    expect(
+      fr().hasAttribute('disabled') ||
+        fr().getAttribute('aria-disabled') === 'true',
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Add language',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByText('Save your changes before switching language.'),
+    ).toBeTruthy();
+  });
+
+  it('a missing name inside [[ ]] shows no marker and no note', () => {
+    renderEditor({
+      templates: [{ ...EN, template: { subject: 'S', body: 'Hi[[ {name}]]' } }],
+      preview: { ...PREVIEW, name: null },
+    });
+    expect(preview().textContent).not.toContain('[missing');
+    expect(preview().textContent).not.toContain("Your name isn't set");
+  });
+
+  it('adds a language as a copy of the English template and saves it under that code', async () => {
+    renderEditor();
+    fireEvent.change(screen.getByLabelText('Language code'), {
+      target: { value: 'DE' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add language' }));
+    expect(screen.getByRole('tab', { name: 'de' })).toBeTruthy();
+    expect(subject().value).toBe(T.subject);
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(actions.saveTemplate).toHaveBeenCalledWith(null, T, 'de'),
+    );
+  });
+
+  it('refuses a language code that is not two letters', () => {
+    renderEditor();
+    fireEvent.change(screen.getByLabelText('Language code'), {
+      target: { value: '1x' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add language' }));
+    expect(screen.getByText(/two-letter language code/)).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: '1x' })).toBeNull();
   });
 
   it('the preview renders the values and updates as the user types', () => {
@@ -97,7 +214,7 @@ describe('TemplateEditor', () => {
 
   it('a missing LinkedIn link points to Contacts', () => {
     renderEditor({
-      template: { subject: 'S', body: '{linkedin}' },
+      templates: [{ ...EN, template: { subject: 'S', body: '{linkedin}' } }],
       preview: { ...PREVIEW, linkedin: null },
     });
     expect(preview().textContent).toContain('[missing: your LinkedIn link]');
@@ -108,13 +225,13 @@ describe('TemplateEditor', () => {
     ).toBe('/preferences/contacts');
   });
 
-  it('saving {company} shows the error under its field and saves nothing', async () => {
+  it('saving {city} shows the error under its field and saves nothing', async () => {
     renderEditor();
-    fireEvent.change(body(), { target: { value: 'At {company}' } });
+    fireEvent.change(body(), { target: { value: 'At {city}' } });
     fireEvent.click(save());
     expect(
       await screen.findByText(
-        'The body has a brace that is not {role}, {name} or {linkedin}.',
+        'The body has a brace that is not {role}, {name}, {linkedin}, {company} or {fit}.',
       ),
     ).toBeTruthy();
     expect(body().getAttribute('aria-invalid')).toBe('true');
@@ -127,10 +244,11 @@ describe('TemplateEditor', () => {
     fireEvent.change(subject(), { target: { value: 'New {role}' } });
     fireEvent.click(save());
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(actions.saveTemplate).toHaveBeenCalledWith(P1, {
-      subject: 'New {role}',
-      body: T.body,
-    });
+    expect(actions.saveTemplate).toHaveBeenCalledWith(
+      P1,
+      { subject: 'New {role}', body: T.body },
+      'en',
+    );
     expect(toast.success).toHaveBeenCalledWith('Saved');
   });
 
@@ -154,7 +272,9 @@ describe('ProfileTemplate', () => {
         <ProfileTemplate
           profileId={P1}
           source={source}
-          template={DEFAULT_TEMPLATE}
+          templates={[
+            { language: 'en', template: DEFAULT_TEMPLATE, translated: false },
+          ]}
           preview={PREVIEW}
         />
       </UnsavedChangesProvider>,

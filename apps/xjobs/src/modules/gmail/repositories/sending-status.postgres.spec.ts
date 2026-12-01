@@ -89,8 +89,8 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
     for (const t of s.templates ?? [])
       await db.execute(
         db.raw
-          .sql`INSERT INTO email_templates ("userId", subject, body, "createdAt", "updatedAt")
-            VALUES (${userId}::uuid, ${t.subject}::text, ${t.body}::text, now(), now())`
+          .sql`INSERT INTO email_templates ("userId", language, subject, body, "createdAt", "updatedAt")
+            VALUES (${userId}::uuid, ${t.language ?? 'en'}::text, ${t.subject}::text, ${t.body}::text, now(), now())`
           .affectedCount()
           .build(),
       );

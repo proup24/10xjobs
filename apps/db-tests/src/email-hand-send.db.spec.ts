@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
+import { admin } from './support/admin.js';
 import type pg from 'pg';
 import {
   actAs,
@@ -167,6 +168,7 @@ describe('email_hand_options', () => {
     expect(data).toEqual({
       addresses: ['Jobs@Acme.test'],
       title: 'Senior Backend Engineer',
+      company: 'Acme',
       profiles: [
         {
           id: second,
@@ -182,6 +184,18 @@ describe('email_hand_options', () => {
         },
       ],
     });
+  });
+
+  it("returns the role job's company for the preview", async () => {
+    const e = await seedRescuedRole();
+    await sql(
+      `UPDATE public.normalized_jobs SET "companyName" = 'Globex' WHERE id = $1`,
+      [e.role.jobId],
+    );
+    const { data } = await e.user.client.rpc('email_hand_options', {
+      p_job: e.role.jobId,
+    });
+    expect((data as { company: string }).company).toBe('Globex');
   });
 
   it('a Junk-rescued post: two distinct addresses in first-seen order, no title', async () => {
@@ -354,6 +368,56 @@ describe('email_hand_block', () => {
       'no_gmail',
       'no_resume',
     ]);
+  });
+
+  it('reads only the en template, and only placeholders outside [[ ]]', async () => {
+    const e = await seedRescuedRole();
+    const withTemplate = async (language: string, body: string) => {
+      await admin().from('email_templates').insert({
+        userId: e.user.id,
+        profileId: null,
+        language,
+        subject: 'Hello',
+        body,
+      });
+    };
+    const blank = (c: {
+      query: (q: string, v: unknown[]) => Promise<unknown>;
+    }) =>
+      c.query(`UPDATE public.users SET name = NULL WHERE id = $1`, [e.user.id]);
+    // An fr template using {name} does not hold an English send that never uses it.
+    await withTemplate('en', 'Resume attached.');
+    await withTemplate('fr', 'Cordialement, {name}');
+    expect(
+      await withSendingOn(async (c) => {
+        await blank(c);
+        return block(c, e, e.address);
+      }),
+    ).toBeNull();
+    // {name} inside an optional part is not required either.
+    await admin()
+      .from('email_templates')
+      .update({ body: 'Resume attached.[[ Best, {name}]]' })
+      .eq('userId', e.user.id)
+      .eq('language', 'en');
+    expect(
+      await withSendingOn(async (c) => {
+        await blank(c);
+        return block(c, e, e.address);
+      }),
+    ).toBeNull();
+    // Outside a part it is.
+    await admin()
+      .from('email_templates')
+      .update({ body: 'Best, {name}' })
+      .eq('userId', e.user.id)
+      .eq('language', 'en');
+    expect(
+      await withSendingOn(async (c) => {
+        await blank(c);
+        return block(c, e, e.address);
+      }),
+    ).toBe('missing_name');
   });
 
   it('missing_name, missing_linkedin, blocked_author, blocked_address, group_decided', async () => {

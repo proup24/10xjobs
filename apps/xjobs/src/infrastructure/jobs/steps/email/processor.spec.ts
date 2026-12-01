@@ -162,6 +162,7 @@ describe('kill switch off between enqueue and send', () => {
       input: {
         toAddress: 'jobs@acme.test',
         roleTitle: 'Senior Backend Engineer',
+        company: null,
         postedAt: T0,
         from: 'sam@gmail.com',
         refreshTokenCiphertext: 'ciphertext',

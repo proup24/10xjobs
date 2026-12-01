@@ -116,6 +116,9 @@ function HandEmailFields({
         // preview says so in place of a blank.
         name: hand.values.name ?? '[missing: your name]',
         linkedin: hand.values.linkedin ?? '[missing: your LinkedIn link]',
+        company: hand.company?.trim() ?? '',
+        // Written per post by a later task; its optional part drops until then.
+        fit: '',
       })
     : null;
   const about = hand.title ? ` about ${hand.title}` : '';
@@ -277,7 +280,12 @@ export function RescueDialog({
     if (!profile) return handReasonText('bad_profile');
     if (!profile.hasResume)
       return handReasonText('no_resume', { profileLabel: profile.label });
-    return handMissing(profile.template, hand.values, hand.missing);
+    return handMissing(
+      profile.template,
+      hand.values,
+      hand.missing,
+      hand.company,
+    );
   };
 
   const submit = async (e: React.FormEvent) => {

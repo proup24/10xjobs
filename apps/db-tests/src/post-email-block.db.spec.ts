@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_TEMPLATE, usedPlaceholders } from '@xjobs/email';
+import {
+  DEFAULT_TEMPLATE,
+  requiredPlaceholders,
+  usedPlaceholders,
+} from '@xjobs/email';
 import { afterAll, describe, expect, it } from 'vitest';
 import { admin } from './support/admin.js';
 import {
@@ -529,6 +533,65 @@ describe('post_email_block', () => {
         'SELECT public.email_default_placeholders() AS p',
       );
       expect(rows[0].p).toEqual(usedPlaceholders(DEFAULT_TEMPLATE));
+    });
+
+    it('the default template text matches DEFAULT_TEMPLATE', async () => {
+      const { rows } = await sql(
+        'SELECT public.email_default_template_text() AS t',
+      );
+      expect(rows[0].t).toBe(
+        `${DEFAULT_TEMPLATE.subject}\n${DEFAULT_TEMPLATE.body}`,
+      );
+    });
+
+    it('email_template_placeholders matches requiredPlaceholders and usedPlaceholders', async () => {
+      const t = {
+        subject: 'Hi {name}[[ at {company}]]',
+        body: '{role} [[{fit}]] {linkedin}',
+      };
+      const text = `${t.subject}\n${t.body}`;
+      const { rows } = await sql(
+        'SELECT public.email_template_placeholders($1, true) AS r, public.email_template_placeholders($1, false) AS u',
+        [text],
+      );
+      expect(rows[0].r).toEqual(requiredPlaceholders(t));
+      expect(rows[0].u).toEqual(usedPlaceholders(t));
+    });
+
+    it('missing_name ignores {name} inside an optional part', async () => {
+      const e = await seedEmailable();
+      await sql(`UPDATE public.users SET name = NULL WHERE id = $1`, [
+        e.user.id,
+      ]);
+      const { error } = await e.user.client.from('email_templates').insert({
+        userId: e.user.id,
+        profileId: null,
+        subject: 'Hello',
+        body: 'Resume attached.[[ Best, {name}]]',
+      });
+      expect(error).toBeNull();
+      await expectBlock(e, null);
+    });
+
+    it('missing_name reads only the en template', async () => {
+      const e = await seedEmailable();
+      await sql(`UPDATE public.users SET name = NULL WHERE id = $1`, [
+        e.user.id,
+      ]);
+      const rows = [
+        { language: 'en', body: 'Resume attached.' },
+        { language: 'fr', body: 'Cordialement, {name}' },
+      ];
+      for (const r of rows) {
+        const { error } = await e.user.client.from('email_templates').insert({
+          userId: e.user.id,
+          profileId: null,
+          subject: 'Hello',
+          ...r,
+        });
+        expect(error).toBeNull();
+      }
+      await expectBlock(e, null);
     });
 
     it('address_today: a send to the address 23 h ago, about another role', async () => {

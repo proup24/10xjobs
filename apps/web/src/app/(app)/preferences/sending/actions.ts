@@ -57,6 +57,7 @@ export async function disconnectGmail(): Promise<SaveResult> {
 export async function saveSendingSettings(input: {
   dailyCap?: number;
   paused?: boolean;
+  otherLanguages?: 'translate' | 'as_is';
 }): Promise<SaveResult> {
   return run((s, u) => sending.saveSendingSettings(s, u, input));
 }

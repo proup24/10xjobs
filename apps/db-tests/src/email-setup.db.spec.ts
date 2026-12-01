@@ -95,7 +95,24 @@ describe('email_settings', () => {
       pausedAt: null,
       resumedAt: null,
       profileOrder: [],
+      otherLanguages: 'translate',
     });
+  });
+
+  it('lets the owner set otherLanguages to translate or as_is, nothing else', async () => {
+    for (const otherLanguages of ['as_is', 'translate']) {
+      const { error } = await a.client
+        .from('email_settings')
+        .update({ otherLanguages })
+        .eq('userId', a.id);
+      expect(error).toBeNull();
+      expect((await settingsOf(a.id))?.['otherLanguages']).toBe(otherLanguages);
+    }
+    const { error } = await a.client
+      .from('email_settings')
+      .update({ otherLanguages: 'skip' })
+      .eq('userId', a.id);
+    expect(error?.code).toBe(CHECK);
   });
 
   it('refuses a daily cap of 0 or 101', async () => {
@@ -202,7 +219,12 @@ describe('email_templates', () => {
 
   const insert = (
     user: TestUser,
-    row: { subject: string; body: string; profileId?: string | null },
+    row: {
+      subject: string;
+      body: string;
+      profileId?: string | null;
+      language?: string;
+    },
     userId = user.id,
   ) =>
     user.client
@@ -243,6 +265,40 @@ describe('email_templates', () => {
       profileId: profileA,
     });
     expect(secondPerProfile.error?.code).toBe(UNIQUE);
+  });
+
+  it('one template per user, profile and language', async () => {
+    const c = await createTestUser();
+    const profileC = await seedProfile(c.id);
+    const row = { ...DEFAULT_TEMPLATE, language: 'fr' };
+    expect((await insert(c, row)).error).toBeNull();
+    expect((await insert(c, row)).error?.code).toBe(UNIQUE);
+    // Another language, and the same language on a profile, are separate rows.
+    expect((await insert(c, { ...row, language: 'de' })).error).toBeNull();
+    expect((await insert(c, { ...row, profileId: profileC })).error).toBeNull();
+    expect((await insert(c, { ...row, profileId: profileC })).error?.code).toBe(
+      UNIQUE,
+    );
+  });
+
+  it('language is two lowercase letters; translated defaults to false', async () => {
+    const c = await createTestUser();
+    for (const language of ['EN', 'eng', 'e', '1a']) {
+      const { error } = await insert(c, { ...DEFAULT_TEMPLATE, language });
+      expect(error?.code).toBe(CHECK);
+    }
+    const { data } = await c.client
+      .from('email_templates')
+      .select('language, translated')
+      .eq('userId', c.id);
+    expect(data ?? []).toEqual([]);
+    expect((await insert(c, DEFAULT_TEMPLATE)).error).toBeNull();
+    const { data: row } = await c.client
+      .from('email_templates')
+      .select('language, translated')
+      .eq('userId', c.id)
+      .single();
+    expect(row).toEqual({ language: 'en', translated: false });
   });
 
   it("a template cannot point at another user's profile", async () => {
@@ -289,7 +345,7 @@ describe('email_templates', () => {
 
     const bad = await a.client
       .from('email_templates')
-      .update({ subject: 'Hello {company}' })
+      .update({ subject: 'Hello {city}' })
       .eq('userId', a.id)
       .is('profileId', null);
     expect(bad.error?.code).toBe(CHECK);

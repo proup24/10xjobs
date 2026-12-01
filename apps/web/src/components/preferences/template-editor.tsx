@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  DEFAULT_TEMPLATE,
   renderTemplate,
-  usedPlaceholders,
+  requiredPlaceholders,
   validateTemplate,
   type Placeholder,
   type Template,
@@ -28,9 +29,12 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Code, TextLink } from '@/components/ui/text';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  BASE_LANGUAGE,
   previewFill,
+  type LanguageTemplate,
   type PreviewValues,
   type TemplateSource,
 } from '@/lib/preferences/email-template';
@@ -42,6 +46,8 @@ const MEANINGS: Record<Placeholder, string> = {
   role: "the role's title from the post",
   name: 'your name',
   linkedin: 'your LinkedIn link',
+  company: 'The company, when the post names it',
+  fit: 'One line on why you fit, written per post',
 };
 
 const USER_PAGE = '/preferences/email-template';
@@ -60,6 +66,11 @@ function PlaceholderList() {
           </li>
         ))}
       </ul>
+      <p className="text-muted-foreground">
+        Wrap text in <Code>{'[[ ]]'}</Code> to drop it when a placeholder inside
+        has no value, such as <Code>{'[[ at {company}]]'}</Code>. A part sits on
+        one line, and the fit line must sit inside one.
+      </p>
     </div>
   );
 }
@@ -81,8 +92,14 @@ function TemplatePreview({
 }) {
   const Heading = level === 3 ? 'h3' : 'h4';
   const headingId = useId();
-  const rendered = renderTemplate(template, previewFill(preview));
-  const used = usedPlaceholders(template);
+  // As the sender: a missing name or link holds the email only outside [[ ]]; inside a part
+  // it just drops the part, so the preview shows no marker there.
+  const used = requiredPlaceholders(template);
+  const fill = previewFill(preview);
+  if (!used.includes('name') && preview.name === null) fill.name = '';
+  if (!used.includes('linkedin') && preview.linkedin === null)
+    fill.linkedin = '';
+  const rendered = renderTemplate(template, fill);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <Heading id={headingId} className="text-title-5">
@@ -112,7 +129,10 @@ function TemplatePreview({
 type FormProps = SectionFormProps & {
   profileId: string | null;
   previewLevel: 3 | 4;
+  language: string;
   template: Template;
+  /** Claude's translation, not yet edited by the user. */
+  translated: boolean;
   preview: PreviewValues;
 };
 
@@ -123,7 +143,9 @@ function TemplateForm({
   onDirtyChange,
   onSaved,
   profileId,
+  language,
   template,
+  translated,
   preview,
   previewLevel,
 }: FormProps) {
@@ -139,6 +161,8 @@ function TemplateForm({
   const { dirty, markClean, snapshot } = useDirty({ subject, body });
   useEffect(() => {
     onDirtyChange(dirty);
+    // Switching language remounts the form: the old one's edits are gone, so it is clean.
+    return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
 
   async function submit(event: React.FormEvent) {
@@ -153,7 +177,7 @@ function TemplateForm({
     setPending(true);
     let result: SaveResult;
     try {
-      result = await saveTemplate(profileId, t);
+      result = await saveTemplate(profileId, t, language);
     } catch {
       result = { status: 'failed' };
     }
@@ -173,6 +197,11 @@ function TemplateForm({
       className="flex flex-col gap-8"
     >
       <FieldGroup>
+        {translated && (
+          <p className="text-muted-foreground">
+            Translated by Claude, edit to make it yours
+          </p>
+        )}
         <Field invalid={Boolean(errors.subject)} required>
           <FieldLabel htmlFor={`${ids}-subject`}>Subject</FieldLabel>
           <Input
@@ -209,12 +238,149 @@ function TemplateForm({
 type EditorProps = {
   /** Null for the user's own template. */
   profileId: string | null;
-  template: Template;
+  /** One per saved language, `en` first. */
+  templates: LanguageTemplate[];
   preview: PreviewValues;
 };
 
+/** A language code to add as a tab: two letters, lowercased; null when it is not one. */
+const parseLanguage = (text: string): string | null => {
+  const code = text.trim().toLowerCase();
+  return /^[a-z]{2}$/.test(code) ? code : null;
+};
+
+/**
+ * One tab per language the template exists in, `en` first, and a field to add another. An
+ * added language starts as a copy of the English template and exists once it is saved.
+ */
+function LanguagePicker({
+  languages,
+  current,
+  onSelect,
+  onAdd,
+  locked,
+}: {
+  languages: string[];
+  current: string;
+  onSelect: (language: string) => void;
+  onAdd: (language: string) => void;
+  /** Unsaved edits: switching language would drop them, so the others are off. */
+  locked: boolean;
+}) {
+  const ids = useId();
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  function add(event: React.FormEvent) {
+    event.preventDefault();
+    const language = parseLanguage(code);
+    if (!language) {
+      setError('Enter a two-letter language code, such as fr.');
+      return;
+    }
+    setError(null);
+    setCode('');
+    onAdd(language);
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Tabs value={current} onValueChange={(v) => onSelect(String(v))}>
+        <TabsList aria-label="Template language">
+          {languages.map((l) => (
+            <TabsTrigger key={l} value={l} disabled={locked && l !== current}>
+              {l}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <form onSubmit={add} noValidate className="flex flex-col gap-2">
+        <Field invalid={error !== null}>
+          <FieldLabel htmlFor={`${ids}-code`}>Language code</FieldLabel>
+          <div className="flex gap-2">
+            <Input
+              id={`${ids}-code`}
+              className="w-24"
+              maxLength={2}
+              disabled={locked}
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setError(null);
+              }}
+            />
+            <Button type="submit" variant="outline" disabled={locked}>
+              Add language
+            </Button>
+          </div>
+          {locked && (
+            <FieldDescription>
+              Save your changes before switching language.
+            </FieldDescription>
+          )}
+          <FieldError>{error}</FieldError>
+        </Field>
+      </form>
+    </div>
+  );
+}
+
+type BodyProps = {
+  frame: SectionFormProps;
+  profileId: string | null;
+  templates: LanguageTemplate[];
+  preview: PreviewValues;
+};
+
+/** The language tabs and the form; it knows whether the form has unsaved edits. */
+function EditorBody({ frame, profileId, templates, preview }: BodyProps) {
+  const user = profileId === null;
+  const english = templates.find((t) => t.language === BASE_LANGUAGE);
+  const [added, setAdded] = useState<string[]>([]);
+  const [language, setLanguage] = useState(BASE_LANGUAGE);
+  const [dirty, setDirty] = useState(false);
+  const { onDirtyChange } = frame;
+  const onDirty = useCallback(
+    (d: boolean) => {
+      setDirty(d);
+      onDirtyChange(d);
+    },
+    [onDirtyChange],
+  );
+  const saved = templates.map((t) => t.language);
+  const languages = [...saved, ...added.filter((l) => !saved.includes(l))];
+  const current = templates.find((t) => t.language === language);
+  // An added language starts as a copy of the English template.
+  const template = current?.template ?? english?.template ?? DEFAULT_TEMPLATE;
+  return (
+    <div className="flex flex-col gap-6">
+      <LanguagePicker
+        languages={languages}
+        current={language}
+        locked={dirty}
+        onSelect={setLanguage}
+        onAdd={(l) => {
+          setAdded((a) => (a.includes(l) ? a : [...a, l]));
+          setLanguage(l);
+        }}
+      />
+      <TemplateForm
+        key={language}
+        {...frame}
+        onDirtyChange={onDirty}
+        profileId={profileId}
+        language={language}
+        template={template}
+        translated={current?.translated ?? false}
+        preview={preview}
+        previewLevel={user ? 3 : 4}
+      />
+    </div>
+  );
+}
+
 /** The template editor: the user's own under Preferences, or a profile's own on its Email tab. */
-export function TemplateEditor({ profileId, template, preview }: EditorProps) {
+export function TemplateEditor({ profileId, templates, preview }: EditorProps) {
   const user = profileId === null;
   return (
     <Section
@@ -228,12 +394,11 @@ export function TemplateEditor({ profileId, template, preview }: EditorProps) {
       formId="email-template-form"
     >
       {(frame) => (
-        <TemplateForm
-          {...frame}
+        <EditorBody
+          frame={frame}
           profileId={profileId}
-          template={template}
+          templates={templates}
           preview={preview}
-          previewLevel={user ? 3 : 4}
         />
       )}
     </Section>
@@ -266,9 +431,12 @@ function useSwitch(run: () => Promise<SaveResult>) {
 export function ProfileTemplate({
   profileId,
   source,
-  template,
+  templates,
   preview,
 }: EditorProps & { profileId: string; source: TemplateSource }) {
+  const template =
+    templates.find((t) => t.language === BASE_LANGUAGE)?.template ??
+    DEFAULT_TEMPLATE;
   const own = useSwitch(() => copyTemplateToProfile(profileId));
   const back = useSwitch(() => clearProfileTemplate(profileId));
   const headingId = useId();
@@ -278,7 +446,7 @@ export function ProfileTemplate({
       <div className="flex flex-col gap-6">
         <TemplateEditor
           profileId={profileId}
-          template={template}
+          templates={templates}
           preview={preview}
         />
         <div>

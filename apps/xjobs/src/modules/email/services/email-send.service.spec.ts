@@ -93,6 +93,7 @@ async function setup(
     input: {
       toAddress: 'Jobs@Acme.test',
       roleTitle: 'Senior Backend Engineer',
+      company: null,
       postedAt: opts.postedAt === undefined ? T0 : opts.postedAt,
       from: 'sam@gmail.com',
       refreshTokenCiphertext: ciphertext,
@@ -546,7 +547,7 @@ describe('EmailSendService.send', () => {
 
   it('an invalid template: failed with template invalid', async () => {
     const { repo, gmail, service } = await setup({
-      template: { subject: 'Hi {company}', body: 'Body' },
+      template: { subject: 'Hi {fit}', body: 'Body' },
     });
     expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
     expect(row(repo).lastError).toBe('template invalid');
@@ -558,6 +559,40 @@ describe('EmailSendService.send', () => {
     repo.rows.get(ROW)!.input.roleTitle = 'x'.repeat(200);
     expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
     expect(row(repo).lastError).toBe('template invalid');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('fills {company} from the role job and drops the fit part', async () => {
+    const { repo, service } = await setup();
+    repo.rows.get(ROW)!.input.company = 'Acme';
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(row(repo).sent?.subject).toBe(
+      'Application to Senior Backend Engineer at Acme',
+    );
+    const body = row(repo).sent!.body;
+    expect(body).toContain('position at Acme you posted');
+    expect(body).toContain('real value to Acme.');
+    // {fit} has no value: its part falls away whole, the line keeps its other part.
+    expect(body).toContain('\nBased on your needs');
+    expect(body).not.toContain('{');
+  });
+
+  it('no company: the optional parts holding it fall away and the email sends', async () => {
+    const { repo, service } = await setup();
+    expect(await service.send(ROW)).toEqual({ result: 'sent', userId: USER });
+    expect(row(repo).sent?.subject).toBe(
+      'Application to Senior Backend Engineer',
+    );
+    expect(row(repo).sent?.body).not.toContain(' at ');
+  });
+
+  it('a bare {company} with no company fails once with missing company', async () => {
+    const { repo, gmail, service } = await setup({
+      template: { subject: 'Hi {role}', body: 'At {company}' },
+    });
+    expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
+    expect(row(repo).status).toBe('failed');
+    expect(row(repo).lastError).toBe('missing company');
     expect(gmail.calls).toHaveLength(0);
   });
 

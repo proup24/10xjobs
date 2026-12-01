@@ -1,7 +1,7 @@
 import { TemplateEditor } from '@/components/preferences/template-editor';
 import {
   loadPreviewValues,
-  loadTemplate,
+  loadTemplates,
 } from '@/lib/preferences/email-template';
 import { SECTION_TITLES, preferencesTitle } from '@/lib/preferences/titles';
 import { requireSignedIn } from '../guard';
@@ -14,11 +14,11 @@ export const metadata = {
 
 export default async function Page() {
   const { supabase } = await requireSignedIn();
-  const [{ template }, preview] = await Promise.all([
-    loadTemplate(supabase, null),
+  const [{ templates }, preview] = await Promise.all([
+    loadTemplates(supabase, null),
     loadPreviewValues(supabase),
   ]);
   return (
-    <TemplateEditor profileId={null} template={template} preview={preview} />
+    <TemplateEditor profileId={null} templates={templates} preview={preview} />
   );
 }

@@ -31,12 +31,18 @@ async function run(
   return result;
 }
 
-/** Saves the user's template (`profileId` null) or a profile's own, once it validates. */
+/**
+ * Saves the user's template (`profileId` null) or a profile's own in one language (two
+ * lowercase letters, `en` by default), once it validates.
+ */
 export async function saveTemplate(
   profileId: string | null,
   t: Template,
+  language: string = templates.BASE_LANGUAGE,
 ): Promise<SaveResult> {
-  return run(profileId, (s, u) => templates.saveTemplate(s, u, profileId, t));
+  return run(profileId, (s, u) =>
+    templates.saveTemplate(s, u, profileId, t, {}, language),
+  );
 }
 
 /** Gives a profile its own template, starting as a copy of the user's. */

@@ -581,6 +581,7 @@ export type Database = {
         Row: {
           createdAt: string;
           dailyCap: number;
+          otherLanguages: string;
           paused: boolean;
           pausedAt: string | null;
           pausedReason: string | null;
@@ -593,6 +594,7 @@ export type Database = {
         Insert: {
           createdAt?: string;
           dailyCap?: number;
+          otherLanguages?: string;
           paused?: boolean;
           pausedAt?: string | null;
           pausedReason?: string | null;
@@ -604,6 +606,7 @@ export type Database = {
         Update: {
           createdAt?: string;
           dailyCap?: number;
+          otherLanguages?: string;
           paused?: boolean;
           pausedAt?: string | null;
           pausedReason?: string | null;
@@ -627,8 +630,10 @@ export type Database = {
           body: string;
           createdAt: string;
           id: string;
+          language: string;
           profileId: string | null;
           subject: string;
+          translated: boolean;
           updatedAt: string;
           userId: string;
         };
@@ -637,8 +642,10 @@ export type Database = {
           body: string;
           createdAt?: string;
           id?: string;
+          language?: string;
           profileId?: string | null;
           subject: string;
+          translated?: boolean;
           updatedAt?: string;
           userId: string;
         };
@@ -646,8 +653,10 @@ export type Database = {
           body?: string;
           createdAt?: string;
           id?: string;
+          language?: string;
           profileId?: string | null;
           subject?: string;
+          translated?: boolean;
           updatedAt?: string;
           userId?: string;
         };
@@ -655,7 +664,7 @@ export type Database = {
           {
             foreignKeyName: 'email_templates_profileId_userId_fkey';
             columns: ['profileId', 'userId'];
-            isOneToOne: true;
+            isOneToOne: false;
             referencedRelation: 'profiles';
             referencedColumns: ['id', 'userId'];
           },
@@ -2951,6 +2960,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string[];
       };
+      email_default_template_text: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       email_enqueue_match: { Args: { p_match_id: string }; Returns: string };
       email_hand_block: {
         Args: {
@@ -3044,6 +3057,14 @@ export type Database = {
       email_settle_webhook: { Args: { p_id: string }; Returns: string };
       email_sweep_enqueue: { Args: { p_limit: number }; Returns: number };
       email_sweep_settle: { Args: Record<PropertyKey, never>; Returns: number };
+      email_template_field_valid: {
+        Args: { p_max: number; p_one_line: boolean; p_text: string };
+        Returns: boolean;
+      };
+      email_template_placeholders: {
+        Args: { p_outside_only: boolean; p_text: string };
+        Returns: string[];
+      };
       email_template_valid: {
         Args: { body: string; subject: string };
         Returns: boolean;

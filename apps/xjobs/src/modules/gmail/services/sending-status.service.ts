@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { DEFAULT_TEMPLATE, isBlank, usedPlaceholders } from '@xjobs/email';
+import { DEFAULT_TEMPLATE, isBlank, requiredPlaceholders } from '@xjobs/email';
 import { SendingStatusRepository } from '../repositories/sending-status.repository';
 import {
   GmailConnectionService,
@@ -44,7 +44,7 @@ export class SendingStatusService {
     const templates = inputs.templates.length
       ? inputs.templates
       : [DEFAULT_TEMPLATE];
-    const used = new Set(templates.flatMap((t) => usedPlaceholders(t)));
+    const used = new Set(templates.flatMap((t) => requiredPlaceholders(t)));
     const missing: SendingStatus['missing'] = [];
     if (used.has('name') && isBlank(inputs.name)) missing.push('name');
     if (used.has('linkedin') && !inputs.hasLinkedin) missing.push('linkedin');

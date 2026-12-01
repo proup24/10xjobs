@@ -164,6 +164,31 @@ describe('loadHandOptions', () => {
     });
   });
 
+  it('reads only the English templates and passes the role job company on', async () => {
+    const { supabase, from } = client(
+      {},
+      {
+        email_hand_options: {
+          data: { ...options, company: 'Acme' },
+          error: null,
+        },
+      },
+    );
+    const got = await loadHandOptions(supabase, JOB);
+    expect(got?.company).toBe('Acme');
+    const idx = from.mock.calls.findIndex((c) => c[0] === 'email_templates');
+    const b = from.mock.results[idx].value as { eq: ReturnType<typeof vi.fn> };
+    expect(b.eq).toHaveBeenCalledWith('language', 'en');
+  });
+
+  it('a missing company is null', async () => {
+    const { supabase } = client(
+      {},
+      { email_hand_options: { data: options, error: null } },
+    );
+    expect((await loadHandOptions(supabase, JOB))?.company).toBeNull();
+  });
+
   it('falls back to the default template', async () => {
     const { supabase } = client(
       {},
@@ -336,25 +361,47 @@ describe('handMissing', () => {
   const tpl = (body: string) => ({ subject: 'Re {role}', body });
   const values = { name: 'Ada', linkedin: 'https://li/ada' };
   it('null when the template has what it uses', () => {
-    expect(handMissing(tpl('{name} {linkedin}'), values, [])).toBeNull();
+    expect(
+      handMissing(tpl('{name} {linkedin}'), values, [], 'Acme'),
+    ).toBeNull();
+    // {name} inside an optional part holds nothing.
+    expect(
+      handMissing(tpl('Hi[[ {name}]]'), { ...values, name: null }, [], 'Acme'),
+    ).toBeNull();
   });
   it('a used placeholder with no value blocks, name first', () => {
     expect(
-      handMissing(tpl('{name} {linkedin}'), { name: null, linkedin: null }, []),
+      handMissing(
+        tpl('{name} {linkedin}'),
+        { name: null, linkedin: null },
+        [],
+        'Acme',
+      ),
     ).toBe('Add your name');
     expect(
-      handMissing(tpl('{linkedin}'), { ...values, linkedin: null }, []),
+      handMissing(tpl('{linkedin}'), { ...values, linkedin: null }, [], 'Acme'),
     ).toBe('Add your LinkedIn link');
   });
   it('an unused placeholder never blocks', () => {
     expect(
-      handMissing(tpl('Hello'), { name: null, linkedin: null }, [
-        'name',
-        'linkedin',
-      ]),
+      handMissing(
+        tpl('Hello'),
+        { name: null, linkedin: null },
+        ['name', 'linkedin'],
+        'Acme',
+      ),
     ).toBeNull();
   });
   it("the engine's missing list counts as no value", () => {
-    expect(handMissing(tpl('{name}'), values, ['name'])).toBe('Add your name');
+    expect(handMissing(tpl('{name}'), values, ['name'], 'Acme')).toBe(
+      'Add your name',
+    );
+  });
+  it('a bare {company} with no company blocks and says to wrap it in [[ ]]', () => {
+    expect(handMissing(tpl('At {company}'), values, [], null)).toBe(
+      'This post names no company. Wrap {company} in [[ ]] in your template',
+    );
+    expect(handMissing(tpl('At {company}'), values, [], 'Acme')).toBeNull();
+    expect(handMissing(tpl('[[At {company}]]'), values, [], null)).toBeNull();
   });
 });

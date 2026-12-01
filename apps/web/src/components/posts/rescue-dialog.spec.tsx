@@ -40,6 +40,7 @@ const template = (subject: string, body: string) => ({ subject, body });
 const options = (over: Partial<HandOffer> = {}): HandOffer => ({
   addresses: ['jobs@acme.com'],
   title: 'Backend Engineer',
+  company: null,
   profiles: [
     {
       id: P1,
@@ -215,6 +216,26 @@ describe('the Also email option', () => {
     expect(screen.getByText('Own subject for Backend Engineer')).toBeTruthy();
     expect(screen.getByText('Own body, Ada Lovelace')).toBeTruthy();
     expect(screen.getByText('Attached: ada-platform.pdf')).toBeTruthy();
+  });
+
+  it('the preview fills {company} from the role job, and drops its optional part without one', async () => {
+    const profiles = [
+      {
+        ...options().profiles[0],
+        template: template('{role}[[ at {company}]]', 'Hello'),
+      },
+    ];
+    await openDialog(options({ profiles, company: 'Acme' }));
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: /Also email/ }),
+    );
+    expect(screen.getByText('Backend Engineer at Acme')).toBeTruthy();
+    cleanup();
+    await openDialog(options({ profiles, company: null }));
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: /Also email/ }),
+    );
+    expect(screen.getByText('Backend Engineer')).toBeTruthy();
   });
 
   it('the preview shows From (the Gmail), To (the chosen address) and the attachment', async () => {
