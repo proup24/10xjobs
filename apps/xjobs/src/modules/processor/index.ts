@@ -1,4 +1,3 @@
-export { normalizeForQuote, quoteFinder } from './rules/validate';
 export {
   PROCESSOR_CHANNELS,
   PROCESSOR_CONFIG,

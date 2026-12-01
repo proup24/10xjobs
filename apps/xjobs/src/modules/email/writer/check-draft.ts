@@ -1,4 +1,7 @@
-import { normalizeForQuote, quoteFinder } from 'src/modules/processor';
+import {
+  normalizeForQuote,
+  quoteFinder,
+} from 'src/modules/processor/rules/validate';
 import type { DraftSlots, WriterOutput } from './slots';
 
 export type DraftQuestion = {
@@ -18,7 +21,11 @@ export type DraftContext = {
 };
 
 const MAX_FIT = 300;
-/** Common words that are also technologies: a tech only when capitalised. */
+/**
+ * Common words that are also technologies: a tech only when capitalised. A
+ * sentence-start "Rest assured" therefore counts and holds check_failed, on
+ * purpose: the safe direction is the post going to Matches.
+ */
 const STOPLIST = new Set([
   'express',
   'spring',
@@ -102,22 +109,42 @@ function fitIsValid(fit: string, ctx: DraftContext): boolean {
   return true;
 }
 
-/** The template's literal text, placeholders removed, all in the quote in order. */
+const BRACKETED_BLANK = /\[[^\]]*\]|<[^>]*>|\{[^}]*\}|_{3,}/g;
+
+const collapse = (s: string): string =>
+  normalizeForQuote(s).replace(/\s+/g, ' ');
+
+/**
+ * The quote is in the post, and the template is the quote with only its blanks
+ * replaced: with bracketed blanks in the quote, the literal texts left once
+ * blanks and placeholders are stripped must be equal; without, the template's
+ * literal pieces must appear in the quote in order, at least one non-empty.
+ */
 function subjectIsValid(
   subject: { quote: string; template: string },
   found: (q: string) => boolean,
 ): boolean {
   if (!found(subject.quote)) return false;
+  const pieces = subject.template.split(PLACEHOLDER);
+  if (BRACKETED_BLANK.test(subject.quote)) {
+    BRACKETED_BLANK.lastIndex = 0;
+    const strip = (t: string): string =>
+      collapse(t.replace(BRACKETED_BLANK, ' '));
+    return strip(subject.quote) === strip(pieces.join(' '));
+  }
+  BRACKETED_BLANK.lastIndex = 0;
   const quote = normalizeForQuote(subject.quote);
   let at = 0;
-  for (const piece of subject.template.split(PLACEHOLDER)) {
+  let literal = false;
+  for (const piece of pieces) {
     const p = normalizeForQuote(piece);
     if (p === '') continue;
+    literal = true;
     const i = quote.indexOf(p, at);
     if (i < 0) return false;
     at = i + p.length;
   }
-  return true;
+  return literal;
 }
 
 /**
@@ -163,7 +190,8 @@ export function checkDraft(
   }
 
   let fit: string | null = null;
-  if (out.fit !== null) {
+  // An empty line is no line.
+  if (out.fit !== null && out.fit.trim() !== '') {
     if (fitIsValid(out.fit, ctx)) fit = out.fit;
     else failed = true;
   }

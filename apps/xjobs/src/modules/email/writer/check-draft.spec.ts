@@ -234,4 +234,42 @@ describe('checkDraft', () => {
   it('allows a null fit', () => {
     expect(run({ fit: null }).hold).toBeNull();
   });
+
+  it('holds check_failed when the template drops the quote wording', () => {
+    const quote = 'Dev - [Your name] - [years of experience]';
+    for (const template of ['Dev', '{name}']) {
+      const r = run(
+        { requiredSubject: { quote, template } },
+        'required-subject.txt',
+      );
+      expect(r.hold).toBe('check_failed');
+    }
+  });
+
+  it('accepts a bracketed blank whose case differs from the placeholder text', () => {
+    const post = 'Subject: Application – [Your Name] – Backend';
+    const r = checkDraft(
+      {
+        ...base,
+        requiredSubject: {
+          quote: 'Application – [Your Name] – Backend',
+          template: 'Application – {name} – Backend',
+        },
+      },
+      { postText: post, extractedTitle: 'T', tech: [], techForms, years: 7 },
+    );
+    expect(r.hold).toBeNull();
+  });
+
+  it('holds check_failed on a capitalised stoplist word at a sentence start', () => {
+    expect(
+      run({ fit: 'Rust is not needed here. TypeScript and Postgres.' }).hold,
+    ).toBe('check_failed');
+  });
+
+  it('normalises a blank fit to null', () => {
+    const r = run({ fit: '   ' });
+    expect(r.slots.fit).toBeNull();
+    expect(r.hold).toBeNull();
+  });
 });
