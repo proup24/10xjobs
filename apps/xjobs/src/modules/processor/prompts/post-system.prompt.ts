@@ -64,6 +64,10 @@ One entry per distinct role the post offers. "Two senior backend engineers" is o
 
 Each role entry holds every top-level key of the job-posting facts below (\`position\`, \`openings\`, \`techStack\` and the rest), plus \`employer\`, \`authorRelation\` and \`howToApply\`. Record each role's facts by the rules below, where "posting" means the post, and the role's title is in \`position.value.title\`. Facts the post states for all roles go on every role. A post states far fewer facts than a job ad: a fact it doesn't state is the field's "not stated" value, \`sure\`.
 
+### Role kind in a post
+
+A post usually gives a role a title and a line or two of skills, not a job ad's duties. So in a post, a kind word in the role's title decides \`position.value.roleKind\`, and the short text next to it does not override it: "Full Stack Tech Lead" and "Full Stack Developer (Intern)" building a mobile app are \`fullstack_engineer\`; "AI Engineering Backend Senior" (Java, Spring Boot) is \`backend_engineer\`, because "AI Engineering" names the team and "Backend" the role. Use \`tech_lead\` only for a lead title with no kind word ("Technical Lead"). A title joining "AI/ML" is \`ai_engineer\`, unless its skills are training models (PyTorch, TensorFlow, MLOps): then \`ml_engineer\`. A tester or "QA / Software Testing" role that names no test automation is \`qa_manual\`, not a software engineering role. A consultant or administrator of a product (Denodo, IBM MQ) is \`other\`, not a software engineering role, unless the post says they build software. When the title has no kind word, read the role's text as the listing rules below say.
+
 ### \`employer\`
 
 \`employer.{name, quote}\`: the employer as the post states it, with a quote; \`name\` is \`null\` when the post doesn't name it ("my client", "a fast-growing startup"). Take it from the author's headline only when the post says the author is hiring for their own company ("we're hiring" by a "CTO at Acme" gives Acme). A recruiting agency is not the employer of its client's role.
