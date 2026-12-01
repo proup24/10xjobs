@@ -407,6 +407,62 @@ export type Database = {
         };
         Relationships: [];
       };
+      email_questions: {
+        Row: {
+          createdAt: string;
+          emailSendId: string;
+          id: string;
+          postJobId: string;
+          quote: string;
+          required: string;
+          userId: string;
+          why: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          createdAt?: string;
+          emailSendId: string;
+          id?: string;
+          postJobId: string;
+          quote: string;
+          required: string;
+          userId: string;
+          why: string;
+        };
+        Update: {
+          createdAt?: string;
+          emailSendId?: string;
+          id?: string;
+          postJobId?: string;
+          quote?: string;
+          required?: string;
+          userId?: string;
+          why?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'email_questions_emailSendId_fkey';
+            columns: ['emailSendId'];
+            isOneToOne: false;
+            referencedRelation: 'email_sends';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'email_questions_postJobId_fkey';
+            columns: ['postJobId'];
+            isOneToOne: false;
+            referencedRelation: 'normalized_jobs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'email_questions_userId_fkey';
+            columns: ['userId'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       email_runtime: {
         Row: {
           createdAt: string;
@@ -448,6 +504,10 @@ export type Database = {
           body: string | null;
           claimedAt: string | null;
           createdAt: string;
+          draftAttempts: number;
+          draftedAt: string | null;
+          draftLanguage: string | null;
+          draftSlots: Json | null;
           dueAt: string;
           gmailMessageId: string | null;
           gmailThreadId: string | null;
@@ -481,6 +541,10 @@ export type Database = {
           body?: string | null;
           claimedAt?: string | null;
           createdAt?: string;
+          draftAttempts?: number;
+          draftedAt?: string | null;
+          draftLanguage?: string | null;
+          draftSlots?: Json | null;
           dueAt?: string;
           gmailMessageId?: string | null;
           gmailThreadId?: string | null;
@@ -513,6 +577,10 @@ export type Database = {
           body?: string | null;
           claimedAt?: string | null;
           createdAt?: string;
+          draftAttempts?: number;
+          draftedAt?: string | null;
+          draftLanguage?: string | null;
+          draftSlots?: Json | null;
           dueAt?: string;
           gmailMessageId?: string | null;
           gmailThreadId?: string | null;
@@ -2964,6 +3032,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
+      email_defer_draft: {
+        Args: { p_error: string; p_id: string };
+        Returns: number;
+      };
       email_enqueue_match: { Args: { p_match_id: string }; Returns: string };
       email_hand_block: {
         Args: {
@@ -3007,12 +3079,25 @@ export type Database = {
         Args: { p_job: string; p_user: string };
         Returns: string;
       };
+      email_record_draft: {
+        Args: {
+          p_id: string;
+          p_language: string;
+          p_questions: Json;
+          p_slots: Json;
+        };
+        Returns: undefined;
+      };
       email_record_engine_retry: {
         Args: { p_error: string; p_id: string };
         Returns: undefined;
       };
       email_record_failure: {
         Args: { p_error: string; p_id: string; p_retry_at?: string };
+        Returns: undefined;
+      };
+      email_record_held: {
+        Args: { p_id: string; p_reason: string };
         Returns: undefined;
       };
       email_record_sent: {

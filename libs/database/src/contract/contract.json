@@ -44,6 +44,10 @@
       "model": "Country",
       "namespace": "public"
     },
+    "email_questions": {
+      "model": "EmailQuestion",
+      "namespace": "public"
+    },
     "email_runtime": {
       "model": "EmailRuntime",
       "namespace": "public"
@@ -1664,6 +1668,149 @@
               "table": "countries"
             }
           },
+          "EmailQuestion": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "emailSendId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "postJobId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "quote": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "required": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "why": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "emailSend": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "emailSendId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "EmailSend",
+                  "namespace": "public"
+                }
+              },
+              "postJob": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "postJobId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "NormalizedJob",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "emailSendId": {
+                  "column": "emailSendId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "postJobId": {
+                  "column": "postJobId"
+                },
+                "quote": {
+                  "column": "quote"
+                },
+                "required": {
+                  "column": "required"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "why": {
+                  "column": "why"
+                }
+              },
+              "namespaceId": "public",
+              "table": "email_questions"
+            }
+          },
           "EmailRuntime": {
             "fields": {
               "createdAt": {
@@ -1799,6 +1946,37 @@
               },
               "createdAt": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "draftAttempts": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "draftLanguage": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "draftSlots": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "draftedAt": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/timestamptz-date@1",
                   "kind": "scalar",
@@ -1996,6 +2174,21 @@
               }
             },
             "relations": {
+              "emailQuestions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "emailSendId"
+                  ]
+                },
+                "to": {
+                  "model": "EmailQuestion",
+                  "namespace": "public"
+                }
+              },
               "job": {
                 "cardinality": "N:1",
                 "nullable": false,
@@ -2108,6 +2301,18 @@
                 },
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "draftAttempts": {
+                  "column": "draftAttempts"
+                },
+                "draftLanguage": {
+                  "column": "draftLanguage"
+                },
+                "draftSlots": {
+                  "column": "draftSlots"
+                },
+                "draftedAt": {
+                  "column": "draftedAt"
                 },
                 "dueAt": {
                   "column": "dueAt"
@@ -5310,6 +5515,21 @@
                 },
                 "to": {
                   "model": "JobDecision",
+                  "namespace": "public"
+                }
+              },
+              "emailQuestions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "postJobId"
+                  ]
+                },
+                "to": {
+                  "model": "EmailQuestion",
                   "namespace": "public"
                 }
               },
@@ -8702,6 +8922,21 @@
                   "namespace": "public"
                 }
               },
+              "emailQuestions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "EmailQuestion",
+                  "namespace": "public"
+                }
+              },
               "emailSends": {
                 "cardinality": "1:N",
                 "on": {
@@ -9840,6 +10075,19 @@
               "tableName": "countries",
               "using": "status = 'approved'"
             },
+            "email_questions_owner_read": {
+              "kind": "policy",
+              "name": "email_questions_owner_read_ab58a1a7",
+              "namespaceId": "public",
+              "operation": "select",
+              "permissive": true,
+              "prefix": "email_questions_owner_read",
+              "roles": [
+                "authenticated"
+              ],
+              "tableName": "email_questions",
+              "using": "\"userId\" = auth.uid()"
+            },
             "email_sends_owner_read": {
               "kind": "policy",
               "name": "email_sends_owner_read_ab58a1a7",
@@ -10471,6 +10719,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "countries"
+            },
+            "email_questions": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "email_questions"
             },
             "email_runtime": {
               "kind": "rls",
@@ -11707,6 +11960,171 @@
               },
               "uniques": []
             },
+            "email_questions": {
+              "checks": [
+                {
+                  "expression": "required IN ('yes','no','unsure')",
+                  "name": "email_questions_required_a4ce957e",
+                  "prefix": "email_questions_required"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "emailSendId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "default": {
+                    "expression": "gen_random_uuid()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "postJobId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "quote": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "required": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "why": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "email_questions_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_questions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "email_questions_emailSendId_idx_45158f2d"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "emailSendId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_questions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_sends"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "email_questions_postJobId_idx_2815f3b8"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "postJobId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "email_questions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "normalized_jobs"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "emailSendId"
+                  ],
+                  "name": "email_questions_emailSendId_idx_45158f2d",
+                  "prefix": "email_questions_emailSendId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "postJobId"
+                  ],
+                  "name": "email_questions_postJobId_idx_2815f3b8",
+                  "prefix": "email_questions_postJobId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "email_questions_userId_idx_a489d58a",
+                  "prefix": "email_questions_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "postJobId"
+                  ],
+                  "name": "email_questions_userId_postJobId_idx_de834111",
+                  "prefix": "email_questions_userId_postJobId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "email_runtime": {
               "checks": [
                 {
@@ -11805,8 +12223,8 @@
                   "prefix": "email_sends_source"
                 },
                 {
-                  "expression": "status IN ('pending','sending','sent','failed','cancelled','skipped')",
-                  "name": "email_sends_status_787b3224",
+                  "expression": "status IN ('pending','sending','sent','failed','cancelled','skipped','held')",
+                  "name": "email_sends_status_7a0b80de",
                   "prefix": "email_sends_status"
                 }
               ],
@@ -11846,6 +12264,33 @@
                     "kind": "function"
                   },
                   "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "draftAttempts": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "draftLanguage": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "draftSlots": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "draftedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
                   "typeParams": {
                     "precision": 3
                   }
@@ -12128,10 +12573,10 @@
                     "userId",
                     "postJobId"
                   ],
-                  "name": "email_sends_live_post_3afd7f67",
+                  "name": "email_sends_live_post_260598cb",
                   "prefix": "email_sends_live_post",
                   "unique": true,
-                  "where": "status IN ('pending','sending','sent')"
+                  "where": "status IN ('pending','sending','sent','held')"
                 },
                 {
                   "columns": [
@@ -18859,10 +19304,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8b9944c4dd2a8686ddc968afd267b8e53dee91a6ee36130d454fe0c74bff21c1"
+    "storageHash": "3450c46349a89f8334767da67c5e6a579d34f035b78116da4a7064a42c81404b"
   },
   "execution": {
-    "executionHash": "2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94",
+    "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",
     "mutations": {
       "defaults": [
         {
@@ -18988,6 +19433,17 @@
           "ref": {
             "entry": "contacts",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "email_questions",
+            "field": "id",
             "namespace": "public"
           }
         },
