@@ -691,6 +691,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     });
 
     it('a callback that wrote a decision counts', async () => {
+      // The webhook-source decision keeps the user active; the bare callback alone would not.
       const u = await waitingUser(25);
       await seedCallback(u.userId, hoursBefore(1));
       await seedDecision(
@@ -761,8 +762,6 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
         'applied',
         hoursBefore(H),
       );
-      await seedSwitchOn(u.profileId, 'boardSearchOnAt', hoursBefore(H));
-      await seedSwitchOn(u.profileId, 'indeedSearchOnAt', hoursBefore(-1));
       const reviewJob = await seedJob();
       const reviewMatch = await seedMatch(u.userId, u.profileId, reviewJob, {
         outcome: 'review',
@@ -777,6 +776,19 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       );
       expect(await paused()).toEqual([u.builderId]);
     });
+
+    it.each(['boardSearchOnAt', 'postSearchOnAt', 'indeedSearchOnAt'] as const)(
+      'a %s exactly H hours before, or after the tick, is not a signal',
+      async (column) => {
+        const edge = await waitingUser(30);
+        await seedSwitchOn(edge.profileId, column, hoursBefore(H));
+        const after = await waitingUser(30);
+        await seedSwitchOn(after.profileId, column, hoursBefore(-1));
+        expect(await paused()).toEqual(
+          expect.arrayContaining([edge.builderId, after.builderId]),
+        );
+      },
+    );
   });
 
   it('a delivered match webhook no longer counts', async () => {
@@ -999,7 +1011,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     // The fixture stamps the switch on-times at 2000-01-01; no switch was ever turned on here.
     await exec(
       db.raw
-        .sql`UPDATE profiles SET "boardSearchOnAt" = NULL, "postSearchOnAt" = NULL WHERE id = ${profileId}::uuid`,
+        .sql`UPDATE profiles SET "boardSearchOnAt" = NULL, "postSearchOnAt" = NULL, "indeedSearchOnAt" = NULL WHERE id = ${profileId}::uuid`,
     );
     await seedView(userId, (await seedJob()).jobId, hoursBefore(2));
     await seedCallback(userId, hoursBefore(2));

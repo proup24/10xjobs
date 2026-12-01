@@ -1,6 +1,6 @@
 # Decisive activity signals
 
-Date: 2026-12-01. Status: draft for owner approval. Amends [2026-11-24 activity signals](2026-11-24-activity-signals-design.md) and [2026-11-23 paused searches](2026-11-23-paused-searches-design.md).
+Date: 2026-12-01. Status: approved by the owner 2026-12-01. Amends [2026-11-24 activity signals](2026-11-24-activity-signals-design.md) and [2026-11-23 paused searches](2026-11-23-paused-searches-design.md).
 
 ## Why
 
