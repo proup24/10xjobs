@@ -42,8 +42,13 @@ const viewProps = vi.hoisted(() => ({
 vi.mock('@/components/posts/posts-view', () => ({
   PostsView: (props: Record<string, unknown>) => {
     viewProps.last = props;
-    // Renders the slot the way the real view does.
-    return props.notice as ReactNode;
+    // Renders the slot the way the real view does, next to a marker outside it.
+    return (
+      <>
+        <h1>Social posts</h1>
+        {props.notice as ReactNode}
+      </>
+    );
   },
 }));
 vi.mock('@/lib/posts/email-env', () => ({
@@ -77,6 +82,7 @@ const profile = (postSearch: boolean) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  engine.searchesState.mockResolvedValue({ kind: 'unauthorized' });
   rpc.mockResolvedValue({ data: [], error: null });
 });
 afterEach(cleanup);
@@ -224,6 +230,9 @@ describe('Social posts page', () => {
     profiles.items = [profile(true)];
     engine.searchesState.mockReturnValue(new Promise(() => undefined));
     await renderPage();
-    expect(viewProps.last).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Social posts' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Resume searches' }),
+    ).toBeNull();
   });
 });

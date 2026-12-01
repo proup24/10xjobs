@@ -19,7 +19,7 @@
 ## Review Focus
 
 1. The engine hangs on the state read: the posts list still renders (covered by `SearchesNotice` streaming; Task 1 test `renders without waiting on the engine`).
-2. On a phone with a job open, the header row is hidden (`state.job && 'hidden md:flex'`); the notice sits with the heading and hides with it, as on Matches (Task 1 test `renders the notice under the heading`).
+2. On a phone with a job open, the header row is hidden (`state.job && 'hidden md:flex'`); on both Matches and Social posts the notice sits right after the heading row, outside the phone-hidden heading, so it still shows on a phone with a job open (Task 1 test `renders the notice under the heading`).
 
 ---
 

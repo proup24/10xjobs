@@ -204,17 +204,15 @@ function renderView(
   );
 }
 
-describe('PostsView notice', () => {
-  it('renders the notice under the heading', () => {
-    renderView({}, { notice: <p>paused-notice</p> });
-    expect(screen.getByText('paused-notice')).toBeTruthy();
-  });
-});
-
 const rowsOf = (name: string) =>
   within(screen.getByRole('list', { name })).getAllByRole('listitem');
 
 describe('PostsView', () => {
+  it('renders the notice under the heading', () => {
+    renderView({}, { notice: <p>paused-notice</p> });
+    expect(screen.getByText('paused-notice')).toBeTruthy();
+  });
+
   it('shows the four tabs with their counts', () => {
     renderView();
     const tabs = within(screen.getByRole('tablist', { name: 'List' }));
