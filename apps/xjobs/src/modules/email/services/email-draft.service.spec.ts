@@ -4,6 +4,7 @@ import {
   ClaudeAuthError,
   type ExtractionModel,
   ModelOutputError,
+  ProviderUnavailableError,
   TransientModelError,
   UsageLimitError,
 } from 'src/modules/processor';
@@ -266,6 +267,10 @@ describe('EmailDraftService.draft', () => {
   it.each([
     ['a usage limit', () => new UsageLimitError('limit', null)],
     ['an auth failure', () => new ClaudeAuthError()],
+    [
+      'a missing credential or binary',
+      () => new ProviderUnavailableError('no claude credential'),
+    ],
   ])('%s delays without counting a try', async (_label, make) => {
     const s = setup({
       out: () => {

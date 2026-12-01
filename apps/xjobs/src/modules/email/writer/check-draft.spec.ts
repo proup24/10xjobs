@@ -24,13 +24,13 @@ const base: WriterOutput = {
 const run = (
   out: Partial<WriterOutput>,
   post = 'en-company.txt',
-  ctx: { tech?: string[]; years?: number } = {},
+  ctx: { tech?: string[]; years?: number; extractedTitle?: string } = {},
 ) =>
   checkDraft(
     { ...base, ...out },
     {
       postText: fx(post),
-      extractedTitle: 'Extracted Title',
+      extractedTitle: ctx.extractedTitle ?? 'Backend Engineer',
       tech: ctx.tech ?? ['TypeScript', 'Postgres'],
       techForms,
       years: ctx.years ?? 7,
@@ -55,9 +55,55 @@ describe('checkDraft', () => {
       'Senior Backend Engineer',
     );
     expect(run({ titleAsPosted: 'Staff Wizard' }).slots.title).toBe(
-      'Extracted Title',
+      'Backend Engineer',
     );
-    expect(run({}).slots.title).toBe('Extracted Title');
+    expect(run({}).slots.title).toBe('Backend Engineer');
+  });
+
+  it("falls back when the title as posted is another role's (Backend vs Frontend)", () => {
+    const post =
+      'We are hiring a Senior Backend Engineer and a Frontend Engineer.';
+    const check = (titleAsPosted: string, extractedTitle: string) =>
+      checkDraft(
+        { ...base, titleAsPosted },
+        { postText: post, extractedTitle, tech: [], techForms, years: 7 },
+      ).slots.title;
+    expect(check('Frontend Engineer', 'Senior Backend Engineer')).toBe(
+      'Senior Backend Engineer',
+    );
+    // Seniority words aside, the extracted title's role words are all there.
+    expect(check('Senior Backend Engineer', 'Lead Backend Engineer')).toBe(
+      'Senior Backend Engineer',
+    );
+  });
+
+  it('caps the title and the company to one short line', () => {
+    const long = 'Backend Engineer '.repeat(10).trim();
+    const post = `Acme hires a ${long}. Acme\nLabs`;
+    const r = checkDraft(
+      { ...base, titleAsPosted: long, company: 'x'.repeat(81) },
+      {
+        postText: `${post} ${'x'.repeat(81)}`,
+        extractedTitle: 'Backend Engineer',
+        tech: [],
+        techForms,
+        years: 7,
+      },
+    );
+    expect(r.slots.title).toBe('Backend Engineer');
+    expect(r.slots.company).toBeNull();
+    expect(
+      checkDraft(
+        { ...base, company: 'Acme\nLabs' },
+        {
+          postText: post,
+          extractedTitle: 'Backend Engineer',
+          tech: [],
+          techForms,
+          years: 7,
+        },
+      ).slots.company,
+    ).toBeNull();
   });
 
   it('holds needs_answers on a required question', () => {
@@ -100,15 +146,19 @@ describe('checkDraft', () => {
       {
         requiredSubject: {
           quote,
-          template:
-            '"Dev - [Your name] - [years of experience] - {?expected salary}"',
+          template: '"Dev - {name} - {years} - {?expected salary}"',
         },
       },
       'required-subject.txt',
     );
     expect(r.hold).toBe('needs_answers');
+    // Stored without its quotation marks: the subject line itself.
+    expect(r.slots.requiredSubject).toEqual({
+      quote: quote.slice(1, -1),
+      template: 'Dev - {name} - {years} - {?expected salary}',
+    });
     expect(r.questions).toContainEqual({
-      quote,
+      quote: quote.slice(1, -1),
       required: 'yes',
       why: 'subject blank: expected salary',
     });
@@ -256,7 +306,94 @@ describe('checkDraft', () => {
     }
   });
 
-  it('accepts a bracketed blank whose case differs from the placeholder text', () => {
+  it('holds check_failed when the subject keeps its introducing words', () => {
+    const r = run(
+      {
+        requiredSubject: {
+          quote:
+            'with the subject "Dev - [Your name] - [years of experience] - [expected salary]"',
+          template:
+            'with the subject "Dev - {name} - {years} - {?expected salary}"',
+        },
+      },
+      'required-subject.txt',
+    );
+    expect(r.hold).toBe('check_failed');
+    expect(r.slots.requiredSubject).toBeNull();
+  });
+
+  it.each([
+    ['curly quotes', '\u201c', '\u201d'],
+    ['guillemets', '\u00ab ', ' \u00bb'],
+  ])('strips one pair of enclosing %s', (_label, open, close) => {
+    const inner = 'Application - [Your Name] - Backend';
+    const r = checkDraft(
+      {
+        ...base,
+        requiredSubject: {
+          quote: `${open}${inner}${close}`,
+          template: `${open}Application - {name} - Backend${close}`,
+        },
+      },
+      {
+        postText: `Objet : ${open}${inner}${close}`,
+        extractedTitle: 'T',
+        tech: [],
+        techForms,
+        years: 7,
+      },
+    );
+    expect(r.hold).toBeNull();
+    expect(r.slots.requiredSubject).toEqual({
+      quote: inner,
+      template: 'Application - {name} - Backend',
+    });
+  });
+
+  it('holds check_failed when the template drops a blank', () => {
+    const r = run(
+      {
+        requiredSubject: {
+          quote: 'Dev - [Your name] - [expected salary]',
+          template: 'Dev - {name} - ',
+        },
+      },
+      'required-subject.txt',
+    );
+    expect(r.hold).toBe('check_failed');
+  });
+
+  it('holds check_failed when the blanks are out of place', () => {
+    const r = run(
+      {
+        requiredSubject: {
+          quote: 'Dev - [Your name] - [years of experience]',
+          template: 'Dev - {name} {years} - ',
+        },
+      },
+      'required-subject.txt',
+    );
+    expect(r.hold).toBe('check_failed');
+  });
+
+  it('accepts an all-blank subject', () => {
+    const r = checkDraft(
+      {
+        ...base,
+        requiredSubject: { quote: '[Your name]', template: '{name}' },
+      },
+      {
+        postText: 'Use [Your name] as the title of your email.',
+        extractedTitle: 'T',
+        tech: [],
+        techForms,
+        years: 7,
+      },
+    );
+    expect(r.hold).toBeNull();
+  });
+
+  it('accepts a capitalised bracketed blank between en dashes', () => {
     const post = 'Subject: Application – [Your Name] – Backend';
     const r = checkDraft(
       {

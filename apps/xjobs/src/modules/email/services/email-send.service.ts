@@ -370,12 +370,18 @@ export class EmailSendService {
       rendered = { ...rendered, subject };
       if (!sendable(rendered)) throw new Fail('template invalid');
     }
-    // Nothing that looks unfilled goes out: a placeholder, an optional part's bracket or a
-    // blank left by a slot (renderTemplate never re-reads a value). A lone bracket may be text.
+    // Nothing that looks unfilled goes out (renderTemplate never re-reads a value): no
+    // placeholder or optional part's bracket anywhere (a lone bracket may be text), and no blank
+    // (`___`) in a slot's value (the user's own template text may hold one).
     if (
       [rendered.subject, rendered.body].some((t) =>
-        /\{[A-Za-z?][^{}]*\}|\[\[|\]\]|___/.test(t),
-      )
+        /\{[A-Za-z?][^{}]*\}|\[\[|\]\]/.test(t),
+      ) ||
+      [
+        slots.title,
+        slots.company ?? '',
+        slots.requiredSubject ? rendered.subject : '',
+      ].some((v) => v.includes('___'))
     )
       throw new Hold('check_failed');
     // The whole body: the fit line alone is too short for the detector. Not sure: it passes.

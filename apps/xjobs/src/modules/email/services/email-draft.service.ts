@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { type Template, validateTemplate } from '@xjobs/email';
 import {
-  ClaudeAuthError,
   ExtractionModel,
   ModelOutputError,
   ProcessorRepository,
+  ProviderUnavailableError,
   UsageLimitError,
 } from 'src/modules/processor';
 import { buildPostInput } from 'src/modules/processor/rules/post-input';
@@ -173,8 +173,8 @@ export class EmailDraftService {
   }
 
   /**
-   * A usage limit or an auth failure is no fault of the row: due again in 5 minutes, no try
-   * counted. Any other error (a model error, a failed step or write) counts a try; the last one
+   * A usage limit or Claude unavailable (an auth failure, no credential, no binary) is no fault
+   * of the row: due again in 5 minutes, no try counted. Any other error (a model error, a failed step or write) counts a try; the last one
    * holds the row draft_failed. `error` is an Error or a code.
    */
   private async failed(
@@ -189,7 +189,12 @@ export class EmailDraftService {
           ? error.name
           : typeof error;
     const who = `Email ${id} (user ${userId ?? 'unknown'})`;
-    if (error instanceof UsageLimitError || error instanceof ClaudeAuthError) {
+    // ProviderUnavailableError: Claude can't be reached at all (an auth failure, no
+    // credential, the binary failed to start): never the row's fault.
+    if (
+      error instanceof UsageLimitError ||
+      error instanceof ProviderUnavailableError
+    ) {
       await this.repo.delayDraft(id, kind);
       this.logger.warn(`${who}: Claude unavailable (${kind}), delayed`);
       return { result: 'deferred', userId };

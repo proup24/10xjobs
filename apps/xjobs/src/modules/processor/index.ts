@@ -52,6 +52,7 @@ export { createClaudeExtractionModel } from './models/claude-extraction.model';
 export {
   ClaudeAuthError,
   ModelOutputError,
+  ProviderUnavailableError,
   TransientModelError,
   UsageLimitError,
 } from './models/errors';

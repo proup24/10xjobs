@@ -16,6 +16,7 @@ import { MemoryStorageService } from 'src/modules/storage/testing';
 import {
   type ExtractionModel,
   ModelOutputError,
+  ProviderUnavailableError,
   TransientModelError,
   UsageLimitError,
 } from 'src/modules/processor';
@@ -1011,6 +1012,7 @@ describe('EmailSendService.send: drafting and the language', () => {
         jobId: POST2,
         postJobId: POST2,
         postingLanguages: { codes: ['fr'], confident: true },
+        extractedTitle: 'Développeur Back-end',
       }),
       input: structuredClone(first.input),
     });
@@ -1022,6 +1024,7 @@ describe('EmailSendService.send: drafting and the language', () => {
       jobId: POST2,
       postJobId: POST2,
       postingLanguages: { codes: ['fr'], confident: true },
+      extractedTitle: 'Développeur Back-end',
     },
   };
 
@@ -1162,7 +1165,7 @@ describe('EmailSendService.send: drafting and the language', () => {
     expect(fake.translations).toBe(0);
     // The post's title is French; the writer's English one is not in it: Extract's title.
     expect(row(repo).sent?.subject).toBe(
-      'Application to Backend Engineer at Atelier Lumen',
+      'Application to Développeur Back-end at Atelier Lumen',
     );
     expect(row(repo).sent?.body).toContain(EN_OUT.fit);
     expect(gmail.calls).toHaveLength(1);
@@ -1214,6 +1217,17 @@ describe('EmailSendService.send: drafting and the language', () => {
     expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + 5 * MIN));
     expect(repo.calls).not.toContain('claim');
     expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('a translator with no Claude credential delays the row, no try counted', async () => {
+    const { repo, fake, service } = await setup(french);
+    fake.writer = () => FR_OUT;
+    fake.translator = () => {
+      throw new ProviderUnavailableError('no claude credential');
+    };
+    expect(await service.send(ROW)).toEqual({ result: 'retry', userId: USER });
+    expect(row(repo)).toMatchObject({ status: 'pending', draftAttempts: 0 });
+    expect(row(repo).dueAt).toEqual(new Date(T0.getTime() + 5 * MIN));
   });
 
   it('a transient translator error counts a try; the 5th holds draft_failed', async () => {
@@ -1311,6 +1325,21 @@ describe('EmailSendService.send: drafting and the language', () => {
       expect(gmail.calls).toHaveLength(0);
     },
   );
+
+  it("auto: a ___ in the user's own template text goes out", async () => {
+    const { repo, service } = await setup({
+      template: { subject: 'Hi {role}', body: 'Ref ___ for {name}' },
+    });
+    expect((await service.send(ROW)).result).toBe('sent');
+    expect(row(repo).sent?.body).toBe('Ref ___ for Sam Sender');
+  });
+
+  it('auto: a ___ in the company holds check_failed', async () => {
+    const { repo, service } = await setup();
+    row(repo).draft!.slots.company = 'Acme ___';
+    expect((await service.send(ROW)).result).toBe('skipped');
+    expect(row(repo).reason).toBe('check_failed');
+  });
 
   it('auto: a lone bracket in the title goes out', async () => {
     const { repo, service } = await setup();
