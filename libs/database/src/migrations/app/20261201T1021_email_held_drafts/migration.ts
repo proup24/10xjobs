@@ -21,7 +21,8 @@ import {
 //
 // Personal email (spec 2026-12-01-personal-email-design, "Held for answers"): the held status,
 // the draft columns and saved questions of email_sends, and the functions that settle them.
-// post_email_block, email_settle_webhook and email_sweep_settle start from their latest
+// post_email_block, email_settle_webhook, email_sweep_settle and email_hand_send (20261130T0316)
+// start from their latest
 // definitions (20261201T0843, 20261130T0918, 20261130T0246); email_block_is_hold and
 // email_counted_sends are unchanged (a held row settles its post and never counts).
 
@@ -440,6 +441,78 @@ END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_sweep_settle() FROM PUBLIC, anon, authenticated;`;
 
+const emailHandSend = String.raw`CREATE OR REPLACE FUNCTION public.email_hand_send(
+  p_job uuid, p_address text, p_title text, p_profile uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_user uuid := auth.uid();
+  v_title text := regexp_replace(COALESCE(p_title, ''), '^[${ws}]+|[${ws}]+$', '', 'g');
+  v_post uuid;
+  v_code text;
+  v_to text;
+  v_kind text;
+  v_seniority text;
+  v_stack text[];
+  v_match uuid;
+  v_id uuid;
+  v_due timestamptz;
+BEGIN
+  IF v_user IS NULL OR NOT public.email_hand_rescued(v_user, p_job) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'not_rescued');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.profiles pr
+                  WHERE pr.id = p_profile AND pr."userId" = v_user AND pr.state = 'published') THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'bad_profile');
+  END IF;
+  IF char_length(v_title) NOT BETWEEN 1 AND 200 THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'bad_title');
+  END IF;
+  SELECT COALESCE(j."parentJobId", j.id) INTO v_post FROM public.normalized_jobs j WHERE j.id = p_job;
+
+  -- The next statement takes a fresh snapshot, so a waiter sees the row the holder committed.
+  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
+  IF EXISTS (SELECT 1 FROM public.email_sends s
+              WHERE s."userId" = v_user AND s."postJobId" = v_post
+                AND (s.status IN ('pending', 'sending', 'sent', 'held') OR s."maybeSent")) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'post_emailed');
+  END IF;
+  v_code := public.email_hand_block(v_user, p_job, p_address, p_profile, v_title);
+  IF v_code IS NOT NULL THEN
+    RETURN jsonb_build_object('ok', false, 'reason', v_code);
+  END IF;
+  IF public.email_burst_trips(v_user) THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'burst');
+  END IF;
+
+  v_to := public.email_post_address_as_written(p_job, p_address);
+  SELECT f."roleKind", f.seniority, f."mainStack"
+    INTO v_kind, v_seniority, v_stack
+    FROM public.email_role_facts(p_job) f;
+  SELECT m.id INTO v_match FROM public.job_matches m
+   WHERE m."userId" = v_user AND m."jobId" = p_job
+   ORDER BY m."profileId" = p_profile DESC, m."createdAt", m.id
+   LIMIT 1;
+  INSERT INTO public.email_sends
+    ("userId", "profileId", "jobId", "postJobId", "matchId", source, status, "toAddress",
+     "toNormalized", "roleTitle", "titleKey", "roleKind", seniority, "mainStack", "dueAt")
+  VALUES (v_user, p_profile, p_job, v_post, v_match, 'hand', 'pending', v_to,
+          public.normalize_email_address(v_to), v_title, public.email_title_key(v_title), v_kind,
+          v_seniority, COALESCE(v_stack, '{}'), now() + interval '30 seconds')
+  ON CONFLICT DO NOTHING
+  RETURNING id, "dueAt" INTO v_id, v_due;
+  IF v_id IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'post_emailed');
+  END IF;
+  RETURN jsonb_build_object('ok', true, 'id', v_id, 'dueAt', v_due);
+END
+$function$;
+REVOKE EXECUTE ON FUNCTION public.email_hand_send(uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.email_hand_send(uuid, text, text, uuid) TO authenticated;`;
+
 const emailRecordDraft = String.raw`CREATE OR REPLACE FUNCTION public.email_record_draft(
   p_id uuid, p_language text, p_slots jsonb, p_questions jsonb)
  RETURNS void
@@ -750,6 +823,11 @@ export default class M extends Migration<Start, End> {
             description:
               'replace email_sweep_settle: cancel held rows of a decided group',
             sql: emailSweepSettle,
+          },
+          {
+            description:
+              'replace email_hand_send: a held row is a live post row',
+            sql: emailHandSend,
           },
           { description: 'create email_record_draft', sql: emailRecordDraft },
           { description: 'create email_defer_draft', sql: emailDeferDraft },

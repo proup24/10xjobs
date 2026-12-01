@@ -48,7 +48,7 @@ const rowOf = async (c: pg.Client, id: string) =>
   (await c.query(`SELECT * FROM public.email_sends WHERE id = $1`, [id]))
     .rows[0];
 
-const held = (c: pg.Client, id: string, reason = 'missing_required_info') =>
+const held = (c: pg.Client, id: string, reason = 'check_failed') =>
   c.query(`SELECT public.email_record_held($1, $2)`, [id, reason]);
 
 describe('email_record_held', () => {
@@ -61,7 +61,7 @@ describe('email_record_held', () => {
         `UPDATE public.email_sends SET "claimedAt" = now(), status = 'sending' WHERE id = $1`,
         [id],
       );
-      await held(c, id, 'question_unanswered');
+      await held(c, id, 'needs_answers');
       return {
         before,
         after: await blockOn(c, e.user.id, e.role.jobId),
@@ -76,7 +76,7 @@ describe('email_record_held', () => {
     });
     expect(r.row).toMatchObject({
       status: 'held',
-      reason: 'question_unanswered',
+      reason: 'needs_answers',
       claimedAt: null,
     });
   });
@@ -143,6 +143,33 @@ describe('email_record_held', () => {
 });
 
 describe('a held row', () => {
+  it('blocks a hand send of a rescued sibling role with post_emailed', async () => {
+    const e = await seedHooked({
+      siblings: ['sibling'],
+      descriptionText:
+        'We are hiring a Senior Backend Engineer. Write to Jobs@Acme.test with your CV.',
+    });
+    const sibling = e.siblings[0];
+    await seedMatchOn(e.user.id, e.profileId, sibling, {
+      outcome: 'rejected',
+    });
+    await sql(
+      `INSERT INTO public.post_rescues ("userId", "jobId", origin, snapshot)
+       VALUES ($1, $2, 'disqualified', '{}'::jsonb)`,
+      [e.user.id, sibling.jobId],
+    );
+    const r = await withSendingOn(async (c) => {
+      await held(c, await enqueued(c, e.matchId));
+      await actAs(c, e.user.id);
+      const { rows } = await c.query(
+        `SELECT public.email_hand_send($1, $2, 'Backend Engineer', $3) AS r`,
+        [sibling.jobId, e.address, e.profileId],
+      );
+      return rows[0].r;
+    });
+    expect(r).toEqual({ ok: false, reason: 'post_emailed' });
+  });
+
   it('is cancelled by a group decision, with no webhook', async () => {
     const e = await seedHooked();
     const r = await withSendingOn(async (c) => {
@@ -226,6 +253,7 @@ describe('email_record_draft and email_defer_draft', () => {
 
   it('record_draft stores the draft and replaces the questions', async () => {
     const e = await seedHooked();
+    const other = await seedHooked({ email: 'other@acme.test' });
     const r = await withSendingOn(async (c) => {
       const id = await enqueued(c, e.matchId);
       await draft(c, id, [
@@ -248,7 +276,10 @@ describe('email_record_draft and email_defer_draft', () => {
           [id],
         )
       ).rows;
-      // The owner reads their questions, not others'.
+      // The owner reads their questions, not another user's.
+      await draft(c, await enqueued(c, other.matchId), [
+        { quote: 'Not yours', required: 'yes', why: 'other user' },
+      ]);
       await actAs(c, e.user.id);
       const own = (await c.query(`SELECT quote FROM public.email_questions`))
         .rows;
