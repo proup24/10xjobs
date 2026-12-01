@@ -69,6 +69,11 @@ BEGIN
       RETURN false;
     END IF;
   END LOOP;
+  -- Nothing but whole parts may hold [[ or ]], and no part sits against a third bracket.
+  IF regexp_replace(p_text, '\[\[[^\[\]]*\]\]', '', 'g') ~ '\[\[|\]\]'
+     OR p_text ~ '\[\[\[|\]\]\]' THEN
+    RETURN false;
+  END IF;
   IF regexp_replace(p_text, '\[\[[^\[\]]*\]\]', '', 'g') ~ '\{fit\}' THEN
     RETURN false;
   END IF;

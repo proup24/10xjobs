@@ -280,7 +280,12 @@ export function RescueDialog({
     if (!profile) return handReasonText('bad_profile');
     if (!profile.hasResume)
       return handReasonText('no_resume', { profileLabel: profile.label });
-    return handMissing(profile.template, hand.values, hand.missing);
+    return handMissing(
+      profile.template,
+      hand.values,
+      hand.missing,
+      hand.company,
+    );
   };
 
   const submit = async (e: React.FormEvent) => {

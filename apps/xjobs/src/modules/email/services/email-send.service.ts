@@ -269,6 +269,9 @@ export class EmailSendService {
       if (values[p] !== '') continue;
       // No rule holds a role without a title; name and linkedin are the claim's holds.
       if (p === 'role') throw new Fail('template invalid');
+      // A bare {company} on a role with no company never gets a value by waiting: settle it
+      // once (a later task turns this into a held code).
+      if (p === 'company') throw new Fail('missing company');
       throw new Later('missing value');
     }
     const rendered = renderTemplate(input.template, values);

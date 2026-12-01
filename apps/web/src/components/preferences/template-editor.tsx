@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   DEFAULT_TEMPLATE,
   renderTemplate,
-  usedPlaceholders,
+  requiredPlaceholders,
   validateTemplate,
   type Placeholder,
   type Template,
@@ -92,8 +92,14 @@ function TemplatePreview({
 }) {
   const Heading = level === 3 ? 'h3' : 'h4';
   const headingId = useId();
-  const rendered = renderTemplate(template, previewFill(preview));
-  const used = usedPlaceholders(template);
+  // As the sender: a missing name or link holds the email only outside [[ ]]; inside a part
+  // it just drops the part, so the preview shows no marker there.
+  const used = requiredPlaceholders(template);
+  const fill = previewFill(preview);
+  if (!used.includes('name') && preview.name === null) fill.name = '';
+  if (!used.includes('linkedin') && preview.linkedin === null)
+    fill.linkedin = '';
+  const rendered = renderTemplate(template, fill);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <Heading id={headingId} className="text-title-5">
@@ -252,11 +258,14 @@ function LanguagePicker({
   current,
   onSelect,
   onAdd,
+  locked,
 }: {
   languages: string[];
   current: string;
   onSelect: (language: string) => void;
   onAdd: (language: string) => void;
+  /** Unsaved edits: switching language would drop them, so the others are off. */
+  locked: boolean;
 }) {
   const ids = useId();
   const [code, setCode] = useState('');
@@ -279,7 +288,7 @@ function LanguagePicker({
       <Tabs value={current} onValueChange={(v) => onSelect(String(v))}>
         <TabsList aria-label="Template language">
           {languages.map((l) => (
-            <TabsTrigger key={l} value={l}>
+            <TabsTrigger key={l} value={l} disabled={locked && l !== current}>
               {l}
             </TabsTrigger>
           ))}
@@ -293,16 +302,22 @@ function LanguagePicker({
               id={`${ids}-code`}
               className="w-24"
               maxLength={2}
+              disabled={locked}
               value={code}
               onChange={(e) => {
                 setCode(e.target.value);
                 setError(null);
               }}
             />
-            <Button type="submit" variant="outline">
+            <Button type="submit" variant="outline" disabled={locked}>
               Add language
             </Button>
           </div>
+          {locked && (
+            <FieldDescription>
+              Save your changes before switching language.
+            </FieldDescription>
+          )}
           <FieldError>{error}</FieldError>
         </Field>
       </form>
@@ -310,17 +325,63 @@ function LanguagePicker({
   );
 }
 
-/** The template editor: the user's own under Preferences, or a profile's own on its Email tab. */
-export function TemplateEditor({ profileId, templates, preview }: EditorProps) {
+type BodyProps = {
+  frame: SectionFormProps;
+  profileId: string | null;
+  templates: LanguageTemplate[];
+  preview: PreviewValues;
+};
+
+/** The language tabs and the form; it knows whether the form has unsaved edits. */
+function EditorBody({ frame, profileId, templates, preview }: BodyProps) {
   const user = profileId === null;
   const english = templates.find((t) => t.language === BASE_LANGUAGE);
   const [added, setAdded] = useState<string[]>([]);
   const [language, setLanguage] = useState(BASE_LANGUAGE);
+  const [dirty, setDirty] = useState(false);
+  const { onDirtyChange } = frame;
+  const onDirty = useCallback(
+    (d: boolean) => {
+      setDirty(d);
+      onDirtyChange(d);
+    },
+    [onDirtyChange],
+  );
   const saved = templates.map((t) => t.language);
   const languages = [...saved, ...added.filter((l) => !saved.includes(l))];
   const current = templates.find((t) => t.language === language);
   // An added language starts as a copy of the English template.
   const template = current?.template ?? english?.template ?? DEFAULT_TEMPLATE;
+  return (
+    <div className="flex flex-col gap-6">
+      <LanguagePicker
+        languages={languages}
+        current={language}
+        locked={dirty}
+        onSelect={setLanguage}
+        onAdd={(l) => {
+          setAdded((a) => (a.includes(l) ? a : [...a, l]));
+          setLanguage(l);
+        }}
+      />
+      <TemplateForm
+        key={language}
+        {...frame}
+        onDirtyChange={onDirty}
+        profileId={profileId}
+        language={language}
+        template={template}
+        translated={current?.translated ?? false}
+        preview={preview}
+        previewLevel={user ? 3 : 4}
+      />
+    </div>
+  );
+}
+
+/** The template editor: the user's own under Preferences, or a profile's own on its Email tab. */
+export function TemplateEditor({ profileId, templates, preview }: EditorProps) {
+  const user = profileId === null;
   return (
     <Section
       title={user ? SECTION_TITLES.emailTemplate : SECTION_TITLES.email}
@@ -333,27 +394,12 @@ export function TemplateEditor({ profileId, templates, preview }: EditorProps) {
       formId="email-template-form"
     >
       {(frame) => (
-        <div className="flex flex-col gap-6">
-          <LanguagePicker
-            languages={languages}
-            current={language}
-            onSelect={setLanguage}
-            onAdd={(l) => {
-              setAdded((a) => (a.includes(l) ? a : [...a, l]));
-              setLanguage(l);
-            }}
-          />
-          <TemplateForm
-            key={language}
-            {...frame}
-            profileId={profileId}
-            language={language}
-            template={template}
-            translated={current?.translated ?? false}
-            preview={preview}
-            previewLevel={user ? 3 : 4}
-          />
-        </div>
+        <EditorBody
+          frame={frame}
+          profileId={profileId}
+          templates={templates}
+          preview={preview}
+        />
       )}
     </Section>
   );

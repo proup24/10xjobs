@@ -122,6 +122,18 @@ describe('OtherLanguagesChoice', () => {
   const radio = (name: string) =>
     screen.getByRole('radio', { name: new RegExp(`^${name}`) });
 
+  it('names its group', () => {
+    render(
+      <>
+        <h3 id="t">Posts in other languages</h3>
+        <OtherLanguagesChoice otherLanguages="translate" labelledBy="t" />
+      </>,
+    );
+    expect(
+      screen.getByRole('radiogroup', { name: 'Posts in other languages' }),
+    ).toBeTruthy();
+  });
+
   it('shows the saved choice', () => {
     render(<OtherLanguagesChoice otherLanguages="translate" />);
     expect(radio('Translate my template').getAttribute('aria-checked')).toBe(

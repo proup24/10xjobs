@@ -586,6 +586,16 @@ describe('EmailSendService.send', () => {
     expect(row(repo).sent?.body).not.toContain(' at ');
   });
 
+  it('a bare {company} with no company fails once with missing company', async () => {
+    const { repo, gmail, service } = await setup({
+      template: { subject: 'Hi {role}', body: 'At {company}' },
+    });
+    expect(await service.send(ROW)).toEqual({ result: 'failed', userId: USER });
+    expect(row(repo).status).toBe('failed');
+    expect(row(repo).lastError).toBe('missing company');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
   it('a role title with braces renders and sends as written', async () => {
     const { repo, gmail, service } = await setup();
     repo.rows.get(ROW)!.input.roleTitle = 'Engineer {Remote}';

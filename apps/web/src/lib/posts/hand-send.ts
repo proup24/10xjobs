@@ -127,6 +127,7 @@ export function handMissing(
   template: Template,
   values: HandOptions['values'],
   missing: ReadonlyArray<'name' | 'linkedin'>,
+  company: string | null,
 ): string | null {
   // Only placeholders outside [[ ]] hold the email, as in the engine.
   const used = requiredPlaceholders(template);
@@ -137,6 +138,9 @@ export function handMissing(
     (!values.linkedin || missing.includes('linkedin'))
   )
     return handReasonText('missing_linkedin');
+  // A bare {company} on a role with no company would fail the send: say how to make it optional.
+  if (used.includes('company') && !company?.trim())
+    return 'This post names no company. Wrap {company} in [[ ]] in your template';
   return null;
 }
 

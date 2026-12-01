@@ -113,6 +113,7 @@ export default async function Page({
           lead="What an email gets when the post is not in English."
         />
         <OtherLanguagesChoice
+          labelledBy="languages-title"
           key={settings.otherLanguages}
           otherLanguages={settings.otherLanguages}
         />

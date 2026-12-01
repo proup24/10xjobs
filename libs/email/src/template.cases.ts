@@ -65,6 +65,18 @@ export const TEMPLATE_CASES: Array<{
     'body',
   ),
   bad('empty optional part', { ...fine, subject: '{role}[[]]' }, 'subject'),
+  bad('stray ] inside a part', { ...fine, body: '[[a]b {company}]]' }, 'body'),
+  bad(
+    'a third [ against a part',
+    { ...fine, body: '[[[x {company}]]' },
+    'body',
+  ),
+  bad(
+    'a third ] against a part',
+    { ...fine, body: '[[x {company}]]]' },
+    'body',
+  ),
+  ok('single brackets in plain text', { ...fine, body: '[remote] {role}' }),
   bad('brace in an optional part', { ...fine, body: '[[{role} {x}]]' }, 'body'),
   bad('unclosed brace', { ...fine, body: '{role' }, 'body'),
   bad('stray closing brace', { ...fine, subject: 'role}' }, 'subject'),

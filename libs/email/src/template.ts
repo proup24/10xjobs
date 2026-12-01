@@ -93,6 +93,15 @@ function checkField(
     }
   }
   const outside = text.replace(OPTIONAL, '');
+  // What is left once the parts are gone holds no [[ or ]], and no part sits against a third
+  // bracket ([[[ or ]]]): a stray bracket would go out as written.
+  if (/\[\[|\]\]/.test(outside) || /\[\[\[|\]\]\]/.test(text)) {
+    return {
+      ok: false,
+      field,
+      message: `The ${field} has a stray [[ or ]].`,
+    };
+  }
   if (/\{fit\}/.test(outside)) {
     return { ok: false, field, message: '{fit} must sit inside [[ ]].' };
   }
@@ -130,19 +139,32 @@ export function requiredPlaceholders(t: Template): Placeholder[] {
   return placeholdersIn(`${t.subject}\n${t.body}`.replace(OPTIONAL, ''));
 }
 
+// Stands in for a dropped part while the spaces around it are tidied.
+const DROPPED = '\uE000';
+
 function renderLine(line: string, values: Record<Placeholder, string>): string {
   const fill = (s: string) =>
     s.replace(TOKEN, (_, name: Placeholder) => values[name]);
   let dropped = false;
-  const out = line.replace(OPTIONAL, (_, inner: string) => {
+  const marked = line.replace(OPTIONAL, (_, inner: string) => {
     if (placeholdersIn(inner).some((p) => values[p].trim() === '')) {
       dropped = true;
-      return '';
+      return DROPPED;
     }
     return inner;
   });
-  const filled = dropped ? out.replace(/ {2,}/g, ' ').trimStart() : out;
-  return fill(filled).replace(/[ \t]+$/, '');
+  // Only the spaces around a dropped part change: a run of them becomes one space, or none
+  // at the start or end of the line. The rest of the line keeps the user's spacing.
+  const tidy = dropped
+    ? marked.replace(/ *(?:\uE000 *)+/g, (run: string, offset: number) =>
+        offset === 0 || offset + run.length === marked.length
+          ? ''
+          : run.includes(' ')
+            ? ' '
+            : '',
+      )
+    : marked;
+  return fill(tidy).replace(/[ \t]+$/, '');
 }
 
 export function renderTemplate(

@@ -134,6 +134,36 @@ describe('TemplateEditor', () => {
     );
   });
 
+  it('disables the other languages and Add language while the form has unsaved edits', () => {
+    renderEditor({ templates: [EN, FR] });
+    const fr = () => screen.getByRole('tab', { name: 'fr' });
+    expect(fr().hasAttribute('disabled')).toBe(false);
+    fireEvent.change(subject(), { target: { value: 'Changed {role}' } });
+    expect(
+      fr().hasAttribute('disabled') ||
+        fr().getAttribute('aria-disabled') === 'true',
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole('button', {
+          name: 'Add language',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByText('Save your changes before switching language.'),
+    ).toBeTruthy();
+  });
+
+  it('a missing name inside [[ ]] shows no marker and no note', () => {
+    renderEditor({
+      templates: [{ ...EN, template: { subject: 'S', body: 'Hi[[ {name}]]' } }],
+      preview: { ...PREVIEW, name: null },
+    });
+    expect(preview().textContent).not.toContain('[missing');
+    expect(preview().textContent).not.toContain("Your name isn't set");
+  });
+
   it('adds a language as a copy of the English template and saves it under that code', async () => {
     renderEditor();
     fireEvent.change(screen.getByLabelText('Language code'), {

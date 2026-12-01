@@ -141,6 +141,15 @@ describe('renderTemplate', () => {
       '\n\nBased on your needs, I believe I can bring real value to Acme.\n',
     );
   });
+  it("keeps the user's own spacing outside the dropped part", () => {
+    const t = { subject: 'S', body: '  Indented  [[ at {company}]]  line,  x' };
+    expect(renderTemplate(t, { ...values, company: '' }).body).toBe(
+      '  Indented line,  x',
+    );
+    expect(renderTemplate(t, values).body).toBe(
+      '  Indented   at Acme  line,  x',
+    );
+  });
   it('drops a line left empty', () => {
     const r = renderTemplate(DEFAULT_TEMPLATE, {
       ...values,

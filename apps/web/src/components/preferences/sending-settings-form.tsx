@@ -172,7 +172,11 @@ const OTHER_LANGUAGES_OPTIONS: Array<{
  */
 export function OtherLanguagesChoice({
   otherLanguages,
-}: Pick<SendingSettings, 'otherLanguages'>) {
+  labelledBy,
+}: Pick<SendingSettings, 'otherLanguages'> & {
+  /** The id of the heading that names the group. */
+  labelledBy?: string;
+}) {
   const router = useRouter();
   const id = useId();
   const [value, setValue] = useState<OtherLanguages>(otherLanguages);
@@ -198,6 +202,7 @@ export function OtherLanguagesChoice({
 
   return (
     <RadioGroup
+      aria-labelledby={labelledBy}
       value={value}
       onValueChange={(v) => void onChange(v as OtherLanguages)}
     >
