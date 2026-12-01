@@ -151,3 +151,7 @@ Also: the function's doc comment lists the new signals; Postgres spec cases in `
 - The exact error strings for `invalid`.
 - Whether the 30-day cleanup joins the existing delivery cleanup query or runs beside it.
 - Whether `webhook_deliveries_user_delivered` is still needed once the pause rule stops reading it.
+
+## Amended 2026-12-01
+
+Job views and bare webhook callbacks no longer count as activity, and turning on a published profile's search switch does. The [decisive activity signals spec](2026-12-01-decisive-activity-signals-design.md) is the record.

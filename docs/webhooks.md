@@ -142,7 +142,7 @@ export function verify(rawBody, headers, secret) {
 
 Your receiver can call back to 10xjobs. A callback proves the webhook is alive and, optionally, reports what you did with a job.
 
-**Searches pause only when a match has waited 24 hours with no activity of any kind, and activity in the app counts too.** If you use only this receiver and it never calls back, your searches pause once a match has waited 24 hours. Send a `ping` now and then, or report feedback on jobs.
+**Searches pause once a match has waited 24 hours and you haven't acted on any job in that time.** A ping doesn't count. Report feedback (`applied` or `dismissed`) on jobs, or act in the app, to keep your searches running.
 
 `POST <web app address>/api/webhooks/callback`, with these headers:
 
@@ -202,7 +202,7 @@ Responses:
 - `413`: the body is too large; the body is `{"version":1,"error":"too_large"}`.
 - `503`: the web app could not reach the engine; the body is `{"version":1,"error":"unavailable"}`. Retry it later.
 
-Every `200` counts as activity for the user, including `invalid`.
+Only a `saved` result counts as activity, because it records a decision. `ok`, `already_decided`, `not_matched` and `invalid` don't.
 
 ## Delivery
 
