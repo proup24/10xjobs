@@ -85,13 +85,23 @@ const enqueued = async (c: pg.Client, matchId: string) => {
   return id;
 };
 
-const claim = async (c: pg.Client, id: string, sendingOn = true) =>
-  (
+/**
+ * email_claim of a drafted row: the engine drafts an automatic row before it claims it
+ * (email_claim refuses an undrafted one; email-held.db.spec.ts covers that).
+ */
+const claim = async (c: pg.Client, id: string, sendingOn = true) => {
+  await c.query(
+    `UPDATE public.email_sends SET "draftedAt" = now()
+      WHERE id = $1 AND source = 'auto' AND "draftedAt" IS NULL`,
+    [id],
+  );
+  return (
     await c.query<{ result: string; reason: string | null }>(
       `SELECT * FROM public.email_claim($1, $2)`,
       [id, sendingOn],
     )
   ).rows[0];
+};
 
 const rowOf = async (c: pg.Client, id: string) =>
   (await c.query<Send>(`SELECT * FROM public.email_sends WHERE id = $1`, [id]))
@@ -1569,6 +1579,7 @@ describe('grants', () => {
     'email_counted_sends(uuid, timestamptz, timestamptz)',
     'email_burst_trips(uuid)',
     'email_post_lock_key(uuid, uuid)',
+    'email_delay_draft(uuid, text)',
   ];
 
   it('every function is engine-only, runs as its owner, with an empty search_path', async () => {

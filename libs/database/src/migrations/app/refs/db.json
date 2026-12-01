@@ -63,6 +63,7 @@
     "channel-switches",
     "channel-switch-gates",
     "email-template-languages",
-    "email-held-drafts"
+    "email-held-drafts",
+    "email-claim-drafted"
   ]
 }

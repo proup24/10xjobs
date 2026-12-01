@@ -1,0 +1,9 @@
+{
+  "from": "3450c46349a89f8334767da67c5e6a579d34f035b78116da4a7064a42c81404b",
+  "to": "3450c46349a89f8334767da67c5e6a579d34f035b78116da4a7064a42c81404b",
+  "providedInvariants": [
+    "email-claim-drafted"
+  ],
+  "createdAt": "2026-12-01T11:38:26.833Z",
+  "migrationHash": "0f836efd9358f025df925ef009bf80c3d195d492fba6a46a0b2335a19e32d806"
+}

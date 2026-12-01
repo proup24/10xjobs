@@ -144,6 +144,7 @@ describe('email_record_held', () => {
         `SELECT public.email_record_held('${id}', 'x')`,
         `SELECT public.email_defer_draft('${id}', 'x')`,
         `SELECT public.email_record_draft('${id}', 'en', '{}', '[]')`,
+        `SELECT public.email_delay_draft('${id}', 'x')`,
       ]) {
         await c.query('SAVEPOINT s');
         await expect(c.query(call)).rejects.toThrow(/permission denied/);
@@ -425,6 +426,60 @@ describe('email_record_draft and email_defer_draft', () => {
     expect(r.row).toMatchObject({
       draftAttempts: 2,
       lastError: 'boom again',
+      status: 'pending',
+    });
+  });
+});
+
+describe('drafting before the claim', () => {
+  const claim = async (c: pg.Client, id: string) =>
+    (
+      await c.query<{ result: string; reason: string | null }>(
+        `SELECT * FROM public.email_claim($1, true)`,
+        [id],
+      )
+    ).rows[0];
+
+  it('claim refuses an undrafted auto row', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      const before = await rowOf(c, id);
+      const refused = await claim(c, id);
+      const after = await rowOf(c, id);
+      await c.query(
+        `SELECT public.email_record_draft($1, 'en', '{"title":"Dev"}'::jsonb, '[]'::jsonb)`,
+        [id],
+      );
+      return { before, refused, after, drafted: await claim(c, id) };
+    });
+    expect(r.refused).toEqual({ result: 'held', reason: 'not_drafted' });
+    // Nothing written: still pending, due as before, no attempt, no stored reason.
+    expect(r.after).toEqual(r.before);
+    expect(r.after).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      reason: null,
+    });
+    expect(r.drafted).toEqual({ result: 'sending', reason: null });
+  });
+
+  it('delay_draft pushes dueAt 5 minutes without counting a try', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await c.query(`SELECT public.email_delay_draft($1, 'usage limit')`, [id]);
+      const { rows } = await c.query(
+        `SELECT abs(extract(epoch FROM "dueAt" - (now() + interval '5 minutes'))) < 0.001 AS ok
+           FROM public.email_sends WHERE id = $1`,
+        [id],
+      );
+      return { ok: rows[0].ok, row: await rowOf(c, id) };
+    });
+    expect(r.ok).toBe(true);
+    expect(r.row).toMatchObject({
+      draftAttempts: 0,
+      lastError: 'usage limit',
       status: 'pending',
     });
   });
