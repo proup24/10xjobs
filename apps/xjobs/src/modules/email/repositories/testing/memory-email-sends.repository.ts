@@ -1,7 +1,12 @@
+import type { Template } from '@xjobs/email';
 import { EMAIL_CONFIG } from '../../config/email.config';
+import type { DraftQuestion } from '../../writer/check-draft';
+import type { DraftSlots } from '../../writer/slots';
 import {
   type Claim,
+  type DraftInput,
   EmailSendsRepository,
+  type HoldReason,
   type RuntimeState,
   type SendInput,
   type SentContent,
@@ -10,14 +15,29 @@ import {
 /** The send input fields a test sets on a row; the rest come from the row. */
 export type MemoryInput = Omit<
   SendInput,
-  'id' | 'userId' | 'source' | 'attempts' | 'firstDueAt'
+  'id' | 'userId' | 'source' | 'attempts' | 'firstDueAt' | 'draft'
 >;
+
+export interface MemoryTemplate {
+  userId: string;
+  profileId: string | null;
+  language: string;
+  template: Template;
+  translated: boolean;
+}
 
 export interface MemoryRow {
   id: string;
   userId: string;
   source: 'auto' | 'hand';
-  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'skipped';
+  status:
+    | 'pending'
+    | 'sending'
+    | 'sent'
+    | 'failed'
+    | 'cancelled'
+    | 'skipped'
+    | 'held';
   attempts: number;
   dueAt: Date;
   createdAt: Date;
@@ -29,6 +49,12 @@ export interface MemoryRow {
   /** How many times holdNoGmail ran on it. */
   heldNoGmail: number;
   input: MemoryInput;
+  /** email_record_draft's language and slots; null until drafted (always for a hand row). */
+  draft: { language: string; slots: DraftSlots } | null;
+  draftAttempts: number;
+  questions: DraftQuestion[];
+  /** What loadForDraft returns for the row; null models a blocked row (post_email_block). */
+  draftInput: Omit<DraftInput, 'id' | 'userId'> | null;
 }
 
 export interface MemoryConnection {
@@ -44,6 +70,7 @@ export interface MemoryConnection {
 export class MemoryEmailSendsRepository extends EmailSendsRepository {
   readonly rows = new Map<string, MemoryRow>();
   readonly connections = new Map<string, MemoryConnection>();
+  readonly templates: MemoryTemplate[] = [];
   runtime = {
     sendingOn: false,
     gatePromptHash: null as string | null,
@@ -77,9 +104,10 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
   }
 
   add(
-    row: Pick<MemoryRow, 'id' | 'userId' | 'source' | 'dueAt' | 'createdAt'> & {
-      input: MemoryInput;
-    },
+    row: Pick<MemoryRow, 'id' | 'userId' | 'source' | 'dueAt' | 'createdAt'> &
+      Partial<Pick<MemoryRow, 'draft' | 'draftInput'>> & {
+        input: MemoryInput;
+      },
   ): void {
     this.rows.set(row.id, {
       status: 'pending',
@@ -90,6 +118,10 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
       maybeSent: false,
       sent: null,
       heldNoGmail: 0,
+      draft: null,
+      draftAttempts: 0,
+      questions: [],
+      draftInput: null,
       ...row,
     });
   }
@@ -131,10 +163,121 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
       r.dueAt = new Date(now.getTime() + 60_000);
       return answer('held', 'sending_off');
     }
+    // As email_claim step 4b: an automatic row with no draft is refused, nothing written.
+    if (r.source === 'auto' && r.draft === null)
+      return answer('held', 'not_drafted');
     r.status = 'sending';
     r.attempts += 1;
     r.claimedAt = now;
     return answer('sending');
+  }
+
+  private pendingAuto(id: string): MemoryRow | null {
+    const r = this.rows.get(id);
+    return r && r.status === 'pending' && r.source === 'auto' ? r : null;
+  }
+
+  async needsDraft(id: string): Promise<boolean> {
+    this.calls.push('needsDraft');
+    return this.pendingAuto(id)?.draft === null;
+  }
+
+  async loadForDraft(id: string): Promise<DraftInput | null> {
+    this.calls.push('loadForDraft');
+    const r = this.pendingAuto(id);
+    if (!r || r.draft !== null || !r.draftInput) return null;
+    return {
+      ...structuredClone(r.draftInput),
+      id: r.id,
+      userId: r.userId,
+    };
+  }
+
+  async recordDraft(
+    id: string,
+    language: string,
+    slots: DraftSlots,
+    questions: DraftQuestion[],
+    hold: HoldReason | null = null,
+  ): Promise<void> {
+    this.calls.push(hold ? `recordDraft:${hold}` : 'recordDraft');
+    const r = this.pendingAuto(id);
+    if (!r) return;
+    r.draft = { language, slots: structuredClone(slots) };
+    r.questions = structuredClone(questions);
+    if (hold) {
+      r.status = 'held';
+      r.reason = hold;
+      r.claimedAt = null;
+    }
+  }
+
+  async deferDraft(id: string, error: string): Promise<number> {
+    this.calls.push('deferDraft');
+    const r = this.pendingAuto(id);
+    if (!r) return 0;
+    r.draftAttempts += 1;
+    r.dueAt = new Date(this.now().getTime() + 5 * 60_000);
+    r.lastError = error.slice(0, 200);
+    return r.draftAttempts;
+  }
+
+  async delayDraft(id: string, error: string): Promise<void> {
+    this.calls.push('delayDraft');
+    const r = this.pendingAuto(id);
+    if (!r) return;
+    r.dueAt = new Date(this.now().getTime() + 5 * 60_000);
+    r.lastError = error.slice(0, 200);
+  }
+
+  async recordHeld(id: string, reason: HoldReason): Promise<void> {
+    this.calls.push(`recordHeld:${reason}`);
+    const r = this.rows.get(id);
+    if (!r || r.source !== 'auto') return;
+    if (r.status !== 'pending' && r.status !== 'sending') return;
+    r.status = 'held';
+    r.reason = reason;
+    r.claimedAt = null;
+  }
+
+  async findTemplate(
+    userId: string,
+    profileId: string | null,
+    language: string,
+  ): Promise<{ template: Template; language: string } | null> {
+    this.calls.push('findTemplate');
+    const of = (p: string | null) =>
+      this.templates.find(
+        (t) =>
+          t.userId === userId && t.profileId === p && t.language === language,
+      );
+    const t = (profileId ? of(profileId) : undefined) ?? of(null);
+    return t ? { template: { ...t.template }, language } : null;
+  }
+
+  async saveTranslation(
+    userId: string,
+    profileId: string | null,
+    language: string,
+    template: Template,
+  ): Promise<void> {
+    this.calls.push('saveTranslation');
+    if (
+      this.templates.some(
+        (t) =>
+          t.userId === userId &&
+          t.profileId === profileId &&
+          t.language === language,
+      )
+    )
+      return;
+    this.templates.push({
+      userId,
+      profileId,
+      language,
+      template: { ...template },
+      translated: true,
+    });
   }
 
   async loadForSend(id: string): Promise<SendInput | null> {
@@ -148,6 +291,7 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
       source: r.source,
       attempts: r.attempts,
       firstDueAt: r.createdAt,
+      draft: r.draft ? structuredClone(r.draft) : null,
     };
   }
 

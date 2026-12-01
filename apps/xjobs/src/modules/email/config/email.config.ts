@@ -17,4 +17,6 @@ export const EMAIL_CONFIG = {
   autoRetryWindowMs: 259_200_000,
   /** An engine error after the claim: the row is due again after this. */
   engineRetryMs: 60_000,
+  /** A draft whose writer call failed this many times is held draft_failed. */
+  draftTries: 5,
 } as const;

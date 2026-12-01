@@ -154,7 +154,11 @@ function subjectIsValid(
 export function checkDraft(
   out: WriterOutput,
   ctx: DraftContext,
-): { slots: DraftSlots; questions: DraftQuestion[]; hold: string | null } {
+): {
+  slots: DraftSlots;
+  questions: DraftQuestion[];
+  hold: 'check_failed' | 'needs_answers' | null;
+} {
   const found = quoteFinder(ctx.postText);
   let failed = false;
   let needsAnswers = false;
