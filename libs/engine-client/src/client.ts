@@ -4,7 +4,8 @@
 // import `server-only`, and is handed in through `deps`.
 export type PublishedProfile = { id: string; state: string };
 
-export type SearchSwitchKey = 'posts' | 'indeed';
+export const SEARCH_SWITCH_KEYS = ['board', 'posts', 'indeed'] as const;
+export type SearchSwitchKey = (typeof SEARCH_SWITCH_KEYS)[number];
 export type SearchSwitchView = {
   key: SearchSwitchKey;
   enabled: boolean;
@@ -615,7 +616,7 @@ export function createEngineClient(deps: EngineClientDeps): EngineClient {
   function isSearchSwitchView(data: unknown): data is SearchSwitchView {
     if (
       !isRecord(data) ||
-      !(data.key === 'posts' || data.key === 'indeed') ||
+      !SEARCH_SWITCH_KEYS.includes(data.key as SearchSwitchKey) ||
       typeof data.enabled !== 'boolean' ||
       typeof data.searches !== 'number'
     )

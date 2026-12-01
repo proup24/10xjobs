@@ -149,6 +149,18 @@ describe('setSearchSwitchAction', () => {
     expect(setSearchSwitch).toHaveBeenCalledWith(ID, 'indeed', true);
   });
 
+  it('passes the board key through', async () => {
+    setSearchSwitch.mockResolvedValue({
+      kind: 'ok',
+      data: { key: 'board', enabled: false, searches: 9, pausedUntil: null },
+    });
+    expect(await setSearchSwitchAction(ID, 'board', false)).toEqual({
+      status: 'saved',
+      pausedUntil: null,
+    });
+    expect(setSearchSwitch).toHaveBeenCalledWith(ID, 'board', false);
+  });
+
   it("returns the engine's pausedUntil with saved", async () => {
     setSearchSwitch.mockResolvedValue({
       kind: 'ok',

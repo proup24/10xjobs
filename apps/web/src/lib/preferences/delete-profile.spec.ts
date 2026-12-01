@@ -153,6 +153,8 @@ describe('hrefAfterDelete', () => {
     hasResume,
     state: 'published',
     postSearch: false,
+    boardSearch: true,
+    indeedSearch: false,
   });
   const list = [item('a'), item('b'), item('c', false)];
 

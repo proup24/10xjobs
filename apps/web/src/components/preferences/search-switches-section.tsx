@@ -1,5 +1,5 @@
 import { engineClient } from '@/lib/engine/server';
-import { SearchSwitch } from './search-switch';
+import { SearchSwitchList } from './search-switch-list';
 
 /**
  * Loads the profile's search switches and renders one per item. Any non-ok result, an
@@ -14,13 +14,7 @@ export async function SearchSwitchesSection({
   try {
     const result = await (await engineClient()).searchSwitches(profileId);
     if (result.kind !== 'ok' || result.data.length === 0) return null;
-    return (
-      <>
-        {result.data.map((view) => (
-          <SearchSwitch key={view.key} profileId={profileId} view={view} />
-        ))}
-      </>
-    );
+    return <SearchSwitchList profileId={profileId} views={result.data} />;
   } catch {
     return null;
   }

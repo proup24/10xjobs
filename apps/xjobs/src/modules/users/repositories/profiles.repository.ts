@@ -144,7 +144,8 @@ export class PrismaProfilesRepository extends ProfilesRepository {
         SET state = 'published',
           "publishedAt" = ${publishedAt.toISOString()}::timestamptz,
           "searchesVersion" = CASE
-            WHEN "postSearch" = ${switches.postSearch}::boolean
+            WHEN "boardSearch" = ${switches.boardSearch}::boolean
+              AND "postSearch" = ${switches.postSearch}::boolean
               AND "indeedSearch" = ${switches.indeedSearch}::boolean
             THEN ${searchesVersion}::int ELSE NULL END
         WHERE id = ${profileId}::uuid AND "userId" = ${userId}::uuid

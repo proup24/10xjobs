@@ -1,5 +1,6 @@
 export { QUERY_SEARCH_RECIPE_VERSION } from './builders';
 export { QuerySearchModule } from './queries.module';
+export { boardRecipes } from './board';
 export { QuerySearchService } from './services/queries.service';
 export {
   hasLocation,

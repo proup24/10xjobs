@@ -16,7 +16,7 @@ export const SEARCH_SYNC_READ_FACTOR = 10;
 export type SearchSyncResult = {
   /** Profiles whose searches were swapped and whose searchesVersion moved. */
   applied: number;
-  /** Profiles that threw (or built no searches); the next tick retries them. */
+  /** Profiles that threw; the next tick retries them. */
   failed: number;
   /** Profiles `replace` skipped: unpublished or a search switch moved since the read. Retried next tick. */
   skipped: number;
@@ -49,8 +49,13 @@ export class ProfileSearchSync {
         // Every switch whose flag is on, available or not, keeps its searches.
         const switches = switchFlags(profile);
         const recipes = this.querySearch.recipesFor(input, switches);
-        // Never swap to nothing: the profile keeps its searches and the next tick retries.
-        if (recipes.length === 0) throw new NoSearches();
+        // No recipes (every switch off, or the ones on build nothing, like
+        // Indeed with no market for the places) releases every builder, as
+        // db:regenerate does; said aloud, since the profile then searches nothing.
+        if (recipes.length === 0)
+          this.logger.warn(
+            `Search sync built no searches profile=${profile.id}; its builders are released`,
+          );
         swaps += 1;
         const { skipped } = await this.querySearch.replace(
           profile.id,
@@ -66,15 +71,10 @@ export class ProfileSearchSync {
         result.failed += 1;
         // Ids and error codes only: an error message may quote profile content.
         this.logger.error(
-          `Search sync failed profile=${profile.id}: ${
-            error instanceof NoSearches ? 'no searches' : describeError(error)
-          }`,
+          `Search sync failed profile=${profile.id}: ${describeError(error)}`,
         );
       }
     }
     return result;
   }
 }
-
-/** The profile builds no searches; swapping to none would release them all. */
-class NoSearches extends Error {}

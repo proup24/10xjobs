@@ -1,4 +1,4 @@
-export { createEngineClient } from './client';
+export { createEngineClient, SEARCH_SWITCH_KEYS } from './client';
 export type {
   AuthorView,
   AutoSilenceCandidateView,

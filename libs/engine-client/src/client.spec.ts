@@ -287,6 +287,7 @@ describe('engine client deleteProfile', () => {
 
 describe('engine client search switches', () => {
   const views = [
+    { key: 'board', enabled: true, searches: 9, pausedUntil: null },
     { key: 'posts', enabled: false, searches: 2, pausedUntil: null },
     { key: 'indeed', enabled: true, searches: 3, pausedUntil: null },
   ];
@@ -308,7 +309,7 @@ describe('engine client search switches', () => {
   });
 
   it('searchSwitches keeps a pausedUntil instant', async () => {
-    const paused = [{ ...views[0], pausedUntil: '2026-11-28T00:00:00.000Z' }];
+    const paused = [{ ...views[1], pausedUntil: '2026-11-28T00:00:00.000Z' }];
     const { client } = setup(() =>
       json(200, { status: 'success', data: paused }),
     );
@@ -341,6 +342,16 @@ describe('engine client search switches', () => {
     expect(await client.searchSwitches(PID)).toEqual({ kind: 'unavailable' });
   });
 
+  it('searchSwitches maps an unknown key to unavailable', async () => {
+    const { client } = setup(() =>
+      json(200, {
+        status: 'success',
+        data: [{ key: 'glassdoor', enabled: true, searches: 2 }],
+      }),
+    );
+    expect(await client.searchSwitches(PID)).toEqual({ kind: 'unavailable' });
+  });
+
   it('searchSwitches maps a malformed list to unavailable', async () => {
     const { client } = setup(() =>
       json(200, {
@@ -353,11 +364,11 @@ describe('engine client search switches', () => {
 
   it('setSearchSwitch PUTs to /searches/<key> with { enabled }', async () => {
     const { client, fetchMock } = setup(() =>
-      json(200, { status: 'success', data: views[1] }),
+      json(200, { status: 'success', data: views[2] }),
     );
     expect(await client.setSearchSwitch(PID, 'indeed', true)).toEqual({
       kind: 'ok',
-      data: views[1],
+      data: views[2],
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`http://engine.test/api/profiles/${PID}/searches/indeed`);

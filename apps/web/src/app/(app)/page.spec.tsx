@@ -22,7 +22,14 @@ vi.mock('@/lib/matches/selected', () => ({
 }));
 const profiles = vi.hoisted(() => ({
   items: [
-    { id: 'p1', position: 'Engineer', state: 'published', postSearch: false },
+    {
+      id: 'p1',
+      position: 'Engineer',
+      state: 'published',
+      postSearch: false,
+      boardSearch: true,
+      indeedSearch: false,
+    },
   ],
 }));
 vi.mock('./preferences/data', () => ({
@@ -50,7 +57,14 @@ vi.mock('./actions', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   profiles.items = [
-    { id: 'p1', position: 'Engineer', state: 'published', postSearch: false },
+    {
+      id: 'p1',
+      position: 'Engineer',
+      state: 'published',
+      postSearch: false,
+      boardSearch: true,
+      indeedSearch: false,
+    },
   ];
 });
 afterEach(cleanup);
@@ -110,7 +124,14 @@ describe('Matches page source switch', () => {
 
   it('shows the switch, Job board current, when a profile has post search on', async () => {
     profiles.items = [
-      { id: 'p1', position: 'Engineer', state: 'published', postSearch: true },
+      {
+        id: 'p1',
+        position: 'Engineer',
+        state: 'published',
+        postSearch: true,
+        boardSearch: true,
+        indeedSearch: false,
+      },
     ];
     await renderPage();
     expect(
@@ -121,5 +142,36 @@ describe('Matches page source switch', () => {
     expect(
       screen.getByRole('link', { name: 'Social posts' }).getAttribute('href'),
     ).toBe('/posts');
+  });
+});
+
+describe('Matches page listing sources', () => {
+  beforeEach(() =>
+    engine.searchesState.mockResolvedValue({ kind: 'unauthorized' }),
+  );
+
+  it('tells the user no listing source is on when every published profile has the board and Indeed off', async () => {
+    profiles.items = [
+      {
+        id: 'p1',
+        position: 'Engineer',
+        state: 'published',
+        postSearch: true,
+        boardSearch: false,
+        indeedSearch: false,
+      },
+    ];
+    await renderPage();
+    expect(screen.getByText('No job board search is on')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Turn on LinkedIn or Indeed for a profile in Preferences.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('does not say it when a published profile has the board on', async () => {
+    await renderPage();
+    expect(screen.queryByText(/No job board search is on/)).toBeNull();
   });
 });

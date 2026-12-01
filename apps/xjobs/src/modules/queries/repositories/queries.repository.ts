@@ -34,8 +34,11 @@ export abstract class QuerySearchRepository {
    * and goes inactive at 0. Returns how many links were removed.
    */
   abstract detach(profileId: string): Promise<number>;
-  /** Like `detach`, only for the builders on `channel`; the other links stay. */
-  abstract detachChannel(profileId: string, channel: Channel): Promise<number>;
+  /** Like `detach`, only for the builders on `channels`; the other links stay. */
+  abstract detachChannels(
+    profileId: string,
+    channels: readonly Channel[],
+  ): Promise<number>;
   /**
    * The profile's linked, non-deleted builders, oldest first, optionally for one
    * channel; null when the profile is not this user's.
@@ -291,6 +294,7 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
       // its recipes are stale, so change nothing. A cheap short-cut; the final
       // write below is the check that counts.
       if (
+        profile.boardSearch !== expected.switches.boardSearch ||
         profile.postSearch !== expected.switches.postSearch ||
         profile.indeedSearch !== expected.switches.indeedSearch
       )
@@ -314,7 +318,7 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
       // `SEARCH_SWITCHES` is compared here and in the short-cut above.
       const { affectedRows } = await tx.execute(
         tx.raw
-          .sql`UPDATE profiles SET "searchesVersion" = ${expected.searchesVersion} WHERE id = ${profileId}::uuid AND state = 'published' AND "postSearch" = ${expected.switches.postSearch} AND "indeedSearch" = ${expected.switches.indeedSearch}`
+          .sql`UPDATE profiles SET "searchesVersion" = ${expected.searchesVersion} WHERE id = ${profileId}::uuid AND state = 'published' AND "boardSearch" = ${expected.switches.boardSearch} AND "postSearch" = ${expected.switches.postSearch} AND "indeedSearch" = ${expected.switches.indeedSearch}`
           .affectedCount()
           .build(),
       );
@@ -360,14 +364,20 @@ export class PrismaQuerySearchRepository extends QuerySearchRepository {
     });
   }
 
-  detachChannel(profileId: string, channel: Channel): Promise<number> {
+  detachChannels(
+    profileId: string,
+    channels: readonly Channel[],
+  ): Promise<number> {
+    if (channels.length === 0) return Promise.resolve(0);
     return this.transaction(async (tx) => {
       const orm = tx.orm.public;
       const links = await orm.ProfileQuerySearchBuilder.where({ profileId })
         .orderBy((link) => link.queryId.asc())
         .all();
       const builders = links.length
-        ? await orm.QuerySearchBuilder.where({ channel })
+        ? await orm.QuerySearchBuilder.where((row) =>
+            row.channel.in([...channels]),
+          )
             .where((row) => row.id.in(links.map((link) => link.queryId)))
             .all()
         : [];

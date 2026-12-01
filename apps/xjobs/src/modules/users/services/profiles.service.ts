@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -480,8 +481,8 @@ export class ProfilesService {
     if (profile.state === ProfileState.published) {
       try {
         if (enabled) await this.querySearch.attachSwitch(profile.id, sw, input);
-        else if (sw.channel)
-          await this.querySearch.detachChannel(profile.id, sw.channel);
+        else if (sw.channels.length)
+          await this.querySearch.detachChannels(profile.id, sw.channels);
       } catch (error) {
         // Keep the flag true to the builders: put it back before failing.
         await this.profiles.setSwitch(userId, profileId, sw.column, previous);
@@ -518,6 +519,25 @@ export class ProfilesService {
   }
 }
 
+/** The searches a switch would add; 0 for a profile not complete enough to search (a draft mid-setup). */
+function searchCount(
+  sw: SearchSwitch,
+  profileId: string,
+  input: QuerySearchProfileInput,
+): number {
+  try {
+    return sw.recipes(input).length;
+  } catch (error) {
+    if (error instanceof BadRequestException) {
+      switchLogger.debug(
+        `No searches for switch=${sw.key} profile=${profileId}: ${describeError(error)}`,
+      );
+      return 0;
+    }
+    throw error;
+  }
+}
+
 function switchView(
   sw: SearchSwitch,
   profile: ProfileWithSkills,
@@ -528,7 +548,7 @@ function switchView(
   return {
     key: sw.key,
     enabled,
-    searches: sw.recipes(input).length,
+    searches: searchCount(sw, profile.id, input),
     pausedUntil:
       sw.key === 'posts' && enabled && budget?.reached
         ? budget.nextDayStart.toISOString()

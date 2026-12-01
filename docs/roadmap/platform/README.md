@@ -1,7 +1,7 @@
 # Platform
 
 Date: 2026-11-24
-Status: slices 01, 02 and 03 built
+Status: slices 01, 02 and 03 built, 04 built (PRs open)
 
 ## Intent
 
@@ -18,3 +18,4 @@ Same as the phases: each slice is a short brief covering the goal, what exists, 
 | 01  | [Migration squash](01-migration-squash.md)                                 | Built as a stepped migrate, not a squash ([spec](../../superpowers/specs/2026-11-24-stepped-migrate-design.md), #131) |
 | 02  | [Deploy keeps a stopped worker stopped](02-deploy-keeps-stopped-worker.md) | Built (PR #143)                                                                                                       |
 | 03  | [CI runs only what a change affects](03-ci-runs-only-what-changed.md)      | Built (PR #146), merged 2026-11-26                                                                                    |
+| 04  | [Channel switches](04-channel-switches.md)                                 | Built (PRs #178 and the board switch, open), rollout checks pending                                                   |
