@@ -194,9 +194,9 @@ The copy above is a draft; the builder keeps the existing card's layout.
 
 ## Delivery
 
-Three PRs, in order: (1) engine and database: scopes, `search_resumes`, the API;
-(2) web: the Indeed tab; (3) web: per-scope notices and Reconnect Gmail. PR 2 does not need
-PR 1 and may go first.
+Two PRs, in order: (1) engine, database, client and the per-scope notices on Job board and
+Social posts; (2) the Indeed tab with its notice. The notices ride with PR 1 because the API's
+new shape breaks the old notice _(plan, 2026-12-01; was three PRs)_.
 
 ## Left to the builder
 
