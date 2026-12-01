@@ -9,7 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SearchSwitch } from './search-switch';
 
 const setSearchSwitchAction = vi.hoisted(() => vi.fn());
-vi.mock('@/app/(app)/preferences/actions', () => ({ setSearchSwitchAction }));
+const searchSwitchStateAction = vi.hoisted(() => vi.fn());
+vi.mock('@/app/(app)/preferences/actions', () => ({
+  setSearchSwitchAction,
+  searchSwitchStateAction,
+}));
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { error: toastError } }));
 
@@ -178,8 +182,9 @@ describe('SearchSwitch', () => {
     expect(screen.getByText(/paused until tomorrow because/)).toBeTruthy();
   });
 
-  it('reverts when the action fails', async () => {
+  it('reverts when the action fails and the state cannot be re-read', async () => {
     setSearchSwitchAction.mockResolvedValue({ status: 'failed' });
+    searchSwitchStateAction.mockResolvedValue({ status: 'failed' });
     render(<SearchSwitch profileId={ID} view={view({ key: 'indeed' })} />);
     const sw = screen.getByRole('switch');
     expect(sw.getAttribute('aria-checked')).toBe('false');
@@ -191,5 +196,86 @@ describe('SearchSwitch', () => {
         'false',
       ),
     );
+  });
+
+  it('reverts when a re-read throws', async () => {
+    setSearchSwitchAction.mockResolvedValue({ status: 'failed' });
+    searchSwitchStateAction.mockRejectedValue(new Error('down'));
+    render(<SearchSwitch profileId={ID} view={view({ key: 'board' })} />);
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'false',
+    );
+  });
+
+  it('keeps the asked state, with no toast, when the engine saved it after all', async () => {
+    // The save timed out on the web while the engine finished it.
+    setSearchSwitchAction.mockResolvedValue({ status: 'failed' });
+    searchSwitchStateAction.mockResolvedValue({
+      status: 'loaded',
+      enabled: false,
+      pausedUntil: null,
+    });
+    const onEnabledChange = vi.fn();
+    render(
+      <SearchSwitch
+        profileId={ID}
+        view={view({ key: 'board', enabled: true })}
+        onEnabledChange={onEnabledChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() =>
+      expect(searchSwitchStateAction).toHaveBeenCalledWith(ID, 'board'),
+    );
+    await waitFor(() =>
+      expect(onEnabledChange).toHaveBeenLastCalledWith('board', false),
+    );
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("shows the engine's state and toasts when the save did not land", async () => {
+    setSearchSwitchAction.mockResolvedValue({ status: 'failed' });
+    searchSwitchStateAction.mockResolvedValue({
+      status: 'loaded',
+      enabled: false,
+      pausedUntil: '2026-11-28T00:00:00.000Z',
+    });
+    const onEnabledChange = vi.fn();
+    render(
+      <SearchSwitch
+        profileId={ID}
+        view={view()}
+        onEnabledChange={onEnabledChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
+    expect(onEnabledChange).toHaveBeenLastCalledWith('posts', false);
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'false',
+    );
+  });
+
+  it('takes the pause from the re-read when the engine saved posts on', async () => {
+    setSearchSwitchAction.mockResolvedValue({ status: 'failed' });
+    searchSwitchStateAction.mockResolvedValue({
+      status: 'loaded',
+      enabled: true,
+      pausedUntil: '2026-11-28T00:00:00.000Z',
+    });
+    render(<SearchSwitch profileId={ID} view={view()} />);
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() =>
+      expect(screen.getByText(/Post searches are paused until/)).toBeTruthy(),
+    );
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(toastError).not.toHaveBeenCalled();
   });
 });

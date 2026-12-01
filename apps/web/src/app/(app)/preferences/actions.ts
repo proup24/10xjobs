@@ -131,6 +131,36 @@ export async function setSearchSwitchAction(
   }
 }
 
+export type SearchSwitchStateResult =
+  | { status: 'loaded'; enabled: boolean; pausedUntil: string | null }
+  | { status: 'failed' };
+
+/**
+ * The engine's saved state of one switch, read after a save failed: a save the web gave
+ * up on may still have landed on the engine. Fails when the engine does not list it.
+ */
+export async function searchSwitchStateAction(
+  profileId: string,
+  key: SearchSwitchKey,
+): Promise<SearchSwitchStateResult> {
+  if (!isProfileId(profileId) || !SEARCH_SWITCH_KEYS.includes(key))
+    return { status: 'failed' };
+  try {
+    const result = await (await engineClient()).searchSwitches(profileId);
+    if (result.kind !== 'ok') return { status: 'failed' };
+    const view = result.data.find((item) => item.key === key);
+    return view
+      ? {
+          status: 'loaded',
+          enabled: view.enabled,
+          pausedUntil: view.pausedUntil,
+        }
+      : { status: 'failed' };
+  } catch {
+    return { status: 'failed' };
+  }
+}
+
 /** Blocks a LinkedIn author for the signed-in user, from a pasted link or a post's own key. */
 export async function blockAuthorAction(input: unknown): Promise<SaveResult> {
   const result = await run((s, u) => blockAuthor(s, u, input));
