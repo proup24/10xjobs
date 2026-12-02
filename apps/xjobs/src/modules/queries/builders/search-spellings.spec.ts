@@ -17,6 +17,13 @@ describe('searchSpellings', () => {
     expect(searchSpellings('llm')).toEqual(['llm', 'llms']);
   });
 
+  it('searches bedrock only as aws or amazon bedrock', () => {
+    expect(searchSpellings('bedrock')).toEqual([
+      'aws bedrock',
+      'amazon bedrock',
+    ]);
+  });
+
   it('uses the plain term for claude code', () => {
     expect(searchSpellings('claude_code')).toEqual(['claude code']);
   });

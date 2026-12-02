@@ -66,6 +66,14 @@ describe('linkedinKeyword with the claude tags', () => {
   });
 });
 
+describe('linkedinKeyword with bedrock', () => {
+  it('quotes both bedrock phrases', () => {
+    expect(linkedinKeyword(['engineer'], searchSpellings('bedrock'))).toBe(
+      '(engineer) AND ("amazon bedrock" OR "aws bedrock")',
+    );
+  });
+});
+
 describe('linkedinKeywordFits', () => {
   // A 398-character, 34-term superset of the 319-character, 25-term dev
   // keyword returned 51 jobs against 430: LinkedIn silently degrades longer

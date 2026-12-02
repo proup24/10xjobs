@@ -343,6 +343,19 @@ describe('loadValueLists', () => {
     ).toEqual({ claude_code: true, seo: false });
   });
 
+  it('marks langfuse searchable', async () => {
+    const f = tables({
+      tech_tags: [
+        { code: 'langfuse', label: 'Langfuse', aliases: [] },
+        { code: 'seo', label: 'SEO', aliases: [] },
+      ],
+    });
+    const lists = await loadValueLists(f.supabase);
+    expect(
+      Object.fromEntries(lists.techs.map((t) => [t.value, t.searchable])),
+    ).toEqual({ langfuse: true, seo: false });
+  });
+
   it('never filters on the hidden status column (the read policies return approved rows only)', async () => {
     const f = fakeSupabase();
     await loadValueLists(f.supabase);

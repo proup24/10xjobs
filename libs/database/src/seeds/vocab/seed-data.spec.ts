@@ -45,6 +45,9 @@ describe('processor seed data', () => {
       'claude',
       'openai',
       'langgraph',
+      'langfuse',
+      'bedrock',
+      'llmops',
       'ios',
       'android',
       'wordpress',
@@ -58,8 +61,14 @@ describe('processor seed data', () => {
       'supabase',
     ];
     for (const code of agreed) expect(isSearchableTech(code)).toBe(true);
-    for (const code of ['chromadb', 'seo', 'bedrock', 'mcp', 'html', 'css'])
+    for (const code of ['chromadb', 'seo', 'mcp', 'html', 'css'])
       expect(isSearchableTech(code)).toBe(false);
+  });
+
+  it('seeds langfuse and llmops as tech tags', () => {
+    expect(codes('techTags')).toEqual(
+      expect.arrayContaining(['langfuse', 'llmops']),
+    );
   });
 
   it('role kinds and engagements have unstated; role kinds have other', () => {

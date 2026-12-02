@@ -5,6 +5,7 @@ const OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   nextjs: ['nextjs', 'next.js'],
   nestjs: ['nestjs', 'nest.js'],
   llm: ['llm', 'llms'],
+  bedrock: ['aws bedrock', 'amazon bedrock'],
 };
 
 /**
