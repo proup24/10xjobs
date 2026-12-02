@@ -20,7 +20,7 @@ The owner is adding AI Engineer and LLMOps profiles (gateways, evals, tracing; n
 
 ## Goals
 
-- **Vocabulary (dev data, with `db:vocab`, no code):** approve `langfuse` and `llmops`. Alias `aws_bedrock` and `amazon_bedrock` to `bedrock`, and `mlops_llmops` to `llmops`.
+- **Vocabulary (dev data, with `db:vocab`):** approve `langfuse` and `llmops`. Alias `aws_bedrock` and `amazon_bedrock` to `bedrock`, and `mlops_llmops` to `llmops`. The seed also gains `langfuse` and `llmops` _(found while planning)_: every searchable term must be a seeded tag. The seed never changes an existing row's status, so dev still needs `db:vocab`.
 - **Search wording (code):**
 
   | Tag        | Search wording                                                                                                        |
