@@ -1,9 +1,18 @@
 import { htmlToPlainText } from '../../ingest/normalize/text';
-import { detectPostingLanguages, sentencePieces } from './posting-language';
 import {
+  detectPostingLanguages,
+  isShortNonProse,
+  sentencePieces,
+} from './posting-language';
+import {
+  BILINGUAL_BULLETS,
   CLEAN,
+  EWEBWORLD,
+  FRENCH_BULLETS,
   LESVEXA_HTML,
   LESVEXA_STORED,
+  RENDERED_EN,
+  RENDERED_FR,
 } from './posting-language.fixtures.testing';
 
 const ENGLISH = [
@@ -245,4 +254,92 @@ describe('detectPostingLanguages', () => {
       'ما به دنبال یک مهندس نرم افزار با تجربه برای پیوستن به تیم پشتیبان خود هستیم. شما مسئول طراحی و نگهداری سرویس هایی خواهید بود که هر روز هزاران مشتری از آن ها استفاده می کنند. ما حقوق مناسب و ساعت کاری انعطاف پذیر ارائه می دهیم و امکان کار از خانه را فراهم می کنیم.';
     expect(detectPostingLanguages(text).codes).toEqual(['fa']);
   });
+});
+
+/** Four Spanish sentences of 50+ characters, each a bullet. */
+const SPANISH_LONG_BULLETS = [
+  '• Diseñarás y construirás los servicios que conectan a nuestros clientes con sus bancos.',
+  '• Trabajarás de cerca con el equipo de producto para decidir qué construimos y por qué.',
+  '• Escribirás pruebas automatizadas y cuidarás la calidad del código en cada revisión.',
+  '• Participarás en las guardias del equipo y en la mejora continua de la plataforma.',
+].join('\n');
+
+describe('short non-prose lines', () => {
+  it.each([
+    '• HTML, CSS & JavaScript',
+    '- Go',
+    '* React',
+    '▪ Kafka',
+    '✓ Remote',
+    '→ Paris',
+    '🚀 Join us',
+    '1. Full-Stack Engineer (.NET)',
+    '2) Backend',
+    'Experience: 5+ Years',
+    'Required Skills:',
+    'Lieu : Paris',
+    'Contrat : CDI',
+    'https://example.com/jobs',
+    '#hiring #remote #dotnet',
+  ])('leaves out the short line %j', (line) => {
+    expect(isShortNonProse(line)).toBe(true);
+  });
+
+  it.each([
+    'Hello LinkedIn!',
+    'eWebWorld is Hiring!',
+    '5 years of experience with Go',
+    'Interested candidates can share: x', // four words before the colon
+    'hiring fullstackdeveloper dotnetdeveloper', // joined tags, no #
+    '#hiring and more', // not every word is a tag
+    '• Concevoir et développer des API REST pour nos clients', // 50+ chars
+    'Note: we hire across Europe and support relocation for the right person', // 50+ chars
+  ])('keeps the line %j', (line) => {
+    expect(isShortNonProse(line)).toBe(false);
+  });
+
+  it('eWebWorld (English labels and tool lists) is not confident', () => {
+    expect(detectPostingLanguages(EWEBWORLD)).toEqual({
+      codes: [],
+      closeCalls: [],
+      confident: false,
+    });
+  });
+
+  it('a French post with short bullets and labels keeps French', () => {
+    expect(detectPostingLanguages(FRENCH_BULLETS)).toEqual({
+      codes: ['fr'],
+      closeCalls: [],
+      confident: true,
+    });
+  });
+
+  it('a bilingual post with short bullets gives both', () => {
+    const r = detectPostingLanguages(BILINGUAL_BULLETS);
+    expect(r.confident).toBe(true);
+    expect([...r.codes].sort()).toEqual(['en', 'fr']);
+  });
+
+  it('long bullet sentences still vote', () => {
+    expect(SPANISH_LONG_BULLETS.length).toBeGreaterThan(200);
+    expect(detectPostingLanguages(SPANISH_LONG_BULLETS)).toEqual({
+      codes: ['es'],
+      closeCalls: [],
+      confident: true,
+    });
+  });
+
+  it.each([
+    ['en', RENDERED_EN],
+    ['fr', RENDERED_FR],
+  ] as const)(
+    'a rendered %s email body still reads as its language (send-time check)',
+    (code, body) => {
+      expect(detectPostingLanguages(body)).toEqual({
+        codes: [code],
+        closeCalls: [],
+        confident: true,
+      });
+    },
+  );
 });
