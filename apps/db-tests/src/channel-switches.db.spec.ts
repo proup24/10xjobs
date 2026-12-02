@@ -138,24 +138,28 @@ describe('channel switches', () => {
   it('a switch flip does not bump matchVersion', async () => {
     const id = await published();
     const { error } = await admin()
-      .from('users')
-      .update({ searchesResumedAt: PAST })
-      .eq('id', user.id);
+      .from('search_resumes')
+      .upsert(
+        ['board', 'indeed', 'posts'].map((scope) => ({
+          userId: user.id,
+          scope,
+          resumedAt: PAST,
+        })),
+      );
     if (error) throw new Error(error.message);
     const before = await read(id);
     await write(id, { boardSearch: false });
     await write(id, { boardSearch: true });
     expect((await read(id)).matchVersion).toBe(before.matchVersion);
     const { data } = await admin()
-      .from('users')
-      .select('searchesResumedAt')
-      .eq('id', user.id)
-      .single();
+      .from('search_resumes')
+      .select('resumedAt')
+      .eq('userId', user.id);
     expect(
-      new Date(
-        (data as { searchesResumedAt: string }).searchesResumedAt,
-      ).toISOString(),
-    ).toBe(PAST);
+      (data as { resumedAt: string }[]).map((r) =>
+        new Date(r.resumedAt).toISOString(),
+      ),
+    ).toEqual([PAST, PAST, PAST]);
   });
 
   it('sees a job when any of its channels is on', async () => {

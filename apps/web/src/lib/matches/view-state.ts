@@ -38,10 +38,11 @@ export function readViewState(
   };
 }
 
-/** The matches page URL for a state; values equal to the defaults are left out. */
+/** The matches page URL for a state on a tab (`basePath`: `/` or `/indeed`); values equal to the defaults are left out. */
 export function viewStateHref(
   state: ViewState,
   defaults: Defaults = {},
+  basePath = '/',
 ): string {
   const d = { ...baseDefaults, ...defaults };
   const q = new URLSearchParams();
@@ -51,7 +52,7 @@ export function viewStateHref(
   if (state.source !== 'all') q.set('source', state.source);
   if (state.job) q.set('job', state.job);
   const s = q.toString();
-  return s ? `/?${s}` : '/';
+  return s ? `${basePath}?${s}` : basePath;
 }
 
 /** 'all' when two or more profiles are published, else the published one, else the first draft. */

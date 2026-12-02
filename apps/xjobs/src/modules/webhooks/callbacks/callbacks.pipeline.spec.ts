@@ -38,7 +38,11 @@ describe('callback route through the middleware stack', () => {
         {
           provide: ActivityRepository,
           useValue: {
-            userState: async () => ({ paused: false, lastActiveAt: null }),
+            userStates: async () => ({
+              board: { paused: false, lastActiveAt: null },
+              indeed: { paused: false, lastActiveAt: null },
+              posts: { paused: false, lastActiveAt: null },
+            }),
           },
         },
         {

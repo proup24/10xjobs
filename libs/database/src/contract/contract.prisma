@@ -126,8 +126,6 @@ model User {
   // Bumped by triggers on any change to work_authorizations, residenceCountry or
   // acceptsSponsorship, so the matcher re-decides the user's jobs.
   eligibilityVersion Int                    @default(0)
-  // Engine-written: the last Resume, or an edit to a published profile the matcher reads.
-  searchesResumedAt  TimestamptzJsDate(3)?
   jobMatches         JobMatch[]
   jobViews           JobView[]
   jobDecisions       JobDecision[]
@@ -142,6 +140,7 @@ model User {
   blockedAddresses   BlockedAddress[]
   emailSends         EmailSend[]
   emailQuestions     EmailQuestion[]
+  searchResumes      SearchResume[]
   +Timestamps
 
   @@map("users")
@@ -482,6 +481,21 @@ policy_delete email_templates_owner_delete {
   target = EmailTemplate
   roles = [authenticated]
   using = sql`"userId" = auth.uid()`
+}
+
+// Engine-written, one row per user and search scope: the last Resume of that scope, or an edit
+// to a published profile the matcher reads (which writes all three scopes). Engine-only: RLS
+// on, no policies, no grants.
+model SearchResume {
+  userId    Uuid
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope     String
+  resumedAt TimestamptzJsDate(3)
+
+  @@id([userId, scope])
+  @@check(expression: sql`scope IN ('board','indeed','posts')`, name: "search_resumes_scope")
+  @@map("search_resumes")
+  @@rls
 }
 
 // An address the user never emails. The blocked_addresses_normalize trigger stores
