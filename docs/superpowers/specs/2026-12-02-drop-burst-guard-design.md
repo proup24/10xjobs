@@ -1,7 +1,7 @@
 # Drop the burst guard, and a clear pause on the Sending page
 
 Date: 2026-12-02
-Status: built on feat/drop-burst-guard (PR pending)
+Status: built on feat/drop-burst-guard (PR #199)
 Changes: [send email design](2026-11-29-send-email-design.md), "Every way sending stops" and the Sending page's pause switch
 
 ## Intent
