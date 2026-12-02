@@ -1,4 +1,5 @@
-import { cleanup, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Page from './page';
 
@@ -11,6 +12,8 @@ vi.mock('next/navigation', () => ({
   redirect,
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
+const engine = vi.hoisted(() => ({ searchesState: vi.fn() }));
+vi.mock('@/lib/engine/server', () => ({ engineClient: async () => engine }));
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
@@ -39,7 +42,13 @@ const viewProps = vi.hoisted(() => ({
 vi.mock('@/components/posts/posts-view', () => ({
   PostsView: (props: Record<string, unknown>) => {
     viewProps.last = props;
-    return null;
+    // Renders the slot the way the real view does, next to a marker outside it.
+    return (
+      <>
+        <h1>Social posts</h1>
+        {props.notice as ReactNode}
+      </>
+    );
   },
 }));
 vi.mock('@/lib/posts/email-env', () => ({
@@ -55,6 +64,7 @@ vi.mock('@/lib/posts/email-env', () => ({
 vi.mock('@/lib/posts/hand-send', () => ({
   loadHandEmail: async () => null,
 }));
+vi.mock('../searches-actions', () => ({ resumeSearchesAction: vi.fn() }));
 vi.mock('../actions', () => ({
   decideReviewAction: vi.fn(),
   decideJobAction: vi.fn(),
@@ -72,6 +82,7 @@ const profile = (postSearch: boolean) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  engine.searchesState.mockResolvedValue({ kind: 'unauthorized' });
   rpc.mockResolvedValue({ data: [], error: null });
 });
 afterEach(cleanup);
@@ -198,5 +209,38 @@ describe('Social posts page', () => {
       arrangement: { code: 'remote', label: 'Remote' },
       openings: [{ arrangements: [{ code: 'remote', label: 'Remote' }] }],
     });
+  });
+
+  it('passes the paused notice to the view', async () => {
+    profiles.items = [profile(true)];
+    engine.searchesState.mockResolvedValue({
+      kind: 'ok',
+      data: {
+        board: { paused: false, lastActiveAt: null },
+        indeed: { paused: false, lastActiveAt: null },
+        posts: {
+          paused: true,
+          lastActiveAt: '2026-11-27T17:41:00.000Z',
+          gmail: 'none',
+        },
+      },
+    });
+    // act lets the streamed (async) notice settle.
+    await act(async () => {
+      await renderPage();
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Resume post searches' }),
+    ).toBeTruthy();
+  });
+
+  it('renders without waiting on the engine', async () => {
+    profiles.items = [profile(true)];
+    engine.searchesState.mockReturnValue(new Promise(() => undefined));
+    await renderPage();
+    expect(screen.getByRole('heading', { name: 'Social posts' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Resume post searches' }),
+    ).toBeNull();
   });
 });
