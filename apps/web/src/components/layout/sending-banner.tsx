@@ -2,6 +2,7 @@
 
 import type { SendingStatusView } from '@xjobs/engine-client';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { use } from 'react';
 import { Button } from '@/components/ui/button';
 import { bannerFor } from '@/lib/sending/banner';
@@ -15,9 +16,11 @@ export function SendingBanner({
   /** The web's profile labels by id; the engine's label is the fallback. */
   labels?: Promise<Record<string, string>>;
 }) {
+  const onSendingPage = usePathname() === '/preferences/sending';
   const status = use(sending);
   const names = labels ? use(labels) : undefined;
-  const banner = status && bannerFor(status, new Date(), names);
+  const banner =
+    status && bannerFor(status, new Date(), names, { onSendingPage });
   if (!banner) return null;
   return (
     <div

@@ -319,7 +319,7 @@ describe('email_hand_block', () => {
     expect(codes).toEqual(['not_in_post', 'not_in_post']);
   });
 
-  it('the stops: sending_off, paused, burst, no_gmail, no_resume', async () => {
+  it('the stops: sending_off, paused, no_gmail, no_resume', async () => {
     const e = await seedRescuedRole();
     const off = await withSendingOn((c) => block(c, e, e.address), {
       sendingOn: false,
@@ -329,11 +329,6 @@ describe('email_hand_block', () => {
       await c.query(
         `INSERT INTO public.email_settings ("userId", paused) VALUES ($1, true)
            ON CONFLICT ("userId") DO UPDATE SET paused = true`,
-        [e.user.id],
-      );
-      out.push(await block(c, e, e.address));
-      await c.query(
-        `UPDATE public.email_settings SET "pausedReason" = 'burst' WHERE "userId" = $1`,
         [e.user.id],
       );
       out.push(await block(c, e, e.address));
@@ -363,7 +358,6 @@ describe('email_hand_block', () => {
     expect([off, ...r, noResume]).toEqual([
       'sending_off',
       'paused',
-      'burst',
       'no_gmail',
       'no_gmail',
       'no_resume',
@@ -610,6 +604,15 @@ describe('email_hand_send', () => {
     expect(r.second).toEqual({ ok: false, reason: 'post_emailed' });
     expect(r.third).toEqual({ ok: false, reason: 'post_emailed' });
     expect(r.n).toBe(1);
+  });
+
+  it('a hand send after 11 sends in 24 hours is not refused', async () => {
+    const e = await seedRescuedRole();
+    for (let i = 1; i <= 11; i++) {
+      await seedSend(e, { to: `c${i}@counted${i}.test`, ago: '1 hour' });
+    }
+    const r = await withSendingOn((c) => handSend(c, e.user.id, sendArgs(e)));
+    expect(r).toMatchObject({ ok: true });
   });
 
   it('a cancelled hand row does not block another send', async () => {

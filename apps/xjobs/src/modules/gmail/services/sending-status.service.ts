@@ -9,15 +9,13 @@ import {
 export interface SendingStatus {
   gmail: GmailStatus;
   paused: boolean;
-  pausedReason: 'user' | 'burst' | null;
+  pausedReason: 'user' | null;
   /** Placeholders a template of the user's uses that have no value yet. */
   missing: Array<'name' | 'linkedin'>;
   /** The engine's kill switch: false means nothing sends anywhere. */
   sendingOn: boolean;
   /** The kill switch was ever on (email_runtime.firstOnAt set). */
   everOn: boolean;
-  /** Set while paused by the burst guard: sends in the last 24 h and the usual day. */
-  burst: { last24h: number; usualDaily: number } | null;
   /** Published profiles without a resume that a held email is waiting on. */
   noResume: Array<{ profileId: string; label: string }>;
 }
@@ -55,13 +53,6 @@ export class SendingStatusService {
       missing,
       sendingOn: this.sendingOn(),
       everOn: inputs.everOn,
-      burst:
-        inputs.paused && inputs.pausedReason === 'burst'
-          ? {
-              last24h: inputs.sends.last24h,
-              usualDaily: Math.ceil(inputs.sends.prior7d / 7),
-            }
-          : null,
       noResume: inputs.noResume,
     };
   }

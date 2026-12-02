@@ -55,7 +55,7 @@ Spec: [2026-11-29-send-email-design.md](../../superpowers/specs/2026-11-29-send-
 - **Daily cap per user:** set in Preferences, default 50.
 - **Age:** only posts first seen after switch-on, and under 3 days old. A role blocked by a limit is held and goes to Matches once its post is 3 days old.
 - **Before setup:** no Email pending; posts show in Matches and webhooks go out as normal. Several profiles: the one ranked first sends. Emailed posts reach webhooks as `post.applied`.
-- **Stops:** a kill switch, the eval gate, Pause sending, a burst guard (3× the 7-day average and over 10), no Gmail, no resume. Shown in a banner; no emails to the user about it.
+- **Stops:** a kill switch, the eval gate, Pause sending, the daily cap, no Gmail, no resume (the burst guard was removed: see [drop the burst guard](../../superpowers/specs/2026-12-02-drop-burst-guard-design.md)). Shown in a banner; no emails to the user about it.
 - **Blocked addresses:** "Never email this address", per user. No company blocking.
 - **Template:** per user, with an optional per-profile override.
 - **Rescued posts:** "Also email" on the rescue confirmation, with a 30-second undo toast; hand sends follow the address limits and stops.

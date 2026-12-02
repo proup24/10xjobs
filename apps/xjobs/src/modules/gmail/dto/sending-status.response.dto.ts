@@ -1,16 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { GmailStatusResponseDto } from './gmail-status.response.dto';
 
-export class BurstDto {
-  @ApiProperty({ description: 'Counted sends in the last 24 hours' })
-  last24h!: number;
-
-  @ApiProperty({
-    description: 'The 7 days before, averaged per day, rounded up',
-  })
-  usualDaily!: number;
-}
-
 export class NoResumeProfileDto {
   @ApiProperty()
   profileId!: string;
@@ -26,8 +16,8 @@ export class SendingStatusResponseDto {
   @ApiProperty()
   paused!: boolean;
 
-  @ApiProperty({ enum: ['user', 'burst'], nullable: true })
-  pausedReason!: 'user' | 'burst' | null;
+  @ApiProperty({ enum: ['user'], nullable: true })
+  pausedReason!: 'user' | null;
 
   @ApiProperty({
     enum: ['name', 'linkedin'],
@@ -45,13 +35,6 @@ export class SendingStatusResponseDto {
       'The kill switch was ever on; a role seen before that never emails',
   })
   everOn!: boolean;
-
-  @ApiProperty({
-    type: () => BurstDto,
-    nullable: true,
-    description: 'Set while paused by the burst guard',
-  })
-  burst!: BurstDto | null;
 
   @ApiProperty({
     type: () => NoResumeProfileDto,

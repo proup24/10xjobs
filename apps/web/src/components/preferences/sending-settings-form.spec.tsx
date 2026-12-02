@@ -4,12 +4,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DailyCapForm,
   OtherLanguagesChoice,
-  PauseSwitch,
+  PauseSection,
 } from './sending-settings-form';
 
 const saveSendingSettings = vi.hoisted(() => vi.fn());
@@ -21,8 +22,6 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 
-const BURST = 'Paused itself after an unusual number of emails';
-
 beforeEach(() => {
   saveSendingSettings.mockResolvedValue({ status: 'saved' });
 });
@@ -33,7 +32,6 @@ afterEach(() => {
 
 const capInput = () =>
   screen.getByLabelText('Emails per day') as HTMLInputElement;
-const pauseSwitch = () => screen.getByRole('switch', { name: 'Pause sending' });
 
 describe('DailyCapForm', () => {
   it('shows the saved cap', () => {
@@ -47,7 +45,7 @@ describe('DailyCapForm', () => {
     render(
       <>
         <DailyCapForm dailyCap={50} />
-        <PauseSwitch paused={false} pausedReason={null} />
+        <PauseSection paused={false} pausedAt={null} />
       </>,
     );
     fireEvent.change(capInput(), { target: { value: '20' } });
@@ -83,38 +81,130 @@ describe('DailyCapForm', () => {
   });
 });
 
-describe('PauseSwitch', () => {
-  it('shows an off switch without the burst line', () => {
-    render(<PauseSwitch paused={false} pausedReason={null} />);
-    expect(pauseSwitch().getAttribute('aria-checked')).toBe('false');
-    expect(screen.queryByText(new RegExp(BURST))).toBeNull();
+describe('PauseSection', () => {
+  const pauseButton = () =>
+    screen.getByRole('button', { name: 'Pause sending' });
+
+  it('sending on shows the Pause sending button and no notice', () => {
+    render(<PauseSection paused={false} pausedAt={null} />);
+    expect(
+      screen.getByText('Emails go out from your Gmail as posts qualify.'),
+    ).toBeTruthy();
+    expect(pauseButton()).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('shows the burst line for a burst pause only', () => {
-    render(<PauseSwitch paused pausedReason="burst" />);
-    expect(pauseSwitch().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText(new RegExp(BURST))).toBeTruthy();
-    cleanup();
-    render(<PauseSwitch paused pausedReason="user" />);
-    expect(screen.queryByText(new RegExp(BURST))).toBeNull();
-  });
-
-  it('turning it off resumes, sending the pause only', async () => {
-    render(<PauseSwitch paused pausedReason="burst" />);
-    fireEvent.click(pauseSwitch());
-    await waitFor(() =>
-      expect(saveSendingSettings).toHaveBeenCalledWith({ paused: false }),
+  it('Pause asks to confirm, then saves and shows the notice', async () => {
+    render(<PauseSection paused={false} pausedAt={null} />);
+    fireEvent.click(pauseButton());
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Pause sending?')).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        'Nothing is emailed until you resume. Emails waiting now stay queued.',
+      ),
+    ).toBeTruthy();
+    expect(saveSendingSettings).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Pause sending' }),
     );
-    expect(screen.queryByText(new RegExp(BURST))).toBeNull();
-    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    const alert = await screen.findByRole('status');
+    expect(within(alert).getByText('Sending is paused')).toBeTruthy();
+    expect(saveSendingSettings).toHaveBeenCalledTimes(1);
+    expect(saveSendingSettings).toHaveBeenCalledWith({ paused: true });
+    expect(toast.success).toHaveBeenCalledWith('Sending paused');
+    expect(refresh).toHaveBeenCalled();
   });
 
-  it('a failed save reverts and toasts', async () => {
-    saveSendingSettings.mockResolvedValue({ status: 'failed' });
-    render(<PauseSwitch paused={false} pausedReason={null} />);
-    fireEvent.click(pauseSwitch());
+  it('a pause after a resume shows no old date', async () => {
+    render(<PauseSection paused={false} pausedAt="2026-11-20T10:00:00.000Z" />);
+    fireEvent.click(pauseButton());
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Pause sending' }),
+    );
+    const alert = await screen.findByRole('status');
+    expect(within(alert).getByText('Sending is paused')).toBeTruthy();
+    expect(screen.queryByText(/Paused on/)).toBeNull();
+  });
+
+  it('cancel saves nothing', async () => {
+    render(<PauseSection paused={false} pausedAt={null} />);
+    fireEvent.click(pauseButton());
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(saveSendingSettings).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(pauseButton()).toBeTruthy();
+  });
+
+  it('paused shows the notice with its date and Resume', () => {
+    render(<PauseSection paused pausedAt="2026-12-02T14:04:43.000Z" />);
+    const alert = screen.getByRole('status');
+    expect(within(alert).getByText('Sending is paused')).toBeTruthy();
+    expect(
+      within(alert).getByText('Nothing is emailed until you resume.'),
+    ).toBeTruthy();
+    expect(within(alert).getByText('Paused on 2 Dec 2026.')).toBeTruthy();
+    expect(within(alert).getByRole('button', { name: 'Resume' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause sending' })).toBeNull();
+  });
+
+  it('paused with no date shows no date line', () => {
+    render(<PauseSection paused pausedAt={null} />);
+    expect(screen.queryByText(/Paused on/)).toBeNull();
+  });
+
+  it('Resume saves and shows the button', async () => {
+    render(<PauseSection paused pausedAt={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(
+      await screen.findByRole('button', { name: 'Pause sending' }),
+    ).toBeTruthy();
+    expect(saveSendingSettings).toHaveBeenCalledWith({ paused: false });
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(toast.success).toHaveBeenCalledWith('Sending resumed');
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('Resume is disabled while saving', async () => {
+    saveSendingSettings.mockReturnValue(new Promise(() => undefined));
+    render(<PauseSection paused pausedAt={null} />);
+    const resume = screen.getByRole('button', { name: 'Resume' });
+    fireEvent.click(resume);
+    await waitFor(() =>
+      expect((resume as HTMLButtonElement).disabled).toBe(true),
+    );
+    fireEvent.click(resume);
+    expect(saveSendingSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a failed result', () => Promise.resolve({ status: 'failed' })],
+    ['a rejected promise', () => Promise.reject(new Error('boom'))],
+  ])('a failed resume (%s) keeps the notice and toasts', async (_n, impl) => {
+    saveSendingSettings.mockImplementation(impl);
+    render(<PauseSection paused pausedAt={null} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(pauseSwitch().getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('a failed pause keeps the button and toasts', async () => {
+    saveSendingSettings.mockResolvedValue({ status: 'failed' });
+    render(<PauseSection paused={false} pausedAt={null} />);
+    fireEvent.click(pauseButton());
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Pause sending' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(toast.error).toHaveBeenCalled();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(pauseButton()).toBeTruthy();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 });
 

@@ -29,10 +29,9 @@ The status is `{ status, address, connectedAt, expiresAt }`, with `status` one o
 
 ## Sending status
 
-`GET /api/me/sending` (`SendingController`, `SendingStatusService`) feeds the web banner: the Gmail status, `paused` and `pausedReason`, `missing` template values (`name`, `linkedin`; the LinkedIn value is the primary contact, else the oldest, as in `post_email_block`), and:
+`GET /api/me/sending` (`SendingController`, `SendingStatusService`) feeds the web banner: the Gmail status, `paused` and `pausedReason` (`user` or null), `missing` template values (`name`, `linkedin`; the LinkedIn value is the primary contact, else the oldest, as in `post_email_block`), and:
 
 - `sendingOn`: the kill switch, `emailSendingOn(EMAIL_SENDING_KEY, PROCESSOR_EXTRACTION_MODEL)` from the processor module (the `SENDING_ON` provider in `GmailCoreModule`; this module never imports the email module, which imports it).
-- `burst`: set only while paused with reason `burst`: `last24h` counted sends and `usualDaily`, the 7 days before those 24 hours divided by 7, rounded up. Counted sends are `sent`, or `failed` with `maybeSent`, by `COALESCE("sentAt","claimedAt")`; the repository inlines the `email_counted_sends` predicate.
 - `noResume`: published profiles without a resume that a pending email waits on (`email_sends.profileId`), with the role kind label.
 
 `EMAIL_SENDING_KEY` is empty by default (see `.env.example` for how to get it).

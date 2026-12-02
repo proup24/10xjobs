@@ -151,6 +151,7 @@ export type GmailStatusView = {
 export type SendingStatusView = {
   gmail: GmailStatusView;
   paused: boolean;
+  // 'burst': remove once the drop-burst-guard migration is live everywhere (spec 2026-12-02-drop-burst-guard-design).
   pausedReason: 'user' | 'burst' | null;
   /** Placeholders a template of the user's uses that have no value yet. */
   missing: Array<'name' | 'linkedin'>;
@@ -158,8 +159,6 @@ export type SendingStatusView = {
   sendingOn: boolean;
   /** The kill switch was ever on: a role seen before that is never emailed. */
   everOn: boolean;
-  /** Set while paused by the burst guard. */
-  burst: { last24h: number; usualDaily: number } | null;
   /** Published profiles without a resume that a held email is waiting on. */
   noResume: Array<{ profileId: string; label: string }>;
 };
@@ -311,6 +310,7 @@ function isSendingStatusView(v: unknown): v is SendingStatusView {
     typeof v.paused === 'boolean' &&
     (v.pausedReason === null ||
       v.pausedReason === 'user' ||
+      // 'burst': remove once the drop-burst-guard migration is live everywhere (spec 2026-12-02-drop-burst-guard-design).
       v.pausedReason === 'burst') &&
     Array.isArray(v.missing) &&
     v.missing.every((m) => m === 'name' || m === 'linkedin')

@@ -1,4 +1,10 @@
-import { Inbox } from 'lucide-react';
+import { Inbox, TriangleAlertIcon } from 'lucide-react';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -78,6 +84,35 @@ export function DisplaySection() {
         <Badge variant="success">Applied</Badge>
         <Badge variant="warning">Needs review</Badge>
         <Badge variant="destructive">Rejected</Badge>
+      </Block>
+      <Block title="Alert: default, warning">
+        <div className="flex w-full max-w-lg flex-col gap-3">
+          <Alert>
+            <AlertTitle>Heads up</AlertTitle>
+            <AlertDescription>A neutral note about this page.</AlertDescription>
+          </Alert>
+          <Alert variant="warning">
+            <AlertTitle>Sending is paused</AlertTitle>
+            <AlertDescription>No icon, with an action.</AlertDescription>
+            <AlertAction>
+              <Button variant="outline" size="sm">
+                Resume
+              </Button>
+            </AlertAction>
+          </Alert>
+          <Alert variant="warning">
+            <TriangleAlertIcon />
+            <AlertTitle>Sending is paused</AlertTitle>
+            <AlertDescription>
+              Emails are held until you resume sending.
+            </AlertDescription>
+            <AlertAction>
+              <Button variant="outline" size="sm">
+                Resume
+              </Button>
+            </AlertAction>
+          </Alert>
+        </div>
       </Block>
       <Block title="Tabs">
         <Tabs defaultValue="open" className="w-full max-w-sm">

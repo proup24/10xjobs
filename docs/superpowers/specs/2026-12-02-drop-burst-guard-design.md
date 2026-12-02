@@ -1,7 +1,7 @@
 # Drop the burst guard, and a clear pause on the Sending page
 
 Date: 2026-12-02
-Status: design, approved by the owner in conversation (2026-12-02); no implementation yet
+Status: built on feat/drop-burst-guard (PR #199)
 Changes: [send email design](2026-11-29-send-email-design.md), "Every way sending stops" and the Sending page's pause switch
 
 ## Intent
@@ -91,6 +91,8 @@ One PR, migration and code together:
 
 - On dev the owner is paused by the guard now (since 2026-12-02 14:04:43 UTC). Until this ships, turning off the "Pause sending" switch on the Sending page restarts sending (the banner's Resume button does not); the guard then counts only from that resume, so about 10 more go out before it trips again.
 - After deploy: the owner's pause is cleared by the migration; the waiting email ("AI Software Engineer & Automation Developer") and any rows reset from `check_failed` send within the cap.
+- The dev database migrates before the engine deploys. In between, the old engine's `/me/sending` query reads `email_settings."resumedAt"`, which is gone, so `/me/sending` errors. While it does, the web hides the sending banner and the rescue dialog's "Also email" option. This heals once the new engine is up and does no data harm.
+- If the migration fails with `23514` (an old `email_claim` paused someone with `burst` between the unpause and the new check), the whole migration rolls back cleanly. Rerun it.
 
 ## My calls, for the owner to check
 

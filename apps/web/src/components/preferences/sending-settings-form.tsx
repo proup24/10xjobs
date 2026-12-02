@@ -5,7 +5,15 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { saveSendingSettings } from '@/app/(app)/preferences/sending/actions';
 import { notifySaveFailed } from '@/components/setup/step-frame';
+import { TriangleAlertIcon } from 'lucide-react';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Field,
   FieldContent,
@@ -15,7 +23,6 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Switch } from '@/components/ui/switch';
 import {
   DAILY_CAP_MAX,
   DAILY_CAP_MIN,
@@ -23,6 +30,7 @@ import {
   type OtherLanguages,
   type SendingSettings,
 } from '@/lib/preferences/sending';
+import { formatDay } from '@/lib/dates';
 
 /** The typed cap as a whole number from 1 to 100, or null. */
 function parseCap(text: string): number | null {
@@ -94,58 +102,72 @@ export function DailyCapForm({ dailyCap }: { dailyCap: number }) {
 }
 
 /**
- * The pause switch, saved as it flips and put back with a toast on a failure. It sends the
- * pause only. A burst pause shows its line until the user flips the switch: turning it
- * off is the resume. Key it on the server values so a refresh re-syncs it.
+ * The pause, saved with its own button. Sending on: a button that asks to confirm. Paused
+ * (whatever the reason): an amber notice with a Resume button. It sends the pause only.
+ * Key it on the server values so a refresh re-syncs it.
  */
-export function PauseSwitch({
+export function PauseSection({
   paused: initial,
-  pausedReason,
-}: Pick<SendingSettings, 'paused' | 'pausedReason'>) {
+  pausedAt,
+}: Pick<SendingSettings, 'paused' | 'pausedAt'>) {
   const router = useRouter();
-  const id = useId();
   const [paused, setPaused] = useState(initial);
-  const [burst, setBurst] = useState(initial && pausedReason === 'burst');
+  const [saving, setSaving] = useState(false);
 
-  async function onChange(next: boolean) {
-    setPaused(next);
-    const before = burst;
-    setBurst(false);
+  async function save(next: boolean) {
+    setSaving(true);
     let saved = false;
     try {
       saved = (await saveSendingSettings({ paused: next })).status === 'saved';
     } catch {
       // Treated as a failure below.
+    } finally {
+      setSaving(false);
     }
-    if (saved) {
-      router.refresh();
+    if (!saved) {
+      notifySaveFailed();
       return;
     }
-    setPaused(!next);
-    setBurst(before);
-    notifySaveFailed();
+    setPaused(next);
+    toast.success(next ? 'Sending paused' : 'Sending resumed');
+    router.refresh();
   }
 
+  if (!paused)
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-muted-foreground">
+          Emails go out from your Gmail as posts qualify.
+        </p>
+        <ConfirmDialog
+          trigger={<Button variant="outline">Pause sending</Button>}
+          title="Pause sending?"
+          description="Nothing is emailed until you resume. Emails waiting now stay queued."
+          confirmLabel="Pause sending"
+          onConfirm={() => save(true)}
+        />
+      </div>
+    );
+
   return (
-    <Field orientation="horizontal">
-      <Switch
-        id={id}
-        checked={paused}
-        onCheckedChange={(next) => void onChange(next)}
-      />
-      <FieldContent>
-        <FieldLabel htmlFor={id}>Pause sending</FieldLabel>
-        <FieldDescription>
-          <span>Nothing is emailed while sending is paused.</span>
-          {burst && (
-            <span className="mt-1 block">
-              Paused itself after an unusual number of emails. Turn this off to
-              resume.
-            </span>
-          )}
-        </FieldDescription>
-      </FieldContent>
-    </Field>
+    <Alert variant="warning" role="status">
+      <TriangleAlertIcon />
+      <AlertTitle>Sending is paused</AlertTitle>
+      <AlertDescription>
+        <p>Nothing is emailed until you resume.</p>
+        {initial && pausedAt && <p>Paused on {formatDay(pausedAt)}.</p>}
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          variant="outline"
+          size="sm"
+          loading={saving}
+          onClick={() => void save(false)}
+        >
+          Resume
+        </Button>
+      </AlertAction>
+    </Alert>
   );
 }
 

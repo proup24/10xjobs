@@ -104,24 +104,23 @@ The reason a role is not emailed is shown on its post in the posts page (Matches
 
 ### Every way sending stops
 
-| Stop          | Triggers when                                                                                                                       | Who restarts it                     |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Kill switch   | Engine env, off by default; nothing sends anywhere while off                                                                        | The owner (engine env)              |
-| Eval gate     | The post eval hasn't passed on the current prompt, schema and model                                                                 | A passing run, then the kill switch |
-| Pause sending | The user turns it on in Preferences                                                                                                 | The user                            |
-| Burst guard   | Removed _(owner, 2026-12-02)_: see [drop the burst guard](2026-12-02-drop-burst-guard-design.md); the daily cap is the volume limit | n/a                                 |
-| No Gmail      | Never connected, the 7-day testing connection expired, or Google refused the key (revoked)                                          | The user reconnects                 |
-| No resume     | The chosen profile (see "Which profile") has no resume; that email is held, with no fallback                                        | The user uploads one                |
+| Stop          | Triggers when                                                                                                                          | Who restarts it                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Kill switch   | Engine env, off by default; nothing sends anywhere while off                                                                           | The owner (engine env)              |
+| Eval gate     | The post eval hasn't passed on the current prompt, schema and model                                                                    | A passing run, then the kill switch |
+| Pause sending | The user pauses it on the Sending page (see [the Sending page's pause](2026-12-02-drop-burst-guard-design.md#the-sending-pages-pause)) | The user                            |
+| No Gmail      | Never connected, the 7-day testing connection expired, or Google refused the key (revoked)                                             | The user reconnects                 |
+| No resume     | The chosen profile (see "Which profile") has no resume; that email is held, with no fallback                                           | The user uploads one                |
 
 The eval gate is a process gate, not code: the owner runs the eval and turns the kill switch on only after it passes, and turns it off before any prompt, schema or model change ships until a new run passes. The builder may add a recorded "eval passed for prompt hash X" check if it is cheap; that's their call.
 
-_Superseded 2026-12-02: the burst guard is removed ([drop the burst guard](2026-12-02-drop-burst-guard-design.md))._ The burst guard's floor of 10 is my call: with a near-zero average in the first days, one email would otherwise trip it. When it trips, it sets the user's pause with a reason (`burst`), so Resume is the same switch. **After a Resume, the guard counts only sends made since that Resume** (within the last 24 hours), against the same two limits _(owner)_, so it doesn't trip again on the next send.
+The burst guard was removed on 2026-12-02: see [drop the burst guard](2026-12-02-drop-burst-guard-design.md).
 
 While stopped, emailable roles stay Email pending and are held, so the age rule still moves them to Matches at 3 days old. The kill switch is read at send time by the worker, so turning it off stops sends within a sweep.
 
 ### Banner
 
-The web app shows a banner when sending is stopped for the user, with the reason and the action: "Gmail disconnected: reconnect", "Gmail connection expires in 2 days: reconnect", "Sending paused: resume", "Sending paused itself: 11 emails today against a usual 3. Check Applications, then resume", "Profile X has no resume". The kill switch shows to the user as "Sending is off for everyone" (my wording). No email or other notification is sent _(owner)_.
+The web app shows a banner when sending is stopped for the user, with the reason and the action: "Gmail disconnected: reconnect", "Gmail connection expires in 2 days: reconnect", "Sending paused: resume", "Profile X has no resume". The kill switch shows to the user as "Sending is off for everyone" (my wording). No email or other notification is sent _(owner)_.
 
 ### Which profile
 
@@ -140,7 +139,7 @@ _(owner)_ The rescue confirmation (slice 04a, posts page) gets an extra option: 
 - Shown only when the post text contains an email address. Addresses come only from the post text; with several, the user picks one.
 - The user confirms the address, the role title (Extract's when there is one, editable otherwise), the profile whose resume is attached when they have several, and a preview of the email.
 - On confirm, a toast: "Emailing jobs@acme.com in 30s · Undo". The 30 seconds wait on the server (the row is due 30 s later), so leaving the page doesn't send early; Undo cancels the row.
-- It still obeys: the kill switch, Pause sending, the burst guard, Gmail, the resume, blocked authors and addresses, same role 7 days, 1 a day and 5 a week per address, and the daily cap. When one blocks it, the confirmation says which, and nothing is queued (no hold for hand sends) (my call).
+- It still obeys: the kill switch, Pause sending, Gmail, the resume, blocked authors and addresses, same role 7 days, 1 a day and 5 a week per address, and the daily cap. When one blocks it, the confirmation says which, and nothing is queued (no hold for hand sends) (my call).
 - It skips: qualified, a sure verdict, the age rule, first switch-on and one email per linked group (the user is overriding the pipeline).
 - It counts toward every limit like an automatic email. It shows in Applications as applied, marked "sent by hand".
 
@@ -196,7 +195,7 @@ Table and function names and shapes; the title-normalizing list; how the display
 
 - Rolling 24 h / 7 d windows.
 - Cap range 1–100.
-- Burst guard floor of 10; it sets Pause with reason `burst`.
+- Burst guard floor of 10; it sets Pause with reason `burst`. (removed 2026-12-02, see [drop the burst guard](2026-12-02-drop-burst-guard-design.md))
 - A null `postedAt` counts as too old; "may have been sent" rows count toward the limits.
 - Addresses lowercase, `+tag` removed.
 - "Switched on" = later of Gmail connect and first kill-switch on.
@@ -210,7 +209,7 @@ Table and function names and shapes; the title-normalizing list; how the display
 Approved by the owner on 2026-11-30. Approach: copy the match webhooks module (already chosen above); the alternative, a TypeScript rules engine, would split the rules between the badge and the sender.
 
 - **Kill switch pinned to the eval** _(owner: option B over a plain on/off env)_: `EMAIL_SENDING_KEY` (engine env) holds a short hash of the post extraction key (post prompt, post schema, extraction model). Unset or not equal to the current key means off, shown to the user as "Sending is off for everyone". `processor:eval -- --posts` prints the key only when every bar passes. An automatic email also needs its post's current extraction to have been made under that key. A prompt, schema or model change therefore stops sending by itself until a new passing run.
-- **Locked pause fields** (my call): users get column update grants on `email_settings` for `paused`, `dailyCap` and `profileOrder` only; `pausedAt`, `resumedAt` and `pausedReason` are written by the trigger or the engine. `userId` also carries an UPDATE grant, because an upsert rewrites its conflict key in `DO UPDATE SET`; RLS pins it to the user's own id, and it is the primary key.
+- **Locked pause fields** (my call): users get column update grants on `email_settings` for `paused`, `dailyCap` and `profileOrder` only; `pausedAt`, `resumedAt` and `pausedReason` are written by the trigger or the engine. (removed 2026-12-02, see [drop the burst guard](2026-12-02-drop-burst-guard-design.md)) `userId` also carries an UPDATE grant, because an upsert rewrites its conflict key in `DO UPDATE SET`; RLS pins it to the user's own id, and it is the primary key.
 - **One rules function** (my call): `post_email_block(user, job)` returns the first failing rule as a code, or null. `post_email_pending` is true when it is null or a hold code (cap, address limit, a stop). The badge, the sender and the reason shown in Matches all read it.
 - **Email table** (my call): `email_sends`, owner-readable, engine-written. A row exists as soon as a role is Email pending, held or not. A held row that can no longer be sent becomes `skipped` with its reason; that creates the role's `match.qualified` webhook delivery with the reason. A sent row creates `post.applied`.
 - **Switch-on** (my call): the email sweep sets `gmail_connections.sendingSince` the first time it sees the connection `connected` and the key matching. Reconnect keeps it; Disconnect deletes the row, so a later connect starts fresh. `markRevoked` keeps the first `revokedAt`.

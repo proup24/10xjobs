@@ -79,10 +79,8 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
     if (s.settings)
       await db.execute(
         db.raw
-          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "resumedAt", "createdAt", "updatedAt")
-            VALUES (${userId}::uuid, ${s.settings.paused}::boolean, NULLIF(${s.settings.pausedReason ?? ''}::text, ''),
-              CASE WHEN ${s.settings.resumedHoursAgo ?? -1}::int >= 0
-                   THEN now() - make_interval(hours => ${s.settings.resumedHoursAgo ?? 0}::int) END, now(), now())`
+          .sql`INSERT INTO email_settings ("userId", paused, "pausedReason", "createdAt", "updatedAt")
+            VALUES (${userId}::uuid, ${s.settings.paused}::boolean, NULLIF(${s.settings.pausedReason ?? ''}::text, ''), now(), now())`
           .affectedCount()
           .build(),
       );
@@ -103,7 +101,7 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
           .affectedCount()
           .build(),
       );
-    if (s.sends?.length || s.profiles?.length) {
+    if (s.profiles?.length) {
       const insertSend = async (
         status: string,
         maybeSent: boolean,
@@ -133,8 +131,6 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
             .build(),
         );
       };
-      for (const e of s.sends ?? [])
-        await insertSend(e.status, e.maybeSent ?? false, e.ageHours, '');
       for (const p of s.profiles ?? []) {
         const profileId = randomUUID();
         await db.execute(

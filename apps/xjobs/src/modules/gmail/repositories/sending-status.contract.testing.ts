@@ -7,21 +7,13 @@ export interface SendingStatusSeed {
   everOn?: boolean;
   settings?: {
     paused: boolean;
-    pausedReason: 'user' | 'burst' | null;
-    /** Hours since the owner last resumed sending, when they did. */
-    resumedHoursAgo?: number;
+    pausedReason: 'user' | null;
   };
   templates?: Array<{ subject: string; body: string; language?: string }>;
   name?: string | null;
   linkedin?: boolean;
   /** Extra LinkedIn contacts: [value, isPrimary, ageDays]; the primary-first rule reads them. */
   contacts?: Array<{ value: string; isPrimary: boolean; ageDays: number }>;
-  /** Email rows: counted ones by age in hours, plus ones that must not count. */
-  sends?: Array<{
-    status: 'sent' | 'failed' | 'pending' | 'skipped';
-    maybeSent?: boolean;
-    ageHours: number;
-  }>;
   /** Published profiles without a resume, with or without a pending email; and one with a resume. */
   profiles?: Array<{
     position: string;
@@ -43,7 +35,6 @@ export function sendingStatusContract(
       templates: [],
       name: null,
       hasLinkedin: false,
-      sends: { last24h: 0, prior7d: 0 },
       noResume: [],
       everOn: false,
     });
@@ -58,18 +49,17 @@ export function sendingStatusContract(
 
   it('reads settings, templates, name and a linkedin contact', async () => {
     const userId = await seed({
-      settings: { paused: true, pausedReason: 'burst' },
+      settings: { paused: true, pausedReason: 'user' },
       templates: [{ subject: 'Hi {role}', body: 'Bye {name}' }],
       name: 'Sam',
       linkedin: true,
     });
     expect(await getRepo().read(userId)).toEqual({
       paused: true,
-      pausedReason: 'burst',
+      pausedReason: 'user',
       templates: [{ subject: 'Hi {role}', body: 'Bye {name}' }],
       name: 'Sam',
       hasLinkedin: true,
-      sends: { last24h: 0, prior7d: 0 },
       noResume: [],
       everOn: false,
     });
@@ -98,25 +88,6 @@ export function sendingStatusContract(
       paused: false,
       name: null,
       hasLinkedin: false,
-    });
-  });
-
-  it('counts sent and maybe-sent rows by window, nothing else', async () => {
-    const userId = await seed({
-      sends: [
-        { status: 'sent', ageHours: 1 },
-        { status: 'failed', maybeSent: true, ageHours: 5 },
-        { status: 'failed', maybeSent: false, ageHours: 5 },
-        { status: 'pending', ageHours: 2 },
-        { status: 'skipped', ageHours: 2 },
-        { status: 'sent', ageHours: 30 },
-        { status: 'sent', ageHours: 24 * 7 },
-        { status: 'sent', ageHours: 24 * 9 },
-      ],
-    });
-    expect((await getRepo().read(userId)).sends).toEqual({
-      last24h: 2,
-      prior7d: 2,
     });
   });
 
@@ -177,29 +148,5 @@ export function sendingStatusContract(
     expect(rows).toHaveLength(1);
     expect(rows[0].profileId).toEqual(expect.any(String));
     expect(rows[0].label).toEqual(expect.any(String));
-  });
-
-  it('counts the last 24 hours only from resumedAt when that is within them', async () => {
-    const resumed = await seed({
-      settings: { paused: false, pausedReason: null, resumedHoursAgo: 3 },
-      sends: [
-        { status: 'sent', ageHours: 1 },
-        { status: 'sent', ageHours: 2 },
-        { status: 'sent', ageHours: 5 },
-        { status: 'sent', ageHours: 30 },
-      ],
-    });
-    expect((await getRepo().read(resumed)).sends).toEqual({
-      last24h: 2,
-      prior7d: 1,
-    });
-    const oldResume = await seed({
-      settings: { paused: false, pausedReason: null, resumedHoursAgo: 48 },
-      sends: [
-        { status: 'sent', ageHours: 1 },
-        { status: 'sent', ageHours: 5 },
-      ],
-    });
-    expect((await getRepo().read(oldResume)).sends.last24h).toBe(2);
   });
 }

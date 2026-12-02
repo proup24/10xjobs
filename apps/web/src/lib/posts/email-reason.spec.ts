@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   EMAIL_HOLD_CODES,
+  isEmailHold,
   emailContextFor,
   emailReasonText,
   NO_EMAIL_ENV,
@@ -11,7 +12,7 @@ import {
 
 const SQL_MIGRATION = resolve(
   __dirname,
-  '../../../../../libs/database/src/migrations/app/20261130T0210_post_email_block/migration.ts',
+  '../../../../../libs/database/src/migrations/app/20261202T1611_drop_burst_guard/migration.ts',
 );
 
 describe('emailReasonText', () => {
@@ -22,7 +23,6 @@ describe('emailReasonText', () => {
     ['daily_cap', 'Daily email limit reached'],
     ['sending_off', 'Sending is off for everyone'],
     ['paused', 'Sending paused'],
-    ['burst', 'Sending paused itself'],
     ['no_gmail', 'Gmail disconnected'],
     ['missing_name', 'Add your name'],
     ['missing_linkedin', 'Add your LinkedIn link'],
@@ -35,6 +35,11 @@ describe('emailReasonText', () => {
     ['group_pending', 'Another post of this listing is being emailed'],
   ])('%s', (code, text) => {
     expect(emailReasonText(code, {})).toBe(text);
+  });
+
+  it('burst has no fixed text', () => {
+    expect(emailReasonText('burst', {})).not.toBe('Sending paused itself');
+    expect(isEmailHold('burst')).toBe(false);
   });
 
   it.each([

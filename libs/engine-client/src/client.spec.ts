@@ -1085,6 +1085,19 @@ describe('engine client Gmail and sending status', () => {
     });
   }
 
+  it('accepts a burst pausedReason for one release', async () => {
+    const burst = { ...sending, paused: true, pausedReason: 'burst' };
+    const { client } = setup(() => ok(burst));
+    expect(await client.sendingStatus()).toEqual({ kind: 'ok', data: burst });
+  });
+
+  it('accepts a status with no burst field', async () => {
+    const { client } = setup(() => ok(sending));
+    const res = await client.sendingStatus();
+    expect(res).toEqual({ kind: 'ok', data: sending });
+    expect(sending).not.toHaveProperty('burst');
+  });
+
   it('gmailFinish sends code and state as JSON and maps 400 → invalid with the message', async () => {
     const { client, fetchMock, log } = setup(() =>
       json(400, { message: 'state_invalid' }),

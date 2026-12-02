@@ -1,10 +1,16 @@
 import type { SendingStatusView } from '@xjobs/engine-client';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { Suspense } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SendingBanner } from './sending-banner';
 
-afterEach(cleanup);
+const pathname = vi.hoisted(() => ({ current: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => pathname.current }));
+
+afterEach(() => {
+  cleanup();
+  pathname.current = '/';
+});
 
 const renderBanner = async (
   p: Promise<SendingStatusView | null>,
@@ -33,7 +39,6 @@ const paused: SendingStatusView = {
   missing: [],
   sendingOn: true,
   everOn: true,
-  burst: null,
   noResume: [],
 };
 
@@ -74,5 +79,19 @@ describe('SendingBanner', () => {
     expect(
       screen.getByRole('link', { name: 'Add resume' }).getAttribute('href'),
     ).toBe('/preferences/profiles/p1/resume');
+  });
+  it('on /preferences/sending a paused user sees no banner', async () => {
+    pathname.current = '/preferences/sending';
+    const { container } = await renderBanner(Promise.resolve(paused));
+    expect(container.textContent).toBe('');
+  });
+  it('on / a paused user sees the Resume link to /preferences/sending', async () => {
+    pathname.current = '/';
+    await renderBanner(Promise.resolve(paused));
+    expect(
+      (await screen.findByRole('link', { name: 'Resume' })).getAttribute(
+        'href',
+      ),
+    ).toBe('/preferences/sending');
   });
 });

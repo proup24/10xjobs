@@ -27,7 +27,8 @@ export type OtherLanguages = (typeof OTHER_LANGUAGES)[number];
 export type SendingSettings = {
   dailyCap: number;
   paused: boolean;
-  pausedReason: 'user' | 'burst' | null;
+  /** When the pause began (ISO), or null when not paused or not recorded. */
+  pausedAt: string | null;
   profileOrder: string[];
   /** What a post in another language gets: the template translated, or the template as is. */
   otherLanguages: OtherLanguages;
@@ -116,22 +117,21 @@ export async function loadSendingSettings(
 ): Promise<SendingSettings> {
   const r = await supabase
     .from('email_settings')
-    .select('dailyCap, paused, pausedReason, profileOrder, otherLanguages')
+    .select('dailyCap, paused, pausedAt, profileOrder, otherLanguages')
     .maybeSingle();
   if (r.error) throw loadError('email settings read', r.error);
   if (!r.data)
     return {
       dailyCap: DAILY_CAP_DEFAULT,
       paused: false,
-      pausedReason: null,
+      pausedAt: null,
       profileOrder: [],
       otherLanguages: 'translate',
     };
-  const reason = r.data.pausedReason;
   return {
     dailyCap: r.data.dailyCap,
     paused: r.data.paused,
-    pausedReason: reason === 'user' || reason === 'burst' ? reason : null,
+    pausedAt: r.data.pausedAt ?? null,
     profileOrder: r.data.profileOrder ?? [],
     otherLanguages: r.data.otherLanguages === 'as_is' ? 'as_is' : 'translate',
   };
@@ -160,7 +160,7 @@ const invalid = (key: string, message: string): SaveResult => ({
 
 /**
  * Saves the daily cap, the pause switch, the other-languages choice, or any of them: only the fields given are written, so a
- * cap save never touches a pause (a burst pause set meanwhile stays). Only `paused` is
+ * cap save never touches a pause (a pause set meanwhile stays). Only `paused` is
  * written for a pause: the table's trigger records when and why. A user with no row gets
  * the column defaults for the field not given.
  */

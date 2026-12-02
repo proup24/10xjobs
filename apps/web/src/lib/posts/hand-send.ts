@@ -109,13 +109,11 @@ export function handReasonText(
 }
 
 /**
- * Why no hand email can go now whatever the user picks (the kill switch, a pause, the burst
- * guard), in words; null when sending can go. The dialog then offers the rescue alone.
+ * Why no hand email can go now whatever the user picks (the kill switch, a pause), in words; null when sending can go. The dialog then offers the rescue alone.
  */
 export function handBlocked(s: HandSending): string | null {
   if (!s.sendingOn) return handReasonText('sending_off');
-  if (s.paused)
-    return handReasonText(s.pausedReason === 'burst' ? 'burst' : 'paused');
+  if (s.paused) return handReasonText('paused');
   return null;
 }
 

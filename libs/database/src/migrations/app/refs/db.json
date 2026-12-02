@@ -1,5 +1,5 @@
 {
-  "hash": "d65589efcd81ac853e735b98e6fbe659988ae733ea0a45c0bfd3ed4e7bbb0168",
+  "hash": "746caff3c4dbf9069f804ff9b11569a0edf46d9618099dda495ee6a0afbaffc1",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -67,6 +67,9 @@
     "search-resumes-backfill",
     "search-resumes-bump",
     "email-held-drafts",
-    "email-claim-drafted"
+    "email-claim-drafted",
+    "drop-burst-guard-unpause",
+    "drop-burst-guard-functions",
+    "drop-burst-guard-trips"
   ]
 }

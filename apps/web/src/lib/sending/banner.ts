@@ -16,11 +16,13 @@ const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
  * What the app-wide banner says, or null when nothing would stop sending. First match wins.
  * A user who never connected Gmail (`none`) is not sending, so they get no banner at all.
  * `labels` are the web's own profile labels by id; the engine's label is the fallback.
+ * Any pause reads as the user's pause. On the Sending page the pause line is skipped (the page has its own notice).
  */
 export function bannerFor(
   s: SendingStatusView,
   now: Date,
   labels: Record<string, string> = {},
+  options: { onSendingPage?: boolean } = {},
 ): SendingBannerContent | null {
   if (s.gmail.status === 'none') return null;
   const reconnect = (text: string) => ({
@@ -39,15 +41,7 @@ export function bannerFor(
       );
   }
   if (!s.sendingOn) return { text: 'Sending is off for everyone.' };
-  if (s.paused && s.pausedReason === 'burst')
-    return {
-      text: s.burst
-        ? `Sending paused itself: ${s.burst.last24h} emails today against a usual ${s.burst.usualDaily}. Check Applications, then resume.`
-        : 'Sending paused itself after an unusual number of emails. Check Applications, then resume.',
-      href: SENDING,
-      action: 'Resume',
-    };
-  if (s.paused && s.pausedReason === 'user')
+  if (s.paused && !options.onSendingPage)
     return { text: 'Sending is paused.', href: SENDING, action: 'Resume' };
   const [first, ...rest] = s.noResume;
   if (first) {

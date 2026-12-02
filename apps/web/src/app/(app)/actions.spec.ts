@@ -132,19 +132,19 @@ describe('loadHandOptionsAction', () => {
     expect(loadHandOptions).toHaveBeenCalledWith(client, 'j');
   });
 
-  it('passes the kill switch, a burst pause and the missing values on (the dialog words them)', async () => {
+  it('passes the kill switch, a pause and the missing values on (the dialog words them)', async () => {
     loadSendingStatus.mockResolvedValue(
       sendingStatus({
         sendingOn: false,
         paused: true,
-        pausedReason: 'burst',
+        pausedReason: 'user',
         missing: ['linkedin'],
       }),
     );
     expect(await loadHandOptionsAction('j')).toMatchObject({
       sendingOn: false,
       paused: true,
-      pausedReason: 'burst',
+      pausedReason: 'user',
       missing: ['linkedin'],
     });
   });
