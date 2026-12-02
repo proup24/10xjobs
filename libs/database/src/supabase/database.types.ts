@@ -3060,6 +3060,10 @@ export type Database = {
         Args: { p_error: string; p_id: string };
         Returns: number;
       };
+      email_delay_draft: {
+        Args: { p_error: string; p_id: string };
+        Returns: undefined;
+      };
       email_enqueue_match: { Args: { p_match_id: string }; Returns: string };
       email_hand_block: {
         Args: {

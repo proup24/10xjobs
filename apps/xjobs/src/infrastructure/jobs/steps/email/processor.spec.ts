@@ -167,6 +167,10 @@ describe('kill switch off between enqueue and send', () => {
         from: 'sam@gmail.com',
         refreshTokenCiphertext: 'ciphertext',
         template: { subject: 's {role}', body: 'b' },
+        templateFromProfile: false,
+        profileId: null,
+        profile: null,
+        otherLanguages: 'translate',
         values: { name: 'Sam', linkedin: 'https://www.linkedin.com/in/sam' },
         resume: { key: 'k', filename: 'sam.pdf' },
         matchReasons: [],
@@ -175,6 +179,7 @@ describe('kill switch off between enqueue and send', () => {
     const tokens = { get: vi.fn(), forget: vi.fn() };
     const gmail = { send: vi.fn() };
     const storage = { get: vi.fn() };
+    const drafts = { draft: vi.fn() };
     const service = new EmailSendService(
       repo,
       gate as EmailGateService,
@@ -182,12 +187,13 @@ describe('kill switch off between enqueue and send', () => {
       gmail as never,
       storage as never,
       { markRevoked: vi.fn() } as never,
+      drafts as never,
       () => T0,
     );
     const queue = {
       enqueue: vi.fn<(id: string) => Promise<void>>(async () => undefined),
     };
-    return { repo, tokens, gmail, storage, service, queue };
+    return { repo, tokens, gmail, storage, drafts, service, queue };
   }
 
   it('a gate that flips off after the enqueue gives held, no Gmail call, the row pending', async () => {
@@ -232,5 +238,35 @@ describe('kill switch off between enqueue and send', () => {
     expect(result).toEqual({ emailId: ROW, result: 'held' });
     expect(s.gmail.send).not.toHaveBeenCalled();
     expect(s.repo.rows.get(ROW)!.status).toBe('pending');
+  });
+
+  it('a row held by its draft chains like a skip: the user next row goes', async () => {
+    const gate = { on: () => true, sync: async () => undefined };
+    const s = setup(gate);
+    const NEXT = '00000000-0000-7000-8000-0000000000e2';
+    s.repo.add({
+      id: NEXT,
+      userId: USER,
+      source: 'auto',
+      dueAt: T0,
+      createdAt: new Date(T0.getTime() + 1),
+      input: structuredClone(s.repo.rows.get(ROW)!.input),
+    });
+    s.drafts.draft.mockImplementationOnce(async () => {
+      // As email_record_draft with a hold.
+      const row = s.repo.rows.get(ROW)!;
+      row.status = 'held';
+      row.reason = 'needs_answers';
+      return { result: 'held', userId: USER };
+    });
+    const result = await processEmailJob(job('send', { emailId: ROW }), {
+      service: s.service,
+      gate,
+      repo: s.repo,
+      queue: s.queue,
+    });
+    expect(result).toEqual({ emailId: ROW, result: 'skipped' });
+    expect(s.queue.enqueue.mock.calls).toEqual([[NEXT]]);
+    expect(s.gmail.send).not.toHaveBeenCalled();
   });
 });

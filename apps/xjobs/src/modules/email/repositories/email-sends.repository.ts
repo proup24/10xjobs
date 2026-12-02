@@ -1,12 +1,69 @@
 import { Injectable } from '@nestjs/common';
 import { DEFAULT_TEMPLATE, type Template, trimBlank } from '@xjobs/email';
 import { DatabaseService } from 'src/database';
+import type { DraftQuestion } from '../writer/check-draft';
+import type { DraftSlots } from '../writer/slots';
 
 const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 const INT = 'pg/int4@1';
 const JSONB = 'pg/jsonb@1';
 const TIMESTAMPTZ = 'pg/timestamptz-date@1';
+const BOOL = 'pg/bool@1';
+
+/** A held row's reason (the guard of email_record_held and email_record_draft). */
+export type HoldReason =
+  | 'needs_answers'
+  | 'draft_failed'
+  | 'translation_failed'
+  | 'check_failed'
+  | 'wrong_language';
+
+/** email_settings.otherLanguages: a post in a language the user has no template in. */
+export type OtherLanguages = 'translate' | 'as_is';
+
+/** What translating a drafted row's template before its claim needs. */
+export interface TranslationInput {
+  id: string;
+  userId: string;
+  /** The draft's language. */
+  language: string;
+  /** The profile the claim will send with (email_profile_for), else the row's. */
+  profileId: string | null;
+  otherLanguages: OtherLanguages;
+  /** The English template that profile would use (override, user's, DEFAULT_TEMPLATE). */
+  template: Template;
+  templateFromProfile: boolean;
+}
+
+/** Everything the writer and the draft checks need for one pending automatic row. */
+export interface DraftInput {
+  id: string;
+  userId: string;
+  jobId: string;
+  postJobId: string;
+  /** The profile the claim will send with (email_profile_for). */
+  profileId: string;
+  /** The role's title in the post's extraction, else the row's title. */
+  extractedTitle: string;
+  /** The role facts' techStack requirements ([] without facts). */
+  techRequirements: {
+    technology: { code: string | null; text: string };
+    kind: 'main' | 'must' | 'nice';
+    importance: number;
+  }[];
+  /** The role facts' postingLanguages; null without facts. */
+  postingLanguages: { codes: string[]; confident: boolean } | null;
+  skills: { technology: string; mastery: number }[];
+  /** Every approved tech_tags code to its label. */
+  techLabels: Map<string, string>;
+  /** Every approved tech_tags code with its spellings (label and aliases). */
+  techForms: { code: string; forms: string[] }[];
+  /** The profile's position label (role_kinds), else its code. */
+  position: string;
+  yearsOfExperience: number;
+  otherLanguages: OtherLanguages;
+}
 
 export type ClaimOutcome = 'none' | 'busy' | 'held' | 'skipped' | 'sending';
 
@@ -42,6 +99,19 @@ export interface SendInput {
   refreshTokenCiphertext: string | null;
   /** The English template: the profile's override, else the user's, else DEFAULT_TEMPLATE. */
   template: Template;
+  /** Whether `template` is the profile's override (a translation of it is saved there). */
+  templateFromProfile: boolean;
+  /** The row's profile (the claim set it); null when gone. */
+  profileId: string | null;
+  /** The subject values of the row's profile; null when gone. */
+  profile: {
+    position: string;
+    yearsOfExperience: number;
+    noticePeriodDays: number;
+  } | null;
+  /** The automatic row's draft (email_record_draft); null for a hand row or none yet. */
+  draft: { language: string; slots: DraftSlots } | null;
+  otherLanguages: OtherLanguages;
   /** `users.name` and the primary (else oldest) LinkedIn contact, trimmed; '' when none. */
   values: { name: string; linkedin: string };
   /** The row's profile's resume; null when the profile is gone or has none. */
@@ -70,6 +140,42 @@ export type RuntimeState =
 
 /** Every read and write of email sends; the rules live in the SQL functions. */
 export abstract class EmailSendsRepository {
+  /** A pending automatic row with no draft yet: the engine drafts it before it claims it. */
+  abstract needsDraft(id: string): Promise<boolean>;
+  /**
+   * The draft input of a pending automatic row with no draft whose post_email_block is null
+   * (a blocked row is left to the claim); null otherwise.
+   */
+  abstract loadForDraft(id: string): Promise<DraftInput | null>;
+  /** A due, pending, drafted automatic row's translation input; null otherwise. */
+  abstract loadForTranslation(id: string): Promise<TranslationInput | null>;
+  /** email_record_draft: the slots and questions; with `hold`, the row is held too. */
+  abstract recordDraft(
+    id: string,
+    language: string,
+    slots: DraftSlots,
+    questions: DraftQuestion[],
+    hold?: HoldReason | null,
+  ): Promise<void>;
+  /** email_defer_draft: one more try in 5 minutes; returns the tries so far (0: not pending). */
+  abstract deferDraft(id: string, error: string): Promise<number>;
+  /** email_delay_draft: due again in 5 minutes, no try counted. */
+  abstract delayDraft(id: string, error: string): Promise<void>;
+  /** email_record_held: a pending or sending automatic row is held for good. */
+  abstract recordHeld(id: string, reason: HoldReason): Promise<void>;
+  /** The user's template in `language`: the profile's override, else the user-wide one. */
+  abstract findTemplate(
+    userId: string,
+    profileId: string | null,
+    language: string,
+  ): Promise<{ template: Template; language: string } | null>;
+  /** Saves a translated template (translated = true); an existing one is kept. */
+  abstract saveTranslation(
+    userId: string,
+    profileId: string | null,
+    language: string,
+    template: Template,
+  ): Promise<void>;
   /** email_claim: the final re-check under the user's lock; `sending` counts the attempt. */
   abstract claim(id: string, sendingOn: boolean): Promise<Claim>;
   /** The send input of a `sending` row; null when the row is gone or not sending. */
@@ -110,6 +216,9 @@ export abstract class EmailSendsRepository {
 const trim = (v: unknown): string =>
   typeof v === 'string' ? trimBlank(v) : '';
 
+const otherLanguagesOf = (v: unknown): OtherLanguages =>
+  v === 'as_is' ? 'as_is' : 'translate';
+
 @Injectable()
 export class PrismaEmailSendsRepository extends EmailSendsRepository {
   constructor(private readonly database: DatabaseService) {
@@ -118,6 +227,236 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
 
   private get db() {
     return this.database.db;
+  }
+
+  async needsDraft(id: string): Promise<boolean> {
+    const { raw } = this.db;
+    const [row] = await this.db.query(
+      raw.sql`SELECT EXISTS (SELECT 1 FROM email_sends s
+          WHERE s.id = ${id}::uuid AND s.status = 'pending' AND s.source = 'auto'
+            AND s."draftedAt" IS NULL AND s."dueAt" <= now()) AS yes`
+        .returnsRow({ yes: BOOL })
+        .build(),
+    );
+    return row?.yes === true;
+  }
+
+  async loadForDraft(id: string): Promise<DraftInput | null> {
+    const { raw } = this.db;
+    const [r] = await this.db.query(
+      raw.sql`SELECT s.id, s."userId", s."jobId", s."postJobId", pr.id AS "profileId",
+          COALESCE((SELECT f.title FROM email_role_facts(s."jobId") f), s."roleTitle", '')
+            AS "extractedTitle",
+          jf.facts->'techStack'->'value'->'requirements' AS "techRequirements",
+          jf.facts->'postingLanguages' AS "postingLanguages",
+          (SELECT COALESCE(jsonb_agg(jsonb_build_object('technology', k.technology,
+                                                        'mastery', k.mastery)), '[]'::jsonb)
+             FROM profile_skills k WHERE k."profileId" = pr.id) AS skills,
+          COALESCE(rk.label, pr.position) AS position, pr."yearsOfExperience",
+          COALESCE(es."otherLanguages", 'translate') AS "otherLanguages"
+        FROM email_sends s
+        CROSS JOIN LATERAL (SELECT email_profile_for(s."userId", s."jobId") AS id) p
+        JOIN profiles pr ON pr.id = p.id AND pr."userId" = s."userId"
+        LEFT JOIN role_kinds rk ON rk.code = pr.position
+        LEFT JOIN job_facts jf ON jf."jobId" = s."jobId"
+        LEFT JOIN email_settings es ON es."userId" = s."userId"
+        WHERE s.id = ${id}::uuid AND s.status = 'pending' AND s.source = 'auto'
+          AND s."draftedAt" IS NULL AND s."dueAt" <= now()
+          AND post_email_block(s."userId", s."jobId") IS NULL`
+        .returnsRow({
+          id: UUID,
+          userId: UUID,
+          jobId: UUID,
+          postJobId: UUID,
+          profileId: UUID,
+          extractedTitle: TEXT,
+          techRequirements: JSONB,
+          postingLanguages: JSONB,
+          skills: JSONB,
+          position: TEXT,
+          yearsOfExperience: INT,
+          otherLanguages: TEXT,
+        })
+        .build(),
+    );
+    if (!r) return null;
+    const tags = await this.db.orm.public.TechTag.where({
+      status: 'approved',
+    }).all();
+    const techLabels = new Map<string, string>();
+    const techForms: DraftInput['techForms'] = [];
+    for (const t of tags) {
+      techLabels.set(t.code, t.label);
+      techForms.push({ code: t.code, forms: [t.label, ...t.aliases] });
+    }
+    const languages = r.postingLanguages as {
+      codes?: unknown;
+      confident?: unknown;
+    } | null;
+    return {
+      id: r.id as string,
+      userId: r.userId as string,
+      jobId: r.jobId as string,
+      postJobId: r.postJobId as string,
+      profileId: r.profileId as string,
+      extractedTitle: r.extractedTitle as string,
+      techRequirements: Array.isArray(r.techRequirements)
+        ? (r.techRequirements as DraftInput['techRequirements'])
+        : [],
+      postingLanguages:
+        languages && Array.isArray(languages.codes)
+          ? {
+              codes: languages.codes as string[],
+              confident: languages.confident === true,
+            }
+          : null,
+      skills: r.skills as DraftInput['skills'],
+      techLabels,
+      techForms,
+      position: r.position as string,
+      yearsOfExperience: r.yearsOfExperience as number,
+      otherLanguages: otherLanguagesOf(r.otherLanguages),
+    };
+  }
+
+  async loadForTranslation(id: string): Promise<TranslationInput | null> {
+    const { raw } = this.db;
+    const [r] = await this.db.query(
+      raw.sql`SELECT s.id, s."userId", s."draftLanguage" AS language, p.id AS "profileId",
+          COALESCE(es."otherLanguages", 'translate') AS "otherLanguages",
+          t.subject, t.body, t."profileId" IS NOT NULL AS "templateFromProfile"
+        FROM email_sends s
+        CROSS JOIN LATERAL (
+          SELECT COALESCE(email_profile_for(s."userId", s."jobId"), s."profileId") AS id) p
+        LEFT JOIN email_settings es ON es."userId" = s."userId"
+        LEFT JOIN LATERAL (
+          SELECT t.subject, t.body, t."profileId" FROM email_templates t
+           WHERE t."userId" = s."userId" AND t.language = 'en'
+             AND (t."profileId" = p.id OR t."profileId" IS NULL)
+           ORDER BY t."profileId" IS NULL
+           LIMIT 1) t ON true
+        WHERE s.id = ${id}::uuid AND s.status = 'pending' AND s.source = 'auto'
+          AND s."draftedAt" IS NOT NULL AND s."dueAt" <= now()`
+        .returnsRow({
+          id: UUID,
+          userId: UUID,
+          language: TEXT,
+          profileId: UUID,
+          otherLanguages: TEXT,
+          subject: TEXT,
+          body: TEXT,
+          templateFromProfile: BOOL,
+        })
+        .build(),
+    );
+    if (!r) return null;
+    const subject = r.subject as string | null;
+    const body = r.body as string | null;
+    const own = subject !== null && body !== null;
+    return {
+      id: r.id as string,
+      userId: r.userId as string,
+      language: (r.language as string | null) ?? 'en',
+      profileId: (r.profileId as string | null) ?? null,
+      otherLanguages: otherLanguagesOf(r.otherLanguages),
+      template: own ? { subject, body } : { ...DEFAULT_TEMPLATE },
+      templateFromProfile: own && r.templateFromProfile === true,
+    };
+  }
+
+  async recordDraft(
+    id: string,
+    language: string,
+    slots: DraftSlots,
+    questions: DraftQuestion[],
+    hold: HoldReason | null = null,
+  ): Promise<void> {
+    const { raw } = this.db;
+    const slotsJson = JSON.stringify(slots);
+    const questionsJson = JSON.stringify(questions);
+    // No hold: the function's NULL default (the raw SQL takes no JS null).
+    const statement = hold
+      ? raw.sql`SELECT 1 AS ok FROM email_record_draft(${id}::uuid, ${language}::text,
+          ${slotsJson}::jsonb, ${questionsJson}::jsonb, ${hold}::text)`
+      : raw.sql`SELECT 1 AS ok FROM email_record_draft(${id}::uuid, ${language}::text,
+          ${slotsJson}::jsonb, ${questionsJson}::jsonb)`;
+    await this.db.query(statement.returnsRow({ ok: INT }).build());
+  }
+
+  deferDraft(id: string, error: string): Promise<number> {
+    return this.count(
+      this.db.raw
+        .sql`SELECT email_defer_draft(${id}::uuid, ${error}::text) AS n`,
+    );
+  }
+
+  async delayDraft(id: string, error: string): Promise<void> {
+    const { raw } = this.db;
+    await this.db.query(
+      raw.sql`SELECT 1 AS ok FROM email_delay_draft(${id}::uuid, ${error}::text)`
+        .returnsRow({ ok: INT })
+        .build(),
+    );
+  }
+
+  async recordHeld(id: string, reason: HoldReason): Promise<void> {
+    const { raw } = this.db;
+    await this.db.query(
+      raw.sql`SELECT 1 AS ok FROM email_record_held(${id}::uuid, ${reason}::text)`
+        .returnsRow({ ok: INT })
+        .build(),
+    );
+  }
+
+  async findTemplate(
+    userId: string,
+    profileId: string | null,
+    language: string,
+  ): Promise<{ template: Template; language: string } | null> {
+    const { raw } = this.db;
+    // No profile: only the user-wide template (the raw SQL takes no JS null).
+    const statement = profileId
+      ? raw.sql`SELECT t.subject, t.body FROM email_templates t
+          WHERE t."userId" = ${userId}::uuid AND t.language = ${language}::text
+            AND (t."profileId" = ${profileId}::uuid OR t."profileId" IS NULL)
+          ORDER BY t."profileId" IS NULL
+          LIMIT 1`
+      : raw.sql`SELECT t.subject, t.body FROM email_templates t
+          WHERE t."userId" = ${userId}::uuid AND t.language = ${language}::text
+            AND t."profileId" IS NULL
+          LIMIT 1`;
+    const [row] = await this.db.query(
+      statement.returnsRow({ subject: TEXT, body: TEXT }).build(),
+    );
+    if (!row) return null;
+    return {
+      template: { subject: row.subject as string, body: row.body as string },
+      language,
+    };
+  }
+
+  async saveTranslation(
+    userId: string,
+    profileId: string | null,
+    language: string,
+    template: Template,
+  ): Promise<void> {
+    const { raw } = this.db;
+    // Either unique index (per profile, or user-wide) keeps a template saved meanwhile.
+    const statement = profileId
+      ? raw.sql`INSERT INTO email_templates
+            ("userId", "profileId", language, translated, subject, body, "createdAt", "updatedAt")
+          VALUES (${userId}::uuid, ${profileId}::uuid, ${language}::text, true,
+            ${template.subject}::text, ${template.body}::text, now(), now())
+          ON CONFLICT DO NOTHING
+          RETURNING id`
+      : raw.sql`INSERT INTO email_templates
+            ("userId", "profileId", language, translated, subject, body, "createdAt", "updatedAt")
+          VALUES (${userId}::uuid, NULL, ${language}::text, true,
+            ${template.subject}::text, ${template.body}::text, now(), now())
+          ON CONFLICT DO NOTHING
+          RETURNING id`;
+    await this.db.query(statement.returnsRow({ id: UUID }).build());
   }
 
   async claim(id: string, sendingOn: boolean): Promise<Claim> {
@@ -142,19 +481,25 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
       raw.sql`SELECT s.id, s."userId", s.source, s."toAddress", s."roleTitle", j."companyName" AS company, s.attempts,
           s."createdAt" AS "firstDueAt", j."postedAt",
           g.address AS "from", g."refreshTokenCiphertext",
-          t.subject, t.body, u.name,
+          t.subject, t.body, t."profileId" IS NOT NULL AS "templateFromProfile", u.name,
           (SELECT c.value FROM contacts c
             WHERE c."userId" = s."userId" AND c.kind = 'linkedin'
             ORDER BY c."isPrimary" DESC, c."createdAt", c.id LIMIT 1) AS linkedin,
-          pr."resumeKey", pr."resumeFilename", m.checks AS "matchReasons"
+          pr."resumeKey", pr."resumeFilename", m.checks AS "matchReasons",
+          pr.id AS "profileId", COALESCE(rk.label, pr.position) AS position,
+          pr."yearsOfExperience", pr."noticePeriodDays",
+          s."draftLanguage", s."draftSlots",
+          COALESCE(es."otherLanguages", 'translate') AS "otherLanguages"
         FROM email_sends s
         JOIN normalized_jobs j ON j.id = s."jobId"
         LEFT JOIN gmail_connections g ON g."userId" = s."userId"
         LEFT JOIN users u ON u.id = s."userId"
         LEFT JOIN profiles pr ON pr.id = s."profileId" AND pr."userId" = s."userId"
+        LEFT JOIN role_kinds rk ON rk.code = pr.position
+        LEFT JOIN email_settings es ON es."userId" = s."userId"
         LEFT JOIN job_matches m ON m.id = s."matchId"
         LEFT JOIN LATERAL (
-          SELECT t.subject, t.body FROM email_templates t
+          SELECT t.subject, t.body, t."profileId" FROM email_templates t
            WHERE t."userId" = s."userId" AND t.language = 'en'
              AND (t."profileId" = s."profileId" OR t."profileId" IS NULL)
            ORDER BY t."profileId" IS NULL
@@ -179,6 +524,14 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
           resumeKey: TEXT,
           resumeFilename: TEXT,
           matchReasons: JSONB,
+          templateFromProfile: BOOL,
+          profileId: UUID,
+          position: TEXT,
+          yearsOfExperience: INT,
+          noticePeriodDays: INT,
+          draftLanguage: TEXT,
+          draftSlots: JSONB,
+          otherLanguages: TEXT,
         })
         .build(),
     );
@@ -187,6 +540,9 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
     const body = r.body as string | null;
     const resumeKey = r.resumeKey as string | null;
     const resumeFilename = r.resumeFilename as string | null;
+    const profileId = (r.profileId as string | null) ?? null;
+    const draftLanguage = (r.draftLanguage as string | null) ?? null;
+    const draftSlots = (r.draftSlots as DraftSlots | null) ?? null;
     return {
       id: r.id as string,
       userId: r.userId as string,
@@ -204,6 +560,20 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
         subject !== null && body !== null
           ? { subject, body }
           : { ...DEFAULT_TEMPLATE },
+      templateFromProfile: subject !== null && r.templateFromProfile === true,
+      profileId,
+      profile: profileId
+        ? {
+            position: r.position as string,
+            yearsOfExperience: r.yearsOfExperience as number,
+            noticePeriodDays: r.noticePeriodDays as number,
+          }
+        : null,
+      draft:
+        r.source === 'auto' && draftLanguage !== null && draftSlots !== null
+          ? { language: draftLanguage, slots: draftSlots }
+          : null,
+      otherLanguages: otherLanguagesOf(r.otherLanguages),
       values: { name: trim(r.name), linkedin: trim(r.linkedin) },
       resume:
         resumeKey && resumeFilename

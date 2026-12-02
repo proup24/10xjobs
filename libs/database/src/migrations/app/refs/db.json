@@ -66,6 +66,7 @@
     "search-resumes-no-grants",
     "search-resumes-backfill",
     "search-resumes-bump",
-    "email-held-drafts"
+    "email-held-drafts",
+    "email-claim-drafted"
   ]
 }
