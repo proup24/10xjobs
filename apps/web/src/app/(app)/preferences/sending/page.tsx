@@ -5,7 +5,7 @@ import { ProfileOrder } from '@/components/preferences/profile-order';
 import {
   DailyCapForm,
   OtherLanguagesChoice,
-  PauseSwitch,
+  PauseSection,
 } from '@/components/preferences/sending-settings-form';
 import { engineClient } from '@/lib/engine/server';
 import {
@@ -96,10 +96,10 @@ export default async function Page({
 
       <section aria-labelledby="pause-title" className="flex flex-col gap-4">
         <Heading id="pause-title" title="Pause sending" />
-        <PauseSwitch
-          key={`${settings.paused}:${settings.pausedReason}`}
+        <PauseSection
+          key={`${settings.paused}:${settings.pausedAt}`}
           paused={settings.paused}
-          pausedReason={settings.pausedReason}
+          pausedAt={settings.pausedAt}
         />
       </section>
 
