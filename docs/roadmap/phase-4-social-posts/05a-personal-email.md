@@ -1,6 +1,6 @@
 # 05a: Personal email
 
-Status: built as four stacked PRs. PR 1 is #182 (templates per language, `{company}`, `{fit}`, optional `[[ ]]` parts, the Sending page's "Posts in other languages"). PRs 2 to 4 are the stacked branches `feat/email-held` (held sends and the saved questions table), `feat/email-writer` (the writer, the code checks, send-time rendering) and `feat/email-questions-view` (the post's questions on the Applications record); their PRs are to be opened after #182 merges. Spec: [personal email design](../../superpowers/specs/2026-12-01-personal-email-design.md).
+Status: built in four PRs, merged 2026-12-01 to 12-02. #182: templates per language, `{company}`, `{fit}`, optional `[[ ]]` parts, the Sending page's "Posts in other languages". #189: held sends and the saved questions table. #190: the writer, the code checks, send-time rendering. The fourth PR, branch `feat/email-questions-view`, adds the post's questions on the Applications record and this page. Spec: [personal email design](../../superpowers/specs/2026-12-01-personal-email-design.md).
 
 ## Goal
 
