@@ -104,13 +104,13 @@ The reason a role is not emailed is shown on its post in the posts page (Matches
 
 ### Every way sending stops
 
-| Stop          | Triggers when                                                                                                  | Who restarts it                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Kill switch   | Engine env, off by default; nothing sends anywhere while off                                                   | The owner (engine env)              |
-| Eval gate     | The post eval hasn't passed on the current prompt, schema and model                                            | A passing run, then the kill switch |
-| Pause sending | The user pauses it on the Sending page (see [the Sending page's pause](2026-12-02-drop-burst-guard-design.md)) | The user                            |
-| No Gmail      | Never connected, the 7-day testing connection expired, or Google refused the key (revoked)                     | The user reconnects                 |
-| No resume     | The chosen profile (see "Which profile") has no resume; that email is held, with no fallback                   | The user uploads one                |
+| Stop          | Triggers when                                                                                                                          | Who restarts it                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Kill switch   | Engine env, off by default; nothing sends anywhere while off                                                                           | The owner (engine env)              |
+| Eval gate     | The post eval hasn't passed on the current prompt, schema and model                                                                    | A passing run, then the kill switch |
+| Pause sending | The user pauses it on the Sending page (see [the Sending page's pause](2026-12-02-drop-burst-guard-design.md#the-sending-pages-pause)) | The user                            |
+| No Gmail      | Never connected, the 7-day testing connection expired, or Google refused the key (revoked)                                             | The user reconnects                 |
+| No resume     | The chosen profile (see "Which profile") has no resume; that email is held, with no fallback                                           | The user uploads one                |
 
 The eval gate is a process gate, not code: the owner runs the eval and turns the kill switch on only after it passes, and turns it off before any prompt, schema or model change ships until a new run passes. The builder may add a recorded "eval passed for prompt hash X" check if it is cheap; that's their call.
 
@@ -139,7 +139,7 @@ _(owner)_ The rescue confirmation (slice 04a, posts page) gets an extra option: 
 - Shown only when the post text contains an email address. Addresses come only from the post text; with several, the user picks one.
 - The user confirms the address, the role title (Extract's when there is one, editable otherwise), the profile whose resume is attached when they have several, and a preview of the email.
 - On confirm, a toast: "Emailing jobs@acme.com in 30s · Undo". The 30 seconds wait on the server (the row is due 30 s later), so leaving the page doesn't send early; Undo cancels the row.
-- It still obeys: the kill switch, Pause sending, the burst guard, Gmail, the resume, blocked authors and addresses, same role 7 days, 1 a day and 5 a week per address, and the daily cap. When one blocks it, the confirmation says which, and nothing is queued (no hold for hand sends) (my call).
+- It still obeys: the kill switch, Pause sending, Gmail, the resume, blocked authors and addresses, same role 7 days, 1 a day and 5 a week per address, and the daily cap. When one blocks it, the confirmation says which, and nothing is queued (no hold for hand sends) (my call).
 - It skips: qualified, a sure verdict, the age rule, first switch-on and one email per linked group (the user is overriding the pipeline).
 - It counts toward every limit like an automatic email. It shows in Applications as applied, marked "sent by hand".
 
