@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Alert, AlertAction, AlertDescription, AlertTitle } from './alert';
-import { alertVariants } from './alert';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+  alertVariants,
+} from './alert';
 import {
   contrastRatio,
   parseThemeBlocks,
@@ -54,6 +59,28 @@ describe('Alert', () => {
     expect(alert.textContent).toContain('T');
     expect(alert.textContent).toContain('D');
     expect(screen.getByRole('button', { name: 'Go' })).toBeTruthy();
+  });
+
+  it('places the action in the last column with and without an icon', () => {
+    const cls = alertVariants();
+    expect(cls).toContain(
+      'sm:has-[[data-slot=alert-action]]:grid-cols-[0_1fr_auto]',
+    );
+    expect(cls).toContain(
+      'sm:has-[[data-slot=alert-action]]:has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto]',
+    );
+    render(
+      <Alert>
+        <AlertAction>
+          <button>Go</button>
+        </AlertAction>
+      </Alert>,
+    );
+    const action = document.querySelector('[data-slot=alert-action]');
+    const classes = (action?.className ?? '').split(' ');
+    expect(classes).toContain('sm:col-start-3');
+    expect(classes).toContain('sm:row-start-1');
+    expect(classes).toContain('col-start-2');
   });
 
   it.each(['light', 'dark'] as const)(

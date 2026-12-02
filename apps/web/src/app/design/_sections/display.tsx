@@ -92,6 +92,15 @@ export function DisplaySection() {
             <AlertDescription>A neutral note about this page.</AlertDescription>
           </Alert>
           <Alert variant="warning">
+            <AlertTitle>Sending is paused</AlertTitle>
+            <AlertDescription>No icon, with an action.</AlertDescription>
+            <AlertAction>
+              <Button variant="outline" size="sm">
+                Resume
+              </Button>
+            </AlertAction>
+          </Alert>
+          <Alert variant="warning">
             <TriangleAlertIcon />
             <AlertTitle>Sending is paused</AlertTitle>
             <AlertDescription>

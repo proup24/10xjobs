@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const alertVariants = cva(
-  'relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 sm:has-[[data-slot=alert-action]]:grid-cols-[1fr_auto] sm:has-[[data-slot=alert-action]]:has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto] [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
+  'relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 sm:has-[[data-slot=alert-action]]:grid-cols-[0_1fr_auto] sm:has-[[data-slot=alert-action]]:has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto] [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
   {
     variants: {
       variant: {
@@ -66,8 +66,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="alert-action"
       className={cn(
-        'col-start-2 mt-2 sm:col-start-auto sm:row-span-2 sm:row-start-1 sm:mt-0 sm:self-center',
-        'sm:has-[>svg]:col-start-auto',
+        'col-start-2 mt-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:self-center sm:justify-self-end sm:ml-3',
         className,
       )}
       {...props}
