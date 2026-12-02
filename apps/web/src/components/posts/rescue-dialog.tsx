@@ -77,7 +77,7 @@ async function cancelHand(id: string): Promise<CancelResult> {
  * address (they pick when the post has several), the role title (Extract's, editable only
  * when it has none), the profile whose resume goes (only with several) and the email as it
  * will be sent, with its From, To and attachment. An email can't be unsent, so each choice is
- * shown before Confirm. While sending is off, paused or paused by the burst guard the option
+ * shown before Confirm. While sending is off or paused, the option
  * is shown off with the reason, and Confirm only rescues.
  */
 function HandEmailFields({

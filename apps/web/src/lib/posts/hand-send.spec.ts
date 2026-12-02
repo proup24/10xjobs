@@ -45,7 +45,6 @@ describe('handReasonText', () => {
     expect(handReasonText('address_today')).toBe(
       'Address already emailed today',
     );
-    expect(handReasonText('burst')).toBe('Sending paused itself');
   });
 
   it('words the hand-send codes', () => {
@@ -342,15 +341,17 @@ describe('handBlocked', () => {
   it('null while sending can go', () => {
     expect(handBlocked(on)).toBeNull();
   });
-  it('words the kill switch, a pause and the burst guard', () => {
+  it('words the kill switch and a pause', () => {
     expect(handBlocked({ ...on, sendingOn: false })).toBe(
       'Sending is off for everyone',
     );
     expect(handBlocked({ ...on, paused: true, pausedReason: 'user' })).toBe(
       'Sending paused',
     );
+  });
+  it('a burst reason reads as paused', () => {
     expect(handBlocked({ ...on, paused: true, pausedReason: 'burst' })).toBe(
-      'Sending paused itself',
+      handReasonText('paused'),
     );
   });
   it('the kill switch comes first', () => {

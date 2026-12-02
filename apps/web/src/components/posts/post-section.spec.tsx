@@ -126,12 +126,12 @@ describe('PostSection', () => {
   it('says why the email waits or was not sent', () => {
     const { rerender } = render(
       <PostSection
-        details={details({ emailReason: 'burst' })}
+        details={details({ emailReason: 'paused' })}
         now={new Date(NOW)}
       />,
     );
     expect(screen.getByText('Email pending')).toBeTruthy();
-    expect(screen.getByText('Waiting: Sending paused itself')).toBeTruthy();
+    expect(screen.getByText('Waiting: Sending paused')).toBeTruthy();
     rerender(
       <PostSection
         details={details({ emailPending: false, emailReason: 'too_old' })}

@@ -65,7 +65,6 @@ const FIXED: Record<string, string> = {
   daily_cap: 'Daily email limit reached',
   sending_off: 'Sending is off for everyone',
   paused: 'Sending paused',
-  burst: 'Sending paused itself',
   no_gmail: 'Gmail disconnected',
   missing_name: 'Add your name',
   missing_linkedin: 'Add your LinkedIn link',

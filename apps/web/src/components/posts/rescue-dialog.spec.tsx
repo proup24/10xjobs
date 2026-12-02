@@ -263,7 +263,7 @@ describe('the Also email option', () => {
   it.each([
     [{ sendingOn: false }, 'Sending is off for everyone'],
     [{ paused: true, pausedReason: 'user' as const }, 'Sending paused'],
-    [{ paused: true, pausedReason: 'burst' as const }, 'Sending paused itself'],
+    [{ paused: true, pausedReason: 'burst' as const }, 'Sending paused'],
   ])(
     'with %j the option is off with its reason, and Confirm only rescues',
     async (over, text) => {
@@ -476,11 +476,11 @@ describe('Confirm', () => {
   it('closing after a refusal leaves for the list, as a rescue does', async () => {
     vi.mocked(handSendAction).mockResolvedValue({
       ok: false,
-      reason: 'burst',
+      reason: 'paused',
     });
     await choose();
     confirm();
-    await screen.findByText(/Sending paused itself/);
+    await screen.findByText(/Sending paused/);
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));

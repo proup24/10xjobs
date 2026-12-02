@@ -39,7 +39,6 @@ const paused: SendingStatusView = {
   missing: [],
   sendingOn: true,
   everOn: true,
-  burst: null,
   noResume: [],
 };
 

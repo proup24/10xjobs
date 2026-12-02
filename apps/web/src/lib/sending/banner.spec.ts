@@ -15,7 +15,6 @@ const view = (over: Partial<SendingStatusView> = {}): SendingStatusView => ({
   missing: [],
   sendingOn: true,
   everOn: true,
-  burst: null,
   noResume: [],
   ...over,
 });
