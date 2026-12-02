@@ -699,10 +699,6 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
         });
         expect(d?.position).toBeTruthy();
         expect(d?.techLabels.get('typescript')).toBe('TypeScript');
-        expect(d?.techForms).toContainEqual({
-          code: 'typescript',
-          forms: ['TypeScript', 'ts', 'javascript/typescript'],
-        });
         // Drafted: nothing to load any more.
         await repo.recordDraft(s.id, 'en', SLOTS, []);
         expect(await repo.loadForDraft(s.id)).toBeNull();

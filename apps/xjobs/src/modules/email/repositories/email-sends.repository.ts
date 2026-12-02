@@ -57,8 +57,6 @@ export interface DraftInput {
   skills: { technology: string; mastery: number }[];
   /** Every approved tech_tags code to its label. */
   techLabels: Map<string, string>;
-  /** Every approved tech_tags code with its spellings (label and aliases). */
-  techForms: { code: string; forms: string[] }[];
   /** The profile's position label (role_kinds), else its code. */
   position: string;
   yearsOfExperience: number;
@@ -284,10 +282,8 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
       status: 'approved',
     }).all();
     const techLabels = new Map<string, string>();
-    const techForms: DraftInput['techForms'] = [];
     for (const t of tags) {
       techLabels.set(t.code, t.label);
-      techForms.push({ code: t.code, forms: [t.label, ...t.aliases] });
     }
     const languages = r.postingLanguages as {
       codes?: unknown;
@@ -312,7 +308,6 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
           : null,
       skills: r.skills as DraftInput['skills'],
       techLabels,
-      techForms,
       position: r.position as string,
       yearsOfExperience: r.yearsOfExperience as number,
       otherLanguages: otherLanguagesOf(r.otherLanguages),

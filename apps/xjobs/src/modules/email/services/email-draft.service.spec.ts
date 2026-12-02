@@ -97,11 +97,6 @@ const draftInput = (
     ['pg', 'Postgres'],
     ['go', 'Go'],
   ]),
-  techForms: [
-    { code: 'ts', forms: ['TypeScript'] },
-    { code: 'pg', forms: ['Postgres', 'PostgreSQL'] },
-    { code: 'go', forms: ['Go', 'Golang'] },
-  ],
   position: 'Backend engineer',
   yearsOfExperience: 7,
   otherLanguages: 'translate',
@@ -218,10 +213,11 @@ describe('EmailDraftService.draft', () => {
     expect(s.row().draft).not.toBeNull();
   });
 
-  it('holds check_failed when the fit line names an unpicked technology', async () => {
+  it('drafts a fit line naming an unpicked technology as written (unchecked)', async () => {
     const s = setup({ out: { ...OUT, fit: 'I write Go and TypeScript.' } });
-    expect((await s.service.draft(ROW)).result).toBe('held');
-    expect(s.row()).toMatchObject({ status: 'held', reason: 'check_failed' });
+    expect((await s.service.draft(ROW)).result).toBe('drafted');
+    expect(s.row()).toMatchObject({ status: 'pending' });
+    expect(s.row().draft?.slots.fit).toBe('I write Go and TypeScript.');
   });
 
   it('defers on a transient model error and holds draft_failed at 5', async () => {

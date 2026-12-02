@@ -85,8 +85,6 @@ export class EmailDraftService {
         postText,
         extractedTitle: input.extractedTitle,
         tech,
-        techForms: input.techForms,
-        years: input.yearsOfExperience,
       });
       await this.repo.recordDraft(
         id,
