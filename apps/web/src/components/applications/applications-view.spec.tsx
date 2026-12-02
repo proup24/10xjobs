@@ -532,6 +532,7 @@ const email = (over: Partial<EmailRecord> = {}): EmailRecord => ({
   threadId: '18c2f0a9',
   fromAddress: 'me@gmail.com',
   maybeSent: false,
+  questions: [],
   ...over,
 });
 
@@ -559,6 +560,32 @@ describe('ApplicationsView emails', () => {
     ).toBe(
       'https://mail.google.com/mail/?authuser=me%40gmail.com#all/18c2f0a9',
     );
+  });
+
+  it("shows the post's questions, marking the required ones", () => {
+    open({
+      email: email({
+        questions: [
+          { quote: 'Include your salary expectations', required: 'yes' },
+          { quote: 'Tell us about a side project', required: 'no' },
+          { quote: 'Share your notice period', required: 'unsure' },
+        ],
+      }),
+    });
+    expect(screen.getByText('Questions in the post')).toBeTruthy();
+    const items = screen.getAllByRole('listitem');
+    const q = items.filter((i) =>
+      /salary|side project|notice/.test(i.textContent ?? ''),
+    );
+    expect(q).toHaveLength(3);
+    expect(q[0].textContent).toContain('required');
+    expect(q[1].textContent).not.toContain('required');
+    expect(q[2].textContent).not.toContain('required');
+  });
+
+  it('shows no questions heading when the post had none', () => {
+    open({ email: email() });
+    expect(screen.queryByText('Questions in the post')).toBeNull();
   });
 
   it('says Sent by hand for a hand send', () => {

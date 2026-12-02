@@ -95,6 +95,23 @@ export function EmailRecordSection({
           </div>
         )}
       </dl>
+      {email.questions.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h4 className="text-muted-foreground">Questions in the post</h4>
+          <ul className="flex flex-col gap-1">
+            {email.questions.map((q, i) => (
+              <li key={i} className="break-words">
+                {q.quote}
+                {q.required === 'yes' && (
+                  <Badge variant="secondary" className="ml-2">
+                    required
+                  </Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         {isGmailThreadId(email.threadId) && email.fromAddress && (
           <a

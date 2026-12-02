@@ -17,6 +17,14 @@ export type EmailRecord = {
   /** The connected Gmail address; null when it can't be read. */
   fromAddress: string | null;
   maybeSent: boolean;
+  /** What the post asks of applicants, saved when the email was drafted. */
+  questions: EmailQuestion[];
+};
+
+/** One question or request the post makes; `required` is as the writer judged it. */
+export type EmailQuestion = {
+  quote: string;
+  required: 'yes' | 'no' | 'unsure';
 };
 
 /** What the list row needs of a job's email: that one went, or may have. */
@@ -65,7 +73,7 @@ export async function loadEmail(
   const r = await supabase
     .from('email_sends')
     .select(
-      'jobId, source, status, toAddress, sentAt, claimedAt, subject, body, attachmentFilename, gmailThreadId, maybeSent',
+      'id, jobId, source, status, toAddress, sentAt, claimedAt, subject, body, attachmentFilename, gmailThreadId, maybeSent',
     )
     .eq('jobId', jobId)
     .or(SENT_OR_MAYBE)
@@ -74,6 +82,14 @@ export async function loadEmail(
   if (r.error) throw loadError('email send read', r.error);
   const row = r.data?.[0];
   if (!row) return null;
+  // The post's questions, read as the user (RLS) by this record's send id: email_questions.postJobId
+  // is the POST's id, not the role's. A failed read leaves them out; the email still shows.
+  const q = await supabase
+    .from('email_questions')
+    .select('quote, required')
+    .eq('emailSendId', row.id)
+    .order('createdAt', { ascending: true });
+  if (q.error) console.error('email questions read failed', q.error.code);
   return {
     jobId: row.jobId,
     source: row.source === 'hand' ? 'hand' : 'auto',
@@ -86,5 +102,10 @@ export async function loadEmail(
     threadId: row.gmailThreadId,
     fromAddress,
     maybeSent: row.maybeSent,
+    questions: (q.data ?? []).map((x) => ({
+      quote: x.quote,
+      required:
+        x.required === 'yes' || x.required === 'no' ? x.required : 'unsure',
+    })),
   };
 }
