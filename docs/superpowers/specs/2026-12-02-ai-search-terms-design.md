@@ -1,7 +1,7 @@
 # AI search terms and vocabulary
 
 Date: 2026-12-02
-Status: draft
+Status: approved 2026-12-02
 Size: small change
 
 ## Intent
@@ -55,5 +55,5 @@ The owner is adding AI Engineer and LLMOps profiles (gateways, evals, tracing; n
 
 ## Left to the builder
 
-- Whether an approval or alias also codes requirements in jobs already extracted, or only new extractions. If only new ones, say so in the PR. A `db:reprocess` for this alone is not worth the spend.
+- Whether an approval or alias also codes requirements in jobs already extracted, or only new extractions. If only new ones, say so in the PR. Old jobs are not reprocessed for this _(user)_.
 - Tests: the spellings and packer specs that list searchable terms, and the web value-list `searchable` flag.
