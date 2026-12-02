@@ -79,30 +79,68 @@ describe('bannerFor', () => {
     expect(at('2026-12-03T12:00:00.000Z')).not.toBeNull();
     expect(at('2026-12-03T12:01:00.000Z')).toBeNull();
   });
-  it('burst pause', () => {
+  const pauseLine = {
+    text: 'Sending is paused.',
+    href: '/preferences/sending',
+    action: 'Resume',
+  };
+  it('a user pause reads Sending is paused with Resume', () => {
+    expect(
+      bannerFor(view({ paused: true, pausedReason: 'user' }), now),
+    ).toEqual(pauseLine);
+  });
+  it('a burst reason reads as a pause', () => {
     expect(
       bannerFor(view({ paused: true, pausedReason: 'burst' }), now),
-    ).toEqual({
-      text: 'Sending paused itself after an unusual number of emails. Check Applications, then resume.',
-      href: '/preferences/sending',
-      action: 'Resume',
-    });
+    ).toEqual(pauseLine);
   });
-  it('burst pause uses the engine counts', () => {
+  it('on the Sending page a paused user gets no banner', () => {
+    expect(
+      bannerFor(
+        view({ paused: true, pausedReason: 'user' }),
+        now,
+        {},
+        {
+          onSendingPage: true,
+        },
+      ),
+    ).toBeNull();
+  });
+  it('on the Sending page an expiring Gmail still shows', () => {
     expect(
       bannerFor(
         view({
           paused: true,
-          pausedReason: 'burst',
-          burst: { last24h: 11, usualDaily: 3 },
+          pausedReason: 'user',
+          gmail: gmail('connected', '2026-12-03T12:00:00.000Z'),
         }),
         now,
+        {},
+        { onSendingPage: true },
+      )?.text,
+    ).toBe('Your Gmail connection expires on Thursday, 3 Dec 2026.');
+  });
+  it('on the Sending page a paused user with no name gets the name line', () => {
+    expect(
+      bannerFor(
+        view({ paused: true, pausedReason: 'user', missing: ['name'] }),
+        now,
+        {},
+        { onSendingPage: true },
+      )?.text,
+    ).toBe('Add your name so emails can be signed.');
+  });
+  it('on another page a paused user gets the banner', () => {
+    expect(
+      bannerFor(
+        view({ paused: true, pausedReason: 'user' }),
+        now,
+        {},
+        {
+          onSendingPage: false,
+        },
       ),
-    ).toEqual({
-      text: 'Sending paused itself: 11 emails today against a usual 3. Check Applications, then resume.',
-      href: '/preferences/sending',
-      action: 'Resume',
-    });
+    ).toEqual(pauseLine);
   });
   it('sending off for everyone has no action', () => {
     expect(bannerFor(view({ sendingOn: false }), now)).toEqual({
