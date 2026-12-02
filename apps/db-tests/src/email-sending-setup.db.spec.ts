@@ -36,9 +36,8 @@ describe('email_settings column grants', () => {
   };
 
   it.each([
-    ['resumedAt', '2026-01-01T00:00:00Z'],
     ['pausedAt', '2026-01-01T00:00:00Z'],
-    ['pausedReason', 'burst'],
+    ['pausedReason', 'user'],
   ])('refuses a client write to %s', async (column, value) => {
     const { error } = await a.client
       .from('email_settings')
@@ -51,7 +50,7 @@ describe('email_settings column grants', () => {
     const other = await createTestUser();
     const { error } = await other.client
       .from('email_settings')
-      .insert({ userId: other.id, pausedReason: 'burst' });
+      .insert({ userId: other.id, pausedReason: 'user' });
     expect(error?.code).toBe(PRIVILEGE);
   });
 
@@ -79,7 +78,7 @@ describe('email_settings column grants', () => {
     expect((await settingsOf(a.id))['dailyCap']).toBe(40);
   });
 
-  it('the pause trigger still stamps pausedAt and pausedReason, then resumedAt and clears the reason', async () => {
+  it('the pause trigger stamps pausedAt and the reason, then clears the reason', async () => {
     const pause = await a.client
       .from('email_settings')
       .update({ paused: true })
@@ -96,7 +95,6 @@ describe('email_settings column grants', () => {
     expect(resume.error).toBeNull();
     row = await settingsOf(a.id);
     expect(row['pausedReason']).toBeNull();
-    expect(row['resumedAt']).not.toBeNull();
   });
 });
 

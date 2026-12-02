@@ -502,80 +502,56 @@ describe('email_claim', () => {
     expect(r.deliveries).toEqual([]);
   });
 
-  describe('burst guard', () => {
-    it('10 sends in 24 h against an average of 0 pause the user with burst; Resume lets the next one go', async () => {
+  describe('no burst guard', () => {
+    it('the 11th and 12th sends in 24 hours against a zero average go out', async () => {
       const e = await seedHooked();
       await seedCounted(e, 10, '1 hour');
+      const other = await seedPost({
+        verdict: 'hiring',
+        roles: [
+          {
+            roleKey: 'next',
+            email: 'hr@next.test',
+            title: 'Data Platform Engineer',
+          },
+        ],
+      });
+      const nextRole = await seedPostRole(other, 'next');
+      await sql(
+        `UPDATE public.normalized_jobs SET "postedAt" = now() - interval '1 hour' WHERE id = $1`,
+        [nextRole.jobId],
+      );
+      const nextMatch = await seedMatchOn(e.user.id, e.profileId, nextRole, {
+        outcome: 'qualified',
+      });
       const r = await withSendingOn(async (c) => {
         const id = await enqueued(c, e.matchId);
-        const tripped = await claim(c, id);
-        const paused = (
-          await c.query<{
-            paused: boolean;
-            pausedReason: string | null;
-            stamped: boolean;
-          }>(
-            `SELECT paused, "pausedReason", "pausedAt" IS NOT NULL AS stamped
-               FROM public.email_settings WHERE "userId" = $1`,
-            [e.user.id],
-          )
-        ).rows[0];
-        const held = await rowOf(c, id);
-        // While paused by the guard, the role is held with burst.
-        await due(c, id);
-        const whilePaused = await claim(c, id);
-        // Resume: the trigger stamps resumedAt now, so only later sends count.
+        const eleventh = await claim(c, id);
         await c.query(
-          `UPDATE public.email_settings SET paused = false WHERE "userId" = $1`,
+          `SELECT public.email_record_sent($1, 'Application to X', 'Hello', 'sam.pdf', 'msg-1', 'thr-1', '{}'::jsonb)`,
+          [id],
+        );
+        const twelfth = await claim(c, await enqueued(c, nextMatch));
+        const { rows } = await c.query<{ paused: boolean }>(
+          `SELECT paused FROM public.email_settings WHERE "userId" = $1`,
           [e.user.id],
         );
-        await due(c, id);
-        return {
-          tripped,
-          paused,
-          held,
-          whilePaused,
-          resumed: await claim(c, id),
-        };
+        return { eleventh, twelfth, paused: rows[0].paused };
       });
-      expect(r.tripped).toEqual({ result: 'held', reason: 'burst' });
-      expect(r.paused).toEqual({
-        paused: true,
-        pausedReason: 'burst',
-        stamped: true,
+      expect(r.eleventh).toEqual({ result: 'sending', reason: null });
+      expect(r.twelfth).toEqual({ result: 'sending', reason: null });
+      expect(r.paused).toBe(false);
+    });
+
+    it('at the daily cap the row is held daily_cap', async () => {
+      const e = await seedHooked();
+      await seedCounted(e, 12, '1 hour');
+      const r = await withSendingOn(async (c) => {
+        const id = await enqueued(c, e.matchId);
+        await settings(c, e.user.id, `"dailyCap" = 12`);
+        return claim(c, id);
       });
-      expect(r.held).toMatchObject({ status: 'pending', attempts: 0 });
-      expect(r.whilePaused).toEqual({ result: 'held', reason: 'burst' });
-      expect(r.resumed).toEqual({ result: 'sending', reason: null });
-    });
-
-    it('9 sends in 24 h stay under the floor of 10', async () => {
-      const e = await seedHooked();
-      await seedCounted(e, 9, '1 hour');
-      const r = await withSendingOn(async (c) =>
-        claim(c, await enqueued(c, e.matchId)),
-      );
-      expect(r).toEqual({ result: 'sending', reason: null });
-    });
-
-    it('10 sends in 24 h stay under 3 times an average of 4 over the previous 7 days', async () => {
-      const e = await seedHooked();
-      await seedCounted(e, 10, '1 hour');
-      await seedCounted(e, 28, '3 days');
-      const r = await withSendingOn(async (c) =>
-        claim(c, await enqueued(c, e.matchId)),
-      );
-      expect(r).toEqual({ result: 'sending', reason: null });
-    });
-
-    it('10 sends in 24 h trip against an average of 3', async () => {
-      const e = await seedHooked();
-      await seedCounted(e, 10, '1 hour');
-      await seedCounted(e, 21, '3 days');
-      const r = await withSendingOn(async (c) =>
-        claim(c, await enqueued(c, e.matchId)),
-      );
-      expect(r).toEqual({ result: 'held', reason: 'burst' });
+      expect(r).toEqual({ result: 'held', reason: 'daily_cap' });
     });
   });
 });
@@ -1577,7 +1553,6 @@ describe('grants', () => {
     'email_list_due(integer)',
     'email_next_due(uuid)',
     'email_counted_sends(uuid, timestamptz, timestamptz)',
-    'email_burst_trips(uuid)',
     'email_post_lock_key(uuid, uuid)',
     'email_delay_draft(uuid, text)',
   ];
@@ -1606,6 +1581,13 @@ describe('grants', () => {
         anon: false,
       });
     }
+  });
+
+  it('email_burst_trips is gone', async () => {
+    const { rows } = await sql(
+      `SELECT to_regprocedure('public.email_burst_trips(uuid)') AS fn`,
+    );
+    expect(rows[0].fn).toBeNull();
   });
 
   it('a signed-in user cannot claim', async () => {

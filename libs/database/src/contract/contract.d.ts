@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'d65589efcd81ac853e735b98e6fbe659988ae733ea0a45c0bfd3ed4e7bbb0168'>;
+  StorageHashBase<'746caff3c4dbf9069f804ff9b11569a0edf46d9618099dda495ee6a0afbaffc1'>;
 export type ExecutionHash =
   ExecutionHashBase<'1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d'>;
 export type ProfileHash =
@@ -841,7 +841,6 @@ export namespace Models {
     pausedAt: FieldOutputTypes['public']['EmailSettings']['pausedAt'];
     pausedReason: FieldOutputTypes['public']['EmailSettings']['pausedReason'];
     profileOrder: FieldOutputTypes['public']['EmailSettings']['profileOrder'];
-    resumedAt: FieldOutputTypes['public']['EmailSettings']['resumedAt'];
     updatedAt: FieldOutputTypes['public']['EmailSettings']['updatedAt'];
     userId: FieldOutputTypes['public']['EmailSettings']['userId'];
     user: public_User;
@@ -3066,13 +3065,6 @@ type ContractBase = Omit<
                     readonly value: DefaultLiteralValue<'pg/uuid@1', readonly []>;
                   };
                   readonly many: { readonly elementNullable: false };
-                };
-                readonly resumedAt: {
-                  readonly dataType: 'pg/timestamptz';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
                 };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
@@ -9470,14 +9462,6 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
                 readonly many: { readonly elementNullable: false };
               };
-              readonly resumedAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamptz-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -9513,7 +9497,6 @@ type ContractBase = Omit<
                 readonly pausedAt: { readonly column: 'pausedAt' };
                 readonly pausedReason: { readonly column: 'pausedReason' };
                 readonly profileOrder: { readonly column: 'profileOrder' };
-                readonly resumedAt: { readonly column: 'resumedAt' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
               };

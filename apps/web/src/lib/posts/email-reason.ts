@@ -38,13 +38,13 @@ const HELD_REASONS: Record<string, string> = {
 };
 
 /**
- * The codes `email_block_is_hold` (the post_email_block migration) answers true for: a role with
- * one of them is Email pending and may still go. A test keeps this list in step with the SQL.
+ * The codes `email_block_is_hold` (latest in the drop_burst_guard migration) answers true for: a
+ * role with one of them is Email pending and may still go. A test keeps this list in step with
+ * the SQL.
  */
 export const EMAIL_HOLD_CODES: readonly string[] = [
   'sending_off',
   'paused',
-  'burst',
   'no_gmail',
   'no_resume',
   'missing_name',

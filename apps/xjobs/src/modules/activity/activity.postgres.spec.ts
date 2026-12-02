@@ -109,7 +109,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       status?: 'connected' | 'revoked';
       expiresAt?: Date | null;
       sendingSince?: Date | null;
-      paused?: 'user' | 'burst';
+      paused?: 'user';
     } = {},
   ) {
     await exec(
@@ -817,7 +817,7 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       });
     });
 
-    it.each(['user', 'burst'] as const)(
+    it.each(['user'] as const)(
       'Gmail with sending paused (%s) follows the waiting rule',
       async (reason) => {
         const idle = await postsUser();

@@ -93,10 +93,10 @@ describe('email_settings', () => {
       paused: false,
       pausedReason: null,
       pausedAt: null,
-      resumedAt: null,
       profileOrder: [],
       otherLanguages: 'translate',
     });
+    expect('resumedAt' in (row ?? {})).toBe(false);
   });
 
   it('lets the owner set otherLanguages to translate or as_is, nothing else', async () => {
@@ -141,7 +141,7 @@ describe('email_settings', () => {
     expect(row?.['pausedAt']).not.toBeNull();
   });
 
-  it('resuming clears the reason and records the time', async () => {
+  it('resuming clears the reason and keeps the pause time', async () => {
     const { error } = await a.client
       .from('email_settings')
       .update({ paused: false })
@@ -149,22 +149,19 @@ describe('email_settings', () => {
     expect(error).toBeNull();
     const row = await settingsOf(a.id);
     expect(row?.['pausedReason']).toBeNull();
-    expect(row?.['resumedAt']).not.toBeNull();
-  });
-
-  it('a burst pause by the engine keeps its reason', async () => {
-    const { error } = await admin()
-      .from('email_settings')
-      .update({ paused: true, pausedReason: 'burst' })
-      .eq('userId', a.id);
-    expect(error).toBeNull();
-    const row = await settingsOf(a.id);
-    expect(row?.['pausedReason']).toBe('burst');
     expect(row?.['pausedAt']).not.toBeNull();
   });
 
-  // A client can no longer write pausedReason (column grants), so the check is exercised as
-  // the engine, which is who writes 'burst'.
+  // A client cannot write pausedReason (column grants), so the check is exercised as the
+  // service role.
+  it('pausedReason burst is refused', async () => {
+    const { error } = await admin()
+      .from('email_settings')
+      .update({ pausedReason: 'burst' })
+      .eq('userId', a.id);
+    expect(error?.code).toBe(CHECK);
+  });
+
   it('refuses an unknown pause reason', async () => {
     const { error } = await admin()
       .from('email_settings')

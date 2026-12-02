@@ -270,8 +270,8 @@ model GmailConnection {
 }
 
 // The user's sending settings; one row per user. The email_settings_pause_bookkeeping trigger
-// stamps pausedAt / resumedAt and defaults pausedReason to 'user' on a pause; clients may not
-// write those three columns (column grants, see email_sending_setup). `profileOrder`
+// stamps pausedAt and sets pausedReason to 'user' on a pause; clients may not write those two
+// columns (column grants, see email_sending_setup). `profileOrder`
 // lists profile ids, first preferred, for a role several profiles qualify for.
 model EmailSettings {
   userId       Uuid                  @id
@@ -280,14 +280,13 @@ model EmailSettings {
   paused       Boolean               @default(false)
   pausedReason String?
   pausedAt     TimestamptzJsDate(3)?
-  resumedAt    TimestamptzJsDate(3)?
   profileOrder Uuid[]                @default([])
   otherLanguages String              @default("translate")
   +Timestamps
 
   @@check(expression: sql`"otherLanguages" IN ('translate','as_is')`, name: "email_settings_other_languages")
   @@check(expression: sql`"dailyCap" BETWEEN 1 AND 100`, name: "email_settings_daily_cap_range")
-  @@check(expression: sql`"pausedReason" IN ('user','burst')`, name: "email_settings_paused_reason")
+  @@check(expression: sql`"pausedReason" IN ('user')`, name: "email_settings_paused_reason")
   @@map("email_settings")
   @@rls
 }

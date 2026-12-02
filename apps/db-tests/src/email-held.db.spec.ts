@@ -217,7 +217,7 @@ describe('a held row', () => {
     expect(r.status).toBe('held');
   });
 
-  it('never counts toward address limits or the burst count', async () => {
+  it('never counts toward address limits or the daily cap', async () => {
     const e = await seedEmailable();
     await seedSend(e, { to: e.address, ago: '1 hour', status: 'held' });
     await withSendingOn(async (c) => {

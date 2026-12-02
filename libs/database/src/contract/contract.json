@@ -2458,16 +2458,6 @@
                   "kind": "scalar"
                 }
               },
-              "resumedAt": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -2526,9 +2516,6 @@
                 },
                 "profileOrder": {
                   "column": "profileOrder"
-                },
-                "resumedAt": {
-                  "column": "resumedAt"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -12740,8 +12727,8 @@
                   "prefix": "email_settings_other_languages"
                 },
                 {
-                  "expression": "\"pausedReason\" IN ('user','burst')",
-                  "name": "email_settings_paused_reason_85617238",
+                  "expression": "\"pausedReason\" IN ('user')",
+                  "name": "email_settings_paused_reason_04c96c8e",
                   "prefix": "email_settings_paused_reason"
                 },
                 {
@@ -12814,14 +12801,6 @@
                     "elementNullable": false
                   },
                   "nullable": false
-                },
-                "resumedAt": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": true,
-                  "typeParams": {
-                    "precision": 3
-                  }
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -19436,7 +19415,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d65589efcd81ac853e735b98e6fbe659988ae733ea0a45c0bfd3ed4e7bbb0168"
+    "storageHash": "746caff3c4dbf9069f804ff9b11569a0edf46d9618099dda495ee6a0afbaffc1"
   },
   "execution": {
     "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",

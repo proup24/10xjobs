@@ -11,7 +11,7 @@ import {
 
 const SQL_MIGRATION = resolve(
   __dirname,
-  '../../../../../libs/database/src/migrations/app/20261130T0210_post_email_block/migration.ts',
+  '../../../../../libs/database/src/migrations/app/20261202T1611_drop_burst_guard/migration.ts',
 );
 
 describe('emailReasonText', () => {

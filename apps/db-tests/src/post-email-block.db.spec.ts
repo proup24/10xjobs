@@ -55,7 +55,6 @@ const NEVER = [
 const HOLD = [
   'sending_off',
   'paused',
-  'burst',
   'no_gmail',
   'no_resume',
   'missing_name',
@@ -107,14 +106,16 @@ describe('post_email_block', () => {
   });
 
   it('email_block_is_hold is true for the hold codes only', async () => {
+    // burst is no code any more: the burst guard is gone.
     const { rows } = await sql(
       `SELECT c, public.email_block_is_hold(c) AS hold FROM unnest($1::text[]) c`,
-      [[...NEVER, ...HOLD, 'unknown']],
+      [[...NEVER, ...HOLD, 'unknown', 'burst']],
     );
     expect(Object.fromEntries(rows.map((r) => [r.c, r.hold]))).toEqual({
       ...Object.fromEntries(NEVER.map((c) => [c, false])),
       ...Object.fromEntries(HOLD.map((c) => [c, true])),
       unknown: false,
+      burst: false,
     });
   });
 
@@ -464,10 +465,15 @@ describe('post_email_block', () => {
       await expectBlock(e, 'paused');
     });
 
-    it('burst: the burst guard paused sending', async () => {
+    it('a paused user is paused, never burst', async () => {
       const e = await seedEmailable();
-      await settings(e.user.id, `paused = true, "pausedReason" = 'burst'`);
-      await expectBlock(e, 'burst');
+      await settings(e.user.id, 'paused = true');
+      const { rows } = await sql(
+        `SELECT "pausedReason" FROM public.email_settings WHERE "userId" = $1`,
+        [e.user.id],
+      );
+      expect(rows).toEqual([{ pausedReason: 'user' }]);
+      await expectBlock(e, 'paused');
     });
 
     it('no_gmail: the connection expired or was revoked', async () => {

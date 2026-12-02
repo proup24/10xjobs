@@ -654,7 +654,6 @@ export type Database = {
           pausedAt: string | null;
           pausedReason: string | null;
           profileOrder: string[];
-          resumedAt: string | null;
           updatedAt: string;
           userId: string;
         };
@@ -667,7 +666,6 @@ export type Database = {
           pausedAt?: string | null;
           pausedReason?: string | null;
           profileOrder?: string[];
-          resumedAt?: string | null;
           updatedAt?: string;
           userId: string;
         };
@@ -679,7 +677,6 @@ export type Database = {
           pausedAt?: string | null;
           pausedReason?: string | null;
           profileOrder?: string[];
-          resumedAt?: string | null;
           updatedAt?: string;
           userId?: string;
         };
@@ -3036,7 +3033,6 @@ export type Database = {
         Returns: string;
       };
       email_block_is_hold: { Args: { code: string }; Returns: boolean };
-      email_burst_trips: { Args: { p_user: string }; Returns: boolean };
       email_claim: {
         Args: { p_id: string; p_sending_on: boolean };
         Returns: {
