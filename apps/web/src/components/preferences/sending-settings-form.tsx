@@ -150,12 +150,12 @@ export function PauseSection({
     );
 
   return (
-    <Alert variant="warning">
+    <Alert variant="warning" role="status">
       <TriangleAlertIcon />
       <AlertTitle>Sending is paused</AlertTitle>
       <AlertDescription>
         <p>Nothing is emailed until you resume.</p>
-        {pausedAt && <p>Paused on {formatDay(pausedAt)}.</p>}
+        {initial && pausedAt && <p>Paused on {formatDay(pausedAt)}.</p>}
       </AlertDescription>
       <AlertAction>
         <Button

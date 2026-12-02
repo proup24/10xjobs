@@ -91,7 +91,7 @@ describe('PauseSection', () => {
       screen.getByText('Emails go out from your Gmail as posts qualify.'),
     ).toBeTruthy();
     expect(pauseButton()).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
@@ -109,12 +109,24 @@ describe('PauseSection', () => {
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'Pause sending' }),
     );
-    const alert = await screen.findByRole('alert');
+    const alert = await screen.findByRole('status');
     expect(within(alert).getByText('Sending is paused')).toBeTruthy();
     expect(saveSendingSettings).toHaveBeenCalledTimes(1);
     expect(saveSendingSettings).toHaveBeenCalledWith({ paused: true });
     expect(toast.success).toHaveBeenCalledWith('Sending paused');
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('a pause after a resume shows no old date', async () => {
+    render(<PauseSection paused={false} pausedAt="2026-11-20T10:00:00.000Z" />);
+    fireEvent.click(pauseButton());
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Pause sending' }),
+    );
+    const alert = await screen.findByRole('status');
+    expect(within(alert).getByText('Sending is paused')).toBeTruthy();
+    expect(screen.queryByText(/Paused on/)).toBeNull();
   });
 
   it('cancel saves nothing', async () => {
@@ -129,7 +141,7 @@ describe('PauseSection', () => {
 
   it('paused shows the notice with its date and Resume', () => {
     render(<PauseSection paused pausedAt="2026-12-02T14:04:43.000Z" />);
-    const alert = screen.getByRole('alert');
+    const alert = screen.getByRole('status');
     expect(within(alert).getByText('Sending is paused')).toBeTruthy();
     expect(
       within(alert).getByText('Nothing is emailed until you resume.'),
@@ -151,7 +163,7 @@ describe('PauseSection', () => {
       await screen.findByRole('button', { name: 'Pause sending' }),
     ).toBeTruthy();
     expect(saveSendingSettings).toHaveBeenCalledWith({ paused: false });
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(toast.success).toHaveBeenCalledWith('Sending resumed');
     expect(refresh).toHaveBeenCalled();
   });
@@ -176,7 +188,7 @@ describe('PauseSection', () => {
     render(<PauseSection paused pausedAt={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('status')).toBeTruthy();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -190,7 +202,7 @@ describe('PauseSection', () => {
     );
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(toast.error).toHaveBeenCalled();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(pauseButton()).toBeTruthy();
     expect(toast.success).not.toHaveBeenCalled();
   });

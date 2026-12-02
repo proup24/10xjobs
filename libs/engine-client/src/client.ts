@@ -310,6 +310,7 @@ function isSendingStatusView(v: unknown): v is SendingStatusView {
     typeof v.paused === 'boolean' &&
     (v.pausedReason === null ||
       v.pausedReason === 'user' ||
+      // 'burst': remove once the drop-burst-guard migration is live everywhere (spec 2026-12-02-drop-burst-guard-design).
       v.pausedReason === 'burst') &&
     Array.isArray(v.missing) &&
     v.missing.every((m) => m === 'name' || m === 'linkedin')
