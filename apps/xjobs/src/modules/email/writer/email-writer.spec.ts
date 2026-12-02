@@ -113,6 +113,14 @@ describe('writerOutputSchema', () => {
 });
 
 describe('WRITER_SYSTEM_PROMPT', () => {
+  it('keeps the fit line free of gendered words about the applicant', () => {
+    expect(WRITER_SYSTEM_PROMPT).toContain("applicant's gender is unknown");
+    expect(WRITER_SYSTEM_PROMPT).toContain('Ingénieur Fullstack avec 3 ans');
+    expect(WRITER_SYSTEM_PROMPT).toContain(
+      "Avec 6 ans d'expérience en développement fullstack",
+    );
+  });
+
   it('names the placeholders, the length rule and the untrusted post', () => {
     for (const p of [
       '{name}',
