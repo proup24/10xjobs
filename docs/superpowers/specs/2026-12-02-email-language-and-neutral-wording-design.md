@@ -1,8 +1,8 @@
 # Email language: skill lists read as French, and gender-neutral wording
 
 Date: 2026-12-02
-Status: design, awaiting owner approval; no implementation yet
-Changes: the posting-language detector (`apps/xjobs/src/modules/facts/rules/posting-language.ts`), the email writer and translator prompts (`apps/xjobs/src/modules/email/writer/`)
+Status: approved 2026-12-02 (list rule narrowed to short lines, owner decision); plan in `docs/superpowers/plans/2026-12-02-email-language-and-neutral-wording.md`
+Changes: the posting-language detector (`apps/xjobs/src/modules/facts/rules/posting-language.ts`; also read by the send-time language check in `email-send.service.ts`), the email writer and translator prompts (`apps/xjobs/src/modules/email/writer/`)
 
 Two problems in the French emails that went out on dev on 2026-12-02. They are separate fixes in one spec because both decide what a non-English email says.
 
@@ -27,26 +27,30 @@ French holds 125 of the 255 detected characters (49%), English 68 (27%): `["fr",
 
 `postingLanguages` is a role fact. The email picks its language from it, and the matcher's posting-language rule compares it with the profile's languages. A false `["fr", "en"]` still passes an English speaker (English is in the list), but a false French-only reading (`["fr"]`, when the prose is too short to count as English) fails an English-only profile ("missing the right jobs"); a not-confident reading is `unknown`, never a fail.
 
-In the last 14 days on dev, 22 post roles and 38 listings read `["fr", "en"]`, and 98 post roles and 603 listings read `["fr"]`. Some of the `["fr", "en"]` ones are genuinely bilingual; how many are misreads like eWebWorld is not known yet (see "Checking the change").
+In the last 14 days on dev (facts by `updatedAt`, read 2026-12-02), 22 post roles and 40 listings read `["fr", "en"]` (58 and 15 more read `["en", "fr"]`, which already gives an English email), and 98 post roles and 705 listings read `["fr"]`. Some of the `["fr", "en"]` ones are genuinely bilingual; how many are misreads like eWebWorld is not known yet (see "Checking the change").
 
-### The fix: only prose votes
+### The fix: short list and label lines do not vote
 
-A posting's language is the language of its sentences, not of its labels and tool names. Before detection, lines that are not prose are left out:
+A posting's language is the language of its sentences, not of its labels and tool names. Today a line of 50 or more characters is judged on its own and a run of shorter lines is joined into one paragraph; the eWebWorld block that read as French is such a run. Before the runs are joined, short lines (under 50 characters, the existing `MIN_PARAGRAPH`) that are not prose are left out:
 
 - **List items:** a line starting with a bullet (`•`, `-`, `*`, `·`, `▪`, `✓`, `→`, an emoji used as a bullet) or a number and `.` or `)`.
-- **Label lines:** `Label: value` where the label is at most three words (`Experience: 5+ Years`, `Location: Remote`, `Required Skills:`).
-- **Tag lines:** a line made only of hashtags, or of words with no spaces inside joined tags (`hiring fullstackdeveloper dotnetdeveloper …`) _(builder: the rule that tells this from a short sentence)_.
+- **Label lines:** `Label: value` where the label is at most three words (`Experience: 5+ Years`, `Location: Remote`, `Required Skills:`, `Lieu : Paris`).
+- **Hashtag lines:** a line where every word starts with `#`. A line of joined tags without `#` (`hiring fullstackdeveloper dotnetdeveloper …`) gets no rule: franc scores it Danish 1.00, Afrikaans 0.99, Bokmål 0.98, English 0.97, inside the 0.06 margin, so it is already unsure and does not count _(owner, 2026-12-02: a joined-word rule would catch German compounds)_.
 
-Short prose lines still join into one paragraph as today, and everything after (sentence pieces, margins, the 25% share, close calls, the 200-character minimums) is unchanged. A post with less than 200 characters of prose is not confident, as any short text is today.
+A line of 50 or more characters still votes on its own, as today, whatever it starts with: a long bullet is usually a sentence ("• Concevoir et développer des API REST pour…"). Everything after (sentence pieces, margins, the 25% share, close calls, the 200-character minimums) is unchanged.
 
-On eWebWorld that leaves "Hello LinkedIn! eWebWorld is Hiring!" and "Interested candidates can share their updated CV at: …": under 200 characters, so **not confident**. The email then uses English, the default for a not-confident post _(as today: `postLanguage` returns `en` unless the facts are confident)_, and the matcher treats the language as unknown, as it does for any short post.
+_(owner, 2026-12-02: short lines only. Leaving out every list item and label line, whatever its length, would leave about 600 of the ~16,700 confident jobs of the last 14 days under 200 characters (472 English, 30 German, 23 Spanish, 13 French listings), and a not-confident French or German listing passes an English-only profile; leaving out short ones only leaves 11. Estimates by line length in SQL; the comparison below gives the real counts. If it shows long tool-list bullets misread, a fallback is added before merge: leave out every list item, and count the long ones again only when the rest is under 200 characters.)_
 
-A French post written as bullets with a French paragraph keeps French; a French post with no prose at all (only French bullets) becomes not confident and gets an English email _(my call: an English email to a French recruiter is the safe failure; a French email to an English recruiter reads as a mistake. If the check below shows many such posts, bullets in the post's own words can vote again with a lower weight)_.
+On eWebWorld every bullet and label is short, which leaves "Hello LinkedIn! eWebWorld is Hiring!", "Interested candidates can share their updated CV at: …" and the unsure tag line: under 200 characters, so **not confident** (checked with the real code). The email then uses English, the default for a not-confident post _(as today: `postLanguage` returns `en` unless the facts are confident)_, and the matcher treats the language as unknown, as it does for any short post.
+
+A French post written as short French bullets with a French paragraph keeps French. A French post of short bullets only becomes not confident and gets an English email _(my call: an English email to a French recruiter is the safe failure; a French email to an English recruiter reads as a mistake)_.
+
+The send-time language check (`email-send.service.ts`) runs the same detector on the rendered email body; a rendered default template, in English or in French, still reads as its language (checked with the real code), since its lines are prose.
 
 ### Checking the change
 
 - `FACTS_VERSION` goes from 8 to 9 (the file's own rule), so the matcher's sweep re-decides every job with stale facts by itself (200 a minute).
-- Before merging, a read-only comparison over the last 14 days of dev jobs (listings and post roles): old against new detector, every job whose `codes` or `confident` changes, grouped (fr → not confident, fr+en → en, …), with 20 samples of each group's text for the owner to read _(builder: a one-off script or test run; nothing written)_. The owner approves the groups before merge.
+- Before merging, a read-only comparison over the last 14 days of dev jobs (listings and post roles): the stored (version 8) facts against the new detector on the same text, every job whose `codes` or `confident` changes, grouped (fr → not confident, fr+en → en, …), with 20 samples of each group's text for the owner to read. It is a read-only script, `db:language-compare`, that the owner runs against dev with `XJOBS_ALLOW_REMOTE_DB=1` (it writes only to `tmp/`) _(owner, 2026-12-02)_. The owner approves the groups before merge.
 - The detector's fixtures (`posting-language.fixtures.testing.ts`) gain the eWebWorld post (not confident, or `en`), a French post with French bullets and a French paragraph (`fr`), and a bilingual post with prose in both (`fr`, `en`). Every existing fixture keeps its result unless the comparison shows it was wrong.
 
 ## Part 2: gender-neutral wording
@@ -79,8 +83,8 @@ No eval covers the writer or the translator. Before merging, a manual run, about
 
 ## My calls, for the owner to check
 
-- List items, label lines and tag lines do not vote on the language.
+- Short (under 50 characters) list items, label lines and hashtag lines do not vote on the language; long lines still do _(owner-approved 2026-12-02)_.
 - A French post with no prose gets an English email (the safe failure).
-- The comparison over 14 days of dev jobs, owner-approved, gates the merge.
+- The comparison over 14 days of dev jobs, run by the owner and approved, gates the merge.
 - No code check for alternative or gendered forms; prompt rules only.
 - Saved templates are not re-translated.
