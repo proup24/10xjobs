@@ -428,7 +428,13 @@ export const SEED: Record<ListName, SeedTerm[]> = {
     },
     { code: 'openai', label: 'OpenAI', aliases: ['chatgpt', 'gpt'] },
     { code: 'claude', label: 'Claude', aliases: ['anthropic'] },
-    { code: 'bedrock', label: 'Bedrock', aliases: [] },
+    {
+      code: 'bedrock',
+      label: 'Bedrock',
+      aliases: ['aws bedrock', 'amazon bedrock'],
+    },
+    { code: 'langfuse', label: 'Langfuse', aliases: [] },
+    { code: 'llmops', label: 'LLMOps', aliases: ['llm ops', 'mlops/llmops'] },
     { code: 'langgraph', label: 'LangGraph', aliases: [] },
     {
       code: 'agents',

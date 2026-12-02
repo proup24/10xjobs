@@ -3,7 +3,7 @@ import { QUERY_SEARCH_RECIPE_VERSION, recipeHash } from '../builders';
 import { QuerySearchService } from '../services/queries.service';
 import { FakeQuerySearchRepository } from '../testing/fakes';
 import type { QuerySearchProfileInput } from '../types';
-import { postKeywordFits } from './keyword';
+import { POST_MAX_OPERATORS, postKeywordFits } from './keyword';
 import { postRecipes } from './recipes';
 
 const skill = (technology: string, mastery: number) => ({
@@ -39,23 +39,23 @@ const owner: QuerySearchProfileInput = {
 const keywords = (input: QuerySearchProfileInput) =>
   postRecipes(input).map((recipe) => recipe.keyword);
 
-// Captured from expand(owner) at 28dee17, before post recipes existed; re-captured for recipe version 15.
+// Captured from expand(owner) at 28dee17, before post recipes existed; re-captured for recipe version 16.
 const BASE_HASHES: string[] = [
-  '10af5f2c0cb94df1ea0fc4ec0876aa96ebf44bc7be1ea90a5e573796e5a6cea9',
-  '164cb2a089a6d47576bc1657f93cfc89ce46ed19bcb7065c05f1cc4177243fe9',
-  '1a8e4fb0681ff72c4dc5304b7764699dca2f61fbcedb88a9d8744b548f261673',
-  '2582e7a0178b3da610423cd645ce48d936bd86832f4e91f8d61d794e1d5f49bb',
-  '3d96842075d37dce9b9fe95c1b4a741cb0555873c6082ec9a329cc6474187c96',
-  '431d26b421756a8acfbd53683e72843c959460d7609d5ddc867cacadfa4949c6',
-  '441d37420459c0306bc7667fa284706ce37b3fd13859db4e06d98e2284e22dd3',
-  '60948768e6a1da69ed7a2ca070405f5260e6d393e1b95ede15a13f3b9af375e3',
-  '966dbd081d39e45c8ce243245316d20dcd48c96c1950a6ad901475965a976cb7',
-  '96df482a7e0e07969c73fb9b1c958e59d9fdc891cae624d2389787695a9534e1',
-  'b04ceda95c5aab5cc8b8890970290628770364cc42e92d4ee071f01f4d1fc8e7',
-  'ce6c99191acffb3e09908d0e180053c2dc347f94cacdcc5b9bed8eb2f0926ada',
-  'e124de51b49c6d60e62b8b683955bd67b4aceb553b919b5ee9f10e46020f836e',
-  'e7ded773d0e6a6104d008ddc6eefc73fb0e1cbb4828d1c435b1b0af4a775f6af',
-  'ee15061c7468260751c5a1d8dc8f90f7269c7503d8518c47bb19bdd30ee45b18',
+  '0bc6aa239cc0adc320e2fb3b11694c6d3970b97f36f5bc21e722f8a91833987e',
+  '0d28a91e0fbdf50344fc2bca8758077c4eb5015aeddce3a74c1db5ccc3c54231',
+  '1bc60d5b2aebd7042938395721a35cc0a70ce0520d53c06e8b1d58c6bfe2d0dd',
+  '2b3eeff5e1ea1ff29b1129c4c347f86fb623cac97ccb1b1acc417226d9d90364',
+  '53dfa8b5fe2881e60057b30773e033a020ac563cc68fc34d6ae985dba6d70d32',
+  '54c074a124e74b69ff9f5f81da9d8cb15064d54b6c8a9a56489dd2545f165df2',
+  '6031deb1e719110b37439a4da6a3219d991aac282c30defcac97f723b9756fe1',
+  '606345b8e2be0e29fbdf149f554daff9f25d2aab343db3b01a91b2495fc56945',
+  '6f96bb1811a44b2da0f55960739d6fa00fd49fae29b909f66aedb245910fdfd8',
+  '98a640b6e9654352edc4a49320efed2e6eb2d9770918f2e559bcc2d0a26f6ec5',
+  'a2722ef0ab4bd789d31aeca4ba79c49b0f11228afa8536ef8c4f08431b39ce58',
+  'c27ec1ef10037816523d365aaebb576a17f9f43ae7eff559fd8e14089ca3b9d6',
+  'c6330007ff18506a8a2021a3bd9dc632bdb02f7cabd8340e5f4a53f828418e6e',
+  'ca0a8f7ebd2809c6fc2161f8fc597347bc3fb9d7d974510ec84096bdc2f94c69',
+  'd944a76b3b3053adca3ddfd4b54c8435f4825dbb50583113ef7103050e9cb641',
 ];
 
 describe('postRecipes', () => {
@@ -155,6 +155,32 @@ describe('postRecipes', () => {
     const withLlm = recipes.filter((r) => /\bllm\b/.test(r.keyword));
     expect(withLlm).toHaveLength(1);
     expect(withLlm[0].keyword).toMatch(/\bllms\b/);
+  });
+
+  it("bedrock's two spellings stay in one group", () => {
+    const profile = {
+      ...owner,
+      languages: ['en'],
+      skills: [
+        skill('bedrock', 10),
+        skill('typescript', 9),
+        skill('nodejs', 8),
+        skill('aws', 7),
+        skill('postgresql', 6),
+        skill('docker', 5),
+      ],
+    };
+    const recipes = postRecipes(profile);
+    expect(recipes.length).toBeGreaterThan(1);
+    for (const recipe of recipes)
+      expect(recipe.keyword.match(/ OR /g)?.length ?? 0).toBeLessThanOrEqual(
+        POST_MAX_OPERATORS,
+      );
+    const withBedrock = recipes.filter((r) => /bedrock/.test(r.keyword));
+    expect(withBedrock).toHaveLength(1);
+    expect(withBedrock[0].keyword).toContain('"aws bedrock"');
+    expect(withBedrock[0].keyword).toContain('"amazon bedrock"');
+    expect(withBedrock[0].keyword).not.toMatch(/(?<!aws |amazon )\bbedrock\b/);
   });
 
   it('keeps job-board hashes', () => {

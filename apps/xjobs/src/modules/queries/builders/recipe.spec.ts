@@ -44,9 +44,9 @@ describe('recipe', () => {
     );
   });
 
-  it('is at recipe version 15', () => {
-    expect(QUERY_SEARCH_RECIPE_VERSION).toBe(15);
-    expect(toRecipe(base).version).toBe(15);
+  it('is at recipe version 16', () => {
+    expect(QUERY_SEARCH_RECIPE_VERSION).toBe(16);
+    expect(toRecipe(base).version).toBe(16);
   });
 
   it('keeps boolean operators uppercase in the stored keyword', () => {
@@ -81,19 +81,19 @@ describe('recipe', () => {
     expect(recipe.keyword).not.toContain('senior');
   });
 
-  // Rows are deduplicated by hash forever: these digests change only with QUERY_SEARCH_RECIPE_VERSION (v15).
+  // Rows are deduplicated by hash forever: these digests change only with QUERY_SEARCH_RECIPE_VERSION (v16).
   it.each<[Channel, string]>([
     [
       Channel.LINKEDIN_JOB_BOARD,
-      'ca36d5db2e68b2571c903a788067ac0124ba08269da394a2179b02fec40d0c1b',
+      '855a64ca2b3cad0c0e4d808d1e60f5e99c97952851e18f060cf97e0c303ebd2b',
     ],
     [
       Channel.GREEN_HOUSE,
-      'd225b529a725e184b2f98bfb9d1d350be34865f67bf9c622fc5bd184fb5e2629',
+      '772ae2b0b1ff69292d7241ba87cba223f9328d29c38e2bb57e8aaf5051d09588',
     ],
     [
       Channel.ASHBY,
-      '5fe28522f2496ff8b84781fe989ecbf0e62166736dd3e12d3431d17fb66a6f2e',
+      '35692a8227e1cf685ef9670129421e6f0c09389b04da4df7b75110642ac0690e',
     ],
   ])('pins the %s hash', (channel, digest) => {
     expect(toRecipe({ ...base, channel }).hash).toBe(digest);
