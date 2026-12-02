@@ -1,0 +1,9 @@
+{
+  "from": "0fa64049620b34a6c608ed02ffe2855f7c32debb776607dd5f4c3ea06fc13ad6",
+  "to": "d65589efcd81ac853e735b98e6fbe659988ae733ea0a45c0bfd3ed4e7bbb0168",
+  "providedInvariants": [
+    "email-held-drafts"
+  ],
+  "createdAt": "2026-12-01T23:45:35.660Z",
+  "migrationHash": "3b09fbbb65ab7c4e380d2b18dcda2468e9d8c1dede5883bac0dd78dd10d8fe3f"
+}

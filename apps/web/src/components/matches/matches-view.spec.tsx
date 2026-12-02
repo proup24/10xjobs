@@ -63,6 +63,7 @@ function renderView(
     initial?: Partial<ViewState>;
     selected?: MatchRow[] | null;
     notice?: ReactNode;
+    basePath?: '/' | '/indeed';
   } = {},
 ) {
   const profiles = opts.profiles ?? ONE;
@@ -85,6 +86,7 @@ function renderView(
       selected={opts.selected ?? null}
       postings={[]}
       notice={opts.notice}
+      basePath={opts.basePath}
     />,
   );
 }
@@ -440,5 +442,44 @@ describe('MatchesView notice slot', () => {
     expect(
       notice.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('keeps job, filter and Back links on /indeed on the Indeed tab', () => {
+    renderView({ basePath: '/indeed', initial: { tab: '7d' } });
+    expect(rowLinks()[0].getAttribute('href')).toBe('/indeed?tab=7d&job=fresh');
+    cleanup();
+    renderView({
+      basePath: '/indeed',
+      initial: { job: 'gone', tab: '7d' },
+      selected: [],
+    });
+    expect(
+      screen
+        .getByRole('link', { name: 'Back to matches' })
+        .getAttribute('href'),
+    ).toBe('/indeed?tab=7d');
+  });
+
+  it('pushes list and period changes to /indeed on the Indeed tab', () => {
+    renderView({
+      basePath: '/indeed',
+      reviewRows: REVIEW,
+      initial: { job: 'mid' },
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Review (1)' }));
+    expect(push).toHaveBeenCalledWith('/indeed?list=review');
+  });
+
+  it('pushes the next job after a decision to /indeed on the Indeed tab', async () => {
+    decideReviewAction.mockResolvedValue({ status: 'saved' });
+    renderView({
+      basePath: '/indeed',
+      reviewRows: REVIEW,
+      initial: { list: 'review', job: 'rev' },
+      selected: REVIEW,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Move to matches' }));
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(push).toHaveBeenCalledWith('/indeed?list=review');
   });
 });

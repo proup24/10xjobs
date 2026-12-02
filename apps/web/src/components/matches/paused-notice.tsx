@@ -1,8 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
-import { resumeSearchesAction } from '@/app/(app)/searches-actions';
-import { Button } from '@/components/ui/button';
+import {
+  resumeSearchesAction,
+  type SearchScope,
+} from '@/app/(app)/searches-actions';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Card,
   CardAction,
@@ -12,11 +16,58 @@ import {
 } from '@/components/ui/card';
 import { shortDate } from '@/lib/matches/freshness';
 
+const COPY: Record<
+  SearchScope,
+  { title: string; button: string; noun: string }
+> = {
+  board: {
+    title: 'LinkedIn job board searches only you need are paused',
+    button: 'Resume job board searches',
+    noun: 'job',
+  },
+  indeed: {
+    title: 'Indeed searches only you need are paused',
+    button: 'Resume Indeed searches',
+    noun: 'job',
+  },
+  posts: {
+    title: 'Social post searches only you need are paused',
+    button: 'Resume post searches',
+    noun: 'post',
+  },
+};
+
+const SENDING_PAGE = '/preferences/sending';
+
 /**
- * Tells a user whose searches are paused for inactivity, and resumes them. Hides at once on
- * a successful resume; a failure keeps the notice and says so.
+ * Tells a user whose searches for one scope are paused for inactivity, and resumes them.
+ * Hides at once on a successful resume; a failure keeps the notice and says so. For posts,
+ * `gmail` says when a stopped or paused Gmail is the thing to fix.
  */
-export function PausedNotice({ lastActiveAt }: { lastActiveAt: Date | null }) {
+export function PausedNotice({
+  scope,
+  lastActiveAt,
+  gmail,
+}: {
+  scope: SearchScope;
+  lastActiveAt: Date | null;
+  gmail?: 'none' | 'sending' | 'expired' | 'paused';
+}) {
+  const { title, button, noun } = COPY[scope];
+  const sendingNote =
+    scope !== 'posts'
+      ? null
+      : gmail === 'expired'
+        ? {
+            text: `Gmail stopped sending. Reconnect it, or mark a ${noun}.`,
+            link: 'Reconnect Gmail',
+          }
+        : gmail === 'paused'
+          ? {
+              text: `Sending is paused. Turn it back on, or mark a ${noun}.`,
+              link: 'Sending settings',
+            }
+          : null;
   const [state, setState] = useState<'idle' | 'resuming' | 'failed' | 'done'>(
     'idle',
   );
@@ -25,7 +76,7 @@ export function PausedNotice({ lastActiveAt }: { lastActiveAt: Date | null }) {
   const resume = async () => {
     setState('resuming');
     try {
-      const { ok } = await resumeSearchesAction();
+      const { ok } = await resumeSearchesAction(scope);
       setState(ok ? 'done' : 'failed');
     } catch {
       setState('failed');
@@ -35,21 +86,32 @@ export function PausedNotice({ lastActiveAt }: { lastActiveAt: Date | null }) {
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle>Searches only you need are paused</CardTitle>
+        <CardTitle>{title}</CardTitle>
         <CardDescription>
-          {lastActiveAt
-            ? `No activity since ${shortDate(lastActiveAt)}.`
-            : 'No recent activity.'}{' '}
-          Mark a job, or resume now.
+          {sendingNote
+            ? sendingNote.text
+            : `${
+                lastActiveAt
+                  ? `No activity since ${shortDate(lastActiveAt)}.`
+                  : 'No recent activity.'
+              } Mark a ${noun}, or resume now.`}
         </CardDescription>
         {state === 'failed' && (
           <p role="alert" className="text-sm text-destructive">
             Couldn&apos;t resume your searches. Try again.
           </p>
         )}
-        <CardAction>
+        <CardAction className="flex items-center gap-2">
+          {sendingNote && (
+            <Link
+              href={SENDING_PAGE}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              {sendingNote.link}
+            </Link>
+          )}
           <Button onClick={resume} loading={state === 'resuming'}>
-            Resume searches
+            {button}
           </Button>
         </CardAction>
       </CardHeader>

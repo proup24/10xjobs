@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
+import { SearchesNotice } from '@/components/matches/searches-notice';
 import { PostsView } from '@/components/posts/posts-view';
 import { groupByJob, publishedRows } from '@/lib/matches/group';
 import { loadMatches } from '@/lib/matches/load';
@@ -64,6 +66,7 @@ export default async function Page({
     }));
   // With post search off everywhere there are no social posts: the job board is all of Matches.
   if (profiles.length === 0) redirect('/');
+  const tabs = { indeed: items.some((p) => p.indeedSearch), posts: true };
 
   const now = new Date();
   const since = new Date(now.getTime() - WEEK_MS);
@@ -170,6 +173,13 @@ export default async function Page({
       details={details}
       emailEnv={emailEnv}
       handEmail={handEmail}
+      tabs={tabs}
+      notice={
+        // Streamed in: the engine's state read never holds up the list.
+        <Suspense fallback={null}>
+          <SearchesNotice scope="posts" />
+        </Suspense>
+      }
     />
   );
 }

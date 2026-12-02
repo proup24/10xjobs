@@ -26,8 +26,8 @@ Paused searches (PRs 123 and 124, spec `docs/superpowers/specs/2026-11-23-paused
 
 - a decision on a job (`job_decisions."decidedAt"`, any status);
 - a delivered match webhook (`webhook_deliveries`, `kind = 'match'`, `status = 'delivered'`, meaning the receiver answered with a 2xx);
-- Resume (`users."searchesResumedAt"`);
-- publishing or editing a profile (`profiles."publishedAt"`, and edits through `searchesResumedAt`).
+- Resume (`users."searchesResumedAt"`; since [15](15-paused-per-channel.md) a `search_resumes` row per scope);
+- publishing or editing a profile (`profiles."publishedAt"`, and edits through `search_resumes`).
 
 ## What dev shows (2026-11-24)
 

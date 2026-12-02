@@ -14,10 +14,17 @@ export type SearchSwitchView = {
   pausedUntil: string | null;
 };
 
-/** The signed-in user's searches: paused, and when they were last active. */
-export type SearchesStateView = {
+/** One search scope: paused, and when the user was last active for it. */
+export type ScopeStateView = {
   paused: boolean;
   lastActiveAt: string | null;
+};
+export type SearchScope = 'board' | 'indeed' | 'posts';
+/** The signed-in user's searches per scope; `posts.gmail` is the sending state. */
+export type SearchesStateView = {
+  board: ScopeStateView;
+  indeed: ScopeStateView;
+  posts: ScopeStateView & { gmail: 'none' | 'sending' | 'expired' | 'paused' };
 };
 
 /** Matches the engine's `/api/admin/*` DTOs (`apps/xjobs/src/modules/admin`). */
@@ -196,8 +203,8 @@ export interface EngineClient {
     enabled: boolean,
   ): Promise<EngineResult<SearchSwitchView>>;
   searchesState(): Promise<EngineResult<SearchesStateView>>;
-  /** Resumes the user's paused searches; already running is a success. */
-  resumeSearches(): Promise<EngineResult<SearchesStateView>>;
+  /** Resumes one scope's paused searches; already running is a success. */
+  resumeSearches(scope: SearchScope): Promise<EngineResult<SearchesStateView>>;
   /** Whether the signed-in user is an admin; any signed-in user may ask. */
   adminMe(): Promise<EngineResult<{ admin: boolean }>>;
   prepareDrops(options?: {
@@ -450,12 +457,25 @@ function queryOf(params: Record<string, string | number | undefined>): string {
   return text ? `?${text}` : '';
 }
 
-function parseSearchesState(data: unknown): SearchesStateView | undefined {
+function parseScopeState(data: unknown): ScopeStateView | undefined {
   return isRecord(data) &&
     typeof data.paused === 'boolean' &&
     (data.lastActiveAt === null || typeof data.lastActiveAt === 'string')
     ? { paused: data.paused, lastActiveAt: data.lastActiveAt }
     : undefined;
+}
+
+const GMAIL_STATES = ['none', 'sending', 'expired', 'paused'] as const;
+
+function parseSearchesState(data: unknown): SearchesStateView | undefined {
+  if (!isRecord(data)) return undefined;
+  const board = parseScopeState(data.board);
+  const indeed = parseScopeState(data.indeed);
+  const posts = parseScopeState(data.posts);
+  const gmail = isRecord(data.posts) ? data.posts.gmail : undefined;
+  const known = GMAIL_STATES.find((g) => g === gmail);
+  if (!board || !indeed || !posts || !known) return undefined;
+  return { board, indeed, posts: { ...posts, gmail: known } };
 }
 
 export function createEngineClient(deps: EngineClientDeps): EngineClient {
@@ -841,10 +861,10 @@ export function createEngineClient(deps: EngineClientDeps): EngineClient {
         { method: 'GET', path: '/me/searches' },
         parseSearchesState,
       ),
-    resumeSearches: () =>
+    resumeSearches: (scope) =>
       admin(
         'resumeSearches',
-        { method: 'POST', path: '/me/searches/resume' },
+        { method: 'POST', path: '/me/searches/resume', body: { scope } },
         parseSearchesState,
       ),
     adminMe: () =>

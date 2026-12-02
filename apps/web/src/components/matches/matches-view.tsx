@@ -42,6 +42,7 @@ export function MatchesView({
   postings,
   notice,
   listingSearchesOff = false,
+  basePath = '/',
 }: {
   /** Grouped matches of the last 7 days, published profiles only. */
   jobs: MatchedJob[];
@@ -61,11 +62,13 @@ export function MatchesView({
   notice?: ReactNode;
   /** Every published profile has the LinkedIn job board and Indeed switched off. */
   listingSearchesOff?: boolean;
+  /** The tab's path, kept by every link and push: `/` (the default) or `/indeed`. */
+  basePath?: '/' | '/indeed';
 }) {
   const router = useRouter();
   const now = new Date(nowIso);
   const defaults = { tab: '24h', profile: defaultProfile(profiles) } as const;
-  const href = (next: ViewState) => viewStateHref(next, defaults);
+  const href = (next: ViewState) => viewStateHref(next, defaults, basePath);
   const go = (next: Partial<ViewState>) =>
     router.push(href({ ...state, ...next }));
   const review = state.list === 'review';

@@ -192,6 +192,10 @@
       "model": "RoleKind",
       "namespace": "public"
     },
+    "search_resumes": {
+      "model": "SearchResume",
+      "namespace": "public"
+    },
     "search_segment_runs": {
       "model": "SearchSegmentRun",
       "namespace": "public"
@@ -8258,6 +8262,67 @@
               "table": "role_kinds"
             }
           },
+          "SearchResume": {
+            "fields": {
+              "resumedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "scope": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "resumedAt": {
+                  "column": "resumedAt"
+                },
+                "scope": {
+                  "column": "scope"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "search_resumes"
+            }
+          },
           "SearchSegmentRun": {
             "fields": {
               "apifyRunId": {
@@ -8853,16 +8918,6 @@
                   "kind": "scalar"
                 }
               },
-              "searchesResumedAt": {
-                "nullable": true,
-                "type": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "kind": "scalar",
-                  "typeParams": {
-                    "precision": 3
-                  }
-                }
-              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -9057,6 +9112,21 @@
                   "namespace": "public"
                 }
               },
+              "searchResumes": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "SearchResume",
+                  "namespace": "public"
+                }
+              },
               "webhookCallbacks": {
                 "cardinality": "1:N",
                 "on": {
@@ -9125,9 +9195,6 @@
                 },
                 "residenceCountry": {
                   "column": "residenceCountry"
-                },
-                "searchesResumedAt": {
-                  "column": "searchesResumedAt"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -10904,6 +10971,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "role_kinds"
+            },
+            "search_resumes": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "search_resumes"
             },
             "search_segment_runs": {
               "kind": "rls",
@@ -17919,6 +17991,74 @@
               },
               "uniques": []
             },
+            "search_resumes": {
+              "checks": [
+                {
+                  "expression": "scope IN ('board','indeed','posts')",
+                  "name": "search_resumes_scope_5449c3d9",
+                  "prefix": "search_resumes_scope"
+                }
+              ],
+              "columns": {
+                "resumedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "scope": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "search_resumes_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "search_resumes"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "search_resumes_userId_idx_a489d58a",
+                  "prefix": "search_resumes_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "scope"
+                ]
+              },
+              "uniques": []
+            },
             "search_segment_runs": {
               "checks": [
                 {
@@ -18371,14 +18511,6 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
-                },
-                "searchesResumedAt": {
-                  "codecId": "pg/timestamptz-date@1",
-                  "dataType": "pg/timestamptz",
-                  "nullable": true,
-                  "typeParams": {
-                    "precision": 3
-                  }
                 },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -19304,7 +19436,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3450c46349a89f8334767da67c5e6a579d34f035b78116da4a7064a42c81404b"
+    "storageHash": "d65589efcd81ac853e735b98e6fbe659988ae733ea0a45c0bfd3ed4e7bbb0168"
   },
   "execution": {
     "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",

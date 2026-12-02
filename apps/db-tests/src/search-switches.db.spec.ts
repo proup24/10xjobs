@@ -28,20 +28,26 @@ describe('search switches', () => {
   };
   const resumedAt = async (): Promise<Date | null> => {
     const { data, error } = await admin()
-      .from('users')
-      .select('searchesResumedAt')
-      .eq('id', user.id)
-      .single();
+      .from('search_resumes')
+      .select('resumedAt')
+      .eq('userId', user.id)
+      .eq('scope', 'board')
+      .maybeSingle();
     if (error) throw new Error(error.message);
-    const value = (data as { searchesResumedAt: string | null })
-      .searchesResumedAt;
-    return value === null ? null : new Date(value);
+    return data === null
+      ? null
+      : new Date((data as { resumedAt: string }).resumedAt);
   };
   const setPast = async () => {
     const { error } = await admin()
-      .from('users')
-      .update({ searchesResumedAt: PAST })
-      .eq('id', user.id);
+      .from('search_resumes')
+      .upsert(
+        ['board', 'indeed', 'posts'].map((scope) => ({
+          userId: user.id,
+          scope,
+          resumedAt: PAST,
+        })),
+      );
     if (error) throw new Error(error.message);
   };
   const published = async () => {
