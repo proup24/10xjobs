@@ -4,16 +4,6 @@ import { checkDraft } from './check-draft';
 import type { WriterOutput } from './slots';
 
 const fx = (n: string) => readFileSync(join(__dirname, 'fixtures', n), 'utf8');
-const techForms = [
-  { code: 'ts', forms: ['TypeScript', 'ts'] },
-  { code: 'pg', forms: ['Postgres', 'PostgreSQL'] },
-  { code: 'go', forms: ['Go', 'Golang'] },
-  { code: 'kafka', forms: ['Kafka'] },
-  { code: 'node', forms: ['Node.js', 'node'] },
-  { code: 'react', forms: ['React'] },
-  { code: 'cpp', forms: ['C++'] },
-  { code: 'rust', forms: ['Rust'] },
-];
 const base: WriterOutput = {
   company: null,
   titleAsPosted: null,
@@ -24,7 +14,7 @@ const base: WriterOutput = {
 const run = (
   out: Partial<WriterOutput>,
   post = 'en-company.txt',
-  ctx: { tech?: string[]; years?: number; extractedTitle?: string } = {},
+  ctx: { tech?: string[]; extractedTitle?: string } = {},
 ) =>
   checkDraft(
     { ...base, ...out },
@@ -32,8 +22,6 @@ const run = (
       postText: fx(post),
       extractedTitle: ctx.extractedTitle ?? 'Backend Engineer',
       tech: ctx.tech ?? ['TypeScript', 'Postgres'],
-      techForms,
-      years: ctx.years ?? 7,
     },
   );
 
@@ -66,7 +54,7 @@ describe('checkDraft', () => {
     const check = (titleAsPosted: string, extractedTitle: string) =>
       checkDraft(
         { ...base, titleAsPosted },
-        { postText: post, extractedTitle, tech: [], techForms, years: 7 },
+        { postText: post, extractedTitle, tech: [] },
       ).slots.title;
     expect(check('Frontend Engineer', 'Senior Backend Engineer')).toBe(
       'Senior Backend Engineer',
@@ -86,8 +74,6 @@ describe('checkDraft', () => {
         postText: `${post} ${'x'.repeat(81)}`,
         extractedTitle: 'Backend Engineer',
         tech: [],
-        techForms,
-        years: 7,
       },
     );
     expect(r.slots.title).toBe('Backend Engineer');
@@ -99,8 +85,6 @@ describe('checkDraft', () => {
           postText: post,
           extractedTitle: 'Backend Engineer',
           tech: [],
-          techForms,
-          years: 7,
         },
       ).slots.company,
     ).toBeNull();
@@ -201,94 +185,33 @@ describe('checkDraft', () => {
 
   it('check_failed beats needs_answers', () => {
     const r = run({
-      fit: 'I use Kafka.',
+      requiredSubject: { quote: 'Invented subject', template: '{name}' },
       questions: [{ quote: 'Send your CV', required: 'yes', why: 'x' }],
     });
     expect(r.hold).toBe('check_failed');
   });
 
-  it('accepts a fit naming exactly the picked tech with the right years', () => {
-    const r = run({
-      fit: 'With 7 years building TypeScript and PostgreSQL services, I fit the payments work.',
-    });
-    expect(r.hold).toBeNull();
-    expect(r.slots.fit).toContain('TypeScript');
+  it('keeps the picked tech on the draft', () => {
+    const r = run({ fit: 'I build TypeScript and Postgres services.' });
     expect(r.slots.tech).toEqual(['TypeScript', 'Postgres']);
   });
 
-  it('holds check_failed when fit names an unpicked tech', () => {
-    expect(run({ fit: 'I know TypeScript, Postgres and Kafka.' }).hold).toBe(
-      'check_failed',
-    );
-  });
-
+  // The fit line is the writer's, unchecked (owner, 2026-12-02): no vocabulary,
+  // years or shape check holds it.
   it.each([
-    'I know TypeScript and Postgres {name}.',
-    'I know TypeScript and Postgres [[well]].',
-    'I know TypeScript and Postgres <b>well</b>.',
-    'I know TypeScript and Postgres at ___.',
-    'I know TypeScript and Postgres [x].',
-  ])('holds check_failed on a bracket or blank in the fit: %s', (fit) => {
-    expect(run({ fit }).hold).toBe('check_failed');
-  });
-
-  it('holds check_failed when fit omits a picked tech', () => {
-    expect(run({ fit: 'I know TypeScript well.' }).hold).toBe('check_failed');
-  });
-
-  it('names no tech at all when none is picked', () => {
-    expect(
-      run({ fit: 'I build payment backends.' }, 'en-company.txt', { tech: [] })
-        .hold,
-    ).toBeNull();
-    expect(
-      run({ fit: 'I build Kafka backends.' }, 'en-company.txt', { tech: [] })
-        .hold,
-    ).toBe('check_failed');
-  });
-
-  it('ignores common words', () => {
-    const r = run({
-      fit: 'I go further on TypeScript and Postgres, and the rust of old code, I react fast to what rest of the team needs.',
-    });
+    // 2026-12-02 on dev: the position is a vocabulary term ("Fullstack").
+    'As a Fullstack Engineer with 3 years of experience, I can bring React to your SFCC Full Stack Developer role.',
+    'I know TypeScript, Postgres and Kafka.',
+    'I know TypeScript well.',
+    '9 years of TypeScript and Postgres, React 18 and a team of 5.',
+    'My skills in dashboards and tests fit the role.',
+    'I know TypeScript and Postgres at ___ <b>well</b> [x].',
+    'TypeScript and Postgres.\nMore.',
+    `TypeScript and Postgres ${'x'.repeat(300)}`,
+  ])('keeps the fit as written: %s', (fit) => {
+    const r = run({ fit });
     expect(r.hold).toBeNull();
-  });
-
-  it('counts a capitalised stoplist word as a tech', () => {
-    expect(run({ fit: 'I write TypeScript, Postgres and Rust.' }).hold).toBe(
-      'check_failed',
-    );
-  });
-
-  it('treats symbol forms as tech and short plain forms as words', () => {
-    expect(run({ fit: 'TypeScript, Postgres and C++.' }).hold).toBe(
-      'check_failed',
-    );
-    expect(
-      run({ fit: 'TypeScript and Postgres, nothing to do with ts.' }).hold,
-    ).toBeNull();
-  });
-
-  it('does not take Node.js for a picked or other form by prefix', () => {
-    const r = run({ fit: 'Node.js and Postgres.' }, 'en-company.txt', {
-      tech: ['Node.js', 'Postgres'],
-    });
-    expect(r.hold).toBeNull();
-  });
-
-  it('holds check_failed on wrong years', () => {
-    expect(run({ fit: '9 years of TypeScript and Postgres.' }).hold).toBe(
-      'check_failed',
-    );
-  });
-
-  it('holds check_failed on a long or multi-line fit', () => {
-    expect(run({ fit: 'TypeScript and Postgres.\nMore.' }).hold).toBe(
-      'check_failed',
-    );
-    expect(
-      run({ fit: `TypeScript and Postgres ${'x'.repeat(300)}` }).hold,
-    ).toBe('check_failed');
+    expect(r.slots.fit).toBe(fit);
   });
 
   it('allows a null fit', () => {
@@ -339,8 +262,6 @@ describe('checkDraft', () => {
         postText: `Objet : ${open}${inner}${close}`,
         extractedTitle: 'T',
         tech: [],
-        techForms,
-        years: 7,
       },
     );
     expect(r.hold).toBeNull();
@@ -386,8 +307,6 @@ describe('checkDraft', () => {
         postText: 'Use [Your name] as the title of your email.',
         extractedTitle: 'T',
         tech: [],
-        techForms,
-        years: 7,
       },
     );
     expect(r.hold).toBeNull();
@@ -403,15 +322,9 @@ describe('checkDraft', () => {
           template: 'Application – {name} – Backend',
         },
       },
-      { postText: post, extractedTitle: 'T', tech: [], techForms, years: 7 },
+      { postText: post, extractedTitle: 'T', tech: [] },
     );
     expect(r.hold).toBeNull();
-  });
-
-  it('holds check_failed on a capitalised stoplist word at a sentence start', () => {
-    expect(
-      run({ fit: 'Rust is not needed here. TypeScript and Postgres.' }).hold,
-    ).toBe('check_failed');
   });
 
   it('normalises a blank fit to null', () => {

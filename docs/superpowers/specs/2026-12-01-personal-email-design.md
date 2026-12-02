@@ -16,7 +16,7 @@ The rest of the email stays the user's own fixed text _(owner)_.
 
 - Every automatic email names the company (when the post names one) and the role title as posted, in the subject and the body _(owner)_.
 - A post that requires a subject line gets exactly that subject, its blanks (`[Your Name]`, `[Years of experience]`) filled from what we know about the user _(owner)_.
-- One line per email on why the user fits, written per post _(owner)_. The technologies it names are picked by code; the rest of the line is Claude's, unchecked for now _(owner, 2026-12-01)_.
+- One line per email on why the user fits, written per post _(owner)_. The technologies it names are picked by code and given to Claude; the line itself is Claude's, unchecked _(owner, 2026-12-01; no check at all, owner, 2026-12-02)_.
 - A post in French (or any language) gets an email in that language _(owner)_.
 - The questions a post asks are found, saved and marked required or not _(owner)_.
 - Code checks every written email before it can send; one that fails is held with its reason, never sent _(owner, approved)_.
@@ -67,7 +67,7 @@ The writer never writes the whole email. It returns, as JSON against a schema:
 | `company`         | The hiring company's name as the post gives it, or null                                              | Appears in the post text (case-insensitive), or null                                                                                                |
 | `titleAsPosted`   | The role title exactly as the post words it                                                          | Appears in the post text; else code uses Extract's role title                                                                                       |
 | `requiredSubject` | `{ quote, filled }` when the post requires a subject line, else null                                 | `quote` appears in the post; `filled` is `quote` with each blank replaced (see "Required subject"); no `[`, `]`, `{`, `}`, `<`, `>` or `_____` left |
-| `fit`             | One sentence on why the user fits, built around the technologies code picked (see "The fit line")    | Names exactly the picked technologies and no other `tech_tags` term; years, if stated, equal the profile's; one sentence, within a length bound     |
+| `fit`             | One sentence on why the user fits, built around the technologies code picked (see "The fit line")    | None _(owner, 2026-12-02)_                                                                                                                          |
 | `questions`       | Each question or request the post makes of applicants: `{ quote, required: yes / no / unsure, why }` | Each `quote` appears in the post                                                                                                                    |
 
 Code then renders the template (below). The fixed text is the user's, character for character, so only the slots can be wrong, and the slots are what the checks cover.
@@ -78,7 +78,7 @@ _(owner, 2026-12-01)_
 
 - **Code picks the technologies, not Claude.** From the role's `techStack` facts, take the `main` and `must` technologies that the profile's `profile_skills` also lists. Keep the top 2, ordered by the post's importance, then the profile's mastery. None shared: the line names no technology and speaks to the role instead.
 - **Claude writes the sentence** around those technologies. It may also draw on the rest of the profile (position, years of experience) and the post. Anything beyond the picked technologies and the years is not checked _(owner: "fine for now")_. The prompt tells Claude to use only the profile and the post, never to invent experience.
-- The check: the line names exactly the picked technologies (no more, no fewer, none outside the profile); a stated number of years equals the profile's.
+- **No check** _(owner, 2026-12-02)_. The fit line goes out as Claude wrote it. The first build checked it (the picked technologies named, no other `tech_tags` term, every number equal to the years, one line within 300 characters), and on its first morning on dev it held every email: the position "Fullstack Engineer" is itself a `tech_tags` spelling, and the vocabulary is built for search recall (role words such as Backend or Mobile, plain words such as skills, dashboard or tests), not as a list of technology claims. The safeguards left are the prompt (only the profile and the post, never invented experience) and the checks on the rendered email (nothing unfilled, the language).
 
 ### Template
 

@@ -135,10 +135,6 @@ const draftInput = (
     ['ts', 'TypeScript'],
     ['pg', 'Postgres'],
   ]),
-  techForms: [
-    { code: 'ts', forms: ['TypeScript'] },
-    { code: 'pg', forms: ['Postgres', 'PostgreSQL'] },
-  ],
   position: 'Backend engineer',
   yearsOfExperience: 7,
   otherLanguages: 'translate',
