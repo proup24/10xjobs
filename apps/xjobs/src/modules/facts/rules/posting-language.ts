@@ -11,8 +11,9 @@ export interface PostingLanguages {
   confident: boolean;
 }
 
-// Any franc upgrade or change to these thresholds or the table below changes the detected
-// languages: bump FACTS_VERSION (facts/config/facts.config.ts) with it.
+// Any franc upgrade or change to these thresholds, the table below or the short-line rules
+// (which short lines are left out before they vote) changes the detected languages: bump
+// FACTS_VERSION (facts/config/facts.config.ts) with it.
 
 /**
  * Below this many characters (of the text, and of its detected sentence pieces) nothing is
@@ -31,7 +32,8 @@ const MIN_SHARE = 0.25;
  * unrelated rival scores at least this far below the winner (franc scores the winner 1);
  * a close relative within the margin makes it a close call instead. Within one piece,
  * single-language prose leaves a clear gap to its nearest unrelated rival, while a mix of
- * languages or a bare list of tool names leaves almost none.
+ * languages or a long line listing tool names leaves almost none (short list lines are left
+ * out before they vote, see isShortNonProse).
  */
 const MIN_MARGIN = 0.06;
 
@@ -184,9 +186,29 @@ const notConfident = (): PostingLanguages => ({
   confident: false,
 });
 
+/** A list item: a bullet, an emoji used as one, or a number and `.` or `)`. */
+const LIST_ITEM = /^(?:[•\-*·▪✓→–◦►]|\p{Extended_Pictographic}|\d+[.)])/u;
+/** `Label: value` or `Label :`, the label being one to three words with no colon inside. */
+const LABEL = /^[^\s:]+(?:\s+[^\s:]+){0,2}\s*:/u;
+/** Every word is a #hashtag. */
+const HASHTAGS = /^#\S+(?:\s+#\S+)*$/u;
+
+/**
+ * Whether a trimmed line is short (under MIN_PARAGRAPH) and not prose: a list item, a
+ * `Label: value` line or a line of #hashtags. Such lines are labels and tool names, not
+ * the language the posting is written in, so they do not vote. A line of MIN_PARAGRAPH or
+ * more characters is never left out, whatever it starts with: a long bullet is usually a
+ * sentence.
+ */
+export function isShortNonProse(line: string): boolean {
+  if (line.length >= MIN_PARAGRAPH) return false;
+  return LIST_ITEM.test(line) || LABEL.test(line) || HASHTAGS.test(line);
+}
+
 /**
  * The text's paragraphs: each line long enough to detect on its own, and each run of
- * shorter lines (headings, bullets) joined into one, so a list is judged as a whole.
+ * shorter lines (headings, short prose) joined into one. Short list items, label lines and
+ * hashtag lines (isShortNonProse) are left out first: they neither join a run nor end one.
  */
 function paragraphs(text: string): string[] {
   const out: string[] = [];
@@ -197,7 +219,7 @@ function paragraphs(text: string): string[] {
   };
   for (const raw of text.split('\n')) {
     const line = raw.trim();
-    if (!line) continue;
+    if (!line || isShortNonProse(line)) continue;
     if (line.length >= MIN_PARAGRAPH) {
       flush();
       out.push(line);

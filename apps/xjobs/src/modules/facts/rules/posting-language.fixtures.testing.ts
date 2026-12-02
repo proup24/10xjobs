@@ -33,3 +33,75 @@ export const LESVEXA_STORED =
     .trim()
     .replace(/¡Queremos conocer tu talento!$/, '') +
   '\\n\\n¡Queremos conocer tu talento!';
+
+/**
+ * The stored descriptionText of post role 01a23634-0c76-75bd-8c05-f463707b1da7, verbatim: an
+ * English post whose short labels and tool lists read `["fr", "en"]` on 2026-12-02.
+ */
+export const EWEBWORLD =
+  'Hello LinkedIn!\n\neWebWorld is Hiring!\n\n1. Full-Stack Engineer (.NET)\nExperience: 5+ Years\nLocation: Remote\nContract: 6 Months (Extendable)\n\nRequired Skills:\n• HTML, CSS & JavaScript\n• C# & .NET\n• SQL Server\n• Relational & Non-Relational Databases\n• Claude Code\n\n2. ServiceNow Developer\nExperience: 3–5 Years\nLocation: Remote\n\nRequired Skills:\n• ServiceNow Platform & ITSM\n• JavaScript & ServiceNow Scripting\n• Business Rules & Client Scripts\n• UI Policies & UI Actions\n• Flow Designer & Workflows\n• REST/SOAP Integrations\n\n3. Salesforce Developer (SFDC)\nExperience: 3–4 Years\nLocation: Remote\n\nRequired Skills:\n• Salesforce CRM\n• Apex & Apex Triggers\n• Lightning Web Components (LWC)\n• Aura Components & Visualforce\n• Salesforce Integrations\n• Sales Cloud & Service Cloud\n• JavaScript & SQL\n• Salesforce Administration\n\nInterested candidates can share their updated CV at: hr@ewebworld.in\n\nhiring fullstackdeveloper dotnetdeveloper servicenowdeveloper salesforcedeveloper itjobs remotejobs eWebWorld';
+
+/** A French post: two prose paragraphs, then short French bullets, tool bullets and labels. */
+export const FRENCH_BULLETS = [
+  'Nous recherchons un développeur backend expérimenté pour rejoindre notre équipe produit à Paris. Vous serez responsable de concevoir et de faire évoluer les services qui traitent les commandes de nos clients chaque jour.',
+  "Vous travaillerez étroitement avec les équipes produit et design, et vous participerez aux choix d'architecture de la plateforme.",
+  'Missions :',
+  '• Concevoir des API REST',
+  '• Écrire des tests automatisés',
+  '• Améliorer la supervision',
+  '• Participer aux revues de code',
+  '• Accompagner les juniors',
+  'Stack :',
+  '• Node.js, TypeScript',
+  '• PostgreSQL',
+  '• Redis',
+  '• Docker, Kubernetes',
+  '• AWS',
+  'Lieu : Paris',
+  'Contrat : CDI',
+].join('\n');
+
+/** French prose and English prose, with short tool bullets between them. */
+export const BILINGUAL_BULLETS = [
+  'Nous recherchons un ingénieur backend expérimenté pour rejoindre notre équipe paiements. Vous concevrez et développerez les services qui relient nos clients à leurs banques.',
+  "Vous avez au moins cinq ans d'expérience avec Go ou Python, la fiabilité vous tient à cœur et vous aimez travailler avec les équipes produit et design.",
+  'Nous offrons un salaire compétitif, des horaires flexibles, un budget formation annuel et la possibilité de télétravailler la plupart de la semaine.',
+  'Stack:',
+  '• Go, Python',
+  '• PostgreSQL, Kafka',
+  '• Kubernetes',
+  'We are a fast-growing fintech based in Paris, building the payment infrastructure for small businesses across Europe.',
+  'You will own the services that move money between our customers and their banks, and you will work closely with our product team.',
+].join('\n\n');
+
+/** The default template rendered for "Senior Backend Engineer" at "Acme". */
+export const RENDERED_EN = [
+  'Hi there,',
+  '',
+  'Reaching out regarding the Senior Backend Engineer position at Acme you posted on LinkedIn.',
+  '',
+  'With 6 years of experience building services in TypeScript and PostgreSQL, I can take on your payments platform from day one. Based on your needs, I believe I can bring real value to Acme.',
+  '',
+  'I have attached my resume to this email, find me on LinkedIn and feel free to connect: https://www.linkedin.com/in/samdoe',
+  '',
+  "I'd love to chat with you and your team about the role!",
+  '',
+  'Best,',
+  'Sam Doe',
+].join('\n');
+
+/** RENDERED_EN in French, with wording that does not depend on the writer's gender. */
+export const RENDERED_FR = [
+  'Bonjour,',
+  '',
+  'Je vous contacte au sujet du poste de Senior Backend Engineer chez Acme que vous avez publié sur LinkedIn.',
+  '',
+  "Avec 6 ans d'expérience dans la création de services en TypeScript et PostgreSQL, je peux prendre en main votre plateforme de paiements dès le premier jour. Au vu de vos besoins, je pense pouvoir apporter une réelle valeur à Acme.",
+  '',
+  "J'ai joint mon CV à cet e-mail, retrouvez-moi sur LinkedIn et n'hésitez pas à me contacter : https://www.linkedin.com/in/samdoe",
+  '',
+  "Ce serait un plaisir d'échanger avec vous et votre équipe au sujet du poste !",
+  '',
+  'Cordialement,',
+  'Sam Doe',
+].join('\n');

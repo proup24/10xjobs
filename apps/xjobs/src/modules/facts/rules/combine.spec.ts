@@ -967,7 +967,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(8);
+    expect(facts.version).toBe(9);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',
