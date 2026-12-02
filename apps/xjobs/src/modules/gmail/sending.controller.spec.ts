@@ -65,7 +65,9 @@ describe('GET /api/me/sending', () => {
       headers: { authorization: `Bearer ${USER}` },
     });
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { data: unknown }).data).toEqual({
+    const { data } = (await res.json()) as { data: unknown };
+    expect(data).not.toHaveProperty('burst');
+    expect(data).toEqual({
       gmail: {
         status: 'none',
         address: null,
@@ -77,7 +79,6 @@ describe('GET /api/me/sending', () => {
       missing: ['name', 'linkedin'],
       sendingOn: false,
       everOn: false,
-      burst: null,
       noResume: [],
     });
   });

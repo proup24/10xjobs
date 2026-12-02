@@ -34,7 +34,6 @@ describe('SendingStatusService', () => {
       missing: ['name', 'linkedin'],
       sendingOn: false,
       everOn: false,
-      burst: null,
       noResume: [],
     });
   });
@@ -49,40 +48,9 @@ describe('SendingStatusService', () => {
     expect((await service.status(USER)).sendingOn).toBe(true);
   });
 
-  it('gives the burst numbers only for a burst pause, the usual day rounded up', async () => {
-    reads.byUser.set(USER, {
-      paused: true,
-      pausedReason: 'burst',
-      sends: { last24h: 12, prior7d: 8 },
-    });
-    expect((await service.status(USER)).burst).toEqual({
-      last24h: 12,
-      usualDaily: 2,
-    });
-    reads.byUser.set(USER, {
-      paused: true,
-      pausedReason: 'user',
-      sends: { last24h: 12, prior7d: 8 },
-    });
-    expect((await service.status(USER)).burst).toBeNull();
-    reads.byUser.set(USER, {
-      paused: false,
-      pausedReason: 'burst',
-      sends: { last24h: 12, prior7d: 0 },
-    });
-    expect((await service.status(USER)).burst).toBeNull();
-  });
-
-  it('gives a zero usual day when there were no earlier sends', async () => {
-    reads.byUser.set(USER, {
-      paused: true,
-      pausedReason: 'burst',
-      sends: { last24h: 11, prior7d: 0 },
-    });
-    expect((await service.status(USER)).burst).toEqual({
-      last24h: 11,
-      usualDaily: 0,
-    });
+  it('the status has no burst field', async () => {
+    reads.byUser.set(USER, { paused: true, pausedReason: 'user' });
+    expect(await service.status(USER)).not.toHaveProperty('burst');
   });
 
   it('lists the profiles held for a missing resume', async () => {
@@ -136,14 +104,6 @@ describe('SendingStatusService', () => {
   it('reports nothing missing when everything is set', async () => {
     reads.byUser.set(USER, { name: 'Sam', hasLinkedin: true });
     expect((await service.status(USER)).missing).toEqual([]);
-  });
-
-  it('reports a burst pause', async () => {
-    reads.byUser.set(USER, { paused: true, pausedReason: 'burst' });
-    expect(await service.status(USER)).toMatchObject({
-      paused: true,
-      pausedReason: 'burst',
-    });
   });
 
   it('reports a user pause', async () => {

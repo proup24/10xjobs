@@ -5,19 +5,16 @@ import { DatabaseService } from 'src/database';
 const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 const BOOL = 'pg/bool@1';
-const INT = 'pg/int4@1';
 
 /** What the sending status reads about a user, in one round trip. */
 export interface SendingStatusInputs {
   paused: boolean;
-  pausedReason: 'user' | 'burst' | null;
+  pausedReason: 'user' | null;
   /** The user's stored templates (user-wide and per profile); empty when none. */
   templates: Array<{ subject: string; body: string }>;
   name: string | null;
   /** The user's primary LinkedIn contact (else the oldest) has a non-blank value. */
   hasLinkedin: boolean;
-  /** Counted sends (sent, or failed and maybe sent): the last 24 h and the 7 days before. */
-  sends: { last24h: number; prior7d: number };
   /** Published profiles without a resume that a pending email is waiting on. */
   noResume: Array<{ profileId: string; label: string }>;
   /** The kill switch was ever on: email_runtime."firstOnAt" is set. */
@@ -60,22 +57,6 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
         .returnsRow({ value: TEXT })
         .build(),
     );
-    // As the burst guard (email_burst_trips): the last 24 h count only from resumedAt when that
-    // is within them (GREATEST ignores a null). The predicate of email_counted_sends, inline: that function is not callable by roles
-    // other than its owner.
-    const [counts] = await db.query(
-      raw.sql`SELECT
-          count(*) FILTER (WHERE COALESCE("sentAt", "claimedAt") > GREATEST(
-              now() - interval '24 hours',
-              (SELECT "resumedAt" FROM email_settings WHERE "userId" = ${userId}::uuid)))::int AS last24h,
-          count(*) FILTER (WHERE COALESCE("sentAt", "claimedAt") > now() - interval '8 days'
-                             AND COALESCE("sentAt", "claimedAt") <= now() - interval '24 hours')::int AS prior7d
-        FROM email_sends
-        WHERE "userId" = ${userId}::uuid
-          AND (status = 'sent' OR (status = 'failed' AND "maybeSent"))`
-        .returnsRow({ last24h: INT, prior7d: INT })
-        .build(),
-    );
     const [runtime] = await db.query(
       raw.sql`SELECT ("firstOnAt" IS NOT NULL) AS "everOn" FROM email_runtime WHERE id = 1`
         .returnsRow({ everOn: BOOL })
@@ -94,18 +75,13 @@ export class PrismaSendingStatusRepository extends SendingStatusRepository {
     );
     return {
       paused: (settings?.paused as boolean | undefined) ?? false,
-      pausedReason:
-        (settings?.pausedReason as 'user' | 'burst' | null | undefined) ?? null,
+      pausedReason: settings?.pausedReason === 'user' ? 'user' : null,
       templates: templates.map((t) => ({
         subject: t.subject as string,
         body: t.body as string,
       })),
       name: (user?.name as string | null | undefined) ?? null,
       hasLinkedin: !isBlank(linkedin[0]?.value as string | undefined),
-      sends: {
-        last24h: (counts?.last24h as number | undefined) ?? 0,
-        prior7d: (counts?.prior7d as number | undefined) ?? 0,
-      },
       noResume: noResume.map((r) => ({
         profileId: r.id as string,
         label: r.label as string,
