@@ -1,0 +1,976 @@
+[
+  {
+    "id": "dropCheckConstraint.email_sends.email_sends_status_787b3224",
+    "label": "Drop check constraint \"email_sends_status_787b3224\" on \"email_sends\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "email_sends_status_787b3224",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"email_sends_status_787b3224\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_sends_status_787b3224",
+          "public",
+          "\"public\".\"email_sends\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"email_sends_status_787b3224\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"email_sends_status_787b3224\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" DROP CONSTRAINT \"email_sends_status_787b3224\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"email_sends_status_787b3224\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_sends_status_787b3224",
+          "public",
+          "\"public\".\"email_sends\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"email_sends_status_787b3224\" on \"email_sends\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.email_sends.email_sends_live_post_3afd7f67",
+    "label": "Drop index \"email_sends_live_post_3afd7f67\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_sends_live_post_3afd7f67",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_sends_live_post_3afd7f67\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_sends_live_post_3afd7f67\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"email_sends_live_post_3afd7f67\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"email_sends_live_post_3afd7f67\"",
+        "sql": "DROP INDEX \"public\".\"email_sends_live_post_3afd7f67\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_sends_live_post_3afd7f67\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_sends_live_post_3afd7f67\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_sends_live_post_3afd7f67\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.email_questions",
+    "label": "Create table \"email_questions\"",
+    "summary": "Creates table \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"email_questions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"email_questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"email_questions\"",
+        "sql": "CREATE TABLE \"public\".\"email_questions\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"emailSendId\" uuid NOT NULL,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"postJobId\" uuid NOT NULL,\n  \"quote\" text NOT NULL,\n  \"required\" text NOT NULL,\n  \"userId\" uuid NOT NULL,\n  \"why\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"email_questions_required_a4ce957e\" CHECK (required IN ('yes','no','unsure'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"email_questions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"email_questions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.email_sends.draftAttempts",
+    "label": "Add column \"draftAttempts\" to \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "draftAttempts",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"draftAttempts\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftAttempts"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"draftAttempts\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"draftAttempts\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" ADD COLUMN \"draftAttempts\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"draftAttempts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftAttempts"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"draftAttempts\" on \"email_sends\""
+        }
+      },
+      {
+        "description": "verify column \"draftAttempts\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftAttempts",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"draftAttempts\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftAttempts",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.email_sends.draftLanguage",
+    "label": "Add column \"draftLanguage\" to \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "draftLanguage",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"draftLanguage\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftLanguage"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"draftLanguage\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"draftLanguage\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" ADD COLUMN \"draftLanguage\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"draftLanguage\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftLanguage"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"draftLanguage\" on \"email_sends\""
+        }
+      },
+      {
+        "description": "verify column \"draftLanguage\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftLanguage",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.email_sends.draftSlots",
+    "label": "Add column \"draftSlots\" to \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "draftSlots",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"draftSlots\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftSlots"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"draftSlots\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"draftSlots\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" ADD COLUMN \"draftSlots\" jsonb"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"draftSlots\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftSlots"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"draftSlots\" on \"email_sends\""
+        }
+      },
+      {
+        "description": "verify column \"draftSlots\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftSlots",
+          "jsonb"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.email_sends.draftedAt",
+    "label": "Add column \"draftedAt\" to \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "draftedAt",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"draftedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"draftedAt\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"draftedAt\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" ADD COLUMN \"draftedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"draftedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"draftedAt\" on \"email_sends\""
+        }
+      },
+      {
+        "description": "verify column \"draftedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "draftedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.email_sends.email_sends_status_7a0b80de",
+    "label": "Add check constraint \"email_sends_status_7a0b80de\" on \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "email_sends_status_7a0b80de",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"email_sends_status_7a0b80de\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_sends_status_7a0b80de",
+          "public",
+          "\"public\".\"email_sends\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"email_sends_status_7a0b80de\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"email_sends_status_7a0b80de\"",
+        "sql": "ALTER TABLE \"public\".\"email_sends\" ADD CONSTRAINT \"email_sends_status_7a0b80de\" CHECK (status IN ('pending','sending','sent','failed','cancelled','skipped','held'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"email_sends_status_7a0b80de\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "email_sends_status_7a0b80de",
+          "public",
+          "\"public\".\"email_sends\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_questions.email_questions_emailSendId_idx_45158f2d",
+    "label": "Create index \"email_questions_emailSendId_idx_45158f2d\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_questions_emailSendId_idx_45158f2d",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_questions_emailSendId_idx_45158f2d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_emailSendId_idx_45158f2d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_questions_emailSendId_idx_45158f2d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_questions_emailSendId_idx_45158f2d\"",
+        "sql": "CREATE INDEX \"email_questions_emailSendId_idx_45158f2d\" ON \"public\".\"email_questions\" (\"emailSendId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_questions_emailSendId_idx_45158f2d\" exists on \"email_questions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_emailSendId_idx_45158f2d\"",
+          "i",
+          "I",
+          "\"public\".\"email_questions\"",
+          "btree",
+          "[\"emailSendId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_questions.email_questions_postJobId_idx_2815f3b8",
+    "label": "Create index \"email_questions_postJobId_idx_2815f3b8\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_questions_postJobId_idx_2815f3b8",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_questions_postJobId_idx_2815f3b8\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_postJobId_idx_2815f3b8\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_questions_postJobId_idx_2815f3b8\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_questions_postJobId_idx_2815f3b8\"",
+        "sql": "CREATE INDEX \"email_questions_postJobId_idx_2815f3b8\" ON \"public\".\"email_questions\" (\"postJobId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_questions_postJobId_idx_2815f3b8\" exists on \"email_questions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_postJobId_idx_2815f3b8\"",
+          "i",
+          "I",
+          "\"public\".\"email_questions\"",
+          "btree",
+          "[\"postJobId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_questions.email_questions_userId_idx_a489d58a",
+    "label": "Create index \"email_questions_userId_idx_a489d58a\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_questions_userId_idx_a489d58a",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_questions_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_questions_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_questions_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"email_questions_userId_idx_a489d58a\" ON \"public\".\"email_questions\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_questions_userId_idx_a489d58a\" exists on \"email_questions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"email_questions\"",
+          "btree",
+          "[\"userId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_questions.email_questions_userId_postJobId_idx_de834111",
+    "label": "Create index \"email_questions_userId_postJobId_idx_de834111\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_questions_userId_postJobId_idx_de834111",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_questions_userId_postJobId_idx_de834111\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_userId_postJobId_idx_de834111\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_questions_userId_postJobId_idx_de834111\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_questions_userId_postJobId_idx_de834111\"",
+        "sql": "CREATE INDEX \"email_questions_userId_postJobId_idx_de834111\" ON \"public\".\"email_questions\" (\"userId\", \"postJobId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_questions_userId_postJobId_idx_de834111\" exists on \"email_questions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_questions_userId_postJobId_idx_de834111\"",
+          "i",
+          "I",
+          "\"public\".\"email_questions\"",
+          "btree",
+          "[\"userId\",\"postJobId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.email_sends.email_sends_live_post_260598cb",
+    "label": "Create index \"email_sends_live_post_260598cb\" on \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "email_sends_live_post_260598cb",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"email_sends_live_post_260598cb\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"email_sends_live_post_260598cb\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"email_sends_live_post_260598cb\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"email_sends_live_post_260598cb\"",
+        "sql": "CREATE UNIQUE INDEX \"email_sends_live_post_260598cb\" ON \"public\".\"email_sends\" (\"userId\", \"postJobId\") WHERE (status IN ('pending','sending','sent','held'))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"email_sends_live_post_260598cb\" exists on \"email_sends\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"email_sends_live_post_260598cb\"",
+          "i",
+          "I",
+          "\"public\".\"email_sends\"",
+          "btree",
+          "[\"userId\",\"postJobId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.email_questions.email_questions_userId_fkey",
+    "label": "Add foreign key \"email_questions_userId_fkey\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_questions_userId_fkey",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"email_questions_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_questions_userId_fkey",
+          "public",
+          "\"public\".\"email_questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"email_questions_userId_fkey\" on \"email_questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"email_questions_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_questions\"\nADD CONSTRAINT \"email_questions_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"email_questions_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "email_questions_userId_fkey",
+          "public",
+          "\"public\".\"email_questions\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.email_questions.email_questions_emailSendId_fkey",
+    "label": "Add foreign key \"email_questions_emailSendId_fkey\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_questions_emailSendId_fkey",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"email_questions_emailSendId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_questions_emailSendId_fkey",
+          "public",
+          "\"public\".\"email_questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"email_questions_emailSendId_fkey\" on \"email_questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"email_questions_emailSendId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_questions\"\nADD CONSTRAINT \"email_questions_emailSendId_fkey\"\nFOREIGN KEY (\"emailSendId\")\nREFERENCES \"public\".\"email_sends\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"email_questions_emailSendId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "email_questions_emailSendId_fkey",
+          "public",
+          "\"public\".\"email_questions\"",
+          "f",
+          "[\"emailSendId\"]",
+          "\"public\".\"email_sends\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.email_questions.email_questions_postJobId_fkey",
+    "label": "Add foreign key \"email_questions_postJobId_fkey\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "email_questions_postJobId_fkey",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"email_questions_postJobId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "email_questions_postJobId_fkey",
+          "public",
+          "\"public\".\"email_questions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"email_questions_postJobId_fkey\" on \"email_questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"email_questions_postJobId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"email_questions\"\nADD CONSTRAINT \"email_questions_postJobId_fkey\"\nFOREIGN KEY (\"postJobId\")\nREFERENCES \"public\".\"normalized_jobs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"email_questions_postJobId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "email_questions_postJobId_fkey",
+          "public",
+          "\"public\".\"email_questions\"",
+          "f",
+          "[\"postJobId\"]",
+          "\"public\".\"normalized_jobs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.email_questions",
+    "label": "Enable row-level security on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"email_questions\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"email_questions\"",
+        "sql": "ALTER TABLE \"public\".\"email_questions\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"email_questions\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_questions.email_questions_owner_read_ab58a1a7",
+    "label": "Create RLS policy \"email_questions_owner_read_ab58a1a7\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_questions_owner_read_ab58a1a7",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_questions_owner_read_ab58a1a7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions",
+          "email_questions_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_questions_owner_read_ab58a1a7\" on \"email_questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_questions_owner_read_ab58a1a7\"",
+        "sql": "CREATE POLICY \"email_questions_owner_read_ab58a1a7\" ON \"public\".\"email_questions\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = auth.uid())",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_questions_owner_read_ab58a1a7\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions",
+          "email_questions_owner_read_ab58a1a7",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.email_held_drafts",
+    "invariantId": "email-held-drafts",
+    "label": "held emails settle the post; email_record_draft, email_defer_draft and email_record_held",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_sends"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace post_email_block: held",
+        "sql": "CREATE OR REPLACE FUNCTION public.post_email_block(p_user uuid, p_job uuid)\n RETURNS text\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_first_seen timestamptz;\n  v_posted timestamptz;\n  v_post uuid;\n  v_post_sources jsonb;\n  v_prompt_hash text;\n  v_schema_version int;\n  v_model text;\n  v_profile uuid;\n  v_to text;\n  v_sending_on boolean;\n  v_gate_prompt_hash text;\n  v_gate_schema_version int;\n  v_gate_model text;\n  v_first_on timestamptz;\n  v_conn_status text;\n  v_conn_expires timestamptz;\n  v_sending_since timestamptz;\n  v_paused boolean;\n  v_paused_reason text;\n  v_cap int;\n  v_title text;\n  v_kind text;\n  v_seniority text;\n  v_stack text[];\n  v_template text;\n  v_uses text[];\n  v_today int;\n  v_week int;\nBEGIN\n  -- Rule 1: an active, unarchived post role whose post's current extraction is hiring and sure.\n  SELECT j.\"firstSeenAt\", j.\"postedAt\", p.id, p.\"postSources\",\n         e.\"promptHash\", e.\"schemaVersion\", e.\"extractionModel\"\n    INTO v_first_seen, v_posted, v_post, v_post_sources,\n         v_prompt_hash, v_schema_version, v_model\n    FROM public.normalized_jobs j\n    JOIN public.normalized_jobs p ON p.id = j.\"parentJobId\"\n    JOIN public.job_extractions e ON e.id = p.\"currentExtractionId\" AND e.\"docType\" = 'post'\n   WHERE j.id = p_job AND j.kind = 'post_role' AND j.status = 'active'\n     AND j.\"processingStatus\" IS DISTINCT FROM 'archived'\n     AND e.verdict = 'hiring' AND e.\"verdictConfidence\" = 'sure';\n  IF NOT FOUND THEN\n    RETURN 'not_sure';\n  END IF;\n\n  -- Rule 2: qualified for one of the user's published profiles; the first-ranked one is the\n  -- profile the email would use (its resume and template, below).\n  v_profile := public.email_profile_for(p_user, p_job);\n  IF v_profile IS NULL THEN\n    RETURN 'not_qualified';\n  END IF;\n\n  -- Rule 3: the role states a contact email (one that normalizes: the rules compare it).\n  v_to := public.normalize_email_address(public.post_role_contact_email(p_job));\n  IF v_to IS NULL THEN\n    RETURN 'no_email';\n  END IF;\n\n  -- Rule 4: no live rescue of the role, or of its post (a Junk rescue covers its roles).\n  IF EXISTS (SELECT 1 FROM public.post_rescues r\n              WHERE r.\"userId\" = p_user AND r.\"jobId\" IN (p_job, v_post)\n                AND r.\"undoneAt\" IS NULL) THEN\n    RETURN 'rescued';\n  END IF;\n\n  -- Rule 5: no decision on the role's linked group, and at most one email per group: no other\n  -- job of the group (a role of another post whose apply links resolve to the same listing) has\n  -- a sent or maybe-sent email. One in flight there holds this role instead (group_pending,\n  -- below with the holds, so every never code still wins over it).\n  IF public.group_decision_status(p_user, p_job) IS NOT NULL THEN\n    RETURN 'group_decided';\n  END IF;\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = p_user AND s.\"jobId\" <> p_job\n                AND s.\"jobId\" IN (SELECT public.job_link_group(p_job))\n                AND (s.status = 'sent' OR (s.status = 'failed' AND s.\"maybeSent\"))) THEN\n    RETURN 'group_decided';\n  END IF;\n\n  -- Rule 6: no blocked author among the post's author keys.\n  IF EXISTS (SELECT 1 FROM public.blocked_authors b\n              WHERE b.\"userId\" = p_user\n                AND b.\"authorKey\" = ANY (public.post_author_keys(v_post_sources))) THEN\n    RETURN 'blocked_author';\n  END IF;\n\n  -- Rule 7: not a blocked address (stored normalized).\n  IF EXISTS (SELECT 1 FROM public.blocked_addresses a\n              WHERE a.\"userId\" = p_user AND a.address = v_to) THEN\n    RETURN 'blocked_address';\n  END IF;\n\n  -- Rule 8: one email per post: no other role of the post is pending, sending, sent or maybe\n  -- sent (post_emailed), or held for the user to apply by hand (post_held: nothing went out).\n  -- This role's own row is not a block.\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = p_user AND s.\"postJobId\" = v_post AND s.\"jobId\" <> p_job\n                AND (s.status IN ('pending', 'sending', 'sent') OR s.\"maybeSent\")) THEN\n    RETURN 'post_emailed';\n  END IF;\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = p_user AND s.\"postJobId\" = v_post AND s.\"jobId\" <> p_job\n                AND s.status = 'held') THEN\n    RETURN 'post_held';\n  END IF;\n\n  -- This role's own email is settled: held, sent, failed, skipped or cancelled, it can no longer be\n  -- emailed automatically. Its own pending or sending row is not a block (the claim re-checks).\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = p_user AND s.\"jobId\" = p_job\n                AND s.status IN ('sent', 'failed', 'skipped', 'cancelled', 'held')) THEN\n    RETURN 'email_settled';\n  END IF;\n\n  -- Rule 14: the role's match webhook never went out.\n  IF EXISTS (SELECT 1 FROM public.webhook_deliveries d\n              WHERE d.\"userId\" = p_user AND d.\"jobId\" = p_job AND d.kind = 'match'\n                AND d.trigger IN ('decision', 'review')) THEN\n    RETURN 'webhook_sent';\n  END IF;\n\n  -- Rule 9, first switch-on: the kill switch was on once, and the role was first seen at or\n  -- after the user's sendingSince (null: not switched on; no connection: never connected).\n  SELECT r.\"sendingOn\", r.\"gatePromptHash\", r.\"gateSchemaVersion\", r.\"gateModel\", r.\"firstOnAt\"\n    INTO v_sending_on, v_gate_prompt_hash, v_gate_schema_version, v_gate_model, v_first_on\n    FROM public.email_runtime r WHERE r.id = 1;\n  SELECT g.status, g.\"expiresAt\", g.\"sendingSince\"\n    INTO v_conn_status, v_conn_expires, v_sending_since\n    FROM public.gmail_connections g WHERE g.\"userId\" = p_user;\n  IF v_first_on IS NULL OR v_sending_since IS NULL OR v_first_seen < v_sending_since THEN\n    RETURN 'not_switched_on';\n  END IF;\n\n  -- Rule 9, fresh: posted less than 3 days ago; no postedAt is too old.\n  IF v_posted IS NULL OR v_posted <= now() - interval '3 days' THEN\n    RETURN 'too_old';\n  END IF;\n\n  -- The kill switch pins the extraction key: while sending is on, the post's current extraction\n  -- must be the one the eval passed on.\n  IF COALESCE(v_sending_on, false)\n     AND (v_prompt_hash, v_schema_version, v_model)\n         IS DISTINCT FROM (v_gate_prompt_hash, v_gate_schema_version, v_gate_model) THEN\n    RETURN 'old_extraction';\n  END IF;\n\n  -- Rule 10: no email to this address about the same role in the last 7 days.\n  SELECT f.title, f.\"roleKind\", f.seniority, f.\"mainStack\"\n    INTO v_title, v_kind, v_seniority, v_stack\n    FROM public.email_role_facts(p_job) f;\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = p_user AND s.\"toNormalized\" = v_to\n                AND (s.status = 'sent' OR (s.status = 'failed' AND s.\"maybeSent\"))\n                AND COALESCE(s.\"sentAt\", s.\"claimedAt\") > now() - interval '7 days'\n                AND public.email_same_role(s.\"titleKey\", s.\"roleKind\", s.seniority, s.\"mainStack\",\n                                           public.email_title_key(v_title), v_kind, v_seniority,\n                                           v_stack)) THEN\n    RETURN 'same_role';\n  END IF;\n\n  -- Holds from here on. Rule 5, in flight: another job of the linked group has a sending email,\n  -- or a pending one ahead of this role's own live row by (\"createdAt\", id) (any pending one\n  -- when this role has none). The first in that order goes; if it is sent, its applied\n  -- decision turns the rest into group_decided, otherwise the next one goes. Two pending rows\n  -- never hold each other.\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = p_user AND s.\"jobId\" <> p_job\n                AND s.\"jobId\" IN (SELECT public.job_link_group(p_job))\n                AND (s.status = 'sending'\n                     OR (s.status = 'pending'\n                         AND NOT EXISTS (SELECT 1 FROM public.email_sends o\n                                          WHERE o.\"userId\" = p_user AND o.\"jobId\" = p_job\n                                            AND o.status IN ('pending', 'sending')\n                                            AND (o.\"createdAt\", o.id) < (s.\"createdAt\", s.id))))) THEN\n    RETURN 'group_pending';\n  END IF;\n\n  -- Rule 13, the stops: the kill switch, the user's pause, the burst guard's pause, Gmail, the\n  -- chosen profile's resume.\n  IF NOT COALESCE(v_sending_on, false) THEN\n    RETURN 'sending_off';\n  END IF;\n  SELECT s.paused, s.\"pausedReason\", s.\"dailyCap\"\n    INTO v_paused, v_paused_reason, v_cap\n    FROM public.email_settings s WHERE s.\"userId\" = p_user;\n  IF COALESCE(v_paused, false) AND v_paused_reason IS DISTINCT FROM 'burst' THEN\n    RETURN 'paused';\n  END IF;\n  IF COALESCE(v_paused, false) THEN\n    RETURN 'burst';\n  END IF;\n  IF v_conn_status = 'revoked' OR v_conn_expires <= now() THEN\n    RETURN 'no_gmail';\n  END IF;\n  IF NOT EXISTS (SELECT 1 FROM public.profiles pr\n                  WHERE pr.id = v_profile AND pr.\"resumeKey\" IS NOT NULL) THEN\n    RETURN 'no_resume';\n  END IF;\n\n  -- The English template in use (the profile's override, else the user's, else DEFAULT_TEMPLATE):\n  -- the template that language-aware sending (Task 7) falls back to. {name} and {linkedin} need a\n  -- value only when they sit outside an optional [[ ]] part (requiredPlaceholders). Full\n  -- validation is the engine's.\n  SELECT t.subject || E'\\n' || t.body INTO v_template\n    FROM public.email_templates t\n   WHERE t.\"userId\" = p_user AND t.language = 'en'\n     AND (t.\"profileId\" = v_profile OR t.\"profileId\" IS NULL)\n   ORDER BY t.\"profileId\" IS NULL\n   LIMIT 1;\n  v_uses := ARRAY(SELECT x FROM unnest(public.email_template_placeholders(\n                     COALESCE(v_template, public.email_default_template_text()), true)) x\n                   WHERE x IN ('name', 'linkedin'));\n  IF 'name' = ANY (v_uses) AND NOT EXISTS (\n       SELECT 1 FROM public.users u\n        WHERE u.id = p_user\n          AND regexp_replace(COALESCE(u.name, ''), '^[\\t\\n\\v\\f\\r    -     　﻿]+|[\\t\\n\\v\\f\\r    -     　﻿]+$', '', 'g') <> '') THEN\n    RETURN 'missing_name';\n  END IF;\n  -- {linkedin}: the primary LinkedIn contact, else the oldest.\n  IF 'linkedin' = ANY (v_uses) AND COALESCE((\n       SELECT regexp_replace(c.value, '^[\\t\\n\\v\\f\\r    -     　﻿]+|[\\t\\n\\v\\f\\r    -     　﻿]+$', '', 'g')\n         FROM public.contacts c\n        WHERE c.\"userId\" = p_user AND c.kind = 'linkedin'\n        ORDER BY c.\"isPrimary\" DESC, c.\"createdAt\", c.id\n        LIMIT 1), '') = '' THEN\n    RETURN 'missing_linkedin';\n  END IF;\n\n  -- Rule 11: at most 1 email to this address in 24 hours and 5 in 7 days.\n  SELECT count(*) FILTER (WHERE COALESCE(s.\"sentAt\", s.\"claimedAt\") > now() - interval '24 hours'),\n         count(*)\n    INTO v_today, v_week\n    FROM public.email_sends s\n   WHERE s.\"userId\" = p_user AND s.\"toNormalized\" = v_to\n     AND (s.status = 'sent' OR (s.status = 'failed' AND s.\"maybeSent\"))\n     AND COALESCE(s.\"sentAt\", s.\"claimedAt\") > now() - interval '7 days';\n  IF v_today >= 1 THEN\n    RETURN 'address_today';\n  END IF;\n  IF v_week >= 5 THEN\n    RETURN 'address_week';\n  END IF;\n\n  -- Rule 12: at most the user's daily cap (default 50) in 24 hours, across their profiles.\n  IF (SELECT count(*) FROM public.email_sends s\n       WHERE s.\"userId\" = p_user\n         AND (s.status = 'sent' OR (s.status = 'failed' AND s.\"maybeSent\"))\n         AND COALESCE(s.\"sentAt\", s.\"claimedAt\") > now() - interval '24 hours')\n     >= COALESCE(v_cap, 50) THEN\n    RETURN 'daily_cap';\n  END IF;\n\n  RETURN NULL;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.post_email_block(uuid, uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "replace email_settle_webhook: a held row is not_emailed",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_settle_webhook(p_id uuid)\n RETURNS uuid\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  r public.email_sends%ROWTYPE;\n  t record;\n  v_trigger text;\n  v_root uuid;\n  v_next uuid;\n  v_id uuid;\n  v_first uuid;\nBEGIN\n  SELECT * INTO r FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN NULL;\n  END IF;\n  v_trigger := CASE\n    WHEN r.status = 'sent' THEN 'emailed'\n    WHEN r.source = 'auto' AND r.status IN ('failed', 'held') THEN 'not_emailed'\n    WHEN r.source = 'auto' AND r.status = 'skipped'\n         AND COALESCE(r.reason, '') NOT IN ('rescued', 'group_decided', 'not_qualified', 'not_sure',\n                                            'webhook_sent', 'email_settled') THEN 'not_emailed'\n  END;\n  IF v_trigger IS NULL THEN\n    RETURN NULL;\n  END IF;\n  -- The root of the job's merge chain, at most 10 steps.\n  v_root := r.\"jobId\";\n  FOR i IN 1..10 LOOP\n    SELECT j.\"mergedIntoId\" INTO v_next FROM public.normalized_jobs j WHERE j.id = v_root;\n    EXIT WHEN v_next IS NULL;\n    v_root := v_next;\n  END LOOP;\n  FOR t IN\n    SELECT x.profile, x.match FROM (\n      -- emailed: the row's profile, while it exists and is published.\n      SELECT pr.id AS profile, r.\"matchId\" AS match\n        FROM public.profiles pr\n        JOIN public.normalized_jobs j ON j.id = r.\"jobId\"\n       WHERE v_trigger = 'emailed' AND pr.id = r.\"profileId\" AND pr.state = 'published'\n         AND j.\"firstSeenAt\" >= pr.\"publishedAt\"\n         AND j.\"firstSeenAt\" >= public.post_webhooks_since()\n      UNION ALL\n      -- not_emailed: every published profile qualified for the role now (match_details'\n      -- reviewChoice, as in email_profile_for) that the switch gate lets act, with its match.\n      SELECT q.profile, q.match FROM (\n      SELECT DISTINCT ON (m.\"profileId\") m.\"profileId\" AS profile, m.id AS match\n        FROM public.job_matches m\n        JOIN public.profiles pr ON pr.id = m.\"profileId\" AND pr.state = 'published'\n        JOIN public.normalized_jobs j ON j.id = m.\"jobId\"\n        LEFT JOIN LATERAL (\n          SELECT rv.choice\n            FROM (SELECT rv.choice, rv.rule, rv.field, rv.\"createdAt\", rv.\"profileVersion\"\n                    FROM public.match_reviews rv\n                   WHERE rv.\"matchId\" = m.id AND rv.\"userId\" = m.\"userId\"\n                   ORDER BY rv.\"createdAt\" DESC, rv.id DESC\n                   LIMIT 1) rv\n           WHERE m.outcome = 'review' AND rv.rule = m.\"reviewRule\" AND rv.field = m.\"reviewField\"\n             AND rv.\"createdAt\" >= m.\"decidedAt\"\n             AND rv.\"profileVersion\" = m.\"profileVersion\") d ON true\n       WHERE v_trigger = 'not_emailed'\n         AND m.\"userId\" = r.\"userId\" AND m.\"jobId\" = r.\"jobId\"\n         AND COALESCE(d.choice, m.outcome) = 'qualified'\n         -- The switch gate, as in email_profile_for.\n         AND public.profile_job_may_act(m.\"profileId\", m.\"jobId\")\n         AND j.\"firstSeenAt\" >= pr.\"publishedAt\"\n         AND m.\"createdAt\" >= public.post_webhooks_since()\n         AND j.\"firstSeenAt\" >= public.post_webhooks_since()\n       ORDER BY m.\"profileId\", m.\"createdAt\", m.id) q) x\n     ORDER BY x.profile\n  LOOP\n    -- webhook_enqueue_match's lock, so the two never both create a delivery for one\n    -- (profile, root).\n    PERFORM pg_advisory_xact_lock(hashtextextended('webhook:' || t.profile || ':' || v_root, 0));\n    CONTINUE WHEN EXISTS (SELECT 1 FROM public.webhook_deliveries d\n                           WHERE d.\"emailSendId\" = p_id AND d.\"profileId\" = t.profile);\n    v_id := NULL;\n    INSERT INTO public.webhook_deliveries\n      (\"userId\", \"webhookId\", kind, \"profileId\", \"jobId\", \"matchId\", trigger, \"emailSendId\",\n       status, attempts, \"nextAttemptAt\")\n    SELECT r.\"userId\", w.id, 'match', t.profile, r.\"jobId\", t.match, v_trigger, r.id,\n           'pending', 0, now()\n      FROM public.webhooks w\n      JOIN public.normalized_jobs j ON j.id = r.\"jobId\"\n     WHERE w.\"userId\" = r.\"userId\" AND w.enabled\n       AND j.\"firstSeenAt\" >= w.\"enabledSince\"\n       AND NOT EXISTS (\n         WITH RECURSIVE chain (job, next, depth) AS (\n           SELECT dj.id, dj.\"mergedIntoId\", 0\n             FROM public.webhook_deliveries d JOIN public.normalized_jobs dj ON dj.id = d.\"jobId\"\n            WHERE d.kind = 'match' AND d.\"profileId\" = t.profile\n           UNION ALL\n           SELECT n.id, n.\"mergedIntoId\", c.depth + 1\n             FROM chain c JOIN public.normalized_jobs n ON n.id = c.next\n            WHERE c.depth < 10)\n         SELECT 1 FROM chain WHERE chain.next IS NULL AND chain.job = v_root)\n    ON CONFLICT DO NOTHING\n    RETURNING id INTO v_id;\n    IF v_id IS NOT NULL AND (v_first IS NULL OR t.profile = r.\"profileId\") THEN\n      v_first := v_id;\n    END IF;\n  END LOOP;\n  RETURN v_first;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_settle_webhook(uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "replace email_sweep_settle: cancel held rows of a decided group",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_sweep_settle()\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  r record;\n  v_code text;\n  v_n int := 0;\nBEGIN\n  -- Per row: try the post's email lock (a busy post waits for the next sweep), then the row.\n  FOR r IN\n    SELECT s.id, s.\"userId\", s.\"jobId\", s.\"postJobId\", j.\"postedAt\"\n      FROM public.email_sends s\n      JOIN public.normalized_jobs j ON j.id = s.\"jobId\"\n     WHERE s.status = 'pending' AND s.source = 'auto'\n     ORDER BY s.\"dueAt\", s.id\n  LOOP\n    CONTINUE WHEN NOT pg_try_advisory_xact_lock(public.email_post_lock_key(r.\"userId\", r.\"postJobId\"));\n    PERFORM 1 FROM public.email_sends s WHERE s.id = r.id AND s.status = 'pending' FOR UPDATE;\n    CONTINUE WHEN NOT FOUND;\n    v_code := public.post_email_block(r.\"userId\", r.\"jobId\");\n    IF v_code IS NULL OR public.email_block_is_hold(v_code) THEN\n      IF r.\"postedAt\" IS NULL OR r.\"postedAt\" <= now() - interval '3 days' THEN\n        v_code := 'too_old';\n      ELSE\n        CONTINUE;\n      END IF;\n    END IF;\n    UPDATE public.email_sends s SET status = 'skipped', reason = v_code, \"updatedAt\" = now()\n     WHERE s.id = r.id;\n    PERFORM public.email_settle_webhook(r.id);\n    v_n := v_n + 1;\n  END LOOP;\n  -- A held row waits for the user's answers, or for the user's decision: a group decision\n  -- ends it (cancelled, no webhook: its not_emailed delivery was made when it was held).\n  UPDATE public.email_sends s SET status = 'cancelled', \"updatedAt\" = now()\n   WHERE s.status = 'held' AND s.source = 'auto'\n     AND public.group_decision_status(s.\"userId\", s.\"jobId\") IS NOT NULL;\n  RETURN v_n;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_sweep_settle() FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "replace email_hand_send: a held row is a live post row",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_hand_send(\n  p_job uuid, p_address text, p_title text, p_profile uuid)\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid := auth.uid();\n  v_title text := regexp_replace(COALESCE(p_title, ''), '^[\\t\\n\\v\\f\\r    -     　﻿]+|[\\t\\n\\v\\f\\r    -     　﻿]+$', '', 'g');\n  v_post uuid;\n  v_code text;\n  v_to text;\n  v_kind text;\n  v_seniority text;\n  v_stack text[];\n  v_match uuid;\n  v_id uuid;\n  v_due timestamptz;\nBEGIN\n  IF v_user IS NULL OR NOT public.email_hand_rescued(v_user, p_job) THEN\n    RETURN jsonb_build_object('ok', false, 'reason', 'not_rescued');\n  END IF;\n  IF NOT EXISTS (SELECT 1 FROM public.profiles pr\n                  WHERE pr.id = p_profile AND pr.\"userId\" = v_user AND pr.state = 'published') THEN\n    RETURN jsonb_build_object('ok', false, 'reason', 'bad_profile');\n  END IF;\n  IF char_length(v_title) NOT BETWEEN 1 AND 200 THEN\n    RETURN jsonb_build_object('ok', false, 'reason', 'bad_title');\n  END IF;\n  SELECT COALESCE(j.\"parentJobId\", j.id) INTO v_post FROM public.normalized_jobs j WHERE j.id = p_job;\n\n  -- The next statement takes a fresh snapshot, so a waiter sees the row the holder committed.\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = v_user AND s.\"postJobId\" = v_post\n                AND (s.status IN ('pending', 'sending', 'sent') OR s.\"maybeSent\")) THEN\n    RETURN jsonb_build_object('ok', false, 'reason', 'post_emailed');\n  END IF;\n  -- A held row of the post is live in email_sends_live_post but nothing went out.\n  IF EXISTS (SELECT 1 FROM public.email_sends s\n              WHERE s.\"userId\" = v_user AND s.\"postJobId\" = v_post AND s.status = 'held') THEN\n    RETURN jsonb_build_object('ok', false, 'reason', 'post_held');\n  END IF;\n  v_code := public.email_hand_block(v_user, p_job, p_address, p_profile, v_title);\n  IF v_code IS NOT NULL THEN\n    RETURN jsonb_build_object('ok', false, 'reason', v_code);\n  END IF;\n  IF public.email_burst_trips(v_user) THEN\n    RETURN jsonb_build_object('ok', false, 'reason', 'burst');\n  END IF;\n\n\n  v_to := public.email_post_address_as_written(p_job, p_address);\n  SELECT f.\"roleKind\", f.seniority, f.\"mainStack\"\n    INTO v_kind, v_seniority, v_stack\n    FROM public.email_role_facts(p_job) f;\n  SELECT m.id INTO v_match FROM public.job_matches m\n   WHERE m.\"userId\" = v_user AND m.\"jobId\" = p_job\n   ORDER BY m.\"profileId\" = p_profile DESC, m.\"createdAt\", m.id\n   LIMIT 1;\n  INSERT INTO public.email_sends\n    (\"userId\", \"profileId\", \"jobId\", \"postJobId\", \"matchId\", source, status, \"toAddress\",\n     \"toNormalized\", \"roleTitle\", \"titleKey\", \"roleKind\", seniority, \"mainStack\", \"dueAt\")\n  VALUES (v_user, p_profile, p_job, v_post, v_match, 'hand', 'pending', v_to,\n          public.normalize_email_address(v_to), v_title, public.email_title_key(v_title), v_kind,\n          v_seniority, COALESCE(v_stack, '{}'), now() + interval '30 seconds')\n  ON CONFLICT DO NOTHING\n  RETURNING id, \"dueAt\" INTO v_id, v_due;\n  IF v_id IS NULL THEN\n    RETURN jsonb_build_object('ok', false, 'reason', 'post_emailed');\n  END IF;\n  RETURN jsonb_build_object('ok', true, 'id', v_id, 'dueAt', v_due);\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_hand_send(uuid, text, text, uuid) FROM PUBLIC, anon, authenticated;\nGRANT EXECUTE ON FUNCTION public.email_hand_send(uuid, text, text, uuid) TO authenticated;"
+      },
+      {
+        "description": "create email_record_draft",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_record_draft(\n  p_id uuid, p_language text, p_slots jsonb, p_questions jsonb, p_hold text DEFAULT NULL)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid;\n  v_post uuid;\nBEGIN\n  IF p_hold IS NOT NULL AND p_hold NOT IN ('needs_answers', 'draft_failed', 'translation_failed',\n                                           'check_failed', 'wrong_language') THEN\n    RAISE EXCEPTION 'email_record_draft: unknown hold reason %', p_hold;\n  END IF;\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  -- The post's email lock before the row (email_post_lock_key's lock order).\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  UPDATE public.email_sends s\n     SET \"draftedAt\" = now(), \"draftLanguage\" = p_language, \"draftSlots\" = p_slots,\n         \"updatedAt\" = now()\n   WHERE s.id = p_id AND s.status = 'pending' AND s.source = 'auto';\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  DELETE FROM public.email_questions q WHERE q.\"emailSendId\" = p_id;\n  INSERT INTO public.email_questions (\"userId\", \"emailSendId\", \"postJobId\", quote, required, why)\n  SELECT v_user, p_id, v_post, e.quote, e.required, e.why\n    FROM jsonb_to_recordset(COALESCE(p_questions, '[]'::jsonb))\n           AS e(quote text, required text, why text);\n  IF p_hold IS NOT NULL THEN\n    UPDATE public.email_sends s\n       SET status = 'held', reason = p_hold, \"claimedAt\" = NULL, \"updatedAt\" = now()\n     WHERE s.id = p_id;\n    PERFORM public.email_settle_webhook(p_id);\n  END IF;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_record_draft(uuid, text, jsonb, jsonb, text)\n  FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_defer_draft",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_defer_draft(p_id uuid, p_error text)\n RETURNS integer\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_n int;\nBEGIN\n  UPDATE public.email_sends s\n     SET \"draftAttempts\" = s.\"draftAttempts\" + 1, \"dueAt\" = now() + interval '5 minutes',\n         \"lastError\" = left(p_error, 200), \"updatedAt\" = now()\n   WHERE s.id = p_id AND s.status = 'pending' AND s.source = 'auto'\n  RETURNING s.\"draftAttempts\" INTO v_n;\n  RETURN COALESCE(v_n, 0);\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_defer_draft(uuid, text) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_record_held",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_record_held(p_id uuid, p_reason text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid;\n  v_post uuid;\nBEGIN\n  IF p_reason NOT IN ('needs_answers', 'draft_failed', 'translation_failed', 'check_failed',\n                      'wrong_language') THEN\n    RAISE EXCEPTION 'email_record_held: unknown hold reason %', p_reason;\n  END IF;\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  -- The post's email lock before the row (email_post_lock_key's lock order).\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  UPDATE public.email_sends s\n     SET status = 'held', reason = p_reason, \"claimedAt\" = NULL, \"updatedAt\" = now()\n   WHERE s.id = p_id AND s.source = 'auto' AND s.status IN ('pending', 'sending');\n  IF FOUND THEN\n    PERFORM public.email_settle_webhook(p_id);\n  END IF;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_record_held(uuid, text) FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

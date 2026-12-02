@@ -91,6 +91,7 @@ const HAND_REASONS: Record<string, string> = {
   bad_profile: 'Pick a published profile',
   bad_title: 'Add a role title (up to 200 characters)',
   post_emailed: 'An email for this post was already sent or is on its way',
+  post_held: 'Another role of this post is held for you to apply by hand',
   group_decided: 'You already decided on this job',
 };
 

@@ -288,6 +288,47 @@ describe('PostsView', () => {
     },
   );
 
+  it('shows a held email with its reason and the saved questions as short quotes', () => {
+    renderView(
+      {},
+      {
+        extras: {
+          ...EXTRAS,
+          q1: {
+            ...EXTRAS.q1,
+            emailPending: false,
+            emailReason: 'email_settled',
+          },
+        },
+        emailEnv: {
+          ...NO_EMAIL_ENV,
+          settled: [
+            {
+              jobId: 'q1',
+              status: 'held',
+              maybeSent: false,
+              reason: 'needs_answers',
+            },
+          ],
+          questions: [
+            { jobId: 'q1', quote: 'Why do you want to join us?' },
+            { jobId: 'r1', quote: 'Not this role' },
+          ],
+        },
+      },
+    );
+    const [q1] = rowsOf('Matches');
+    expect(
+      within(q1).getByText(
+        'Email held: the post asks a question to answer first',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(q1).getByText('Why do you want to join us?').getAttribute('title'),
+    ).toBe('Why do you want to join us?');
+    expect(within(q1).queryByText('Not this role')).toBeNull();
+  });
+
   it('says nothing more for a sent email', () => {
     renderView(
       {},

@@ -24,9 +24,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'0fa64049620b34a6c608ed02ffe2855f7c32debb776607dd5f4c3ea06fc13ad6'>;
+  StorageHashBase<'d65589efcd81ac853e735b98e6fbe659988ae733ea0a45c0bfd3ed4e7bbb0168'>;
 export type ExecutionHash =
-  ExecutionHashBase<'2bf24ffb66cc12f3115ba9877d51234dd02f32820aa0604dfd30ad5a5451fb94'>;
+  ExecutionHashBase<'1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -763,6 +763,20 @@ export namespace Models {
     regions: public_RegionCountry[];
     readonly [RelationKeys]?: 'cities' | 'regions';
   };
+  export type public_EmailQuestion = {
+    createdAt: FieldOutputTypes['public']['EmailQuestion']['createdAt'];
+    emailSendId: FieldOutputTypes['public']['EmailQuestion']['emailSendId'];
+    id: FieldOutputTypes['public']['EmailQuestion']['id'];
+    postJobId: FieldOutputTypes['public']['EmailQuestion']['postJobId'];
+    quote: FieldOutputTypes['public']['EmailQuestion']['quote'];
+    required: FieldOutputTypes['public']['EmailQuestion']['required'];
+    userId: FieldOutputTypes['public']['EmailQuestion']['userId'];
+    why: FieldOutputTypes['public']['EmailQuestion']['why'];
+    emailSend: public_EmailSend;
+    postJob: public_NormalizedJob;
+    user: public_User;
+    readonly [RelationKeys]?: 'emailSend' | 'postJob' | 'user';
+  };
   export type public_EmailRuntime = {
     createdAt: FieldOutputTypes['public']['EmailRuntime']['createdAt'];
     firstOnAt: FieldOutputTypes['public']['EmailRuntime']['firstOnAt'];
@@ -780,6 +794,10 @@ export namespace Models {
     body: FieldOutputTypes['public']['EmailSend']['body'];
     claimedAt: FieldOutputTypes['public']['EmailSend']['claimedAt'];
     createdAt: FieldOutputTypes['public']['EmailSend']['createdAt'];
+    draftAttempts: FieldOutputTypes['public']['EmailSend']['draftAttempts'];
+    draftLanguage: FieldOutputTypes['public']['EmailSend']['draftLanguage'];
+    draftSlots: FieldOutputTypes['public']['EmailSend']['draftSlots'];
+    draftedAt: FieldOutputTypes['public']['EmailSend']['draftedAt'];
     dueAt: FieldOutputTypes['public']['EmailSend']['dueAt'];
     gmailMessageId: FieldOutputTypes['public']['EmailSend']['gmailMessageId'];
     gmailThreadId: FieldOutputTypes['public']['EmailSend']['gmailThreadId'];
@@ -805,6 +823,7 @@ export namespace Models {
     toNormalized: FieldOutputTypes['public']['EmailSend']['toNormalized'];
     updatedAt: FieldOutputTypes['public']['EmailSend']['updatedAt'];
     userId: FieldOutputTypes['public']['EmailSend']['userId'];
+    emailQuestions: public_EmailQuestion[];
     job: public_NormalizedJob;
     match: public_JobMatch | null;
     postJob: public_NormalizedJob;
@@ -812,7 +831,7 @@ export namespace Models {
     user: public_User;
     webhookDeliveries: public_WebhookDelivery[];
     readonly [RelationKeys]?:
-      'job' | 'match' | 'postJob' | 'profile' | 'user' | 'webhookDeliveries';
+      'emailQuestions' | 'job' | 'match' | 'postJob' | 'profile' | 'user' | 'webhookDeliveries';
   };
   export type public_EmailSettings = {
     createdAt: FieldOutputTypes['public']['EmailSettings']['createdAt'];
@@ -1150,6 +1169,7 @@ export namespace Models {
     company: public_Company | null;
     currentExtraction: public_JobExtraction | null;
     decisions: public_JobDecision[];
+    emailQuestions: public_EmailQuestion[];
     emailSends: public_EmailSend[];
     extractions: public_JobExtraction[];
     factConflicts: public_JobFactConflict[];
@@ -1168,6 +1188,7 @@ export namespace Models {
       | 'company'
       | 'currentExtraction'
       | 'decisions'
+      | 'emailQuestions'
       | 'emailSends'
       | 'extractions'
       | 'factConflicts'
@@ -1484,6 +1505,7 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     blockedAddresses: public_BlockedAddress[];
     blockedAuthors: public_BlockedAuthor[];
+    emailQuestions: public_EmailQuestion[];
     emailSends: public_EmailSend[];
     emailTemplates: public_EmailTemplate[];
     factReports: public_FactReport[];
@@ -1499,6 +1521,7 @@ export namespace Models {
     readonly [RelationKeys]?:
       | 'blockedAddresses'
       | 'blockedAuthors'
+      | 'emailQuestions'
       | 'emailSends'
       | 'emailTemplates'
       | 'factReports'
@@ -1596,6 +1619,7 @@ export declare const models: {
     Contact: Models.public_Contact;
     ContractType: Models.public_ContractType;
     Country: Models.public_Country;
+    EmailQuestion: Models.public_EmailQuestion;
     EmailRuntime: Models.public_EmailRuntime;
     EmailSend: Models.public_EmailSend;
     EmailSettings: Models.public_EmailSettings;
@@ -2423,6 +2447,130 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly email_questions: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly emailSendId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'gen_random_uuid()';
+                  };
+                  readonly many: false;
+                };
+                readonly postJobId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly quote: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly required: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly why: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'email_questions_emailSendId_idx_45158f2d';
+                  readonly prefix: 'email_questions_emailSendId_idx';
+                  readonly columns: readonly ['emailSendId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'email_questions_postJobId_idx_2815f3b8';
+                  readonly prefix: 'email_questions_postJobId_idx';
+                  readonly columns: readonly ['postJobId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'email_questions_userId_idx_a489d58a';
+                  readonly prefix: 'email_questions_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'email_questions_userId_postJobId_idx_de834111';
+                  readonly prefix: 'email_questions_userId_postJobId_idx';
+                  readonly columns: readonly ['userId', 'postJobId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'email_questions';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'email_questions';
+                    readonly columns: readonly ['emailSendId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'email_sends';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'email_questions';
+                    readonly columns: readonly ['postJobId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'normalized_jobs';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly email_runtime: {
               columns: {
                 readonly createdAt: {
@@ -2524,6 +2672,35 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly draftAttempts: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly draftLanguage: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly draftSlots: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly draftedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
@@ -2709,10 +2886,10 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'email_sends_live_post_3afd7f67';
+                  readonly name: 'email_sends_live_post_260598cb';
                   readonly prefix: 'email_sends_live_post';
                   readonly columns: readonly ['userId', 'postJobId'];
-                  readonly where: "status IN ('pending','sending','sent')";
+                  readonly where: "status IN ('pending','sending','sent','held')";
                   readonly unique: true;
                 },
                 {
@@ -7907,6 +8084,10 @@ type ContractBase = Omit<
       readonly model: 'ContractType';
     };
     readonly countries: { readonly namespace: 'public' & NamespaceId; readonly model: 'Country' };
+    readonly email_questions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'EmailQuestion';
+    };
     readonly email_runtime: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'EmailRuntime';
@@ -8812,6 +8993,95 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly EmailQuestion: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly emailSendId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly postJobId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly quote: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly required: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly why: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly emailSend: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EmailSend';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['emailSendId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly postJob: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'NormalizedJob';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['postJobId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'email_questions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly emailSendId: { readonly column: 'emailSendId' };
+                readonly id: { readonly column: 'id' };
+                readonly postJobId: { readonly column: 'postJobId' };
+                readonly quote: { readonly column: 'quote' };
+                readonly required: { readonly column: 'required' };
+                readonly userId: { readonly column: 'userId' };
+                readonly why: { readonly column: 'why' };
+              };
+            };
+          };
           readonly EmailRuntime: {
             readonly fields: {
               readonly createdAt: {
@@ -8899,6 +9169,26 @@ type ContractBase = Omit<
               };
               readonly createdAt: {
                 readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly draftAttempts: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly draftLanguage: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly draftSlots: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly draftedAt: {
+                readonly nullable: true;
                 readonly type: {
                   readonly kind: 'scalar';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -9020,6 +9310,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly emailQuestions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EmailQuestion';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['emailSendId'];
+                };
+              };
               readonly job: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -9098,6 +9399,10 @@ type ContractBase = Omit<
                 readonly body: { readonly column: 'body' };
                 readonly claimedAt: { readonly column: 'claimedAt' };
                 readonly createdAt: { readonly column: 'createdAt' };
+                readonly draftAttempts: { readonly column: 'draftAttempts' };
+                readonly draftLanguage: { readonly column: 'draftLanguage' };
+                readonly draftSlots: { readonly column: 'draftSlots' };
+                readonly draftedAt: { readonly column: 'draftedAt' };
                 readonly dueAt: { readonly column: 'dueAt' };
                 readonly gmailMessageId: { readonly column: 'gmailMessageId' };
                 readonly gmailThreadId: { readonly column: 'gmailThreadId' };
@@ -11063,6 +11368,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['jobId'];
+                };
+              };
+              readonly emailQuestions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EmailQuestion';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['postJobId'];
                 };
               };
               readonly emailSends: {
@@ -13114,6 +13430,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly emailQuestions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EmailQuestion';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly emailSends: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -14030,6 +14357,14 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'contacts';
             readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'email_questions';
+            readonly field: 'id';
             readonly namespace: 'public';
           };
         },

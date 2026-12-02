@@ -5,6 +5,7 @@ import {
   EMAIL_HOLD_CODES,
   emailContextFor,
   emailReasonText,
+  NO_EMAIL_ENV,
   waitingText,
 } from './email-reason';
 
@@ -28,6 +29,7 @@ describe('emailReasonText', () => {
     ['blocked_author', 'Author blocked'],
     ['blocked_address', 'Address blocked'],
     ['post_emailed', 'Another role of this post is being or was emailed'],
+    ['post_held', 'Another role of this post is held for you to apply by hand'],
     ['webhook_sent', 'Sent to your webhook'],
     ['old_extraction', 'Read by an older version; not emailed'],
     ['group_pending', 'Another post of this listing is being emailed'],
@@ -87,6 +89,85 @@ describe('emailReasonText', () => {
     expect(t(undefined)).toBeNull();
   });
 
+  it('email_settled words each hold reason, and never shows an unknown code', () => {
+    const t = (reason: string | null) =>
+      emailReasonText('email_settled', {
+        settled: { status: 'held', maybeSent: false, reason },
+      });
+    expect(t('needs_answers')).toBe(
+      'Email held: the post asks a question to answer first',
+    );
+    expect(t('check_failed')).toBe(
+      'Email held: the written email failed a check',
+    );
+    expect(t('wrong_language')).toBe(
+      'Email held: the email came out in the wrong language',
+    );
+    expect(t('translation_failed')).toBe(
+      "Email held: your template couldn't be translated",
+    );
+    expect(t('draft_failed')).toBe("Email held: the email couldn't be written");
+    expect(t('some_future_code')).toBe('Email held');
+    expect(t(null)).toBe('Email held');
+  });
+
+  it("emailContextFor passes a held reason and the role's question quotes", () => {
+    const e = {
+      ...NO_EMAIL_ENV,
+      settled: [
+        {
+          jobId: 'j7',
+          status: 'held',
+          maybeSent: false,
+          reason: 'needs_answers',
+        },
+      ],
+      questions: [
+        { jobId: 'j7', quote: 'Why us?' },
+        { jobId: 'j8', quote: 'Other' },
+        { jobId: 'j7', quote: 'Salary?' },
+      ],
+    };
+    const ctx = emailContextFor(e, {
+      jobId: 'j7',
+      profileIds: [],
+      profileLabels: {},
+    });
+    expect(ctx.settled).toEqual({
+      status: 'held',
+      maybeSent: false,
+      reason: 'needs_answers',
+    });
+    expect(ctx.questions).toEqual(['Why us?', 'Salary?']);
+  });
+
+  it('shows at most 3 distinct quotes, cut at 160 characters, and counts the rest', () => {
+    const long = 'x'.repeat(200);
+    const e = {
+      ...NO_EMAIL_ENV,
+      settled: [
+        {
+          jobId: 'j',
+          status: 'held',
+          maybeSent: false,
+          reason: 'needs_answers',
+        },
+      ],
+      questions: [long, 'A', 'A', 'B', 'C', 'D'].map((quote) => ({
+        jobId: 'j',
+        quote,
+      })),
+    };
+    const ctx = emailContextFor(e, {
+      jobId: 'j',
+      profileIds: [],
+      profileLabels: {},
+    });
+    expect(ctx.questions).toEqual(['x'.repeat(160) + '…', 'A', 'B']);
+    expect(ctx.questionTitles).toEqual([long, 'A', 'B']);
+    expect(ctx.questionsMore).toBe(2);
+  });
+
   it('same_role names the date; no_resume names the profile', () => {
     expect(emailReasonText('same_role', {})).toBe(
       'Same role emailed to this address recently',
@@ -142,6 +223,7 @@ describe('emailContextFor', () => {
       { jobId: 'j1', status: 'failed', maybeSent: true },
       { jobId: 'j2', status: 'failed', maybeSent: false },
     ],
+    questions: [],
   };
   it("names the first of the role's profiles that has no resume", () => {
     const label = (profileIds: string[], profileLabels = {}) =>

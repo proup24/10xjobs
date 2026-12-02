@@ -9,29 +9,60 @@ vi.mock('@/lib/sending/status', () => ({
 const NOW = new Date('2026-11-30T12:00:00Z');
 
 const send = (over: Record<string, unknown> = {}) => ({
+  id: 's1',
   jobId: 'j1',
   toNormalized: 'a@x.test',
   sentAt: '2026-11-29T10:00:00Z',
   claimedAt: '2026-11-29T09:59:00Z',
   status: 'sent',
   maybeSent: false,
+  reason: null,
   ...over,
 });
 
-/** A query builder that records each call in order and resolves at `limit`. */
-function client(data: unknown[], error: unknown = null) {
+/** A query builder per table that records each call in order and resolves at `limit`. */
+function client(
+  data: unknown[],
+  error: unknown = null,
+  questions: unknown[] = [],
+) {
   const calls: Array<[string, unknown[]]> = [];
-  const q: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order'])
-    q[m] = (...args: unknown[]) => {
-      calls.push([m, args]);
-      return q;
+  const tables: string[] = [];
+  const builder = (rows: unknown[], err: unknown) => {
+    const q: Record<string, unknown> = {};
+    const mine: Array<[string, unknown[]]> = [];
+    for (const m of ['select', 'eq', 'in', 'or', 'gte', 'order'])
+      q[m] = (...args: unknown[]) => {
+        calls.push([m, args]);
+        mine.push([m, args]);
+        return q;
+      };
+    q.limit = (...args: unknown[]) => {
+      calls.push(['limit', args]);
+      // The held read asks for held rows only; the windowed read never gets them.
+      const held = mine.some(
+        ([m, a]) => m === 'eq' && a[0] === 'status' && a[1] === 'held',
+      );
+      const own = ((rows ?? []) as { status?: string }[]).filter((r) =>
+        held ? r.status === 'held' : r.status !== 'held',
+      );
+      return Promise.resolve({
+        data: held || mine.length ? own : rows,
+        error: err,
+      });
     };
-  q.limit = (...args: unknown[]) => {
-    calls.push(['limit', args]);
-    return Promise.resolve({ data, error });
+    return q;
   };
-  return { from: vi.fn(() => q), calls };
+  return {
+    from: vi.fn((t: string) => {
+      tables.push(t);
+      return t === 'email_questions'
+        ? builder(questions, null)
+        : builder(data, error);
+    }),
+    calls,
+    tables,
+  };
 }
 
 beforeEach(() => {
@@ -82,11 +113,96 @@ describe('loadEmailEnv', () => {
       { toNormalized: 'b@x.test', sentAt: '2026-11-28T10:00:00Z' },
     ]);
     expect(env.settled).toEqual([
-      { jobId: 'j3', status: 'skipped', maybeSent: false },
-      { jobId: 'j2', status: 'failed', maybeSent: true },
-      { jobId: 'j4', status: 'failed', maybeSent: false },
-      { jobId: 'j1', status: 'sent', maybeSent: false },
+      { jobId: 'j3', status: 'skipped', maybeSent: false, reason: null },
+      { jobId: 'j2', status: 'failed', maybeSent: true, reason: null },
+      { jobId: 'j4', status: 'failed', maybeSent: false, reason: null },
+      { jobId: 'j1', status: 'sent', maybeSent: false, reason: null },
     ]);
+  });
+
+  it('loads the quotes of held roles in one batch, never for a role that is not held', async () => {
+    const c = client(
+      [
+        send({
+          id: 's5',
+          jobId: 'j5',
+          status: 'held',
+          reason: 'needs_answers',
+          sentAt: null,
+        }),
+        send({
+          id: 's6',
+          jobId: 'j6',
+          status: 'held',
+          reason: 'needs_answers',
+          sentAt: null,
+        }),
+        send({ jobId: 'j1' }),
+      ],
+      null,
+      [
+        // email_questions.postJobId is the post's id: it differs from the role's.
+        { emailSendId: 's5', postJobId: 'p5', quote: 'Why us?' },
+        { emailSendId: 's6', postJobId: 'p6', quote: 'Salary?' },
+      ],
+    );
+    const env = await loadEmailEnv(c as never, 'u1', NOW);
+    expect(c.tables.filter((t) => t === 'email_questions')).toHaveLength(1);
+    expect(c.calls).toContainEqual(['in', ['emailSendId', ['s5', 's6']]]);
+    expect(env.settled.find((s) => s.jobId === 'j5')).toEqual({
+      jobId: 'j5',
+      status: 'held',
+      maybeSent: false,
+      reason: 'needs_answers',
+    });
+    expect(c.calls).toContainEqual([
+      'order',
+      ['createdAt', { ascending: false }],
+    ]);
+    expect(env.questions).toEqual([
+      { jobId: 'j5', quote: 'Why us?' },
+      { jobId: 'j6', quote: 'Salary?' },
+    ]);
+  });
+
+  it('reads held auto rows with no age window, so an old held post keeps its reason and quotes', async () => {
+    const c = client(
+      [
+        send({
+          id: 'sold',
+          jobId: 'old',
+          status: 'held',
+          reason: 'needs_answers',
+          sentAt: null,
+          createdAt: '2026-10-01T00:00:00Z',
+        }),
+      ],
+      null,
+      [{ emailSendId: 'sold', postJobId: 'pold', quote: 'Why us?' }],
+    );
+    const env = await loadEmailEnv(c as never, 'u1', NOW);
+    expect(c.calls).toContainEqual(['eq', ['status', 'held']]);
+    expect(c.calls).toContainEqual(['eq', ['source', 'auto']]);
+    // Exactly one read (the windowed one) is bounded by createdAt.
+    expect(
+      c.calls.filter(([m, a]) => m === 'gte' && a[0] === 'createdAt'),
+    ).toHaveLength(1);
+    expect(env.settled).toEqual([
+      {
+        jobId: 'old',
+        status: 'held',
+        maybeSent: false,
+        reason: 'needs_answers',
+      },
+    ]);
+    expect(env.questions).toEqual([{ jobId: 'old', quote: 'Why us?' }]);
+  });
+
+  it('reads no questions when nothing is held', async () => {
+    const c = client([send()]);
+    const env = await loadEmailEnv(c as never, 'u1', NOW);
+    expect(c.tables).not.toContain('email_questions');
+    expect(env.questions).toEqual([]);
   });
 
   it('passes on the engine facts, everOn included', async () => {
@@ -124,6 +240,7 @@ describe('loadEmailEnv', () => {
       noResume: [],
       sends: [],
       settled: [],
+      questions: [],
     });
   });
 });

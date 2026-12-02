@@ -14,7 +14,27 @@ export type EmailReasonContext = {
   /** The label of the first of the role's profiles without a resume (`no_resume`). */
   profileLabel?: string;
   /** The role's own settled send (`email_settled`), when the page read it. */
-  settled?: { status: string; maybeSent: boolean };
+  settled?: { status: string; maybeSent: boolean; reason?: string | null };
+  /** The quotes of the post's saved questions (a held email), newest first. */
+  questions?: string[];
+  /** The same quotes uncut, for a tooltip. */
+  questionTitles?: string[];
+  /** How many more saved questions there are than `questions` shows. */
+  questionsMore?: number;
+};
+
+/** The most quotes a row shows, and the longest one (the UI also truncates). */
+export const MAX_QUOTES = 3;
+const MAX_QUOTE_CHARS = 160;
+const cutQuote = (q: string): string =>
+  q.length > MAX_QUOTE_CHARS ? `${q.slice(0, MAX_QUOTE_CHARS)}…` : q;
+
+const HELD_REASONS: Record<string, string> = {
+  needs_answers: 'Email held: the post asks a question to answer first',
+  check_failed: 'Email held: the written email failed a check',
+  wrong_language: 'Email held: the email came out in the wrong language',
+  translation_failed: "Email held: your template couldn't be translated",
+  draft_failed: "Email held: the email couldn't be written",
 };
 
 /**
@@ -52,6 +72,7 @@ const FIXED: Record<string, string> = {
   blocked_author: 'Author blocked',
   blocked_address: 'Address blocked',
   post_emailed: 'Another role of this post is being or was emailed',
+  post_held: 'Another role of this post is held for you to apply by hand',
   webhook_sent: 'Sent to your webhook',
   old_extraction: 'Read by an older version; not emailed',
   group_pending: 'Another post of this listing is being emailed',
@@ -80,6 +101,10 @@ export function emailReasonText(
     case 'email_settled': {
       const s = ctx.settled;
       if (!s || s.status === 'sent') return null;
+      if (s.status === 'held')
+        return Object.hasOwn(HELD_REASONS, s.reason ?? '')
+          ? HELD_REASONS[s.reason as string]
+          : 'Email held';
       if (s.status === 'failed')
         return s.maybeSent
           ? 'May have been sent, check Gmail'
@@ -121,7 +146,14 @@ export type EmailEnv = {
   /** The user's counted sends of the last week (sent, or failed and maybe sent), newest first. */
   sends: { toNormalized: string; sentAt: string }[];
   /** The user's settled sends of the last week (sent, failed, skipped, cancelled), newest first. */
-  settled: { jobId: string; status: string; maybeSent: boolean }[];
+  settled: {
+    jobId: string;
+    status: string;
+    maybeSent: boolean;
+    reason?: string | null;
+  }[];
+  /** The saved questions of the held roles (`email_questions`), newest first. */
+  questions: { jobId: string; quote: string }[];
 };
 
 export const NO_EMAIL_ENV: EmailEnv = {
@@ -131,6 +163,7 @@ export const NO_EMAIL_ENV: EmailEnv = {
   noResume: [],
   sends: [],
   settled: [],
+  questions: [],
 };
 
 /**
@@ -174,6 +207,17 @@ export function emailContextFor(
   const own = o.jobId ? env.settled.filter((s) => s.jobId === o.jobId) : [];
   // Newest first, then the most telling: a stable sort keeps the newest among equals.
   const settled = [...own].sort((a, b) => settledRank(a) - settledRank(b))[0];
+  // Held roles only; the same question repeated by several held rows shows once.
+  const quotes =
+    settled?.status === 'held' && o.jobId
+      ? [
+          ...new Set(
+            env.questions
+              .filter((q) => q.jobId === o.jobId)
+              .map((q) => q.quote),
+          ),
+        ]
+      : [];
   return {
     gmail: env.gmail,
     sendingOn: env.sendingOn,
@@ -181,7 +225,14 @@ export function emailContextFor(
     profileLabel,
     sentOn: send ? shortDate(new Date(send.sentAt)) : undefined,
     settled: settled
-      ? { status: settled.status, maybeSent: settled.maybeSent }
+      ? {
+          status: settled.status,
+          maybeSent: settled.maybeSent,
+          ...(settled.reason != null && { reason: settled.reason }),
+        }
       : undefined,
+    questions: quotes.slice(0, MAX_QUOTES).map(cutQuote),
+    questionTitles: quotes.slice(0, MAX_QUOTES),
+    questionsMore: Math.max(0, quotes.length - MAX_QUOTES),
   };
 }

@@ -1395,6 +1395,8 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         [{ status: 'skipped', reason: 'no_resume' }, 'no_resume'],
         [{ status: 'failed', maybeSent: true }, 'may_have_been_sent'],
         [{ status: 'failed', maybeSent: false }, 'failed'],
+        [{ status: 'held', reason: 'needs_answers' }, 'needs_answers'],
+        [{ status: 'held', reason: 'check_failed' }, 'check_failed'],
       ] as const;
       for (const [send, reason] of reasons) {
         // One delivery per (profile, job), so each case has its own match.

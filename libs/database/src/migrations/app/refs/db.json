@@ -1,5 +1,5 @@
 {
-  "hash": "0fa64049620b34a6c608ed02ffe2855f7c32debb776607dd5f4c3ea06fc13ad6",
+  "hash": "d65589efcd81ac853e735b98e6fbe659988ae733ea0a45c0bfd3ed4e7bbb0168",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -65,6 +65,7 @@
     "email-template-languages",
     "search-resumes-no-grants",
     "search-resumes-backfill",
-    "search-resumes-bump"
+    "search-resumes-bump",
+    "email-held-drafts"
   ]
 }

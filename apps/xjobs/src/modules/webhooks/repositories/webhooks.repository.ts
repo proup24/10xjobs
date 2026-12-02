@@ -210,9 +210,9 @@ const EMAIL_ROW = {
 
 type EmailRow = Record<keyof typeof EMAIL_ROW, unknown>;
 
-/** The `post.notEmailed.reason`: the block code of a skip, else why a failed send is in doubt or not. */
+/** The `post.notEmailed.reason`: the block code of a skip or the reason of a held email, else why a failed send is in doubt or not. */
 function notEmailedReason(r: EmailRow): string {
-  if (r.emailStatus === 'skipped')
+  if (r.emailStatus === 'skipped' || r.emailStatus === 'held')
     return (r.emailReason as string | null) ?? 'failed';
   return r.emailMaybeSent === true ? 'may_have_been_sent' : 'failed';
 }

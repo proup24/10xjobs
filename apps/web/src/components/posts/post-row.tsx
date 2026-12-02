@@ -135,6 +135,22 @@ export function PostRow({
       {reason && <p className="text-muted-foreground">{reason}</p>}
       {waiting && <p className="text-muted-foreground">{waiting}</p>}
       {notEmailed && <p className="text-muted-foreground">{notEmailed}</p>}
+      {notEmailed && emailCtx.questions && emailCtx.questions.length > 0 && (
+        <ul className="flex flex-col gap-0.5 text-muted-foreground">
+          {emailCtx.questions.map((q, i) => (
+            <li
+              key={i}
+              className="truncate"
+              title={emailCtx.questionTitles?.[i] ?? q}
+            >
+              {q}
+            </li>
+          ))}
+          {(emailCtx.questionsMore ?? 0) > 0 && (
+            <li>+{emailCtx.questionsMore} more</li>
+          )}
+        </ul>
+      )}
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {extras?.emailPending && (
           <Badge variant="secondary">Email pending</Badge>
