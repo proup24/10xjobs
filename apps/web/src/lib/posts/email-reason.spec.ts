@@ -94,6 +94,20 @@ describe('emailReasonText', () => {
     expect(t(undefined)).toBeNull();
   });
 
+  it('email_settled words a domain with no mail server', () => {
+    const t = (status: string, reason: string) =>
+      emailReasonText('email_settled', {
+        settled: { status, maybeSent: false, reason },
+      });
+    expect(t('held', 'no_mail_server')).toBe(
+      "Email held: the address's domain has no mail server",
+    );
+    expect(t('skipped', 'no_mail_server')).toBe(
+      "Not emailed: the address's domain has no mail server",
+    );
+    expect(t('skipped', 'other')).toBe('Not emailed');
+  });
+
   it('email_settled words each hold reason, and never shows an unknown code', () => {
     const t = (reason: string | null) =>
       emailReasonText('email_settled', {

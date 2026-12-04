@@ -6,6 +6,7 @@ import {
   requiredPlaceholders,
   type Template,
 } from '@xjobs/email';
+import type { MailServerAnswer } from '@xjobs/email/mail-server';
 import { emailReasonText, type EmailReasonContext } from './email-reason';
 
 type Client = SupabaseClient<Database>;
@@ -93,6 +94,7 @@ const HAND_REASONS: Record<string, string> = {
   post_emailed: 'An email for this post was already sent or is on its way',
   post_held: 'Another role of this post is held for you to apply by hand',
   group_decided: 'You already decided on this job',
+  no_mail_server: "The address's domain has no mail server",
 };
 
 /**
@@ -246,15 +248,21 @@ export async function loadHandOptions(
 /**
  * Queues the user's hand email about their rescued post, due in 30 seconds. The database reads
  * the user from the session and checks every rule; a refusal comes back as its code and queues
- * nothing.
+ * nothing. `checkDomain` asks whether the address's domain has a mail server: `no` refuses before
+ * the database; `unknown` (or a throw) lets the send go.
  */
 export async function handSend(
   supabase: Client,
   input: unknown,
+  checkDomain?: (address: string) => Promise<MailServerAnswer>,
 ): Promise<HandSendResult> {
   const parsed = SendInput.safeParse(input);
   if (!parsed.success) return { ok: false, reason: 'invalid' };
   const { jobId, address, title, profileId } = parsed.data;
+  const domain: MailServerAnswer = await (
+    checkDomain?.(address) ?? Promise.resolve('unknown' as const)
+  ).catch(() => 'unknown' as const);
+  if (domain === 'no') return { ok: false, reason: 'no_mail_server' };
   const r = await supabase.rpc('email_hand_send', {
     p_job: jobId,
     p_address: address,
