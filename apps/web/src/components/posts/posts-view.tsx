@@ -6,7 +6,7 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
-import { reportMismatchAction } from '@/app/(app)/actions';
+import { loadEmailEnvAction, reportMismatchAction } from '@/app/(app)/actions';
 import { DetailSkeleton } from '@/components/lists/detail-skeleton';
 import { ListBoundary } from '@/components/lists/list-error';
 import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
@@ -15,7 +15,12 @@ import { MatchEmpty, type EmptyKind } from '@/components/matches/match-empty';
 import { MatchFilters } from '@/components/matches/match-filters';
 import { SourceSwitch } from '@/components/matches/source-switch';
 import { fetchCounts, type ListPage } from '@/lib/lists/fetch';
-import { countsKey, listKey, type ListParams } from '@/lib/lists/keys';
+import {
+  countsKey,
+  emailEnvKey,
+  listKey,
+  type ListParams,
+} from '@/lib/lists/keys';
 import { useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListDecisions } from '@/lib/lists/use-list-decisions';
 import { usePagedList } from '@/lib/lists/use-paged-list';
@@ -355,7 +360,6 @@ export function PostsView({
   labels,
   now: nowIso,
   userId,
-  emailEnv,
   notice,
   tabs,
 }: {
@@ -364,8 +368,6 @@ export function PostsView({
   labels: Labels;
   now: string;
   userId: string;
-  /** The sending facts the page loaded once (Gmail, the kill switch, recent sends). */
-  emailEnv?: EmailEnv;
   /** Shown under the heading, above the list: the paused searches notice, streamed in. */
   notice?: ReactNode;
   /** Which sibling Matches tabs exist, for the switch. */
@@ -397,6 +399,12 @@ export function PostsView({
     queryFn: () => fetchCounts(supabase, params),
     enabled: !isDraft,
   });
+  // The sending facts (Gmail, the switch, recent sends): prefetched with the page, read again
+  // after a hand send or a cancel.
+  const emailEnv = useQuery({
+    queryKey: emailEnvKey(),
+    queryFn: () => loadEmailEnvAction(),
+  }).data;
   const qc = useQueryClient();
   const { decide, decideJob } = useListDecisions(state.job, params, openJob);
   // The list as it is cached when the decision is made, for the next job to open.

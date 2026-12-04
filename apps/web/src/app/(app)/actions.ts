@@ -12,6 +12,8 @@ import {
   type HandSendResult,
 } from '@/lib/posts/hand-send';
 import { saveRescue, undoRescue } from '@/lib/posts/rescue';
+import { loadEmailEnv } from '@/lib/posts/email-env';
+import { NO_EMAIL_ENV, type EmailEnv } from '@/lib/posts/email-reason';
 import { loadSendingStatus } from '@/lib/sending/status';
 import { FAILED, type SaveResult } from '@/lib/setup/save-result';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -132,4 +134,16 @@ export async function cancelHandSendAction(id: unknown): Promise<CancelResult> {
   if (!data?.claims.sub) return 'failed';
   const result = await cancelHandSend(supabase, id);
   return result;
+}
+
+/**
+ * The posts page's sending facts (Gmail, the switch, the last week's sends), read again after a
+ * hand send or a cancel changes them. Nothing for a signed-out caller.
+ */
+export async function loadEmailEnvAction(): Promise<EmailEnv> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) return NO_EMAIL_ENV;
+  return loadEmailEnv(supabase, userId, new Date());
 }

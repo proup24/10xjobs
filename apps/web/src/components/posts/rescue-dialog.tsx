@@ -42,8 +42,8 @@ import {
   type HandEmail,
   type HandOffer,
 } from '@/lib/posts/hand-send';
-import { invalidateAfterDecision } from '@/lib/lists/cache-edits';
-import { jobKey } from '@/lib/lists/keys';
+import { dropJob, invalidateAfterDecision } from '@/lib/lists/cache-edits';
+import { emailEnvKey, jobKey } from '@/lib/lists/keys';
 import type { SaveResult } from '@/lib/setup/save-result';
 
 /** What the user chose under "Also email". */
@@ -440,8 +440,11 @@ export function RescueControls({
             setUndoing(true);
             const result = await run(() => undoRescueAction(jobId));
             setUndoing(false);
-            if (result.status === 'saved') void invalidate();
-            else refused(result);
+            if (result.status === 'saved') {
+              // The post leaves Matches; a later page keeps it after a page-one refetch.
+              dropJob(qc, 'posts', jobId, ['matches']);
+              void invalidate();
+            } else refused(result);
           }}
         >
           Undo rescue
@@ -451,6 +454,8 @@ export function RescueControls({
 
   const leave = () => {
     onClose();
+    // The post leaves the list it was rescued from (and any other but Matches), on any page.
+    dropJob(qc, 'posts', jobId, ['review', 'disqualified', 'junk']);
     void invalidate();
     toast.success('Moved to Matches');
   };
@@ -501,16 +506,20 @@ export function RescueControls({
             })}`;
           }
           rescued.current = false;
+          // The new send words the other posts' email reasons (same address today, same role).
+          void qc.invalidateQueries({ queryKey: emailEnvKey() });
           leave();
           toast.success(`Emailing ${choice.address} in 30s`, {
             duration: 30_000,
             action: {
               label: 'Undo',
               onClick: async () => {
-                if ((await cancelHand(sent.id)) === 'cancelled')
+                if ((await cancelHand(sent.id)) === 'cancelled') {
                   void qc.invalidateQueries({
                     queryKey: jobKey('posts', jobId),
                   });
+                  void qc.invalidateQueries({ queryKey: emailEnvKey() });
+                }
               },
             },
           });
@@ -544,8 +553,10 @@ export function HandEmailStatus({ email }: { email: HandEmail }) {
             const result = await cancelHand(email.id);
             setCancelling(false);
             // The open post's detail shows the email: read the posts details again.
-            if (result === 'cancelled')
+            if (result === 'cancelled') {
               void qc.invalidateQueries({ queryKey: ['job', 'posts'] });
+              void qc.invalidateQueries({ queryKey: emailEnvKey() });
+            }
           }}
         >
           Cancel email

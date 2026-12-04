@@ -13,6 +13,7 @@ import { fetchCounts, fetchListPage } from '@/lib/lists/fetch';
 import { fetchJobDetail, selectedFor } from '@/lib/lists/job-detail';
 import {
   countsKey,
+  emailEnvKey,
   jobKey,
   listKey,
   type Cursor,
@@ -99,9 +100,12 @@ export default async function Page({
     profiles.find((p) => p.id === state.profile)?.state === 'draft';
   const qc = getServerQueryClient();
   const job = state.job;
-  const [lists, emailEnv, detail] = await Promise.all([
+  const [lists, , detail] = await Promise.all([
     preferenceLists(),
-    loadEmailEnv(supabase, userId, now),
+    qc.prefetchQuery({
+      queryKey: emailEnvKey(),
+      queryFn: () => loadEmailEnv(supabase, userId, now),
+    }),
     job
       ? qc.fetchQuery({
           queryKey: jobKey('posts', job),
@@ -138,7 +142,6 @@ export default async function Page({
         }}
         now={now.toISOString()}
         userId={userId}
-        emailEnv={emailEnv}
         tabs={tabs}
         notice={
           // Streamed in: the engine's state read never holds up the list.

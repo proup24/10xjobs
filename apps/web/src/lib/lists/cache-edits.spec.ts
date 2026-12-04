@@ -22,7 +22,12 @@ vi.mock('@/lib/supabase/client', () => ({
   createSupabaseBrowserClient: () => ({ rpc }),
 }));
 
-import { invalidateAfterDecision, removeJob, setViewed } from './cache-edits';
+import {
+  dropJob,
+  invalidateAfterDecision,
+  removeJob,
+  setViewed,
+} from './cache-edits';
 import { usePagedList } from './use-paged-list';
 
 type Pages = InfiniteData<ListPage, Cursor | null>;
@@ -361,5 +366,50 @@ describe('invalidateAfterDecision', () => {
     expect(
       rpc.mock.calls.find(([fn]) => fn === 'match_list_page')?.[1],
     ).toMatchObject({ p_after_job: null, p_limit: 20 });
+  });
+});
+
+describe('dropJob', () => {
+  const pages = (ids: string[]): Pages => ({
+    pages: [page({ items: ids.map((id) => item(id, 2)) })],
+    pageParams: [null],
+  });
+  const ids = (qc: QueryClient, p: ListParams) =>
+    qc
+      .getQueryData<Pages>(listKey(p))
+      ?.pages.flatMap((pg) => pg.items.map((i) => i.jobId));
+
+  it('takes the job out of every cached window and profile of the lists named, with their counts, and leaves the others', () => {
+    const qc = new QueryClient();
+    const disq = { ...posts, list: 'disqualified' as const };
+    const keys: ListParams[] = [
+      { ...disq, window: '24h' },
+      { ...disq, window: '7d' },
+      { ...disq, profile: 'p1' },
+      { ...posts, list: 'junk' },
+      { ...posts, list: 'matches' },
+      { ...board, list: 'review' },
+    ];
+    for (const p of keys) qc.setQueryData(listKey(p), pages(['A', 'X']));
+    const counts = {
+      matches: { '24h': 2, '7d': 2 },
+      review: { '24h': 2, '7d': 2 },
+      disqualified: { '24h': 2, '7d': 2 },
+      junk: { '24h': 2, '7d': 2 },
+    };
+    qc.setQueryData(countsKey(posts), counts);
+    qc.setQueryData(countsKey({ ...posts, profile: 'p1' }), counts);
+    dropJob(qc, 'posts', 'X', ['review', 'disqualified', 'junk']);
+    for (const p of keys.slice(0, 4)) expect(ids(qc, p)).toEqual(['A']);
+    expect(ids(qc, keys[4])).toEqual(['A', 'X']);
+    expect(ids(qc, keys[5])).toEqual(['A', 'X']);
+    const all = qc.getQueryData<Counts>(countsKey(posts));
+    expect(all?.disqualified).toEqual({ '24h': 1, '7d': 1 });
+    expect(all?.junk).toEqual({ '24h': 1, '7d': 1 });
+    expect(all?.matches).toEqual({ '24h': 2, '7d': 2 });
+    expect(
+      qc.getQueryData<Counts>(countsKey({ ...posts, profile: 'p1' }))
+        ?.disqualified,
+    ).toEqual({ '24h': 1, '7d': 1 });
   });
 });

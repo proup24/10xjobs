@@ -37,8 +37,18 @@ const holds = (data: Pages | undefined, jobId: string) =>
 
 /** Where a removed job sat: its page, which array, its offset there, and the entry itself. */
 type Spot =
-  | { page: number; field: 'items'; at: number; value: ListPage['items'][number] }
-  | { page: number; field: 'jobs'; at: number; value: ListPage['jobs'][number] };
+  | {
+      page: number;
+      field: 'items';
+      at: number;
+      value: ListPage['items'][number];
+    }
+  | {
+      page: number;
+      field: 'jobs';
+      at: number;
+      value: ListPage['jobs'][number];
+    };
 
 /**
  * Takes the job out of every cached page of the list (both windows of it) and lowers the list's
@@ -75,7 +85,8 @@ export function removeJob(
           spots.push({ page, field: 'items', at, value });
       });
       pg.jobs.forEach((value, at) => {
-        if (value.jobId === jobId) spots.push({ page, field: 'jobs', at, value });
+        if (value.jobId === jobId)
+          spots.push({ page, field: 'jobs', at, value });
       });
     });
     removed.push({ key, spots });
@@ -140,6 +151,31 @@ export function removeJob(
       });
     }
   };
+}
+
+/**
+ * Takes the job out of every cached list of the scope named in `lists`, whatever its window,
+ * profile or source, with their counts (`removeJob` per list, profile and source). For a move
+ * between lists (a rescue leaves Junk or Disqualified, an undo leaves Matches): the following
+ * invalidation refetches page one only, so a job on a later page would otherwise stay listed.
+ */
+export function dropJob(
+  qc: QueryClient,
+  scope: PageScope,
+  jobId: string,
+  lists: ListName[],
+): void {
+  const seen = new Set<string>();
+  for (const q of qc.getQueryCache().findAll({ queryKey: ['list', scope] })) {
+    const [, , list, , profile, source] = q.queryKey as ReturnType<
+      typeof listKey
+    >;
+    if (!lists.includes(list)) continue;
+    const id = `${list}|${profile}|${source}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    removeJob(qc, { scope, list, window: '7d', profile, source }, jobId);
+  }
 }
 
 /**

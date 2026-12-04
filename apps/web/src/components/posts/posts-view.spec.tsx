@@ -27,6 +27,7 @@ import { NO_EMAIL_ENV, type EmailEnv } from '@/lib/posts/email-reason';
 import type { JobDetail } from '@/lib/lists/job-detail';
 import {
   countsKey,
+  emailEnvKey,
   jobKey,
   listKey,
   type ListName,
@@ -101,6 +102,7 @@ vi.mock('@/app/(app)/actions', () => ({
   loadHandOptionsAction: vi.fn(),
   handSendAction: vi.fn(),
   cancelHandSendAction: vi.fn(),
+  loadEmailEnvAction: vi.fn(async () => NO_EMAIL_ENV),
 }));
 vi.mock('@/app/(app)/preferences/actions', () => ({
   blockAuthorAction: vi.fn(),
@@ -313,6 +315,8 @@ function renderView(
       open.extras ?? EXTRAS,
     );
   if (!open.unseeded?.includes('counts')) qc.setQueryData(countsKey(p), COUNTS);
+  // The server prefetches the sending facts with the page.
+  qc.setQueryData(emailEnvKey(), open.emailEnv ?? NO_EMAIL_ENV);
   if (state.job) {
     const detail: JobDetail = {
       rows: open.selected ?? [],
@@ -329,7 +333,6 @@ function renderView(
       labels={labels}
       now={NOW}
       userId="u1"
-      emailEnv={open.emailEnv}
       notice={open.notice}
     />,
   );
@@ -1034,6 +1037,7 @@ describe('PostsView', () => {
             queryKey: ['job', 'posts'],
           }),
         );
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: ['emailEnv'] });
         expect(refresh).not.toHaveBeenCalled();
         expect(toast.success).toHaveBeenCalledWith('Email cancelled');
       });
