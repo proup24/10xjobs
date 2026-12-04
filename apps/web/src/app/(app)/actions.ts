@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { clearDecision, saveDecision } from '@/lib/applications/decide';
 import { saveReport } from '@/lib/matches/report';
 import { saveReview } from '@/lib/matches/review';
@@ -13,6 +12,8 @@ import {
   type HandSendResult,
 } from '@/lib/posts/hand-send';
 import { saveRescue, undoRescue } from '@/lib/posts/rescue';
+import { loadEmailEnv } from '@/lib/posts/email-env';
+import { NO_EMAIL_ENV, type EmailEnv } from '@/lib/posts/email-reason';
 import { loadSendingStatus } from '@/lib/sending/status';
 import { FAILED, type SaveResult } from '@/lib/setup/save-result';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -74,7 +75,6 @@ export async function rescuePostAction(input: unknown): Promise<SaveResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return FAILED;
   const result = await saveRescue(supabase, input);
-  if (result.status === 'saved') revalidatePath('/posts');
   return result;
 }
 
@@ -84,7 +84,6 @@ export async function undoRescueAction(jobId: unknown): Promise<SaveResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return FAILED;
   const result = await undoRescue(supabase, jobId);
-  if (result.status === 'saved') revalidatePath('/posts');
   return result;
 }
 
@@ -122,7 +121,6 @@ export async function handSendAction(input: unknown): Promise<HandSendResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return { ok: false, reason: 'failed' };
   const result = await handSend(supabase, input);
-  if (result.ok) revalidatePath('/posts');
   return result;
 }
 
@@ -135,6 +133,22 @@ export async function cancelHandSendAction(id: unknown): Promise<CancelResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return 'failed';
   const result = await cancelHandSend(supabase, id);
-  if (result === 'cancelled') revalidatePath('/posts');
   return result;
+}
+
+/**
+ * The posts page's sending facts (Gmail, the switch, the last week's sends), read again after a
+ * hand send or a cancel changes them. Nothing for a signed-out caller.
+ *
+ * A deliberate exception to "no server action for reads" (actions run one at a time per client):
+ * the sending status is an engine read only the server can make, and the page calls this only
+ * right after the user's own email action (a hand send, its Undo, a cancel), never on focus,
+ * reconnect or mount (the `['emailEnv']` query in posts-view).
+ */
+export async function loadEmailEnvAction(): Promise<EmailEnv> {
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) return NO_EMAIL_ENV;
+  return loadEmailEnv(supabase, userId, new Date());
 }

@@ -17,6 +17,7 @@ import {
 } from '@/lib/posts/email-reason';
 import type { PostExtras, PostListItem } from '@/lib/posts/load';
 import type { PostList } from '@/lib/posts/view-state';
+import { inPlace } from '@/lib/lists/plain-click';
 import { cn } from '@/lib/utils';
 
 /** The how-to-apply word for the row: the first stated way the row's wording covers. */
@@ -63,6 +64,7 @@ export function PostRow({
   showProfiles,
   profileLabels,
   emailEnv = NO_EMAIL_ENV,
+  onOpen,
 }: {
   item: PostListItem;
   list: PostList;
@@ -76,6 +78,8 @@ export function PostRow({
   profileLabels: Record<string, string>;
   /** The page's sending facts, for the words under Email pending. */
   emailEnv?: EmailEnv;
+  /** Opens the post in place on a plain click; `href` still serves a new tab. */
+  onOpen?: () => void;
 }) {
   const job = item.job;
   const first = job?.rows[0];
@@ -108,6 +112,7 @@ export function PostRow({
   return (
     <Link
       href={href}
+      onClick={inPlace(onOpen)}
       aria-current={selected ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-1.5 rounded-lg border border-transparent p-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',

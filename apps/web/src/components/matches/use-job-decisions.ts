@@ -1,18 +1,19 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { decideReviewAction } from '@/app/(app)/actions';
 import {
-  clearJobDecisionAction,
-  decideJobAction,
-  decideReviewAction,
-} from '@/app/(app)/actions';
-import type { SaveResult } from '@/lib/setup/save-result';
+  movedToast,
+  nextJob,
+  refused,
+  saveJobDecision,
+} from './decision-feedback';
 import type { Decide, DecideJob } from './match-detail';
 
 /**
- * The detail's decisions for the job open in the URL (`job`), shared by the job board and the
- * social posts page. `hrefFor` is the page's URL with another job open (null: none).
+ * The detail's decisions for the job open in the URL (`job`), for the server-rendered job board.
+ * `hrefFor` is the page's URL with another job open (null: none). Lists on the query cache use
+ * `useListDecisions` (lib/lists) instead.
  */
 export function useJobDecisions(
   job: string | null,
@@ -29,15 +30,6 @@ export function useJobDecisions(
     return result;
   };
 
-  const wide = () =>
-    typeof window.matchMedia !== 'function' ||
-    window.matchMedia('(min-width: 768px)').matches;
-  const refused = (result: SaveResult) =>
-    toast.error(
-      result.status === 'invalid' && result.errors._form
-        ? result.errors._form
-        : "Couldn't save. Try again.",
-    );
   // A decided job leaves Matches: open the next one in the list (none on a phone, where
   // an open job hides the list), read the lists again, and offer to take it back.
   const decideJob =
@@ -45,37 +37,14 @@ export function useJobDecisions(
     async (status, extra) => {
       const jobId = job;
       if (jobId === null) return false;
-      let result: SaveResult;
-      try {
-        result = await decideJobAction({ jobId, status, ...extra });
-      } catch {
-        result = { status: 'failed' };
-      }
+      const result = await saveJobDecision(jobId, status, extra);
       if (result.status !== 'saved') {
         refused(result);
         return false;
       }
-      const at = visibleJobIds.indexOf(jobId);
-      const next = wide()
-        ? (visibleJobIds[at + 1] ?? visibleJobIds[at - 1] ?? null)
-        : null;
-      router.push(hrefFor(next));
+      router.push(hrefFor(nextJob(visibleJobIds, jobId)));
       router.refresh();
-      toast.success('Moved to Applications', {
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            let undone: SaveResult;
-            try {
-              undone = await clearJobDecisionAction(jobId);
-            } catch {
-              undone = { status: 'failed' };
-            }
-            if (undone.status === 'saved') router.refresh();
-            else refused(undone);
-          },
-        },
-      });
+      movedToast(jobId, () => router.refresh());
       return true;
     };
 

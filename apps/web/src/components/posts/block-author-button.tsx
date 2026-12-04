@@ -1,7 +1,7 @@
 'use client';
 
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   blockAuthorAction,
@@ -10,6 +10,17 @@ import {
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { SaveResult } from '@/lib/setup/save-result';
+
+/**
+ * A block moves the author's posts (the engine, within minutes): read the posts lists, counts
+ * and details again.
+ */
+const invalidatePosts = (qc: QueryClient) =>
+  qc.invalidateQueries({
+    predicate: ({ queryKey: k }) =>
+      (k[0] === 'list' || k[0] === 'counts' || k[0] === 'job') &&
+      k[1] === 'posts',
+  });
 
 const failed = (result?: SaveResult) =>
   toast.error(
@@ -29,7 +40,7 @@ export function BlockAuthorButton({
   name: string | null;
   profileUrl: string | null;
 }) {
-  const router = useRouter();
+  const qc = useQueryClient();
   const shown = name ?? 'LinkedIn member';
   return (
     <ConfirmDialog
@@ -50,7 +61,7 @@ export function BlockAuthorButton({
         }
         if (result.status === 'saved') {
           toast.success(`Blocked ${shown}`);
-          router.refresh();
+          void invalidatePosts(qc);
         } else failed(result);
       }}
       trigger={
@@ -70,13 +81,13 @@ export function UnblockAuthorButton({
   authorKey: string;
   name: string;
 }) {
-  const router = useRouter();
+  const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   async function unblock() {
     setBusy(true);
     try {
       const result = await unblockAuthorAction(authorKey);
-      if (result.status === 'saved') router.refresh();
+      if (result.status === 'saved') void invalidatePosts(qc);
       else failed(result);
     } catch {
       failed();

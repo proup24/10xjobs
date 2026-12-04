@@ -67,7 +67,8 @@ export function MatchFilters({
   counts,
   onTab,
 }: {
-  lists: { value: string; label: string; count: number }[];
+  /** A count is a number, or `–` while it loads. */
+  lists: { value: string; label: string; count: number | string }[];
   list: string;
   onList: (list: string) => void;
   /** Null hides the profile switcher. */
@@ -82,7 +83,7 @@ export function MatchFilters({
   source: string;
   onSource: (value: string) => void;
   tab: Tab;
-  counts: Record<Tab, number>;
+  counts: Record<Tab, number | string>;
   onTab: (tab: Tab) => void;
 }) {
   return (

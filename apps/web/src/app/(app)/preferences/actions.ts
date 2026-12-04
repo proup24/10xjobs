@@ -179,5 +179,4 @@ export async function unblockAuthorAction(
 
 function revalidateBlocked() {
   revalidatePath('/preferences/blocked-authors');
-  revalidatePath('/posts');
 }

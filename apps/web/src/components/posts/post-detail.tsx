@@ -4,6 +4,7 @@ import {
   PostLinks,
   type DecideJob,
 } from '@/components/matches/match-detail';
+import type { PageScope } from '@/lib/lists/keys';
 import type { EmailEnv } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
 import { NotSure, VERDICTS, reasonText } from './post-row';
@@ -48,6 +49,8 @@ export function PostDetail({
   emailEnv,
   profileIds,
   profileLabels,
+  scope,
+  onBack,
 }: {
   details: PostDetails;
   now: Date;
@@ -58,15 +61,19 @@ export function PostDetail({
   /** Marks a rescued post applied, not for me or expired; the buttons show only with it. */
   onDecideJob?: DecideJob;
   emailEnv?: EmailEnv;
+  /** The list scope whose query cache marks the post viewed (PostLinks). */
+  scope?: PageScope;
   profileIds?: string[];
   profileLabels?: Record<string, string>;
+  /** The back link closes the post in place instead of navigating. */
+  onBack?: () => void;
 }) {
   const { author } = postParts(details.sources);
   const shown = shownVerdict(details);
   const verdict = verdictLine(shown);
   return (
     <article className="flex min-w-0 flex-col gap-6">
-      <BackLink href={backHref} />
+      <BackLink href={backHref} onBack={onBack} />
       <header className="flex flex-col gap-1">
         <h2 className="min-w-0 text-title-3 break-words">
           {author?.name ? `Post by ${author.name}` : 'LinkedIn post'}
@@ -83,6 +90,7 @@ export function PostDetail({
         applyUrl={null}
         userId={userId}
         jobId={details.jobId}
+        scope={scope}
       />
       {onDecideJob && <JobDecision onDecideJob={onDecideJob} />}
       {actions}

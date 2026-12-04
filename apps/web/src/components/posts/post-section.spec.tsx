@@ -1,6 +1,13 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  cleanup,
+  render as rtlRender,
+  screen,
+  within,
+} from '@testing-library/react';
 import { fireEvent, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { blockAuthorAction } from '@/app/(app)/preferences/actions';
 import { NO_EMAIL_ENV } from '@/lib/posts/email-reason';
@@ -20,6 +27,18 @@ vi.mock('@/app/(app)/preferences/actions', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 afterEach(cleanup);
+
+/** The (app) layout's query client, fresh per test. */
+let qc = new QueryClient();
+beforeEach(() => {
+  qc = new QueryClient();
+});
+const render = (ui: ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    ),
+  });
 
 const person = (name: string, id: string) => ({
   key: `profile:${id}`,

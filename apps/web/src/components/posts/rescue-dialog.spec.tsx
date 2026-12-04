@@ -6,6 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import {
@@ -13,11 +15,19 @@ import {
   handSendAction,
   loadHandOptionsAction,
   rescuePostAction,
+  undoRescueAction,
 } from '@/app/(app)/actions';
 import type { HandOffer } from '@/lib/posts/hand-send';
+import type { ListPage } from '@/lib/lists/fetch';
+import { countsKey, listKey, type ListParams } from '@/lib/lists/keys';
+import { makeQueryClient } from '@/lib/lists/query-client';
+import { usePagedList } from '@/lib/lists/use-paged-list';
+import type { PostListItem } from '@/lib/posts/load';
 import { RescueControls } from './rescue-dialog';
 
 const push = vi.fn();
+/** The page's close: it puts the list back in the URL. */
+const close = () => push('/posts');
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock('@/app/(app)/actions', () => ({
@@ -28,6 +38,13 @@ vi.mock('@/app/(app)/actions', () => ({
   cancelHandSendAction: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const fetchListPage = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/lists/fetch', () => ({
+  fetchListPage: (...a: unknown[]) => fetchListPage(...a),
+}));
+vi.mock('@/lib/supabase/client', () => ({
+  createSupabaseBrowserClient: () => ({}),
+}));
 
 afterEach(cleanup);
 
@@ -59,8 +76,11 @@ const options = (over: Partial<HandOffer> = {}): HandOffer => ({
   ...over,
 });
 
+let qc: QueryClient;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  qc = new QueryClient();
   vi.mocked(rescuePostAction).mockResolvedValue({ status: 'saved' });
   vi.mocked(loadHandOptionsAction).mockResolvedValue(null);
   vi.mocked(handSendAction).mockResolvedValue({
@@ -73,7 +93,11 @@ beforeEach(() => {
 
 async function openDialog(hand: HandOffer | null) {
   vi.mocked(loadHandOptionsAction).mockResolvedValue(hand);
-  render(<RescueControls jobId={JOB} mode="rescue" closeHref="/posts" />);
+  render(
+    <QueryClientProvider client={qc}>
+      <RescueControls jobId={JOB} mode="rescue" onClose={close} />
+    </QueryClientProvider>,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
   await screen.findByRole('dialog');
   await waitFor(() => expect(loadHandOptionsAction).toHaveBeenCalledWith(JOB));
@@ -391,6 +415,25 @@ describe('Confirm', () => {
     expect(handSendAction).not.toHaveBeenCalled();
   });
 
+  it('a saved rescue invalidates the posts lists instead of refreshing', async () => {
+    const keys = [
+      ['list', 'posts', 'junk', '7d', 'all', 'all'],
+      ['list', 'posts', 'matches', '24h', 'all', 'all'],
+      ['counts', 'posts', 'all', 'all'],
+      ['job', 'posts', JOB],
+    ];
+    for (const k of keys)
+      qc.setQueryData(k, k[0] === 'list' ? { pages: [], pageParams: [] } : 1);
+    await openDialog(options());
+    confirm();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
+    await waitFor(() =>
+      expect(keys.every((k) => qc.getQueryState(k)?.isInvalidated)).toBe(true),
+    );
+    expect(refresh).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Moved to Matches');
+  });
+
   it('rescues first, then queues the email, and the toast offers Undo', async () => {
     await choose();
     confirm();
@@ -412,6 +455,31 @@ describe('Confirm', () => {
       ),
     );
     expect(push).toHaveBeenCalledWith('/posts');
+  });
+
+  it('a hand send reads the email env again, and so does its Undo', async () => {
+    qc.setQueryData(['emailEnv'], 1);
+    await choose();
+    confirm();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    expect(qc.getQueryState(['emailEnv'])?.isInvalidated).toBe(true);
+    qc.setQueryData(['emailEnv'], 2);
+    expect(qc.getQueryState(['emailEnv'])?.isInvalidated).toBe(false);
+    await undoClick();
+    expect(cancelHandSendAction).toHaveBeenCalledWith('send-1');
+    expect(qc.getQueryState(['emailEnv'])?.isInvalidated).toBe(true);
+  });
+
+  it('a refused hand send leaves the email env as it is', async () => {
+    vi.mocked(handSendAction).mockResolvedValue({
+      ok: false,
+      reason: 'failed',
+    });
+    qc.setQueryData(['emailEnv'], 1);
+    await choose();
+    confirm();
+    await screen.findByText(/Rescued, but not emailed/);
+    expect(qc.getQueryState(['emailEnv'])?.isInvalidated).toBe(false);
   });
 
   it('Undo cancels the email and says so', async () => {
@@ -493,5 +561,127 @@ describe('Confirm', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(handSendAction).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe('a move between lists, on any loaded page', () => {
+  const at = new Date(Date.now() - 3600_000);
+  const item = (jobId: string) =>
+    ({ jobId, postedAt: at, firstSeenAt: at }) as PostListItem;
+  const cursor = (jobId: string) => ({ k1: 'a', k2: 'b', jobId });
+  const page = (ids: string[], next: string | null): ListPage => ({
+    items: ids.map(item),
+    jobs: [],
+    extras: {},
+    failedReasons: {},
+    next: next ? cursor(next) : null,
+  });
+  const params = (list: ListParams['list']): ListParams => ({
+    scope: 'posts',
+    list,
+    window: '7d',
+    profile: P1,
+    source: 'all',
+  });
+
+  /** The list as the page shows it, read through the real paged hook. */
+  function Listed({ p }: { p: ListParams }) {
+    const { items } = usePagedList(p);
+    return (
+      <ul aria-label="listed">
+        {items.map((i) => (
+          <li key={i.jobId}>{i.jobId}</li>
+        ))}
+      </ul>
+    );
+  }
+
+  /** Loads `pages` of the list with JOB on the last one, and renders it with the controls. */
+  function setup(p: ListParams, pages: ListPage[], mode: 'rescue' | 'undo') {
+    const client = makeQueryClient();
+    client.setDefaultOptions({
+      queries: { ...client.getDefaultOptions().queries, retry: false },
+    });
+    qc = client;
+    client.setQueryData(listKey(p), {
+      pages,
+      pageParams: [null, ...pages.slice(0, -1).map((pg) => pg.next)],
+    });
+    client.setQueryData(countsKey(p), {
+      matches: { '24h': 4, '7d': 4 },
+      review: { '24h': 0, '7d': 0 },
+      disqualified: { '24h': 6, '7d': 6 },
+      junk: { '24h': 6, '7d': 6 },
+    });
+    // The invalidation reads page one again; nothing came in, so its cursor is the same.
+    fetchListPage.mockReset();
+    fetchListPage.mockResolvedValue(pages[0]);
+    render(
+      <QueryClientProvider client={client}>
+        <Suspense fallback={null}>
+          <Listed p={p} />
+        </Suspense>
+        <RescueControls jobId={JOB} mode={mode} onClose={close} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(JOB)).toBeTruthy();
+    return client;
+  }
+
+  const listed = () =>
+    within(screen.getByRole('list', { name: 'listed' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+
+  it.each(['disqualified', 'junk'] as const)(
+    'a rescue takes a job on page 3 of %s out, and a page-one refetch keeps it out',
+    async (list) => {
+      const p = params(list);
+      const client = setup(
+        p,
+        [page(['A', 'B'], 'B'), page(['C', 'D'], 'D'), page(['E', JOB], null)],
+        'rescue',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
+      await screen.findByRole('dialog');
+      confirm();
+      await waitFor(() => expect(screen.queryByText(JOB)).toBeNull());
+      // The invalidation's refetch of page one keeps the edited later pages.
+      await waitFor(() => expect(fetchListPage).toHaveBeenCalledTimes(1));
+      expect(fetchListPage.mock.calls[0][2]).toBeNull();
+      await waitFor(() => expect(listed()).toEqual(['A', 'B', 'C', 'D', 'E']));
+      expect(
+        client.getQueryData<Record<string, { '7d': number }>>(countsKey(p))?.[
+          list
+        ]['7d'],
+      ).toBe(5);
+    },
+  );
+
+  it('an undo takes a job on page 2 of Matches out, and a page-one refetch keeps it out', async () => {
+    vi.mocked(undoRescueAction).mockResolvedValue({ status: 'saved' });
+    const p = params('matches');
+    setup(p, [page(['A', 'B'], 'B'), page(['C', JOB], null)], 'undo');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo rescue' }));
+    await waitFor(() => expect(undoRescueAction).toHaveBeenCalledWith(JOB));
+    await waitFor(() => expect(screen.queryByText(JOB)).toBeNull());
+    await waitFor(() => expect(fetchListPage).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(listed()).toEqual(['A', 'B', 'C']));
+  });
+
+  it('a rescue leaves Matches alone, and an undo leaves Disqualified alone', async () => {
+    const p = params('matches');
+    setup(p, [page(['A', JOB], null)], 'rescue');
+    fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
+    await screen.findByRole('dialog');
+    confirm();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
+    expect(listed()).toEqual(['A', JOB]);
+    cleanup();
+    vi.mocked(undoRescueAction).mockResolvedValue({ status: 'saved' });
+    setup(params('disqualified'), [page(['A', JOB], null)], 'undo');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo rescue' }));
+    await waitFor(() => expect(undoRescueAction).toHaveBeenCalledWith(JOB));
+    expect(listed()).toEqual(['A', JOB]);
   });
 });

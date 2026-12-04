@@ -34,10 +34,15 @@ export function effectivePostedAt(
   },
 ): { at: Date; exact: boolean } {
   if (row.postedAt) return { at: new Date(row.postedAt), exact: true };
-  if (row.publishedAt) {
-    const day = row.publishedAt.slice(0, 10);
-    return { at: new Date(`${day}T00:00:00Z`), exact: false };
-  }
+  // As SQL effective_posted_at: the same pattern, and an impossible day rolls over the month.
+  const m = row.publishedAt?.match(
+    /^([1-9]\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])/,
+  );
+  if (m)
+    return {
+      at: new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])),
+      exact: false,
+    };
   return { at: new Date(row.firstSeenAt), exact: false };
 }
 
