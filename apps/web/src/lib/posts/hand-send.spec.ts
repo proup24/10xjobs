@@ -111,6 +111,12 @@ describe('handEmailText', () => {
     expect(handEmailText(row('cancelled'))).toBeNull();
   });
 
+  it('a skipped no_mail_server row words the missing mail server', () => {
+    expect(handEmailText(row('skipped', false, 'no_mail_server'))).toBe(
+      "Not sent: The address's domain has no mail server",
+    );
+  });
+
   it('an undone rescue says so, not "Rescue this post first"', () => {
     expect(handEmailText(row('skipped', false, 'not_rescued'))).toBe(
       'Not sent: the rescue was undone',
