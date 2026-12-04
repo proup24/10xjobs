@@ -29,6 +29,8 @@ import {
 //   Review, Disqualified and Junk) over the 7-day window, with the rules the browser applied to
 //   match_details' rows until now, and its sort keys. Internal: no grant to anyone.
 // - match_list_page: one keyset page of match_list_keys, after the window and source filters.
+// - job_decision_page, job_decision_counts: one keyset page of an Applications status, and the
+//   count of each status.
 
 const effectivePostedAt = String.raw`CREATE OR REPLACE FUNCTION public.effective_posted_at(p_posted_at timestamptz, p_published_at text, p_first_seen_at timestamptz)
  RETURNS timestamptz
@@ -566,6 +568,64 @@ $function$;
 REVOKE EXECUTE ON FUNCTION public.match_list_sources(text, text, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.match_list_sources(text, text, uuid) TO authenticated;`;
 
+// Applications: one keyset page of the caller's decisions in one status, with
+// job_decision_list's columns and rules (latest: 20261116T2230_job_decision_reads), newest
+// decision first, then job id.
+const jobDecisionPage = String.raw`CREATE OR REPLACE FUNCTION public.job_decision_page(p_status text, p_after_at timestamp with time zone, p_after_job uuid, p_limit integer)
+ RETURNS TABLE("jobId" uuid, status text, reason text, note text, "decidedAt" timestamp with time zone, kind text, title text, "companyName" text, location text, "publishedAt" text, "postedAt" timestamp with time zone, closed boolean, "postingUrl" text, "applyUrl" text, channels text[], "hasMatch" boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+SELECT
+  d."jobId", d.status, d.reason, d.note, d."decidedAt",
+  j.kind, j.title, j."companyName", j.location,
+  j."publishedAt", j."postedAt",
+  -- The same expression as match_details.
+  j.closed OR COALESCE(f.closed, false) OR (j."expiresAt" IS NOT NULL AND j."expiresAt" <= now()),
+  j."postingUrl", j."applyUrl",
+  ARRAY(
+    SELECT DISTINCT r.channel::text
+      FROM public.normalized_job_sources s
+      JOIN public.raw_items r ON r.id = s."rawItemId"
+     WHERE s."jobId" = j.id
+     ORDER BY 1),
+  EXISTS (
+    SELECT 1 FROM public.job_matches m
+     WHERE m."jobId" = d."jobId" AND m."userId" = (SELECT auth.uid()))
+FROM public.job_decisions d
+JOIN public.normalized_jobs j ON j.id = d."jobId"
+LEFT JOIN public.job_facts f ON f."jobId" = d."jobId"
+WHERE d."userId" = (SELECT auth.uid())
+  AND d.status = p_status
+  -- After the cursor: a tie on decidedAt continues with the next job id.
+  AND (p_after_at IS NULL
+       OR d."decidedAt" < p_after_at
+       OR (d."decidedAt" = p_after_at AND d."jobId" > p_after_job))
+ORDER BY d."decidedAt" DESC, d."jobId"
+LIMIT p_limit
+$function$;
+REVOKE EXECUTE ON FUNCTION public.job_decision_page(text, timestamptz, uuid, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.job_decision_page(text, timestamptz, uuid, integer) TO authenticated;`;
+
+// One row per Applications status with the caller's count of decisions in it (0 when none), as
+// job_decision_list counts them (every decision whose job row exists).
+const jobDecisionCounts = String.raw`CREATE OR REPLACE FUNCTION public.job_decision_counts()
+ RETURNS TABLE(status text, count integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+SELECT s.status, count(d."jobId")::integer
+  FROM unnest(ARRAY['applied', 'dismissed', 'expired']) s(status)
+  LEFT JOIN public.job_decisions d
+    ON d.status = s.status AND d."userId" = (SELECT auth.uid())
+   AND EXISTS (SELECT 1 FROM public.normalized_jobs j WHERE j.id = d."jobId")
+ GROUP BY s.status
+$function$;
+REVOKE EXECUTE ON FUNCTION public.job_decision_counts() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.job_decision_counts() TO authenticated;`;
+
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
   override readonly endContractJson = endContract;
@@ -655,6 +715,27 @@ export default class M extends Migration<Start, End> {
         execute: [
           { description: 'create match_list_counts', sql: matchListCounts },
           { description: 'create match_list_sources', sql: matchListSources },
+        ],
+        postcheck: [],
+      }),
+      rawSql({
+        id: 'functions.job_decision_page',
+        invariantId: 'paged-lists-applications',
+        label:
+          'job_decision_page, job_decision_counts: Applications pages and counts',
+        operationClass: 'data',
+        target: {
+          id: 'postgres',
+          details: {
+            schema: 'public',
+            objectType: 'table',
+            name: 'job_decisions',
+          },
+        },
+        precheck: [],
+        execute: [
+          { description: 'create job_decision_page', sql: jobDecisionPage },
+          { description: 'create job_decision_counts', sql: jobDecisionCounts },
         ],
         postcheck: [],
       }),

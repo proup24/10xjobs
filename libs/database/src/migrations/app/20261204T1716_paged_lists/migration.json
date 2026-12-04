@@ -2,11 +2,12 @@
   "from": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
   "to": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
   "providedInvariants": [
+    "paged-lists-applications",
     "paged-lists-counts",
     "paged-lists-effective-posted-at",
     "paged-lists-match-details-ids",
     "paged-lists-page"
   ],
   "createdAt": "2026-12-04T17:16:58.999Z",
-  "migrationHash": "e9344079a3ae3904a746474662d8057153788c21be695767cd8d1405a0172ccf"
+  "migrationHash": "c81a5e02d7d2469852822c7ced8ea9bdbc8666d0ce2724f082396101eb18691a"
 }

@@ -3200,8 +3200,41 @@ export type Database = {
         Args: { p_job: string; p_user: string };
         Returns: string;
       };
+      job_decision_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          count: number;
+          status: string;
+        }[];
+      };
       job_decision_list: {
         Args: Record<PropertyKey, never>;
+        Returns: {
+          applyUrl: string;
+          channels: string[];
+          closed: boolean;
+          companyName: string;
+          decidedAt: string;
+          hasMatch: boolean;
+          jobId: string;
+          kind: string;
+          location: string;
+          note: string;
+          postedAt: string;
+          postingUrl: string;
+          publishedAt: string;
+          reason: string;
+          status: string;
+          title: string;
+        }[];
+      };
+      job_decision_page: {
+        Args: {
+          p_after_at: string;
+          p_after_job: string;
+          p_limit: number;
+          p_status: string;
+        };
         Returns: {
           applyUrl: string;
           channels: string[];

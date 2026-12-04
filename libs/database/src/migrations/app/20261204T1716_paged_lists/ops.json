@@ -98,5 +98,31 @@
       }
     ],
     "postcheck": []
+  },
+  {
+    "id": "functions.job_decision_page",
+    "invariantId": "paged-lists-applications",
+    "label": "job_decision_page, job_decision_counts: Applications pages and counts",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "job_decisions"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create job_decision_page",
+        "sql": "CREATE OR REPLACE FUNCTION public.job_decision_page(p_status text, p_after_at timestamp with time zone, p_after_job uuid, p_limit integer)\n RETURNS TABLE(\"jobId\" uuid, status text, reason text, note text, \"decidedAt\" timestamp with time zone, kind text, title text, \"companyName\" text, location text, \"publishedAt\" text, \"postedAt\" timestamp with time zone, closed boolean, \"postingUrl\" text, \"applyUrl\" text, channels text[], \"hasMatch\" boolean)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nSELECT\n  d.\"jobId\", d.status, d.reason, d.note, d.\"decidedAt\",\n  j.kind, j.title, j.\"companyName\", j.location,\n  j.\"publishedAt\", j.\"postedAt\",\n  -- The same expression as match_details.\n  j.closed OR COALESCE(f.closed, false) OR (j.\"expiresAt\" IS NOT NULL AND j.\"expiresAt\" <= now()),\n  j.\"postingUrl\", j.\"applyUrl\",\n  ARRAY(\n    SELECT DISTINCT r.channel::text\n      FROM public.normalized_job_sources s\n      JOIN public.raw_items r ON r.id = s.\"rawItemId\"\n     WHERE s.\"jobId\" = j.id\n     ORDER BY 1),\n  EXISTS (\n    SELECT 1 FROM public.job_matches m\n     WHERE m.\"jobId\" = d.\"jobId\" AND m.\"userId\" = (SELECT auth.uid()))\nFROM public.job_decisions d\nJOIN public.normalized_jobs j ON j.id = d.\"jobId\"\nLEFT JOIN public.job_facts f ON f.\"jobId\" = d.\"jobId\"\nWHERE d.\"userId\" = (SELECT auth.uid())\n  AND d.status = p_status\n  -- After the cursor: a tie on decidedAt continues with the next job id.\n  AND (p_after_at IS NULL\n       OR d.\"decidedAt\" < p_after_at\n       OR (d.\"decidedAt\" = p_after_at AND d.\"jobId\" > p_after_job))\nORDER BY d.\"decidedAt\" DESC, d.\"jobId\"\nLIMIT p_limit\n$function$;\nREVOKE EXECUTE ON FUNCTION public.job_decision_page(text, timestamptz, uuid, integer) FROM PUBLIC, anon;\nGRANT EXECUTE ON FUNCTION public.job_decision_page(text, timestamptz, uuid, integer) TO authenticated;"
+      },
+      {
+        "description": "create job_decision_counts",
+        "sql": "CREATE OR REPLACE FUNCTION public.job_decision_counts()\n RETURNS TABLE(status text, count integer)\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nSELECT s.status, count(d.\"jobId\")::integer\n  FROM unnest(ARRAY['applied', 'dismissed', 'expired']) s(status)\n  LEFT JOIN public.job_decisions d\n    ON d.status = s.status AND d.\"userId\" = (SELECT auth.uid())\n   AND EXISTS (SELECT 1 FROM public.normalized_jobs j WHERE j.id = d.\"jobId\")\n GROUP BY s.status\n$function$;\nREVOKE EXECUTE ON FUNCTION public.job_decision_counts() FROM PUBLIC, anon;\nGRANT EXECUTE ON FUNCTION public.job_decision_counts() TO authenticated;"
+      }
+    ],
+    "postcheck": []
   }
 ]
