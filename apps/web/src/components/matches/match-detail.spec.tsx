@@ -853,10 +853,12 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     const openJob = vi.fn();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     function Harness({ row }: { row: MatchRow }) {
+      // The view still shows the decided job when the answer comes.
       const { decide, decideJob } = useListDecisions(
         row.jobId,
         params,
         openJob,
+        () => ({ params, job: row.jobId }),
       );
       return (
         <MatchDetail
@@ -932,6 +934,54 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       ],
       matches: { '24h': 3, '7d': 4 },
     });
+  });
+
+  const indeedParams: ListParams = { ...params, scope: 'indeed' };
+  const indeedIds = (qc: QueryClient) =>
+    qc
+      .getQueryData<Pages>(listKey(indeedParams))
+      ?.pages.map((p) => p.jobs.map((j) => j.jobId));
+  const seedIndeed = (qc: QueryClient) => {
+    qc.setQueryData(listKey(indeedParams), {
+      pages: [page(['j1', 'j2'], null)],
+      pageParams: [null],
+    });
+    qc.setQueryData(['job', 'indeed', 'j2'], { jobId: 'j2' });
+  };
+
+  it('a decision on / drops the job from a cached Indeed list and its detail', async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'saved' });
+    const h = harness();
+    seedIndeed(h.qc);
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
+    expect(indeedIds(h.qc)).toEqual([['j1']]);
+    expect(h.qc.getQueryData(['job', 'indeed', 'j2'])).toBeUndefined();
+  });
+
+  it('Undo restores both', async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'saved' });
+    vi.mocked(clearJobDecisionAction).mockResolvedValue({ status: 'saved' });
+    const h = harness();
+    seedIndeed(h.qc);
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
+    const undo = vi.mocked(toast.success).mock.calls[0][1] as {
+      action: { onClick: () => Promise<void> };
+    };
+    h.invalidate.mockResolvedValue(undefined);
+    await undo.action.onClick();
+    expect(h.ids()?.[0]).toEqual(['j1', 'j2']);
+    expect(indeedIds(h.qc)).toEqual([['j1', 'j2']]);
+  });
+
+  it('a refused decision restores the Indeed list too', async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'failed' });
+    const h = harness();
+    seedIndeed(h.qc);
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(indeedIds(h.qc)).toEqual([['j1', 'j2']]);
   });
 
   it('a saved decision opens the next job and invalidates once', async () => {

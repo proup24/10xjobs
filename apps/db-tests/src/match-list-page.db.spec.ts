@@ -136,6 +136,20 @@ describe('match_list_page', () => {
     ]);
   });
 
+  it('source INDEED keeps only INDEED jobs', async () => {
+    const { user, profileId } = await userWithProfile({ indeedSearch: true });
+    const indeed = await seedDetailedJob({ channels: ['INDEED'] });
+    await seedMatchOn(user.id, profileId, indeed);
+    const board = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, board);
+    const ashby = await seedDetailedJob({ channels: ['ASHBY'] });
+    await seedMatchOn(user.id, profileId, ashby);
+
+    expect(
+      await ids(user, { scope: 'indeed', list: 'matches', source: 'INDEED' }),
+    ).toEqual([indeed.jobId]);
+  });
+
   it('review: a review row the user moved to Matches is on Matches, not Review', async () => {
     const { user, profileId } = await userWithProfile();
     const moved = await seedDetailedJob();
@@ -227,6 +241,66 @@ describe('match_list_page', () => {
     expect(
       await ids(user, { scope: 'posts', list: 'junk', profileId: p2 }),
     ).toEqual([older.jobId]);
+  });
+
+  it('posts junk 24h window goes by firstSeenAt, not posted time', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const q = await seedPostQuery(profileId);
+    // Both posts were posted on 2026-11-26 (seedPost); only one was first seen today.
+    const seenNow = await seedPost({ verdict: 'junk', firstSeenAt: ago(HOUR) });
+    await seedPostRawItem(seenNow.jobId, [q]);
+    const seenEarlier = await seedPost({
+      verdict: 'junk',
+      firstSeenAt: ago(2 * DAY),
+    });
+    await seedPostRawItem(seenEarlier.jobId, [q]);
+
+    expect(
+      await ids(user, { scope: 'posts', list: 'junk', window: '24h' }),
+    ).toEqual([seenNow.jobId]);
+    expect(
+      await ids(user, { scope: 'posts', list: 'junk', window: '7d' }),
+    ).toEqual([seenNow.jobId, seenEarlier.jobId]);
+  });
+
+  it('posts Review leaves out a review row the user rejected; it is on Disqualified', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'a', email: null },
+        { roleKey: 'b', email: null },
+      ],
+    });
+    const rejected = await seedPostRole(post, 'a');
+    const rejectedMatch = await seedMatchOn(user.id, profileId, rejected, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    const waiting = await seedPostRole(post, 'b');
+    await seedMatchOn(user.id, profileId, waiting, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    const choice = await user.client.from('match_reviews').insert({
+      userId: user.id,
+      profileId,
+      matchId: rejectedMatch,
+      jobId: rejected.jobId,
+      choice: 'rejected',
+      rule: SENIORITY.rule,
+      field: SENIORITY.field,
+    });
+    expect(choice.error).toBeNull();
+
+    expect(await ids(user, { scope: 'posts', list: 'review' })).toEqual([
+      waiting.jobId,
+    ]);
+    expect(await ids(user, { scope: 'posts', list: 'disqualified' })).toEqual([
+      rejected.jobId,
+    ]);
   });
 
   it('24h window keeps jobs posted within 24 hours by effective posted time', async () => {
@@ -409,7 +483,7 @@ describe('match_list_page', () => {
     ).toEqual([]);
   });
 
-  it('returns profileIds: every profile with a row on a plain job, merged with the rescue\'s on a rescue', async () => {
+  it("returns profileIds: every profile with a row on a plain job, merged with the rescue's on a rescue", async () => {
     const { user, profileId: p1 } = await userWithProfile();
     const p2 = await seedProfile(user.id);
     await publishProfile(p2);
@@ -473,6 +547,77 @@ describe('match_list_page', () => {
       expect(await ids(user, { scope: 'posts', list })).toEqual([]);
   });
 
+  /** A Junk post found by the user's profile, with a qualified, a review and a rejected role. */
+  async function junkPostWithRoles() {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({ verdict: 'junk', reason: 'funnel' });
+    const queryId = await seedPostQuery(profileId);
+    await seedPostRawItem(post.jobId, [queryId]);
+    const q = await seedPostRole(post, 'q');
+    const rv = await seedPostRole(post, 'rv');
+    const rj = await seedPostRole(post, 'rj');
+    await seedMatchOn(user.id, profileId, q);
+    await seedMatchOn(user.id, profileId, rv, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    await seedMatchOn(user.id, profileId, rj, { outcome: 'rejected' });
+    const rescue = async (jobId: string) =>
+      expect(
+        (await user.client.rpc('post_rescue', { p_job_id: jobId })).error,
+      ).toBeNull();
+    return { user, post, q, rv, rj, rescue };
+  }
+
+  it("a covered role's own Disqualified rescue is dropped so the post shows once", async () => {
+    const { user, post, q, rj, rescue } = await junkPostWithRoles();
+    // The role is rescued from Disqualified first, then its post from Junk.
+    await rescue(rj.jobId);
+    await rescue(post.jobId);
+
+    expect(await ids(user, { scope: 'posts', list: 'matches' })).toEqual([
+      post.jobId,
+    ]);
+    expect(
+      await ids(user, { scope: 'posts', list: 'disqualified' }),
+    ).not.toContain(rj.jobId);
+    expect(await ids(user, { scope: 'posts', list: 'matches' })).not.toContain(
+      q.jobId,
+    );
+  });
+
+  it('a decided Junk rescue still hides its roles from every list', async () => {
+    const { user, post, rescue } = await junkPostWithRoles();
+    await rescue(post.jobId);
+    const mark = await user.client
+      .from('job_decisions')
+      .insert({ userId: user.id, jobId: post.jobId, status: 'applied' });
+    expect(mark.error).toBeNull();
+
+    for (const list of ['matches', 'review', 'disqualified', 'junk'] as const)
+      expect(await ids(user, { scope: 'posts', list })).toEqual([]);
+  });
+
+  it('after Undo of a Junk rescue its roles return to their lists', async () => {
+    const { user, post, q, rv, rj, rescue } = await junkPostWithRoles();
+    await rescue(post.jobId);
+    expect(
+      (await user.client.rpc('post_rescue_undo', { p_job_id: post.jobId }))
+        .error,
+    ).toBeNull();
+
+    expect(await ids(user, { scope: 'posts', list: 'matches' })).toEqual([
+      q.jobId,
+    ]);
+    expect(await ids(user, { scope: 'posts', list: 'review' })).toEqual([
+      rv.jobId,
+    ]);
+    expect(await ids(user, { scope: 'posts', list: 'disqualified' })).toEqual([
+      rj.jobId,
+    ]);
+  });
+
   it('a decided rescue is hidden from every posts list and listed nowhere', async () => {
     const { user, profileId } = await userWithProfile();
     await enablePostSearch(profileId);
@@ -514,8 +659,7 @@ describe('match_list_page', () => {
       review: SENIORITY,
     });
     expect(
-      (await user.client.rpc('post_rescue', { p_job_id: rescued.jobId }))
-        .error,
+      (await user.client.rpc('post_rescue', { p_job_id: rescued.jobId })).error,
     ).toBeNull();
     // A second row on the rescued job that would otherwise put it on Review.
     const p2 = await seedProfile(user.id);

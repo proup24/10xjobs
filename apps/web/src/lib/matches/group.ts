@@ -1,6 +1,5 @@
 import type { Database } from '@xjobs/database/types';
 import { effectivePostedAt } from './freshness';
-import { CHANNEL_LABELS, sourceOf } from './sources';
 
 export type MatchRow =
   Database['public']['Functions']['match_details']['Returns'][number];
@@ -20,8 +19,6 @@ export type MatchedJob = {
 
 export type Tab = '24h' | '7d';
 
-const DAY_MS = 24 * 3600_000;
-
 /**
  * Only the rows of published profiles. A draft profile is not live, so its leftover rows
  * (from before it went back to draft) never show, in "All profiles" or in any count.
@@ -34,11 +31,6 @@ export function publishedRows(
     profiles.filter((p) => p.state === 'published').map((p) => p.id),
   );
   return rows.filter((r) => published.has(r.profileId));
-}
-
-/** Rows of jobs the user has not decided on: any decided job (applied, dismissed or expired) leaves Matches. */
-export function undecidedRows(rows: MatchRow[]): MatchRow[] {
-  return rows.filter((r) => r.decisionStatus == null);
 }
 
 /**
@@ -80,32 +72,4 @@ export function groupByJob(
       b.postedAt.getTime() - a.postedAt.getTime() ||
       (a.jobId < b.jobId ? -1 : a.jobId > b.jobId ? 1 : 0),
   );
-}
-
-export function selectJobs(
-  jobs: MatchedJob[],
-  f: { tab: Tab; profileId: string | 'all'; source: string | 'all'; now: Date },
-): MatchedJob[] {
-  return jobs.filter((j) => {
-    if (f.tab === '24h' && f.now.getTime() - j.postedAt.getTime() > DAY_MS)
-      return false;
-    if (
-      f.profileId !== 'all' &&
-      !j.rows.some((r) => r.profileId === f.profileId)
-    )
-      return false;
-    if (f.source !== 'all' && !j.channels.some((c) => sourceOf(c) === f.source))
-      return false;
-    return true;
-  });
-}
-
-/** The channels present among the jobs, labelled, in label order. */
-export function sourceOptions(
-  jobs: MatchedJob[],
-): { value: string; label: string }[] {
-  const present = new Set(jobs.flatMap((j) => j.channels.map(sourceOf)));
-  return [...present]
-    .map((value) => ({ value, label: CHANNEL_LABELS[value] ?? value }))
-    .sort((a, b) => a.label.localeCompare(b.label));
 }

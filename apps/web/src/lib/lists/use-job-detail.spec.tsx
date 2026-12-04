@@ -130,4 +130,73 @@ describe('useJobDetail', () => {
     expect(rpc).not.toHaveBeenCalled();
     expect(from).not.toHaveBeenCalled();
   });
+
+  it('on the board reads the listing and its postings, no post reads', async () => {
+    const listing = [
+      matchRow({ jobId: J, profileId: P1, outcome: 'qualified' }),
+      matchRow({
+        jobId: J,
+        profileId: P1,
+        matchId: 'm2',
+        outcome: 'review',
+        reviewChoice: 'rejected',
+      }),
+    ];
+    const postings = [{ jobId: J, title: 'Engineer' }];
+    rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'match_details') return { data: listing, error: null };
+      if (fn === 'job_postings') return { data: postings, error: null };
+      return { data: [], error: null };
+    });
+    const { wrapper, client } = setup();
+    const { result } = renderHook(
+      () => useJobDetail('board', J, 'matches', { userId: 'u1', profiles }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(result.current.selected?.map((r) => r.matchId)).toHaveLength(1);
+    expect(result.current.postings).toEqual(postings);
+    expect(rpc.mock.calls.map(([fn]) => fn).sort()).toEqual([
+      'job_postings',
+      'match_details',
+    ]);
+    expect(
+      rpc.mock.calls.find(([fn]) => fn === 'match_details')?.[1],
+    ).toMatchObject({
+      p_job_id: J,
+      p_outcome: null,
+      p_kind: 'job',
+    });
+    expect(from).not.toHaveBeenCalled();
+    expect(client.getQueryData(['job', 'board', J])).toBeTruthy();
+  });
+
+  it('on Indeed the review list keeps only the undecided review rows', async () => {
+    rpc.mockImplementation(async (fn: string) =>
+      fn === 'match_details'
+        ? {
+            data: [
+              matchRow({ jobId: J, profileId: P1, outcome: 'review' }),
+              matchRow({
+                jobId: J,
+                profileId: P1,
+                matchId: 'm2',
+                outcome: 'review',
+                reviewChoice: 'qualified',
+              }),
+            ],
+            error: null,
+          }
+        : { data: [], error: null },
+    );
+    const { wrapper } = setup();
+    const { result } = renderHook(
+      () => useJobDetail('indeed', J, 'review', { userId: 'u1', profiles }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current).not.toBeNull());
+    const kept = result.current.selected?.map((r) => r.matchId) ?? [];
+    expect(kept).toHaveLength(1);
+    expect(kept).not.toContain('m2');
+  });
 });

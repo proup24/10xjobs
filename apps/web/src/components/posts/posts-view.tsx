@@ -1,39 +1,30 @@
 'use client';
 
-import {
-  useQuery,
-  useQueryClient,
-  type InfiniteData,
-} from '@tanstack/react-query';
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode, RefObject } from 'react';
 import { loadEmailEnvAction, reportMismatchAction } from '@/app/(app)/actions';
-import { DetailSkeleton } from '@/components/lists/detail-skeleton';
-import { ListBoundary } from '@/components/lists/list-error';
+import { ListColumns } from '@/components/lists/list-columns';
 import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
-import { BackLink, MatchDetail } from '@/components/matches/match-detail';
+import {
+  BackLink,
+  MatchDetail,
+  type Decide,
+  type DecideJob,
+} from '@/components/matches/match-detail';
+import { DecidedNotice, isDecided } from '@/components/matches/decided-notice';
 import { MatchEmpty, type EmptyKind } from '@/components/matches/match-empty';
 import { MatchFilters } from '@/components/matches/match-filters';
 import { SourceSwitch } from '@/components/matches/source-switch';
-import { fetchCounts, type ListPage } from '@/lib/lists/fetch';
+import { emailEnvKey, type ListParams } from '@/lib/lists/keys';
 import {
-  countsKey,
-  emailEnvKey,
-  listKey,
-  type ListParams,
-} from '@/lib/lists/keys';
+  countText,
+  profileItems,
+  profileLabels as labelsOf,
+} from '@/lib/lists/profile-items';
 import { useJobDetail } from '@/lib/lists/use-job-detail';
-import { useListDecisions } from '@/lib/lists/use-list-decisions';
+import { useListView } from '@/lib/lists/use-list-view';
+import { useNow } from '@/lib/lists/use-now';
 import { usePagedList } from '@/lib/lists/use-paged-list';
-import { useViewUrl } from '@/lib/lists/use-view-url';
-import { isWideScreen, useWideScreen } from '@/lib/lists/wide-screen';
 import type { Labels } from '@/lib/matches/checks';
 import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
@@ -47,7 +38,6 @@ import {
   type PostList,
   type PostsViewState,
 } from '@/lib/posts/view-state';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { UnblockAuthorButton } from './block-author-button';
 import { PostDetail } from './post-detail';
@@ -152,8 +142,6 @@ function rescueControl(f: {
     return <UnblockControls rows={f.rows} />;
   return <RescueControls jobId={jobId} mode="rescue" onClose={onClose} />;
 }
-
-const countText = (n: number | undefined) => n ?? '–';
 
 /** One list, read a page at a time: its rows, then the sentinel that loads the next page. */
 function PostListPane({
@@ -260,8 +248,8 @@ function OpenPost({
   emailEnv?: EmailEnv;
   backHref: string;
   onClose: () => void;
-  decide: ReturnType<typeof useListDecisions>['decide'];
-  onDecideJob: ReturnType<ReturnType<typeof useListDecisions>['decideJob']>;
+  decide: Decide;
+  onDecideJob: DecideJob;
 }) {
   const { selected, details, handEmail, rescues } = useJobDetail(
     'posts',
@@ -301,6 +289,9 @@ function OpenPost({
     Boolean(details?.rescue) &&
     openRescue !== undefined &&
     openRescue.decisionStatus == null;
+  // Decided since the list showed it (the browser's Back): no decisions or rescue, a way to
+  // Applications instead.
+  const decided = isDecided(selected);
   if (detailRows.length === 0)
     // A Junk post or a junk rescue has no match row: the post alone, with its verdict (and,
     // on a rescue, the decision buttons).
@@ -334,18 +325,22 @@ function OpenPost({
       backHref={backHref}
       onBack={onClose}
       scope="posts"
-      onDecide={state.list === 'review' ? decide : undefined}
+      onDecide={state.list === 'review' && !decided ? decide : undefined}
       onDecideJob={
-        state.list === 'matches' || state.list === 'review'
+        !decided && (state.list === 'matches' || state.list === 'review')
           ? onDecideJob
           : undefined
       }
       onReport={reportMismatchAction}
       postings={[]}
       actions={
-        details || rescueArea ? (
+        decided || details || rescueArea ? (
           <>
-            {rescueArea}
+            {decided && selected ? (
+              <DecidedNotice rows={selected} />
+            ) : (
+              rescueArea
+            )}
             {details && (
               <PostSection
                 details={details}
@@ -386,65 +381,22 @@ export function PostsView({
   /** Which sibling Matches tabs exist, for the switch. */
   tabs: { indeed: boolean; posts: boolean };
 }) {
-  const now = useMemo(() => new Date(nowIso), [nowIso]);
+  const now = useNow(nowIso);
   const defaults = { tab: '24h', profile: defaultProfile(profiles) } as const;
-  const href = (next: PostsViewState) => postsViewStateHref(next, defaults);
-  const [state, setView] = useViewUrl((q) => readPostsView(q, profiles), href);
-  /** The view as the URL has it now: a decision's answer may come after the user moved on. */
-  const current = () =>
-    readPostsView(new URLSearchParams(window.location.search), profiles);
-  /**
-   * Below `md` an open job hides the list, and a job opened in place keeps the window's offset:
-   * the window's offset over the list is kept, the detail opens at the top, and closing the job
-   * (Back, the browser's back) puts the list back where it was. From `md` up nothing moves.
-   */
-  const listScroll = useRef<number | null>(null);
-  const shownJob = useRef(state.job);
-  const show = (next: PostsViewState) => {
-    if (current().job === null && next.job !== null && !isWideScreen())
-      listScroll.current = window.scrollY;
-    setView(next);
-  };
-  // The browser's forward button opens a job without `show`: the offset is followed as it scrolls.
-  useEffect(() => {
-    if (state.job !== null) return;
-    const follow = () => {
-      if (shownJob.current === null) listScroll.current = window.scrollY;
-    };
-    window.addEventListener('scroll', follow, { passive: true });
-    return () => window.removeEventListener('scroll', follow);
-  }, [state.job]);
-  useLayoutEffect(() => {
-    const was = shownJob.current;
-    shownJob.current = state.job;
-    if (was === state.job || isWideScreen()) return;
-    if (state.job !== null) window.scrollTo(0, 0);
-    else {
-      window.scrollTo(0, listScroll.current ?? 0);
-      listScroll.current = null;
-    }
-  }, [state.job]);
-  const go = (next: Partial<PostsViewState>) => show({ ...state, ...next });
-  const openJob = (job: string | null) => show({ ...current(), job });
-  const wide = useWideScreen();
-  const listColumn = useRef<HTMLDivElement>(null);
-
-  // The profile already fell back to the default one (readPostsView) before the key is built.
-  const params: ListParams = {
-    scope: 'posts',
-    list: state.list,
-    window: state.tab,
-    profile: state.profile,
-    source: 'all',
-  };
-  const isDraft =
-    profiles.find((p) => p.id === state.profile)?.state === 'draft';
-  const [supabase] = useState(createSupabaseBrowserClient);
-  const counts = useQuery({
-    queryKey: countsKey(params),
-    queryFn: () => fetchCounts(supabase, params),
-    enabled: !isDraft,
+  // The profile falls back to the default one (readPostsView) before the key is built.
+  const view = useListView({
+    read: (q) => readPostsView(q, profiles),
+    href: (next: PostsViewState) => postsViewStateHref(next, defaults),
+    toParams: (s) => ({
+      scope: 'posts',
+      list: s.list,
+      window: s.tab,
+      profile: s.profile,
+      source: 'all',
+    }),
+    profiles,
   });
+  const { state, params, href, go, counts, isDraft } = view;
   // The sending facts (Gmail, the switch, recent sends): prefetched with the page, and read again
   // only when a hand send or a cancel invalidates them. The read is a server action (one at a
   // time per client), so it never runs on focus, reconnect or mount, where it would queue ahead
@@ -457,33 +409,7 @@ export function PostsView({
     refetchOnReconnect: false,
     refetchOnMount: false,
   }).data;
-  const qc = useQueryClient();
-  const { decide, decideJob } = useListDecisions(state.job, params, openJob);
-  // The list as it is cached when the decision is made, for the next job to open.
-  const visibleIds = () =>
-    (
-      qc.getQueryData<InfiniteData<ListPage>>(listKey(params))?.pages ?? []
-    ).flatMap((pg) => pg.items.map((i) => i.jobId));
-
-  const profileLabels = Object.fromEntries(
-    profiles.map((p) => [p.id, p.label]),
-  );
-  const published = profiles.filter((p) => p.state === 'published');
-  const profileItems =
-    profiles.length > 1
-      ? [
-          ...(published.length >= 2
-            ? [{ value: 'all', label: 'All profiles' }]
-            : []),
-          ...profiles.map((p) => ({
-            value: p.id,
-            label: p.state === 'draft' ? `${p.label} (Draft)` : p.label,
-          })),
-        ]
-      : null;
-
-  const backHref = href({ ...state, job: null });
-  const close = () => openJob(null);
+  const profileLabels = labelsOf(profiles);
 
   return (
     <div className="flex flex-col gap-4">
@@ -497,14 +423,13 @@ export function PostsView({
         <SourceSwitch current="posts" tabs={tabs} />
       </div>
       {notice}
-      <div className="flex flex-col gap-6 md:flex-row">
-        <div
-          ref={listColumn}
-          className={cn(
-            'flex flex-col gap-3 md:sticky md:top-0 md:-mt-4 md:max-h-svh md:w-96 md:shrink-0 md:self-start md:overflow-y-auto md:pt-4',
-            state.job && 'hidden md:flex',
-          )}
-        >
+      <ListColumns
+        job={state.job}
+        columnRef={view.listColumn.ref}
+        params={params}
+        isDraft={isDraft}
+        onRetry={view.retryCounts}
+        filters={
           <MatchFilters
             lists={LISTS.map((l) => ({
               ...l,
@@ -515,7 +440,7 @@ export function PostsView({
               const next = LISTS.find((l) => l.value === v)?.value;
               if (next) go({ list: next, job: null });
             }}
-            profileItems={profileItems}
+            profileItems={profileItems(profiles)}
             profile={state.profile}
             onProfile={(profile) => go({ profile })}
             sourceItems={isDraft ? null : []}
@@ -528,57 +453,40 @@ export function PostsView({
             }}
             onTab={(tab) => go({ tab })}
           />
-          {isDraft ? (
-            <MatchEmpty
-              kind="draft"
-              finishHref={`/preferences/new/${state.profile}/resume`}
+        }
+        list={
+          <PostListPane
+            params={params}
+            state={state}
+            href={href}
+            onOpen={(job) => go({ job })}
+            onWeek={() => go({ tab: '7d', job: null })}
+            now={now}
+            emailEnv={emailEnv}
+            profileLabels={profileLabels}
+            scrollRoot={view.listColumn.root}
+          />
+        }
+        detailTitle="Couldn't load this post."
+        detail={
+          state.job && (
+            <OpenPost
+              jobId={state.job}
+              state={state}
+              profiles={profiles}
+              labels={labels}
+              profileLabels={profileLabels}
+              now={now}
+              userId={userId}
+              emailEnv={emailEnv}
+              backHref={view.backHref}
+              onClose={view.close}
+              decide={view.decide}
+              onDecideJob={view.decideJob}
             />
-          ) : (
-            // Keyed by the list read, so a failed read doesn't stick to the next list.
-            <ListBoundary key={listKey(params).join('|')}>
-              <PostListPane
-                params={params}
-                state={state}
-                href={href}
-                onOpen={(job) => go({ job })}
-                onWeek={() => go({ tab: '7d', job: null })}
-                now={now}
-                emailEnv={emailEnv}
-                profileLabels={profileLabels}
-                scrollRoot={wide ? listColumn : undefined}
-              />
-            </ListBoundary>
-          )}
-        </div>
-        <div className={cn('min-w-0 flex-1', !state.job && 'hidden md:block')}>
-          {state.job === null ? (
-            <MatchEmpty kind="pick" />
-          ) : (
-            <ListBoundary
-              key={state.job}
-              fallback={<DetailSkeleton />}
-              title="Couldn't load this post."
-            >
-              <OpenPost
-                jobId={state.job}
-                state={state}
-                profiles={profiles}
-                labels={labels}
-                profileLabels={profileLabels}
-                now={now}
-                userId={userId}
-                emailEnv={emailEnv}
-                backHref={backHref}
-                onClose={close}
-                decide={decide}
-                onDecideJob={(status, extra) =>
-                  decideJob(visibleIds())(status, extra)
-                }
-              />
-            </ListBoundary>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
     </div>
   );
 }

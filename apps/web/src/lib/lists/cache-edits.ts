@@ -6,7 +6,6 @@ import type {
 import type { ListPage } from './fetch';
 import {
   countsKey,
-  jobKey,
   listKey,
   type Cursor,
   type ListName,
@@ -154,7 +153,15 @@ export function removeJob(
 }
 
 /**
- * Takes the job out of every cached list of the scope named in `lists`, whatever its window,
+ * The scopes a decision on `scope` reaches. A job can be listed on `/` and `/indeed` both, so a
+ * decision there edits both; the posts page is its own.
+ */
+export const decisionScopes = (scope: PageScope): PageScope[] =>
+  scope === 'posts' ? ['posts'] : ['board', 'indeed'];
+
+/**
+ * Takes the job out of every cached list of the scope (and, for a listing scope, the other
+ * listing scope) named in `lists`, whatever its window,
  * profile or source, with their counts (`removeJob` per list, profile and source). For a move
  * between lists (a rescue leaves Junk or Disqualified, an undo leaves Matches) and for a job
  * decision, which is per job, so every profile's list loses it: the following invalidation
@@ -169,17 +176,23 @@ export function dropJob(
 ): () => void {
   const seen = new Set<string>();
   const undos: (() => void)[] = [];
-  for (const q of qc.getQueryCache().findAll({ queryKey: ['list', scope] })) {
-    const [, , list, , profile, source] = q.queryKey as ReturnType<
-      typeof listKey
-    >;
-    if (!lists.includes(list)) continue;
-    const id = `${list}|${profile}|${source}`;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    undos.push(
-      removeJob(qc, { scope, list, window: '7d', profile, source }, jobId),
-    );
+  for (const sc of decisionScopes(scope)) {
+    for (const q of qc.getQueryCache().findAll({ queryKey: ['list', sc] })) {
+      const [, , list, , profile, source] = q.queryKey as ReturnType<
+        typeof listKey
+      >;
+      if (!lists.includes(list)) continue;
+      const id = `${sc}|${list}|${profile}|${source}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      undos.push(
+        removeJob(
+          qc,
+          { scope: sc, list, window: '7d', profile, source },
+          jobId,
+        ),
+      );
+    }
   }
   return () => {
     for (const undo of undos) undo();
@@ -187,9 +200,10 @@ export function dropJob(
 }
 
 /**
- * After a decision: one invalidation of the scope's lists, counts and the job's detail, and of
- * Applications. Each list refetches its first page only (usePagedList's `pages: 1`). With
- * `left`, the job just left the list and its detail closes: the detail is dropped from the cache
+ * After a decision: one invalidation of the scope's lists, counts and the job's detail (for a
+ * listing scope, those of both listing scopes), of every decided job's group copy
+ * (`decidedJobKey`: any decision may move it), and of Applications. Each list refetches its
+ * first page only (usePagedList's `pages: 1`). With `left`, the job just left the list and its detail closes: the detail is dropped from the cache
  * instead of read again (the next open reads it fresh).
  */
 export function invalidateAfterDecision(
@@ -198,40 +212,59 @@ export function invalidateAfterDecision(
   jobId: string,
   { left = false }: { left?: boolean } = {},
 ): Promise<void> {
-  const job = jobKey(scope, jobId);
-  if (left) qc.removeQueries({ queryKey: job, exact: true });
+  const scopes = decisionScopes(scope);
+  const isJob = (k: readonly unknown[]) =>
+    k.length === 3 &&
+    k[0] === 'job' &&
+    scopes.includes(k[1] as PageScope) &&
+    k[2] === jobId;
+  if (left) qc.removeQueries({ predicate: ({ queryKey: k }) => isJob(k) });
   return qc.invalidateQueries({
     predicate: ({ queryKey: k }) =>
-      ((k[0] === 'list' || k[0] === 'counts') && k[1] === scope) ||
-      (!left &&
-        k.length === job.length &&
-        job.every((part, i) => k[i] === part)) ||
+      ((k[0] === 'list' || k[0] === 'counts') &&
+        scopes.includes(k[1] as PageScope)) ||
+      (!left && isJob(k)) ||
+      k[0] === 'decidedJob' ||
       k[0] === 'apps' ||
       k[0] === 'appCounts',
   });
 }
 
-/** Marks the job viewed in every cached page of the scope's lists. */
+/** Marks the job viewed in every cached page of the scope's lists (both listing scopes). */
 export function setViewed(
   qc: QueryClient,
   scope: PageScope,
   jobId: string,
 ): void {
-  qc.setQueriesData<Pages>({ queryKey: ['list', scope] }, (data) => {
-    if (!data || !holds(data, jobId)) return data;
-    return {
-      ...data,
-      pages: data.pages.map((pg) => ({
-        ...pg,
-        items: pg.items.map((i) =>
-          i.jobId === jobId && i.job && !i.job.viewed
-            ? { ...i, job: { ...i.job, viewed: true } }
-            : i,
-        ),
-        jobs: pg.jobs.map((j) =>
-          j.jobId === jobId && !j.viewed ? { ...j, viewed: true } : j,
-        ),
-      })),
-    };
-  });
+  qc.setQueriesData<Pages>(
+    {
+      predicate: ({ queryKey: k }) =>
+        k[0] === 'list' && decisionScopes(scope).includes(k[1] as PageScope),
+    },
+    (data) => {
+      if (!data || !holds(data, jobId)) return data;
+      return {
+        ...data,
+        pages: data.pages.map((pg) => ({
+          ...pg,
+          items: pg.items.map((i) =>
+            i.jobId === jobId && i.job && !i.job.viewed
+              ? { ...i, job: { ...i.job, viewed: true } }
+              : i,
+          ),
+          jobs: pg.jobs.map((j) =>
+            j.jobId === jobId && !j.viewed ? { ...j, viewed: true } : j,
+          ),
+        })),
+      };
+    },
+  );
+}
+
+/** The job ids of a list as its cached pages hold them now, in order (the next job to open). */
+export function cachedJobIds(qc: QueryClient, p: ListParams): string[] {
+  return (qc.getQueryData<Pages>(listKey(p))?.pages ?? []).flatMap((pg) => [
+    ...pg.items.map((i) => i.jobId),
+    ...pg.jobs.map((j) => j.jobId),
+  ]);
 }

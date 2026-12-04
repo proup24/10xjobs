@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,21 +15,12 @@ vi.mock('next/navigation', () => ({
 }));
 const engine = vi.hoisted(() => ({ searchesState: vi.fn() }));
 vi.mock('@/lib/engine/server', () => ({ engineClient: async () => engine }));
+const rpc = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getClaims: async () => ({ data: { claims: { sub: 'u1' } } }) },
+    rpc,
   }),
-}));
-const reads = vi.hoisted(() => ({ qualified: [] as unknown[] }));
-vi.mock('@/lib/matches/load', () => ({
-  loadMatches: async (_s: unknown, { outcome }: { outcome: string }) =>
-    outcome === 'qualified' ? reads.qualified : [],
-}));
-vi.mock('@/lib/matches/postings', () => ({ loadPostings: async () => [] }));
-vi.mock('@/lib/matches/selected', () => ({
-  selectedRows: async () => null,
-  decidedJobHref: () => null,
-  decidedJobId: async () => null,
 }));
 const profiles = vi.hoisted(() => ({ items: [] as unknown[] }));
 vi.mock('../preferences/data', () => ({
@@ -47,7 +39,6 @@ vi.mock('../preferences/data', () => ({
 }));
 const viewProps = vi.hoisted(() => ({
   last: null as null | {
-    jobs: { jobId: string }[];
     notice: ReactNode;
     basePath?: string;
   },
@@ -71,22 +62,10 @@ vi.mock('../actions', () => ({
   reportMismatchAction: vi.fn(),
 }));
 
-const row = (jobId: string, ...channels: string[]) => ({
-  jobId,
-  matchId: `m-${jobId}`,
-  profileId: 'p1',
-  kind: 'job',
-  outcome: 'qualified',
-  closed: false,
-  decisionStatus: null,
-  postedAt: new Date().toISOString(),
-  firstSeenAt: new Date().toISOString(),
-  channels,
-});
-
 beforeEach(() => {
   vi.clearAllMocks();
-  reads.qualified = [];
+  rpc.mockReset();
+  rpc.mockResolvedValue({ data: [], error: null });
   profiles.items = [
     {
       id: 'p1',
@@ -101,8 +80,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The (app) layout's query provider wraps the page. */
 const renderPage = async (sp: Record<string, string> = {}) =>
-  render(await Page({ searchParams: Promise.resolve(sp) }));
+  render(await Page({ searchParams: Promise.resolve(sp) }), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        {children}
+      </QueryClientProvider>
+    ),
+  });
 
 describe('Indeed page', () => {
   it('redirects to the job board when no profile has Indeed on', async () => {
@@ -120,6 +106,8 @@ describe('Indeed page', () => {
       'redirect /?tab=7d',
     );
     await expect(renderPage()).rejects.toThrow('redirect /');
+    // Nothing is read for a tab that is not offered.
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('gives the view the /indeed base path', async () => {
@@ -127,17 +115,19 @@ describe('Indeed page', () => {
     expect(viewProps.last?.basePath).toBe('/indeed');
   });
 
-  it('lists only Indeed jobs', async () => {
-    reads.qualified = [
-      row('board-job', 'LINKEDIN_JOB_BOARD'),
-      row('indeed-job', 'INDEED'),
-      row('shared-job', 'LINKEDIN_JOB_BOARD', 'INDEED'),
-    ];
-    await renderPage();
-    expect(viewProps.last?.jobs.map((j) => j.jobId).sort()).toEqual([
-      'indeed-job',
-      'shared-job',
+  it('prefetches the Indeed list, its counts and sources', async () => {
+    await renderPage({ tab: '7d' });
+    const fns = rpc.mock.calls.map(([f]) => f).sort();
+    expect(fns).toEqual([
+      'match_list_counts',
+      'match_list_page',
+      'match_list_sources',
     ]);
+    for (const [, args] of rpc.mock.calls)
+      expect(args).toMatchObject({ p_scope: 'indeed', p_profile_id: 'p1' });
+    expect(
+      rpc.mock.calls.find(([f]) => f === 'match_list_page')?.[1],
+    ).toMatchObject({ p_list: 'matches', p_window: '7d' });
   });
 
   it('passes the indeed notice', async () => {

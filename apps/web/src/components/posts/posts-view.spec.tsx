@@ -324,6 +324,7 @@ function renderView(
       details: open.details ?? null,
       handEmail: open.handEmail ?? null,
       rescues: open.rescues ?? RESCUES,
+      postings: [],
     };
     qc.setQueryData(jobKey('posts', state.job), detail);
   }
@@ -351,6 +352,35 @@ function deferred<T>() {
 
 const J = '99999999-9999-4999-8999-999999999999';
 const D = '88888888-8888-4888-8888-888888888888';
+
+describe('PostsView decided post', () => {
+  it('a decided post reopened by Back says so and links to Applications, with no decisions', async () => {
+    rpc.mockImplementation(async (fn: string) =>
+      fn === 'group_decision_job'
+        ? { data: J, error: null }
+        : { data: [], error: null },
+    );
+    renderView(
+      { job: J },
+      {
+        selected: [
+          post({ jobId: J, title: 'Decided role', decisionStatus: 'applied' }),
+        ],
+        rescues: [],
+      },
+    );
+    expect(screen.getByText('You already decided on this job')).toBeTruthy();
+    for (const name of ['Applied', 'Not for me', 'Expired'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('link', { name: 'See it in Applications' })
+          .getAttribute('href'),
+      ).toBe(`/applications?job=${J}`),
+    );
+  });
+});
 
 describe('PostsView on the query layer', () => {
   it('opening a post reads its detail and not the list', async () => {

@@ -30,6 +30,12 @@ export const sourcesKey = (p: Omit<ListParams, 'window' | 'source'>) =>
 export const jobKey = (scope: PageScope, jobId: string) =>
   ['job', scope, jobId] as const;
 
+/**
+ * The copy of a decided job's linked group that holds the user's decision (`group_decision_job`
+ * of `jobId`): what a decided job's Applications link names. Any decision may change it.
+ */
+export const decidedJobKey = (jobId: string) => ['decidedJob', jobId] as const;
+
 export const appsKey = (status: AppStatus) => ['apps', status] as const;
 
 export const appCountsKey = () => ['appCounts'] as const;

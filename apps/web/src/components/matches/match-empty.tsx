@@ -53,6 +53,8 @@ export function MatchEmpty(
   props: EmptyKind & {
     /** "Last 7 days" in place, instead of a navigation to `weekHref`. */
     onWeek?: () => void;
+    /** "Clear filters" in place, instead of a navigation to `clearHref`. */
+    onClear?: () => void;
   },
 ) {
   const [title, description] = TEXT[props.kind];
@@ -74,7 +76,9 @@ export function MatchEmpty(
         <Action href={props.finishHref}>Finish setup</Action>
       )}
       {props.kind === 'filtered' && (
-        <Action href={props.clearHref}>Clear filters</Action>
+        <Action href={props.clearHref} onGo={props.onClear}>
+          Clear filters
+        </Action>
       )}
     </Empty>
   );

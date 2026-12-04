@@ -5,7 +5,6 @@ import {
   groupJunk,
   matchedJobItems,
   rescueItems,
-  loadJunk,
   loadPostDetails,
   loadPostExtras,
   loadRescues,
@@ -39,18 +38,7 @@ describe('loadPostExtras', () => {
   });
 });
 
-describe('loadJunk and loadRescues', () => {
-  it('reads junk since a time', async () => {
-    const f = fakeSupabase({
-      rpc: () => ({ data: [{ jobId: 'a' }], error: null }),
-    });
-    const rows = await loadJunk(f.supabase, new Date('2026-11-03T21:00:00Z'));
-    expect(rows).toEqual([{ jobId: 'a' }]);
-    expect(f.rpcs('post_junk_list')[0].args).toEqual({
-      p_since: '2026-11-03T21:00:00.000Z',
-    });
-  });
-
+describe('loadRescues', () => {
   it('reads rescues and throws on error', async () => {
     const f = fakeSupabase({ rpc: () => ({ data: [], error: null }) });
     expect(await loadRescues(f.supabase)).toEqual([]);
@@ -58,7 +46,6 @@ describe('loadJunk and loadRescues', () => {
       rpc: () => ({ data: null, error: { code: 'X1' } }),
     });
     await expect(loadRescues(g.supabase)).rejects.toThrow('code=X1');
-    await expect(loadJunk(g.supabase, new Date())).rejects.toThrow('code=X1');
   });
 });
 

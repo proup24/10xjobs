@@ -9,8 +9,19 @@ import {
   saveJobDecision,
 } from '@/components/matches/decision-feedback';
 import type { Decide, DecideJob } from '@/components/matches/match-detail';
-import { dropJob, invalidateAfterDecision, removeJob } from './cache-edits';
-import { countsKey, listKey, type ListName, type ListParams } from './keys';
+import {
+  decisionScopes,
+  dropJob,
+  invalidateAfterDecision,
+  removeJob,
+} from './cache-edits';
+import {
+  countsKey,
+  listKey,
+  type ListName,
+  type ListParams,
+  type PageScope,
+} from './keys';
 
 /**
  * The detail's decisions for the open job (`job`) of a list read through the query cache
@@ -18,12 +29,18 @@ import { countsKey, listKey, type ListName, type ListParams } from './keys';
  * profile's Matches and Review; a review choice: this list); a saved decision opens the next job
  * (`openJob`; null closes it), drops the decided job's detail and invalidates once; a refused one
  * puts the lists and counts back as they were and invalidates once, the detail included. The
- * toast's Undo restores them too.
+ * toast's Undo restores them too. The answer may come after the user moved on (`current` is the
+ * view the URL has then): it opens or closes nothing unless the decided job is still open, and a
+ * job decision opens the next job only in the list it was picked from.
  */
+const sameList = (a: ListParams, b: ListParams) =>
+  listKey(a).join('|') === listKey(b).join('|');
+
 export function useListDecisions(
   job: string | null,
   params: ListParams,
   openJob: (job: string | null) => void,
+  current: () => { params: ListParams; job: string | null },
 ): { decide: Decide; decideJob: (visibleJobIds: string[]) => DecideJob } {
   const qc = useQueryClient();
 
@@ -31,6 +48,7 @@ export function useListDecisions(
    * Takes the job out of the list now; a fetch still running would bring it back, so it stops.
    * A review choice is one profile's: the job leaves this list only. A job decision is the
    * job's: it leaves Matches and Review of every cached profile, source and window of the scope
+   * (and, on a listing page, of the other listing page, since a job can be on both)
    * (Disqualified and Junk keep decided jobs), and the undo puts it back in each.
    */
   const leave = async (jobId: string, everywhere: boolean) => {
@@ -42,7 +60,7 @@ export function useListDecisions(
         ? qc.cancelQueries({
             predicate: ({ queryKey: k }) =>
               k[0] === 'list' &&
-              k[1] === params.scope &&
+              decisionScopes(params.scope).includes(k[1] as PageScope) &&
               lists.includes(k[2] as ListName),
           })
         : Promise.all([
@@ -54,7 +72,11 @@ export function useListDecisions(
             }),
           ]),
       everywhere
-        ? qc.cancelQueries({ queryKey: ['counts', params.scope] })
+        ? qc.cancelQueries({
+            predicate: ({ queryKey: k }) =>
+              k[0] === 'counts' &&
+              decisionScopes(params.scope).includes(k[1] as PageScope),
+          })
         : qc.cancelQueries({ queryKey: countsKey(params) }),
     ]);
     return everywhere
@@ -85,7 +107,7 @@ export function useListDecisions(
       refusedSave();
       return result;
     }
-    openJob(null);
+    if (current().job === jobId) openJob(null);
     if (jobId !== null) void invalidate(jobId, true);
     return result;
   };
@@ -105,7 +127,11 @@ export function useListDecisions(
         refused(result);
         return false;
       }
-      openJob(nextJob(visibleJobIds, jobId));
+      const now = current();
+      if (now.job === jobId)
+        openJob(
+          sameList(now.params, params) ? nextJob(visibleJobIds, jobId) : null,
+        );
       void invalidate(jobId, true);
       // A cleared decision puts the job back where it was (a refetch reads page one only, so
       // a later page would keep missing it), then reads the lists again.

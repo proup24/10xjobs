@@ -1,5 +1,7 @@
+import type { ListParams } from '@/lib/lists/keys';
 import type { ProfileListItem } from '@/lib/preferences/profiles';
 import type { Tab } from './group';
+import { sourceOf } from './sources';
 
 /** Which list the page shows: the matches, or the jobs the matcher sent to review. */
 export type List = 'matches' | 'review';
@@ -80,3 +82,31 @@ export function knownProfile(
       : profiles.some((p) => p.id === profile);
   return known ? profile : defaultProfile(profiles);
 }
+
+/**
+ * A matches tab's view from its URL: the defaults applied (the last 24 hours, the default
+ * profile), and a stale or foreign profile (a draft deleted since, another user's id) read as
+ * the default one, so a list is never read for a profile the page does not offer.
+ */
+export function readMatchesView(
+  params: URLSearchParams,
+  profiles: Pick<ProfileListItem, 'id' | 'state'>[],
+): ViewState {
+  const read = readViewState(params, {
+    tab: '24h',
+    profile: defaultProfile(profiles),
+  });
+  return { ...read, profile: knownProfile(read.profile, profiles) };
+}
+
+/** The list a matches tab's view reads; a trial channel in the URL is its LinkedIn source. */
+export const matchesListParams = (
+  scope: 'board' | 'indeed',
+  s: ViewState,
+): ListParams => ({
+  scope,
+  list: s.list,
+  window: s.tab,
+  profile: s.profile,
+  source: s.source === 'all' ? 'all' : sourceOf(s.source),
+});

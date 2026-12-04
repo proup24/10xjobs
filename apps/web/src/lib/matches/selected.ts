@@ -45,7 +45,18 @@ export async function decidedJobId(
 ): Promise<string | null> {
   const row = rows?.find((r) => r.decisionStatus != null);
   if (!row) return null;
-  const r = await supabase.rpc('group_decision_job', { p_job_id: row.jobId });
+  return groupDecisionJob(supabase, row.jobId);
+}
+
+/**
+ * The job of `jobId`'s linked group that holds the user's decision; null for none and on a
+ * failed read.
+ */
+export async function groupDecisionJob(
+  supabase: SupabaseClient<Database>,
+  jobId: string,
+): Promise<string | null> {
+  const r = await supabase.rpc('group_decision_job', { p_job_id: jobId });
   if (r.error) {
     console.error('group decision read failed', r.error.code);
     return null;
