@@ -1,6 +1,6 @@
 # 05: Dollar budgets only
 
-Status: Brief (2026-12-04). Not brainstormed.
+Status: Built (PR open), 2026-12-04. Spec: [dollar budgets only](../../superpowers/specs/2026-12-04-dollar-budgets-only-design.md).
 
 ## Goal
 
@@ -35,10 +35,10 @@ Every daily limit on the engine's own spending is in US dollars. No daily count 
 - The subscription guards (`PROCESSOR_WEEKLY_STOP_AT`, the usage-limit pause) and the move to an API key (the roadmap's API-key gate).
 - Collection budgets: already in dollars.
 
-## Open questions
+## Decisions (2026-12-04)
 
-- Posts' own dollar budget (like collection's per-channel ones, so listings can't starve posts and the reverse), or only the shared `PROCESSOR_DAILY_BUDGET_USD`? Its default today is 0, no cap: should it get a non-zero default once the count cap is gone?
-- Which budget the owner raised on 2026-12-04, and what the daily numbers should be.
-- `maxRowsPerSearch` (1000): a count, but a per-run safety bound next to the run's charge cap. In this slice or not?
-- Processing order: after a cap or a budget stop the newest posts wait behind the backlog. Process the freshest first (they are the ones still worth emailing), or leave the order as is?
-- The 141 posts `pending` since before 2026-12-01, past the 3-day email window: process, skip or drop them?
+- No posts-only processing budget, and `PROCESSOR_DAILY_BUDGET_USD` keeps its default 0: posts are bounded by the shared budget when set and by the subscription guards (owner).
+- The budget raised on 2026-12-04 was the collection one, `COLLECTION_DAILY_BUDGET_USD_LINKEDIN_POSTS` (Apify), which stays as it is.
+- `maxRowsPerSearch`: out of this slice; a per-run safety bound, not a daily limit.
+- Processing order: unchanged; pending posts are already claimed newest first.
+- The 141 old pending posts: left alone; older than 7 days, they are outside the post processing scope and never claimed.
