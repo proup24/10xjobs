@@ -144,3 +144,55 @@ describe('checkPostingLanguage', () => {
     );
   });
 });
+
+describe('accepting other languages', () => {
+  const accepting = { ...profile, acceptsOtherPostingLanguages: true };
+  const accepted = { acceptsOtherLanguages: true };
+
+  it('on, a Spanish post passes and names es', () => {
+    const c = checkPostingLanguage(doc(['es']), accepting);
+    expect(c).toMatchObject({
+      outcome: 'pass',
+      unsure: false,
+      unsureField: null,
+      detail: accepted,
+    });
+    expect(c.reason).toBe(
+      'you accept posts written in other languages (written in es)',
+    );
+  });
+
+  it('on, a close call passes', () => {
+    const c = checkPostingLanguage(doc([], true, [['da', 'nb']]), accepting);
+    expect(c).toMatchObject({ outcome: 'pass', detail: accepted });
+    expect(c.reason).toBe(
+      'you accept posts written in other languages (written in one of da/nb)',
+    );
+  });
+
+  it('on, a close call with a spoken member passes too', () => {
+    const c = checkPostingLanguage(doc([], true, [['da', 'nb']]), {
+      ...accepting,
+      languages: [{ lang: 'nb', level: 'fluent' }],
+    });
+    expect(c).toMatchObject({ outcome: 'pass', detail: accepted });
+  });
+
+  it('on, not confident passes', () => {
+    for (const d of [doc(['es'], false), doc([])]) {
+      const c = checkPostingLanguage(d, accepting);
+      expect(c).toMatchObject({ outcome: 'pass', detail: accepted });
+      expect(c.reason).toBe(
+        'you accept posts written in other languages (language not detected with confidence)',
+      );
+    }
+  });
+
+  it("on, a spoken language keeps today's reason", () => {
+    const c = checkPostingLanguage(doc(['fr']), accepting);
+    expect(c.outcome).toBe('pass');
+    expect(c.reason).toBe('posting is written in fr, which you speak');
+    expect(c.detail).toBeUndefined();
+  });
+});
+

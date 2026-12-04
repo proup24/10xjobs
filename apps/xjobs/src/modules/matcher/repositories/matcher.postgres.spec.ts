@@ -668,6 +668,19 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
     });
 
+    it('loads acceptsOtherPostingLanguages with the profile', async () => {
+      const p = await profile();
+      const other = await profile();
+      await db.orm.public.Profile.where({ id: p.id }).updateAll({
+        acceptsOtherPostingLanguages: true,
+      } as never);
+      const byId = new Map(
+        (await repo.listPublishedProfiles()).map((x) => [x.id, x]),
+      );
+      expect(byId.get(p.id)?.acceptsOtherPostingLanguages).toBe(true);
+      expect(byId.get(other.id)?.acceptsOtherPostingLanguages).toBe(false);
+    });
+
     it('skips drafts', async () => {
       const p = await profile();
       await db.orm.public.Profile.where({ id: p.id }).updateAll({

@@ -578,6 +578,41 @@ describe('decide', () => {
         ).toBe('rejected');
     });
 
+    it('a Spanish post requiring fluent English qualifies with the preference on', () => {
+      const spanish = passingDoc((x) => {
+        x.postingLanguages = { codes: ['es'], closeCalls: [], confident: true };
+        x.requiredLanguages.value = [{ lang: 'en', level: 'fluent', quote: '' }];
+      });
+      expect(
+        decide(
+          job(spanish),
+          { ...exampleProfile(), acceptsOtherPostingLanguages: true },
+          ctx,
+        ).outcome,
+      ).toBe('qualified');
+      expect(decide(job(spanish), exampleProfile(), ctx).outcome).toBe(
+        'rejected',
+      );
+    });
+
+    it('a Spanish post requiring Spanish is rejected either way', () => {
+      const spanish = passingDoc((x) => {
+        x.postingLanguages = { codes: ['es'], closeCalls: [], confident: true };
+        x.requiredLanguages.value = [{ lang: 'es', level: 'fluent', quote: '' }];
+      });
+      for (const acceptsOtherPostingLanguages of [true, false]) {
+        const d = decide(
+          job(spanish),
+          { ...exampleProfile(), acceptsOtherPostingLanguages },
+          ctx,
+        );
+        expect(d.outcome).toBe('rejected');
+        expect(d.checks.find((c) => c.rule === 'languages')?.outcome).toBe(
+          'fail',
+        );
+      }
+    });
+
     it('an unsure work authorization fail is review on workAuthorization', () => {
       const d = decide(
         job(
