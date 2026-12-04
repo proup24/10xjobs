@@ -512,6 +512,82 @@ describe('PostsView on the query layer', () => {
     focusManager.setFocused(undefined);
   });
 
+  describe('on a narrow screen', () => {
+    let scrollTo: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      // Below md: the page shows the list or the open post, not both.
+      window.matchMedia = ((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })) as unknown as typeof window.matchMedia;
+      Object.defineProperty(window, 'scrollY', {
+        value: 500,
+        configurable: true,
+      });
+      // The window moves where it is told.
+      scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(((
+        _x: number,
+        y: number,
+      ) => {
+        Object.defineProperty(window, 'scrollY', {
+          value: y,
+          configurable: true,
+        });
+      }) as typeof window.scrollTo);
+    });
+    afterEach(() => {
+      delete (window as Partial<Window>).matchMedia;
+      Object.defineProperty(window, 'scrollY', {
+        value: 0,
+        configurable: true,
+      });
+      scrollTo.mockRestore();
+    });
+
+    it('on a narrow screen opening a post scrolls to the top', () => {
+      renderView();
+      expect(scrollTo).not.toHaveBeenCalled();
+      fireEvent.click(within(rowsOf('Matches')[0]).getByRole('link'));
+      expect(new URLSearchParams(window.location.search).get('job')).toBe('q1');
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    });
+
+    it('Back restores the list scroll position', async () => {
+      renderView();
+      fireEvent.click(within(rowsOf('Matches')[0]).getByRole('link'));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+      fireEvent.click(
+        await screen.findByRole('link', { name: /Back to matches/ }),
+      );
+      expect(new URLSearchParams(window.location.search).get('job')).toBeNull();
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 500);
+      // The browser's back button from a post restores it too.
+      fireEvent.click(within(rowsOf('Matches')[0]).getByRole('link'));
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+      act(() => {
+        window.history.replaceState(null, '', '/posts');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+      expect(scrollTo).toHaveBeenLastCalledWith(0, 500);
+    });
+  });
+
+  it('on a wide screen opening and closing a post leaves the scroll alone', async () => {
+    const scrollTo = vi
+      .spyOn(window, 'scrollTo')
+      .mockImplementation(() => undefined);
+    renderView();
+    fireEvent.click(within(rowsOf('Matches')[0]).getByRole('link'));
+    fireEvent.click(
+      await screen.findByRole('link', { name: /Back to matches/ }),
+    );
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+
   it('a failed list read offers Retry', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     rpc.mockImplementation(async (fn: string) =>

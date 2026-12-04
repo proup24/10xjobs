@@ -6,6 +6,8 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import {
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -31,7 +33,7 @@ import { useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListDecisions } from '@/lib/lists/use-list-decisions';
 import { usePagedList } from '@/lib/lists/use-paged-list';
 import { useViewUrl } from '@/lib/lists/use-view-url';
-import { useWideScreen } from '@/lib/lists/wide-screen';
+import { isWideScreen, useWideScreen } from '@/lib/lists/wide-screen';
 import type { Labels } from '@/lib/matches/checks';
 import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
@@ -391,8 +393,39 @@ export function PostsView({
   /** The view as the URL has it now: a decision's answer may come after the user moved on. */
   const current = () =>
     readPostsView(new URLSearchParams(window.location.search), profiles);
-  const go = (next: Partial<PostsViewState>) => setView({ ...state, ...next });
-  const openJob = (job: string | null) => setView({ ...current(), job });
+  /**
+   * Below `md` an open job hides the list, and a job opened in place keeps the window's offset:
+   * the window's offset over the list is kept, the detail opens at the top, and closing the job
+   * (Back, the browser's back) puts the list back where it was. From `md` up nothing moves.
+   */
+  const listScroll = useRef<number | null>(null);
+  const shownJob = useRef(state.job);
+  const show = (next: PostsViewState) => {
+    if (current().job === null && next.job !== null && !isWideScreen())
+      listScroll.current = window.scrollY;
+    setView(next);
+  };
+  // The browser's forward button opens a job without `show`: the offset is followed as it scrolls.
+  useEffect(() => {
+    if (state.job !== null) return;
+    const follow = () => {
+      if (shownJob.current === null) listScroll.current = window.scrollY;
+    };
+    window.addEventListener('scroll', follow, { passive: true });
+    return () => window.removeEventListener('scroll', follow);
+  }, [state.job]);
+  useLayoutEffect(() => {
+    const was = shownJob.current;
+    shownJob.current = state.job;
+    if (was === state.job || isWideScreen()) return;
+    if (state.job !== null) window.scrollTo(0, 0);
+    else {
+      window.scrollTo(0, listScroll.current ?? 0);
+      listScroll.current = null;
+    }
+  }, [state.job]);
+  const go = (next: Partial<PostsViewState>) => show({ ...state, ...next });
+  const openJob = (job: string | null) => show({ ...current(), job });
   const wide = useWideScreen();
   const listColumn = useRef<HTMLDivElement>(null);
 
