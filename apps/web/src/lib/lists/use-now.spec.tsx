@@ -15,8 +15,18 @@ describe('useNow', () => {
   });
 
   it('starts at the server render time', () => {
+    const seen: string[] = [];
+    renderHook(() => {
+      const now = useNow(SERVER);
+      seen.push(now.toISOString());
+      return now;
+    });
+    expect(seen[0]).toBe(SERVER);
+  });
+
+  it('catches up right after mount', () => {
     const { result } = renderHook(() => useNow(SERVER));
-    expect(result.current.toISOString()).toBe(SERVER);
+    expect(result.current.toISOString()).toBe('2026-12-04T10:00:20.000Z');
   });
 
   it('now advances after a minute and on focus', () => {
