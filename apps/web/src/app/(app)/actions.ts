@@ -139,6 +139,11 @@ export async function cancelHandSendAction(id: unknown): Promise<CancelResult> {
 /**
  * The posts page's sending facts (Gmail, the switch, the last week's sends), read again after a
  * hand send or a cancel changes them. Nothing for a signed-out caller.
+ *
+ * A deliberate exception to "no server action for reads" (actions run one at a time per client):
+ * the sending status is an engine read only the server can make, and the page calls this only
+ * right after the user's own email action (a hand send, its Undo, a cancel), never on focus,
+ * reconnect or mount (the `['emailEnv']` query in posts-view).
  */
 export async function loadEmailEnvAction(): Promise<EmailEnv> {
   const supabase = await createSupabaseServerClient();

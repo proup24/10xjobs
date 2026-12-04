@@ -399,11 +399,17 @@ export function PostsView({
     queryFn: () => fetchCounts(supabase, params),
     enabled: !isDraft,
   });
-  // The sending facts (Gmail, the switch, recent sends): prefetched with the page, read again
-  // after a hand send or a cancel.
+  // The sending facts (Gmail, the switch, recent sends): prefetched with the page, and read again
+  // only when a hand send or a cancel invalidates them. The read is a server action (one at a
+  // time per client), so it never runs on focus, reconnect or mount, where it would queue ahead
+  // of the user's decisions.
   const emailEnv = useQuery({
     queryKey: emailEnvKey(),
     queryFn: () => loadEmailEnvAction(),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
   }).data;
   const qc = useQueryClient();
   const { decide, decideJob } = useListDecisions(state.job, params, openJob);

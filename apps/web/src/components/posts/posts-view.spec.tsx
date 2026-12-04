@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -45,6 +45,7 @@ import {
 import {
   cancelHandSendAction,
   decideJobAction,
+  loadEmailEnvAction,
   loadHandOptionsAction,
   rescuePostAction,
   undoRescueAction,
@@ -490,6 +491,25 @@ describe('PostsView on the query layer', () => {
     );
     expect(tabs.getByRole('tab', { name: 'Junk (0)' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Last 24 hours (2)' })).toBeTruthy();
+  });
+
+  it('the email env does not refetch on window focus', async () => {
+    vi.mocked(loadEmailEnvAction).mockClear();
+    renderView();
+    // Older than any staleTime the client sets by default.
+    qc.setQueryData(emailEnvKey(), NO_EMAIL_ENV, {
+      updatedAt: Date.now() - 3600_000,
+    });
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(loadEmailEnvAction).not.toHaveBeenCalled();
+    expect(qc.getQueryState(emailEnvKey())?.fetchStatus).toBe('idle');
+    // An invalidation still reads it again.
+    await act(() => qc.invalidateQueries({ queryKey: emailEnvKey() }));
+    await waitFor(() => expect(loadEmailEnvAction).toHaveBeenCalledTimes(1));
+    focusManager.setFocused(undefined);
   });
 
   it('a failed list read offers Retry', async () => {
