@@ -89,6 +89,8 @@ export interface MatchProfile {
   contractTypes: string[];
   /** Spoken languages, ISO 639-1; non-empty. */
   languages: { lang: string; level: LanguageLevel }[];
+  /** Posts written in a language not listed pass the postingLanguage rule. */
+  acceptsOtherPostingLanguages: boolean;
   eligibility: MatchEligibility;
   /** The author keys the user blocked. */
   blockedAuthors: string[];

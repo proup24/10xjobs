@@ -5,6 +5,7 @@ import { isSearchableTech } from '@xjobs/database/enums';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldGroup,
@@ -76,6 +77,9 @@ export function JobForm({
   const [languages, setLanguages] = useState<LanguageRow[]>(
     initial?.languages ?? [],
   );
+  const [acceptsOtherLanguages, setAcceptsOtherLanguages] = useState(
+    initial?.acceptsOtherPostingLanguages ?? false,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
   const formError = errors._form;
@@ -88,6 +92,7 @@ export function JobForm({
     seniorities,
     techs,
     languages,
+    acceptsOtherLanguages,
   });
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -119,6 +124,7 @@ export function JobForm({
       seniorities,
       techs,
       languages,
+      acceptsOtherPostingLanguages: acceptsOtherLanguages,
     };
     const parsed = schema.safeParse(answers);
     const found = parsed.success ? {} : issueErrors(parsed.error);
@@ -270,6 +276,21 @@ export function JobForm({
             options={lists.languages}
             errors={errors}
           />
+          <Field orientation="horizontal">
+            <Checkbox
+              id={`${ids}-other-languages`}
+              checked={acceptsOtherLanguages}
+              onCheckedChange={setAcceptsOtherLanguages}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor={`${ids}-other-languages`}>
+                Accept posts written in other languages
+              </FieldLabel>
+              <FieldDescription>
+                Jobs still need the languages they ask for.
+              </FieldDescription>
+            </FieldContent>
+          </Field>
         </FieldSet>
       </FieldGroup>
     </form>

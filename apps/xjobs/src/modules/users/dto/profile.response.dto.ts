@@ -69,6 +69,9 @@ export class ProfileResponseDto implements ProfileView {
   acceptedCurrencies!: string[];
 
   @ApiProperty()
+  acceptsOtherPostingLanguages!: boolean;
+
+  @ApiProperty()
   noticePeriodDays!: number;
 
   @ApiProperty({

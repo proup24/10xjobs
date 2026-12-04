@@ -50,6 +50,7 @@ export function exampleProfile(): MatchProfile {
     acceptedCurrencies: [],
     contractTypes: ['full_time'],
     languages: [{ lang: 'en', level: 'fluent' }],
+    acceptsOtherPostingLanguages: false,
     eligibility: {
       authorizations: [],
       residenceCountry: null,

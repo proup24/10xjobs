@@ -30,6 +30,7 @@ const initial = {
   seniorities: ['senior'],
   techs: [{ code: 'postgresql', rating: 4 as const }],
   languages: [{ lang: 'en', level: 'native' as const }],
+  acceptsOtherPostingLanguages: false,
 };
 
 describe('JobStep', () => {

@@ -143,13 +143,18 @@ function structuredText(
     if (!isCodes(codes) || (codes.length === 0 && closeCalls.length === 0))
       return null;
     const lang = name(labels.languages);
-    if (outcome === 'fail') {
-      const written = [
-        ...codes.map(lang),
-        ...closeCalls.map((set) => `one of ${set.map(lang).join('/')}`),
-      ];
+    const written = [
+      ...codes.map(lang),
+      ...closeCalls.map((set) => `one of ${set.map(lang).join('/')}`),
+    ];
+    if (outcome === 'fail')
       return `posting is written in ${written.join(', ')}, which you don't speak`;
-    }
+    if (
+      outcome === 'pass' &&
+      (c.detail as { acceptsOtherLanguages?: unknown } | null)
+        ?.acceptsOtherLanguages === true
+    )
+      return `you accept posts written in other languages (written in ${written.join(', ')})`;
     if (outcome === 'unknown' && isCodes(profileValue)) {
       const spoken = new Set(profileValue.map(family));
       const doubtful = closeCalls.find((set) =>

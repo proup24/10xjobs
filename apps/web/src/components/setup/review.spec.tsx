@@ -75,6 +75,7 @@ const job: JobAnswers = {
     { code: 'postgresql', rating: 3 },
   ],
   languages: [{ lang: 'en', level: 'fluent' }],
+  acceptsOtherPostingLanguages: false,
 };
 
 const terms: TermsAnswers = {
@@ -218,6 +219,26 @@ describe('Review', () => {
     for (const code of ['backend_engineer', 'full_time', 'FR', CITY]) {
       expect(screen.queryByText(new RegExp(code))).toBeNull();
     }
+  });
+
+  it('lists posts in other languages', () => {
+    setup();
+    const row = (c: HTMLElement) =>
+      within(c).getByText('Posts in other languages').nextElementSibling;
+    expect(row(card('The job you want'))?.textContent).toBe('Not accepted');
+    cleanup();
+    render(
+      <Review
+        profileId="p1"
+        about={about}
+        eligibility={eligibility}
+        job={{ ...job, acceptsOtherPostingLanguages: true }}
+        terms={terms}
+        resume={{ filename: 'cv.pdf', sizeBytes: 123_456 }}
+        lists={lists}
+      />,
+    );
+    expect(row(card('The job you want'))?.textContent).toBe('Accepted');
   });
 
   it('an unknown code shows "Unknown", never the code', () => {

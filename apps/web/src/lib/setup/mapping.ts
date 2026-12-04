@@ -42,6 +42,7 @@ export type ProfileWrite = Omit<
     | 'contractTypes'
     | 'locations'
     | 'languages'
+    | 'acceptsOtherPostingLanguages'
     | 'salaryMin'
     | 'salaryCurrency'
     | 'salaryPeriod'
@@ -93,13 +94,18 @@ export function jobColumns(
   job: JobAnswers,
 ): Pick<
   ProfileWrite,
-  'position' | 'yearsOfExperience' | 'seniorities' | 'languages'
+  | 'position'
+  | 'yearsOfExperience'
+  | 'seniorities'
+  | 'languages'
+  | 'acceptsOtherPostingLanguages'
 > {
   return {
     position: job.position,
     yearsOfExperience: job.yearsOfExperience,
     seniorities: job.seniorities,
     languages: job.languages.map(({ lang, level }) => ({ lang, level })),
+    acceptsOtherPostingLanguages: job.acceptsOtherPostingLanguages,
   };
 }
 
@@ -255,6 +261,7 @@ export function fromProfile(
       seniorities: withoutUnstated(row.seniorities),
       techs: readTechs(skills),
       languages: readLanguages(row.languages),
+      acceptsOtherPostingLanguages: row.acceptsOtherPostingLanguages,
     },
     terms: {
       places: readPlaces(row.locations),

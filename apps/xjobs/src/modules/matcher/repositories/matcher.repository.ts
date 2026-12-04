@@ -316,6 +316,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
       languages: (p.languages as unknown as MatchProfile['languages']).map(
         ({ lang, level }) => ({ lang, level }),
       ),
+      acceptsOtherPostingLanguages: p.acceptsOtherPostingLanguages,
       eligibility: eligibility.get(p.userId)?.eligibility ?? {
         authorizations: [],
         residenceCountry: null,

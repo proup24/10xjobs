@@ -147,6 +147,8 @@ export const jobShape = z.object({
   languages: z
     .array(z.object({ lang: code, level: z.enum(LANGUAGE_LEVELS) }))
     .min(1, 'Add at least one language'),
+  // Defaults to false, so a draft saved before this answer existed still parses.
+  acceptsOtherPostingLanguages: z.boolean().default(false),
 });
 
 export type JobAnswers = z.infer<typeof jobShape>;

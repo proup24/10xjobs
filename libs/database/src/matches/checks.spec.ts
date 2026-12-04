@@ -310,6 +310,51 @@ describe('checkLines', () => {
     );
     expect(line.text).toBe('Job pays in XYZ, which you accept');
   });
+  describe('an accepted posting language', () => {
+    const accepted = (jobValue: object, reason: string) =>
+      checkLines(
+        [
+          {
+            rule: 'postingLanguage',
+            outcome: 'pass',
+            jobValue,
+            profileValue: ['en'],
+            detail: { acceptsOtherLanguages: true },
+            reason,
+            unsure: false,
+          },
+        ],
+        labels,
+      )[0];
+    it('names the language', () => {
+      const line = accepted(
+        { codes: ['it'], closeCalls: [], confident: true },
+        'you accept posts written in other languages (written in it)',
+      );
+      expect(line.text).toBe(
+        'You accept posts written in other languages (written in Italian)',
+      );
+      expect(line.mark).toBe('pass');
+    });
+    it('names each member of a close call', () => {
+      expect(
+        accepted(
+          { codes: [], closeCalls: [['fr', 'it']], confident: true },
+          'you accept posts written in other languages (written in one of fr/it)',
+        ).text,
+      ).toBe(
+        'You accept posts written in other languages (written in one of French/Italian)',
+      );
+    });
+    it("keeps the matcher's reason when the language is not confident", () => {
+      const reason =
+        'you accept posts written in other languages (language not detected with confidence)';
+      expect(
+        accepted({ codes: ['it'], closeCalls: [], confident: false }, reason)
+          .text,
+      ).toBe(`Y${reason.slice(1)}`);
+    });
+  });
   it('skips an unknown rule and non-array input', () => {
     const extra = [
       ...checks,

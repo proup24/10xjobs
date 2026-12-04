@@ -1,0 +1,10 @@
+{
+  "from": "746caff3c4dbf9069f804ff9b11569a0edf46d9618099dda495ee6a0afbaffc1",
+  "to": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
+  "providedInvariants": [
+    "create-profile-posting-languages",
+    "profile-posting-languages-grants"
+  ],
+  "createdAt": "2026-12-04T03:19:52.395Z",
+  "migrationHash": "f830c55a347e6bd43578e8f05b83625cfeaae91af8eaf154fcf1aa5e31aa6e96"
+}

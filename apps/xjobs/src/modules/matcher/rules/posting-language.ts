@@ -18,19 +18,57 @@ const family = (code: string) => SAME_LANGUAGE[code] ?? code;
  * A close call (the detector can't tell, say, Danish from Bokmål) is unknown when the
  * profile speaks any member and a fail when it speaks none.
  * Never unsure: the detector's own doubt makes the check unknown, not a review.
+ * A profile that accepts posts written in other languages passes whatever would not pass
+ * (a close call with a spoken member included), with `detail.acceptsOtherLanguages`.
  */
 export function checkPostingLanguage(
   facts: JobFactsDocument,
   profile: MatchProfile,
 ): Check {
-  const { codes, closeCalls, confident } = facts.postingLanguages;
+  const result = decidePostingLanguage(facts, profile);
+  if (!profile.acceptsOtherPostingLanguages || result.outcome === 'pass')
+    return result;
+  const { codes, closeCalls } = facts.postingLanguages;
+  return {
+    ...result,
+    outcome: 'pass',
+    unsure: false,
+    unsureField: null,
+    detail: { acceptsOtherLanguages: true },
+    reason: `you accept posts written in other languages (${
+      isDetected(facts.postingLanguages)
+        ? `written in ${writtenIn(codes, closeCalls).join(', ')}`
+        : 'language not detected with confidence'
+    })`,
+  };
+}
+
+/** The detector is confident and found at least one language or close call. */
+const isDetected = ({
+  codes,
+  closeCalls,
+  confident,
+}: JobFactsDocument['postingLanguages']) =>
+  confident && (codes.length > 0 || closeCalls.length > 0);
+
+/** The languages a posting is written in, one entry per code and per close call. */
+const writtenIn = (codes: string[], closeCalls: string[][]) => [
+  ...codes,
+  ...closeCalls.map((set) => `one of ${set.join('/')}`),
+];
+
+function decidePostingLanguage(
+  facts: JobFactsDocument,
+  profile: MatchProfile,
+): Check {
+  const { codes, closeCalls } = facts.postingLanguages;
   const base = {
     rule: 'postingLanguage' as const,
     jobValue: facts.postingLanguages,
     profileValue: profile.languages.map((l) => l.lang),
     ...restsOn(null),
   };
-  if (!confident || (codes.length === 0 && closeCalls.length === 0))
+  if (!isDetected(facts.postingLanguages))
     return {
       ...base,
       outcome: 'unknown',
@@ -53,10 +91,7 @@ export function checkPostingLanguage(
       outcome: 'unknown',
       reason: `posting is in one of ${doubtful.join(', ')}; can't tell which`,
     };
-  const written = [
-    ...codes,
-    ...closeCalls.map((set) => `one of ${set.join('/')}`),
-  ];
+  const written = writtenIn(codes, closeCalls);
   return {
     ...base,
     outcome: 'fail',

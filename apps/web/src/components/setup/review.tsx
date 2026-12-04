@@ -177,6 +177,10 @@ export function Review({
         (l) => `${language(l.lang)}: ${LEVEL_LABELS[l.level]}`,
       ),
     },
+    {
+      term: 'Posts in other languages',
+      values: [job.acceptsOtherPostingLanguages ? 'Accepted' : 'Not accepted'],
+    },
   ];
 
   const termsRows: Row[] = [

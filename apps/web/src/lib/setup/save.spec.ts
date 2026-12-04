@@ -27,6 +27,7 @@ const job: JobAnswers = {
     { code: 'saas', rating: 2 },
   ],
   languages: [{ lang: 'en', level: 'fluent' }],
+  acceptsOtherPostingLanguages: true,
 };
 
 const terms: TermsAnswers = {
@@ -255,6 +256,7 @@ describe('saveJob', () => {
       yearsOfExperience: 6,
       seniorities: ['senior'],
       languages: [{ lang: 'en', level: 'fluent' }],
+      acceptsOtherPostingLanguages: true,
     });
     const [rpc] = f.rpcs('replace_profile_skills');
     const args = rpc.args as {
@@ -530,6 +532,15 @@ describe('saveProfileJob', () => {
     const [rpc] = f.rpcs('replace_profile_skills');
     expect((rpc.args as { p_profile_id: string }).p_profile_id).toBe(OTHER);
     expect(f.queries('profiles', 'select')).toHaveLength(0);
+  });
+
+  it('saveProfileJob sends acceptsOtherPostingLanguages with the job columns', async () => {
+    const f = world({ profile: { id: P } });
+    await saveProfileJob(f.supabase, P, job, isSearchableTech, quiet);
+    const [update] = f.queries('profiles', 'update');
+    expect(update.payload).toMatchObject({
+      acceptsOtherPostingLanguages: true,
+    });
   });
 
   it("saves a published profile's job", async () => {
