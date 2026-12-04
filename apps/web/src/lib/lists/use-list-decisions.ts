@@ -16,7 +16,7 @@ import { countsKey, listKey, type ListParams } from './keys';
  * The detail's decisions for the open job (`job`) of a list read through the query cache
  * (`params`). The job leaves the cached list and its counts at once; a saved decision opens the
  * next job (`openJob`; null closes it) and invalidates once; a refused one puts the list and
- * counts back as they were.
+ * counts back as they were and invalidates once. The toast's Undo restores them too.
  */
 export function useListDecisions(
   job: string | null,
@@ -42,14 +42,19 @@ export function useListDecisions(
     const jobId = job;
     const undo = jobId === null ? () => undefined : await leave(jobId);
     let result;
+    // A refused or failed save puts the job back, then reads the lists again.
+    const refusedSave = () => {
+      undo();
+      if (jobId !== null) void invalidate(jobId);
+    };
     try {
       result = await decideReviewAction(d);
     } catch (e) {
-      undo();
+      refusedSave();
       throw e;
     }
     if (result.status !== 'saved') {
-      undo();
+      refusedSave();
       return result;
     }
     openJob(null);
@@ -68,12 +73,18 @@ export function useListDecisions(
       const result = await saveJobDecision(jobId, status, extra);
       if (result.status !== 'saved') {
         undo();
+        void invalidate(jobId);
         refused(result);
         return false;
       }
       openJob(nextJob(visibleJobIds, jobId));
       void invalidate(jobId);
-      movedToast(jobId, () => invalidate(jobId));
+      // A cleared decision puts the job back where it was (a refetch reads page one only, so
+      // a later page would keep missing it), then reads the lists again.
+      movedToast(jobId, () => {
+        undo();
+        return invalidate(jobId);
+      });
       return true;
     };
 
