@@ -300,6 +300,67 @@ describe('setViewed', () => {
   });
 });
 
+describe('listing scopes', () => {
+  const indeed: ListParams = { ...board, scope: 'indeed' };
+  it('viewed marks the job in both listing scopes', () => {
+    const qc = new QueryClient();
+    for (const p of [board, indeed, posts])
+      qc.setQueryData(listKey(p), {
+        pages: [page({ jobs: [job('B')], items: [item('B', 1)] })],
+        pageParams: [null],
+      });
+    setViewed(qc, 'indeed', 'B');
+    const viewed = (p: ListParams) =>
+      qc.getQueryData<Pages>(listKey(p))?.pages[0].jobs[0].viewed;
+    expect(viewed(board)).toBe(true);
+    expect(viewed(indeed)).toBe(true);
+    expect(viewed(posts)).toBe(false);
+  });
+
+  it('a decision on a listing scope drops the job from the other one, and the undo restores both', () => {
+    const qc = new QueryClient();
+    for (const p of [board, indeed, posts])
+      qc.setQueryData(listKey(p), {
+        pages: [page({ jobs: [job('A'), job('X')] })],
+        pageParams: [null],
+      });
+    const ids = (p: ListParams) =>
+      qc.getQueryData<Pages>(listKey(p))?.pages[0].jobs.map((j) => j.jobId);
+    const undo = dropJob(qc, 'board', 'X', ['matches']);
+    expect(ids(board)).toEqual(['A']);
+    expect(ids(indeed)).toEqual(['A']);
+    expect(ids(posts)).toEqual(['A', 'X']);
+    undo();
+    expect(ids(board)).toEqual(['A', 'X']);
+    expect(ids(indeed)).toEqual(['A', 'X']);
+  });
+
+  it('the invalidation and the detail drop cover both listing scopes, not posts', async () => {
+    const qc = new QueryClient();
+    const keys = [
+      listKey(board),
+      listKey(indeed),
+      listKey(posts),
+      ['job', 'board', 'J1'],
+      ['job', 'indeed', 'J1'],
+      ['job', 'posts', 'J1'],
+    ];
+    for (const k of keys) qc.setQueryData(k, {});
+    await invalidateAfterDecision(qc, 'indeed', 'J1');
+    const inv = (k: readonly unknown[]) => qc.getQueryState(k)?.isInvalidated;
+    expect(keys.map(inv)).toEqual([true, true, false, true, true, false]);
+    await invalidateAfterDecision(qc, 'board', 'J1', { left: true });
+    expect(keys.map((k) => qc.getQueryState(k) !== undefined)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+    ]);
+  });
+});
+
 describe('invalidateAfterDecision', () => {
   beforeEach(() => rpc.mockReset());
 

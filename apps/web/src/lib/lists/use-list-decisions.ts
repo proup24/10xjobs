@@ -9,8 +9,19 @@ import {
   saveJobDecision,
 } from '@/components/matches/decision-feedback';
 import type { Decide, DecideJob } from '@/components/matches/match-detail';
-import { dropJob, invalidateAfterDecision, removeJob } from './cache-edits';
-import { countsKey, listKey, type ListName, type ListParams } from './keys';
+import {
+  decisionScopes,
+  dropJob,
+  invalidateAfterDecision,
+  removeJob,
+} from './cache-edits';
+import {
+  countsKey,
+  listKey,
+  type ListName,
+  type ListParams,
+  type PageScope,
+} from './keys';
 
 /**
  * The detail's decisions for the open job (`job`) of a list read through the query cache
@@ -37,6 +48,7 @@ export function useListDecisions(
    * Takes the job out of the list now; a fetch still running would bring it back, so it stops.
    * A review choice is one profile's: the job leaves this list only. A job decision is the
    * job's: it leaves Matches and Review of every cached profile, source and window of the scope
+   * (and, on a listing page, of the other listing page, since a job can be on both)
    * (Disqualified and Junk keep decided jobs), and the undo puts it back in each.
    */
   const leave = async (jobId: string, everywhere: boolean) => {
@@ -48,7 +60,7 @@ export function useListDecisions(
         ? qc.cancelQueries({
             predicate: ({ queryKey: k }) =>
               k[0] === 'list' &&
-              k[1] === params.scope &&
+              decisionScopes(params.scope).includes(k[1] as PageScope) &&
               lists.includes(k[2] as ListName),
           })
         : Promise.all([
@@ -60,7 +72,11 @@ export function useListDecisions(
             }),
           ]),
       everywhere
-        ? qc.cancelQueries({ queryKey: ['counts', params.scope] })
+        ? qc.cancelQueries({
+            predicate: ({ queryKey: k }) =>
+              k[0] === 'counts' &&
+              decisionScopes(params.scope).includes(k[1] as PageScope),
+          })
         : qc.cancelQueries({ queryKey: countsKey(params) }),
     ]);
     return everywhere
