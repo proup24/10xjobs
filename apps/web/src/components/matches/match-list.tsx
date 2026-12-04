@@ -5,6 +5,7 @@ import { MatchRowLink } from './match-row';
 export function MatchList({
   jobs,
   hrefFor,
+  onOpen,
   selectedJob,
   now,
   showProfiles,
@@ -13,6 +14,8 @@ export function MatchList({
 }: {
   jobs: MatchedJob[];
   hrefFor: (jobId: string) => string;
+  /** Opens a job in place on a plain click. */
+  onOpen?: (jobId: string) => void;
   selectedJob: string | null;
   now: Date;
   showProfiles: boolean;
@@ -27,6 +30,7 @@ export function MatchList({
           <MatchRowLink
             job={job}
             href={hrefFor(job.jobId)}
+            onOpen={onOpen && (() => onOpen(job.jobId))}
             selected={job.jobId === selectedJob}
             now={now}
             showProfiles={showProfiles}

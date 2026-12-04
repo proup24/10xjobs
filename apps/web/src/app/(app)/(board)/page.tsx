@@ -1,4 +1,4 @@
-import { MatchesPage, type SearchParams } from './matches-page';
+import { MatchesPage, type SearchParams } from '../matches-page';
 
 export const dynamic = 'force-dynamic';
 

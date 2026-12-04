@@ -4,6 +4,7 @@ import { arrangementLine } from '@/lib/matches/facts';
 import { isNew, postedAge } from '@/lib/matches/freshness';
 import type { MatchedJob } from '@/lib/matches/group';
 import { channelBadges } from '@/lib/matches/sources';
+import { inPlace } from '@/lib/lists/plain-click';
 import { cn } from '@/lib/utils';
 
 export const stackScoreText = (score: number | null): string =>
@@ -13,6 +14,7 @@ export const stackScoreText = (score: number | null): string =>
 export function MatchRowLink({
   job,
   href,
+  onOpen,
   selected,
   now,
   showProfiles,
@@ -20,6 +22,8 @@ export function MatchRowLink({
 }: {
   job: MatchedJob;
   href: string;
+  /** Opens the job in place on a plain click; other clicks follow `href`. */
+  onOpen?: () => void;
   selected: boolean;
   now: Date;
   showProfiles: boolean;
@@ -32,6 +36,7 @@ export function MatchRowLink({
   return (
     <Link
       href={href}
+      onClick={inPlace(onOpen)}
       aria-current={selected ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-1.5 rounded-lg border border-transparent p-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
