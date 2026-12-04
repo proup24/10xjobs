@@ -259,7 +259,7 @@ describe('Block author', () => {
     expect(dialog.getByText('Block Sam Sharer?')).toBeTruthy();
     expect(
       dialog.getByText(
-        'Their posts move to Disqualified within a few minutes, and are never emailed.',
+        'Their posts are marked Not for me and move to Disqualified within a few minutes. They are never emailed.',
       ),
     ).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Block' }));

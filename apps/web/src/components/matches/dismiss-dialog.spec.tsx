@@ -50,6 +50,15 @@ describe('DismissDialog', () => {
     );
   });
 
+  it('the picker never offers the block reason', async () => {
+    setup();
+    fireEvent.click(screen.getByRole('combobox'));
+    await screen.findByRole('option', { name: 'Salary' });
+    expect(
+      screen.queryByRole('option', { name: 'You blocked this author' }),
+    ).toBeNull();
+  });
+
   it('stays open when saving fails', async () => {
     const { onConfirm, onOpenChange } = setup(vi.fn().mockResolvedValue(false));
     confirm();

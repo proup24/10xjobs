@@ -506,6 +506,29 @@ describe('ApplicationsView list', () => {
     );
   });
 
+  it('a decision the block wrote reads "Not for me · You blocked this author"', async () => {
+    renderView({
+      initial: { status: 'dismissed', job: D1 },
+      decisions: [
+        decision({
+          jobId: D1,
+          title: 'Blocked one',
+          status: 'dismissed',
+          reason: 'blocked_author',
+          decidedAt: hoursAgo(72),
+        }),
+      ],
+    });
+    const [row] = within(await list('Not for me')).getAllByRole('link');
+    expect(row.textContent).toContain(
+      'Not for me · You blocked this author · 3 days ago',
+    );
+    expect((await screen.findAllByText('You blocked this author')).length).toBe(
+      2,
+    );
+    expect(screen.queryByText('No reason')).toBeNull();
+  });
+
   it('marks a post role as a social post', async () => {
     renderView({
       decisions: [

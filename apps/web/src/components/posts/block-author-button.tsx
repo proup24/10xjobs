@@ -45,7 +45,7 @@ export function BlockAuthorButton({
   return (
     <ConfirmDialog
       title={`Block ${shown}?`}
-      description="Their posts move to Disqualified within a few minutes, and are never emailed."
+      description="Their posts are marked Not for me and move to Disqualified within a few minutes. They are never emailed."
       confirmLabel="Block"
       onConfirm={async () => {
         let result: SaveResult;

@@ -203,7 +203,9 @@ export const SECTIONS: {
             coalesce(jsonb_typeof(d."matchSnapshot") = 'array'
               AND jsonb_array_length(d."matchSnapshot") > 0, false) AS has_snapshot
           FROM job_decisions d LEFT JOIN rule_map m ON m.reason = d.reason
-          WHERE d.status = 'dismissed' AND d."decidedAt" > now() - interval '30 days'),
+          -- automatic dismissals (source 'block') say nothing about the matcher's rules
+          WHERE d.status = 'dismissed' AND d.source <> 'block'
+            AND d."decidedAt" > now() - interval '30 days'),
         seen AS (
           SELECT d.id,
             bool_or(c->>'outcome' = 'unknown') AS is_unknown,

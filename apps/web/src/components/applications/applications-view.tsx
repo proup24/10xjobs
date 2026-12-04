@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState, type RefObject } from 'react';
-import { DISMISS_REASON_LABELS } from '@xjobs/database/enums';
+import { dismissReasonLabel } from '@xjobs/database/enums';
 import { ListColumns } from '@/components/lists/list-columns';
 import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
 import {
@@ -212,7 +212,9 @@ function DecisionActions({
         <dl className="flex flex-col gap-2">
           <div className="flex flex-col">
             <dt className="text-muted-foreground">Reason</dt>
-            <dd>{reason ? DISMISS_REASON_LABELS[reason] : 'No reason'}</dd>
+            <dd>
+              {dismissReasonLabel(row.reason as string | null) ?? 'No reason'}
+            </dd>
           </div>
           {note && (
             <div className="flex flex-col">
@@ -413,7 +415,8 @@ export function ApplicationsView({
   const now = useNow(nowIso);
   const [url, setView] = useViewUrl(readAppView, appViewHref);
   /** The view as the URL has it now: a save's answer may come after the user moved on. */
-  const current = () => readAppView(new URLSearchParams(window.location.search));
+  const current = () =>
+    readAppView(new URLSearchParams(window.location.search));
   // On a phone a job opens at the top and closing it puts the list back where it was.
   const leaving = usePhoneScroll(url.job);
   const show = (next: AppView) => {
