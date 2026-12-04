@@ -214,6 +214,20 @@ describe('usePagedList', () => {
     expect(result.current.jobs).toHaveLength(30);
   });
 
+  it('exposes fetching during a background refetch', async () => {
+    const { client, result } = await loaded();
+    expect(result.current.fetching).toBe(false);
+    let release: (v: ListPage) => void = () => undefined;
+    fetchListPage.mockReturnValueOnce(new Promise((r) => (release = r)));
+    act(() => {
+      void client.invalidateQueries({ queryKey: listKey(p) });
+    });
+    await waitFor(() => expect(result.current.fetching).toBe(true));
+    expect(result.current.loadingMore).toBe(false);
+    await act(async () => release(page(ids(0, 20), true)));
+    await waitFor(() => expect(result.current.fetching).toBe(false));
+  });
+
   it('loadMore does nothing while a refetch is running', async () => {
     const { client, result } = await loaded();
     fetchListPage.mockReturnValueOnce(new Promise(() => undefined));

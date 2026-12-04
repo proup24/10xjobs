@@ -55,6 +55,19 @@ describe('ScrollSentinel', () => {
     expect(onVisible).toHaveBeenCalledTimes(1);
   });
 
+  it('calls again after a background refetch ends while still in view', () => {
+    const onVisible = vi.fn();
+    const { rerender, container } = render(
+      <ScrollSentinel onVisible={onVisible} disabled={false} busy />,
+    );
+    expect(live()).toHaveLength(0);
+    expect(container.querySelector('[data-slot=skeleton]')).toBeNull();
+    rerender(<ScrollSentinel onVisible={onVisible} disabled={false} />);
+    expect(live()).toHaveLength(1);
+    live()[0].cb([{ isIntersecting: true }]);
+    expect(onVisible).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing when disabled', () => {
     const onVisible = vi.fn();
     const { container } = render(

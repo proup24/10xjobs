@@ -48,6 +48,8 @@ export type PagedList = {
   hasMore: boolean;
   loadMore: () => void;
   loadingMore: boolean;
+  /** Any fetch is running, a background refetch included. */
+  fetching: boolean;
 };
 
 /** One list, read one keyset page at a time. Suspends until the first page (or the cache) is there. */
@@ -60,8 +62,8 @@ export function usePagedList(p: ListParams): PagedList {
     initialPageParam: null as Cursor | null,
     getNextPageParam: (last) => last.next ?? undefined,
     // Every refetch (focus, remount, invalidation) reads page one only: each page call recomputes
-    // the whole list on the server. `pages` reaches Query.fetch through the observer options.
-    // Not in the observer option types, but read by Query.fetch (query.ts: infiniteQueryBehavior(this.options.pages)).
+    // the whole list on the server. `pages` is missing from the observer
+    // option types but Query.fetch reads it (infiniteQueryBehavior(this.options.pages)).
     ...ONE_PAGE,
     structuralSharing: keepLaterPages,
   });
@@ -97,5 +99,6 @@ export function usePagedList(p: ListParams): PagedList {
       if (q.hasNextPage && !q.isFetching) void q.fetchNextPage();
     },
     loadingMore: q.isFetchingNextPage,
+    fetching: q.isFetching,
   };
 }
