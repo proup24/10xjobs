@@ -35,7 +35,6 @@ const config: ProcessorConfig = {
   dailyBudgetUsd: 0,
   weeklyStopAt: 0.85,
   generationTries: 1,
-  postDailyCap: 250,
 };
 
 const POST_TEXT = `We are hiring. Acme is hiring. Send your CV to jobs@acme.com or cv@acme.com. ${DESCRIPTION}`;

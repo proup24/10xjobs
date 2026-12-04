@@ -79,7 +79,7 @@ export class ProcessorController {
   @ApiOperation({
     summary: 'Process one normalized job now',
     description:
-      'Sends the job back to pending and processes it in this request, through the same path as the worker. In scope: active LinkedIn job board jobs, and active LinkedIn post jobs first seen within 7 days and not silenced. At the daily post cap it answers 429 and the job stays pending.',
+      'Sends the job back to pending and processes it in this request, through the same path as the worker. In scope: active LinkedIn job board jobs, and active LinkedIn post jobs first seen within 7 days and not silenced. Paused or over budget, the job stays pending.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
@@ -152,7 +152,7 @@ function toHttp(error: unknown): unknown {
   if (error instanceof ProcessorBlockedError)
     return new HttpException(
       error.message,
-      error.reason === 'over_budget' || error.reason === 'post_cap'
+      error.reason === 'over_budget'
         ? HttpStatus.TOO_MANY_REQUESTS
         : HttpStatus.SERVICE_UNAVAILABLE,
     );

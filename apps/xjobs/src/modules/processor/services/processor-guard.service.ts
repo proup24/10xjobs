@@ -30,7 +30,7 @@ export interface PauseState {
 /** Injectable clock for the budget day and the pause; the system clock by default. */
 export const PROCESSOR_CLOCK = Symbol('PROCESSOR_CLOCK');
 
-export type GuardBlock = 'paused' | 'over_budget' | 'post_cap';
+export type GuardBlock = 'paused' | 'over_budget';
 
 export const startOfUtcDay = (d: Date): Date =>
   new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -58,16 +58,13 @@ export class ProcessorGuard {
   }
 
   /**
-   * Null when calls may start. The budget is checked against the spend
-   * already logged, so jobs in flight at the same time can overshoot it by up
-   * to `concurrency - 1` jobs. For a post (`docType = 'post'`) it also checks
-   * the per-UTC-day post cap (`POST_EXTRACTION_DAILY_CAP`, 0 pauses posts)
-   * against today's logged post calls, which overshoots the same way.
+   * Null when calls may start, for listings and posts alike. The budget is
+   * checked against the spend already logged, so jobs in flight at the same
+   * time can overshoot it by up to `concurrency - 1` jobs.
    */
-  async check(docType: DocType = 'listing'): Promise<GuardBlock | null> {
+  async check(): Promise<GuardBlock | null> {
     if (this.isPaused()) return 'paused';
     if (await this.overBudget()) return 'over_budget';
-    if (docType === 'post' && (await this.postCapReached())) return 'post_cap';
     return null;
   }
 
@@ -84,14 +81,6 @@ export class ProcessorGuard {
       );
     }
     return true;
-  }
-
-  /** A cap of 0 pauses post extraction; otherwise today's post calls count. */
-  private async postCapReached(): Promise<boolean> {
-    const cap = this.config.postDailyCap;
-    if (cap === 0) return true;
-    const calls = await this.repo.postCallsSince(startOfUtcDay(this.now()));
-    return calls >= cap;
   }
 
   isPaused(): boolean {

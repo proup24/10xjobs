@@ -228,10 +228,6 @@ The processor pauses on a usage limit (until the limit resets, or 15 minutes if 
 2. The log line reads `Processing paused until <time> (<reason>): <detail>`; the reason is `usage_limit`, `weekly_reserve`, `auth` or `startup` (auth and a failed startup check log at error level; the initial `checking the Claude credential` pause logs at info). `GET /processor/status` shows the same pause, but it is an operator endpoint (`XJOBS_OPERATOR_ENDPOINTS`) that the hosted API does not serve; use it only on a local engine.
 3. Nothing needs fixing for a usage limit or the weekly stop: jobs wait as `pending` and the processor resumes by itself. An auth error needs section 14. An `auth` pause whose detail starts `could not run claude:` is not the token: the `claude` binary could not be started (missing, or out of processes or file handles).
 
-### Post extraction cap
-
-Posts are extracted at most `POST_EXTRACTION_DAILY_CAP` times per UTC day (default `250`; `0` pauses post extraction and leaves listings alone). A post that reaches the cap waits as `pending` and goes on the next day. Posts also count toward `PROCESSOR_DAILY_BUDGET_USD`. Set the variable in `.env` and run `$C up -d worker`.
-
 ### Automatic silencing
 
 Every day at 04:00 UTC the processor worker checks which post authors the automatic rule would silence: at least 10 counted posts over at least 7 days (first to last first-seen date), every counted one ruled `not_hiring` or `junk` with a sure verdict, and no role job of theirs `qualified`. Unsure `not_hiring` or `junk` posts and `role_filled` posts neither count nor block; any `hiring` verdict, sure or unsure, blocks. A verdict counts against the original post's author, never a sharer. Authors already silenced are skipped. The same list shows under "Automatic silencing candidates" on `/admin/prepare`.

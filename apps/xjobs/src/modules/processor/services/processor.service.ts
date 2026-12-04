@@ -71,10 +71,8 @@ export interface ProcessorStatus {
   estimatedCostTodayUsd: number;
   dailyBudgetUsd: number;
   posts: {
-    /** Post extraction calls today; the cap counts these. */
+    /** Post extraction calls today. */
     callsToday: number;
-    /** 0 pauses post extraction. */
-    dailyCap: number;
     estimatedCostTodayUsd: number;
   };
   /** Only this process's pause; another worker process may be paused too. */
@@ -94,9 +92,7 @@ export class ProcessorBlockedError extends Error {
         ? pause
           ? `Processing is paused until ${pause.until.toISOString()} (${pause.reason}): ${pause.detail}`
           : 'Processing is paused'
-        : reason === 'post_cap'
-          ? "Today's post extraction cap is reached"
-          : "Today's processing budget is spent",
+        : "Today's processing budget is spent",
     );
     this.name = 'ProcessorBlockedError';
   }
@@ -113,8 +109,8 @@ export class ProcessorBlockedError extends Error {
  *   5. ExtractionStore       save the extraction, its attempts and vocabulary
  *   6. finish                processed / pending (retry) / failed, per decideFailure
  *
- * A `post` job takes the post path instead of 3 to 5: the post cap (checked
- * once the kind is known), exact reuse only, PostPipeline, then PostStore,
+ * A `post` job takes the post path instead of 3 to 5: the guard checked
+ * again once the claim is held, exact reuse only, PostPipeline, then PostStore,
  * which also writes its role jobs.
  */
 @Injectable()
@@ -151,7 +147,7 @@ export class ProcessorService {
     const started = Date.now();
     try {
       const job = await this.jobs.loadJob(claim.jobId);
-      // A post's calls count toward the post cap.
+      // A post's calls are logged as posts (the status endpoint counts them).
       if (job?.kind === 'post')
         log = new AttemptLog(jobId, { docType: 'post' });
       log.info(
@@ -164,16 +160,15 @@ export class ProcessorService {
   }
 
   /**
-   * Sends one in-scope job back to `pending`, then processes it now. At the
-   * post cap it throws ProcessorBlockedError (the API's 429); the job stays
-   * `pending` for the worker.
+   * Sends one in-scope job back to `pending`, then processes it now. Paused
+   * or over budget, the outcome says so and the job stays `pending` for the
+   * worker.
    */
   async processNow(
     jobId: string,
   ): Promise<{ outcome: ProcessOutcome; job: JobState | null }> {
     await this.jobs.markPending({ jobIds: [jobId] });
     const outcome = await this.process(jobId);
-    if (outcome === 'post_cap') throw new ProcessorBlockedError('post_cap');
     return { outcome, job: await this.jobs.jobState(jobId) };
   }
 
@@ -246,7 +241,6 @@ export class ProcessorService {
       dailyBudgetUsd: this.config.dailyBudgetUsd,
       posts: {
         callsToday: await this.guard.postCallsToday(),
-        dailyCap: this.config.postDailyCap,
         estimatedCostTodayUsd: await this.guard.spentToday('post'),
       },
       paused: this.guard.isPaused(),
@@ -257,11 +251,6 @@ export class ProcessorService {
 
   isPaused(): boolean {
     return this.guard.isPaused();
-  }
-
-  /** Whether today's post cap stops post extraction (the sweep then skips posts). */
-  async isPostCapReached(): Promise<boolean> {
-    return (await this.guard.check('post')) === 'post_cap';
   }
 
   private async run(
@@ -336,14 +325,14 @@ export class ProcessorService {
     );
   }
 
-  /** The post path: the cap, exact reuse only, one call, the post and its role jobs saved. */
+  /** The post path: the guard again, exact reuse only, one call, the post and its role jobs saved. */
   private async runPost(
     claim: Claim,
     job: JobForProcessing,
     log: AttemptLog,
     started: number,
   ): Promise<ProcessOutcome> {
-    const blocked = await this.guard.check('post');
+    const blocked = await this.guard.check();
     if (blocked) {
       log.info(`not started: ${blocked}; back to pending, attempt given back`);
       return this.finish(
