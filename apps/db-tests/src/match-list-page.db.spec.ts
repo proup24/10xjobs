@@ -30,6 +30,7 @@ type PageRow = {
   k1: string;
   k2: string;
   rescueOrigin: string | null;
+  profileIds: string[];
 };
 
 type PageArgs = {
@@ -406,6 +407,169 @@ describe('match_list_page', () => {
     expect(
       await ids(a, { scope: 'board', list: 'matches', profileId: pb }),
     ).toEqual([]);
+  });
+
+  it('returns profileIds: every profile with a row on a plain job, merged with the rescue\'s on a rescue', async () => {
+    const { user, profileId: p1 } = await userWithProfile();
+    const p2 = await seedProfile(user.id);
+    await publishProfile(p2);
+    const job = await seedDetailedJob();
+    await seedMatchOn(user.id, p1, job);
+    await seedMatchOn(user.id, p2, job);
+    expect(
+      (await page(user, { scope: 'board', list: 'matches' }))[0].profileIds,
+    ).toEqual([p1, p2].sort());
+
+    // A rescue of a rejected role: the match job's rejecting profile and the rescue's own.
+    const p3 = await seedProfile(user.id);
+    await publishProfile(p3);
+    await enablePostSearch(p1);
+    await enablePostSearch(p3);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [{ roleKey: 'r', email: null }],
+    });
+    const role = await seedPostRole(post, 'r');
+    await seedMatchOn(user.id, p1, role, { outcome: 'rejected' });
+    expect(
+      (await user.client.rpc('post_rescue', { p_job_id: role.jobId })).error,
+    ).toBeNull();
+    // The rescue snapshot names p1; a second profile's rejected row merges in.
+    await seedMatchOn(user.id, p3, role, { outcome: 'rejected' });
+    const rows = await page(user, { scope: 'posts', list: 'matches' });
+    expect(rows).toEqual([
+      expect.objectContaining({
+        jobId: role.jobId,
+        rescueOrigin: 'disqualified',
+      }),
+    ]);
+    expect([...rows[0].profileIds].sort()).toEqual([p1, p3].sort());
+  });
+
+  it('a role covered by a live Junk rescue is hidden from every posts list', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({ verdict: 'junk', reason: 'funnel' });
+    const queryId = await seedPostQuery(profileId);
+    await seedPostRawItem(post.jobId, [queryId]);
+    expect(
+      (await user.client.rpc('post_rescue', { p_job_id: post.jobId })).error,
+    ).toBeNull();
+    const q = await seedPostRole(post, 'q');
+    const rv = await seedPostRole(post, 'rv');
+    const rj = await seedPostRole(post, 'rj');
+    await seedMatchOn(user.id, profileId, q);
+    await seedMatchOn(user.id, profileId, rv, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    await seedMatchOn(user.id, profileId, rj, { outcome: 'rejected' });
+
+    // Only the rescue itself is listed, on Matches.
+    expect(await ids(user, { scope: 'posts', list: 'matches' })).toEqual([
+      post.jobId,
+    ]);
+    for (const list of ['review', 'disqualified', 'junk'] as const)
+      expect(await ids(user, { scope: 'posts', list })).toEqual([]);
+  });
+
+  it('a decided rescue is hidden from every posts list and listed nowhere', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [{ roleKey: 'r', email: null }],
+    });
+    const role = await seedPostRole(post, 'r');
+    await seedMatchOn(user.id, profileId, role, { outcome: 'rejected' });
+    expect(
+      (await user.client.rpc('post_rescue', { p_job_id: role.jobId })).error,
+    ).toBeNull();
+    const mark = await user.client
+      .from('job_decisions')
+      .insert({ userId: user.id, jobId: role.jobId, status: 'applied' });
+    expect(mark.error).toBeNull();
+
+    for (const list of ['matches', 'review', 'disqualified', 'junk'] as const)
+      expect(await ids(user, { scope: 'posts', list })).toEqual([]);
+  });
+
+  it('posts Review leaves out a rescued job', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'a', email: null },
+        { roleKey: 'b', email: null },
+      ],
+    });
+    const rescued = await seedPostRole(post, 'a');
+    const waiting = await seedPostRole(post, 'b');
+    await seedMatchOn(user.id, profileId, rescued, {
+      outcome: 'rejected',
+    });
+    await seedMatchOn(user.id, profileId, waiting, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    expect(
+      (await user.client.rpc('post_rescue', { p_job_id: rescued.jobId }))
+        .error,
+    ).toBeNull();
+    // A second row on the rescued job that would otherwise put it on Review.
+    const p2 = await seedProfile(user.id);
+    await publishProfile(p2);
+    await enablePostSearch(p2);
+    await seedMatchOn(user.id, p2, rescued, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+
+    expect(await ids(user, { scope: 'posts', list: 'review' })).toEqual([
+      waiting.jobId,
+    ]);
+  });
+
+  it("a rescue with an open match job sorts by that job's publishedAt-based posted time", async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'resc', email: null },
+        { roleKey: 'mid', email: null },
+      ],
+    });
+    const resc = await seedPostRole(post, 'resc');
+    const mid = await seedPostRole(post, 'mid');
+    // The rescued job has no postedAt, only a publishedAt date; its firstSeenAt is today.
+    await updateJob(resc.jobId, { postedAt: null, publishedAt: '2026-11-20' });
+    await updateJob(mid.jobId, {
+      postedAt: '2026-11-25T00:00:00.000Z',
+    });
+    await seedMatchOn(user.id, profileId, resc, { outcome: 'rejected' });
+    await seedMatchOn(user.id, profileId, mid);
+    expect(
+      (await user.client.rpc('post_rescue', { p_job_id: resc.jobId })).error,
+    ).toBeNull();
+
+    const rows = await page(user, { scope: 'posts', list: 'matches' });
+    expect(rows.map((r) => r.jobId)).toEqual([mid.jobId, resc.jobId]);
+    expect(new Date(rows[1].k1).toISOString()).toBe('2026-11-20T00:00:00.000Z');
+  });
+
+  it('called with only its required arguments it returns the first page', async () => {
+    const { user, profileId } = await userWithProfile();
+    const job = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, job);
+    const { data, error } = await user.client.rpc('match_list_page', {
+      p_scope: 'board',
+      p_list: 'matches',
+      p_window: '7d',
+    });
+    expect(error).toBeNull();
+    expect((data as PageRow[]).map((r) => r.jobId)).toEqual([job.jobId]);
   });
 
   it('anon cannot execute match_list_page', async () => {
