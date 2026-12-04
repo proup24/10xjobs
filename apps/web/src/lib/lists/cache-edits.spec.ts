@@ -631,4 +631,19 @@ describe('Applications', () => {
         qc.getQueryData<Pages>(listKey(p))?.pages[0].jobs[0].viewed,
       ).toBe(true);
   });
+
+  it('a Matches or posts decision also invalidates the job\'s Applications detail', async () => {
+    for (const scope of ['board', 'indeed', 'posts'] as const) {
+      const qc = new QueryClient();
+      qc.setQueryData(['job', 'applications', 'J1'], 1);
+      qc.setQueryData(['job', 'applications', 'J2'], 1);
+      await invalidateAfterDecision(qc, scope, 'J1');
+      expect(
+        qc.getQueryState(['job', 'applications', 'J1'])?.isInvalidated,
+      ).toBe(true);
+      expect(
+        qc.getQueryState(['job', 'applications', 'J2'])?.isInvalidated,
+      ).toBe(false);
+    }
+  });
 });
