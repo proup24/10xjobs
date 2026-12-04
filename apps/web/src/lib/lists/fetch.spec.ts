@@ -5,17 +5,42 @@ import { hoursAgo, matchRow, P1 } from '@/components/matches/test-fixtures';
 import { fetchCounts, fetchListPage, fetchSources } from './fetch';
 import { FIRST_PAGE, MORE_PAGE, type ListParams } from './keys';
 
-type Call = { fn: string; args: Record<string, unknown> };
+type Call = {
+  fn: string;
+  args: Record<string, unknown>;
+  /** The PostgREST `.in()` filters chained on the call. */
+  filters: { column: string; values: unknown[] }[];
+};
 
 function stub(
-  handlers: Record<string, (args: Record<string, unknown>) => unknown>,
+  handlers: Record<
+    string,
+    (args: Record<string, unknown>, call: Call) => unknown
+  >,
 ) {
   const calls: Call[] = [];
   const supabase = {
-    rpc: async (fn: string, args: Record<string, unknown> = {}) => {
-      calls.push({ fn, args });
-      const h = handlers[fn];
-      return { data: h ? h(args) : [], error: null };
+    // A filter builder: awaitable, with `.in()` chainable before it is awaited.
+    rpc: (fn: string, args: Record<string, unknown> = {}) => {
+      const call: Call = { fn, args, filters: [] };
+      calls.push(call);
+      const builder = {
+        in: (column: string, values: unknown[]) => {
+          call.filters.push({ column, values });
+          return builder;
+        },
+        then: <T>(
+          resolve: (r: { data: unknown; error: null }) => T,
+          reject?: (e: unknown) => T,
+        ) => {
+          const h = handlers[fn];
+          return Promise.resolve({
+            data: h ? h(args, call) : [],
+            error: null,
+          }).then(resolve, reject);
+        },
+      };
+      return builder;
     },
   } as unknown as SupabaseClient<Database>;
   return { supabase, calls };
@@ -156,6 +181,38 @@ describe('fetchListPage', () => {
       job: null,
     });
     expect(calls.some((c) => c.fn === 'post_rescue_list')).toBe(true);
+  });
+  it('a junk page asks post_junk_list only for its own job ids', async () => {
+    const junkRow = (jobId: string, hoursOld: number) => ({
+      jobId,
+      profileIds: [P1],
+      verdict: 'not_hiring',
+      confidence: 'sure',
+      reason: 'looking for a job',
+      postingUrl: null,
+      postedAt: hoursAgo(hoursOld),
+      firstSeenAt: hoursAgo(hoursOld),
+      authorName: 'Ann',
+      authorUrl: null,
+      authorKey: 'ann',
+      text: 'Open to work',
+    });
+    // The server holds more junk than the page lists: only the page's rows come back.
+    const all = [junkRow('A', 1), junkRow('X', 2), junkRow('B', 3)];
+    const { supabase, calls } = stub({
+      match_list_page: () => page(['B', 'A']),
+      post_junk_list: (_args, call) => {
+        const ids = call.filters.find((f) => f.column === 'jobId')?.values;
+        return ids ? all.filter((r) => ids.includes(r.jobId)) : all;
+      },
+    });
+    const r = await fetchListPage(supabase, posts('junk'), null);
+    const junk = calls.filter((c) => c.fn === 'post_junk_list');
+    expect(junk).toHaveLength(1);
+    expect(junk[0].filters).toEqual([{ column: 'jobId', values: ['B', 'A'] }]);
+    expect(typeof junk[0].args.p_since).toBe('string');
+    // The page's order, not the junk list's.
+    expect(r.items.map((i) => i.jobId)).toEqual(['B', 'A']);
   });
 });
 

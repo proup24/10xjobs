@@ -112,17 +112,16 @@ export async function fetchListPage(
   const kind = 'post_role';
   if (p.list === 'junk') {
     const since = new Date(Date.now() - 8 * DAY_MS).toISOString();
+    // PostgREST filters the function's rows: only this page's jobs travel, and none is lost to
+    // the server's row cap.
     const [junk, extras] = await Promise.all([
-      supabase.rpc('post_junk_list', { p_since: since }),
+      supabase.rpc('post_junk_list', { p_since: since }).in('jobId', ids),
       loadPostExtras(supabase, ids),
     ]);
     if (junk.error) throw loadError('post junk read', junk.error);
-    const wanted = new Set(ids);
     return {
       ...empty,
-      items: inOrder(
-        groupJunk((junk.data ?? []).filter((j) => wanted.has(j.jobId))),
-      ),
+      items: inOrder(groupJunk(junk.data ?? [])),
       extras: Object.fromEntries(extras),
     };
   }
