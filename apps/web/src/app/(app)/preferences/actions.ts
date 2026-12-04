@@ -179,4 +179,7 @@ export async function unblockAuthorAction(
 
 function revalidateBlocked() {
   revalidatePath('/preferences/blocked-authors');
+  // The trigger writes Not for me decisions, which the Applications page and Home count.
+  revalidatePath('/applications');
+  revalidatePath('/');
 }

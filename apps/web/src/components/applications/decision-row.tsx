@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import {
-  DISMISS_REASON_LABELS,
   DISMISS_REASONS,
   type DismissReason,
+  dismissReasonLabel,
 } from '@xjobs/database/enums';
 import { Badge } from '@/components/ui/badge';
 import type { EmailMark } from '@/lib/applications/emails';
@@ -23,8 +23,7 @@ export function decisionLine(row: DecisionRow, now: Date): string {
   const ago = timeAgo(new Date(row.decidedAt), now);
   if (row.status === 'applied') return `Applied ${ago}`;
   if (row.status === 'expired') return `Marked expired ${ago}`;
-  const reason = dismissReason(row);
-  return ['Not for me', reason && DISMISS_REASON_LABELS[reason], ago]
+  return ['Not for me', dismissReasonLabel(row.reason as string | null), ago]
     .filter(Boolean)
     .join(' · ');
 }

@@ -196,7 +196,7 @@ describe('job_decisions', () => {
     expect(long.error?.code).toBe('23514');
   });
 
-  it('the reason check matches DISMISS_REASONS', async () => {
+  it('the reason check is DISMISS_REASONS plus the blocked_author system reason', async () => {
     const definition = await withCatalog(async (client) => {
       const { rows } = await client.query<{ def: string }>(
         `SELECT pg_get_constraintdef(oid) AS def
@@ -206,7 +206,9 @@ describe('job_decisions', () => {
       return rows[0]?.def ?? '';
     });
     const quoted = [...definition.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    expect([...new Set(quoted)].sort()).toEqual([...DISMISS_REASONS].sort());
+    expect([...new Set(quoted)].sort()).toEqual(
+      [...DISMISS_REASONS, 'blocked_author'].sort(),
+    );
   });
 
   it("hides other users' decisions", async () => {

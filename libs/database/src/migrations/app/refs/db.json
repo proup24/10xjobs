@@ -1,5 +1,5 @@
 {
-  "hash": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
+  "hash": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -78,6 +78,7 @@
     "paged-lists-page",
     "paged-lists-counts",
     "paged-lists-applications",
-    "no-mail-server-functions"
+    "no-mail-server-functions",
+    "block-author-labels-triggers"
   ]
 }

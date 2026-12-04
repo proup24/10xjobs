@@ -8,9 +8,11 @@ export {
 } from './channel.enum';
 export { ContactKind } from './contact-kind.enum';
 export {
+  AUTO_DISMISS_REASON_LABELS,
   DISMISS_REASON_LABELS,
   DISMISS_REASONS,
   type DismissReason,
+  dismissReasonLabel,
 } from './dismiss-reason.enum';
 export { Engagement } from './engagement.enum';
 export { ProfileState } from './profile-state.enum';

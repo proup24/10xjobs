@@ -1465,6 +1465,14 @@ describe('the sweeps', () => {
         `INSERT INTO public.blocked_authors ("userId", "authorKey") VALUES ($1, 'profile:poster')`,
         [e.user.id],
       );
+      // The block also dismisses the role, and group_decided outranks blocked_author.
+      expect((await blockOn(c, e.user.id, e.role.jobId)).block).toBe(
+        'group_decided',
+      );
+      // Drop that decision to reach the blocked_author rule.
+      await c.query(`DELETE FROM public.job_decisions WHERE "userId" = $1`, [
+        e.user.id,
+      ]);
       await c.query(`SELECT public.email_sweep_settle()`);
       return rowOf(c, id);
     });

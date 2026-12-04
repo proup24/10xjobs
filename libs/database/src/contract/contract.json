@@ -13532,13 +13532,13 @@
                   "prefix": "job_decisions_note_length"
                 },
                 {
-                  "expression": "reason IS NULL OR reason IN ('role','seniority','location','stack','salary','contract','languages','work_authorization','company','other')",
-                  "name": "job_decisions_reason_f322f92c",
+                  "expression": "reason IS NULL OR reason IN ('role','seniority','location','stack','salary','contract','languages','work_authorization','company','other','blocked_author')",
+                  "name": "job_decisions_reason_4667154e",
                   "prefix": "job_decisions_reason"
                 },
                 {
-                  "expression": "source IN ('app','webhook','email')",
-                  "name": "job_decisions_source_687a1c8c",
+                  "expression": "source IN ('app','webhook','email','block')",
+                  "name": "job_decisions_source_59e77594",
                   "prefix": "job_decisions_source"
                 },
                 {
@@ -19434,7 +19434,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338"
+    "storageHash": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b"
   },
   "execution": {
     "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",

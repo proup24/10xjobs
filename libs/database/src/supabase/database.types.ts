@@ -3279,6 +3279,14 @@ export type Database = {
         Args: { p_job: string; p_switch: string };
         Returns: string;
       };
+      link_group_all_blocked: {
+        Args: { p_job: string; p_user: string };
+        Returns: boolean;
+      };
+      link_group_has_author: {
+        Args: { p_job: string; p_key: string };
+        Returns: boolean;
+      };
       match_details: {
         Args: {
           p_details?: boolean;

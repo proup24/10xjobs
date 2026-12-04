@@ -22,6 +22,13 @@ const invalidatePosts = (qc: QueryClient) =>
       k[1] === 'posts',
   });
 
+/** A block also dismisses the user's undecided matches from that author: the Applications lists. */
+const invalidateApplications = (qc: QueryClient) =>
+  Promise.all([
+    qc.invalidateQueries({ queryKey: ['apps'] }),
+    qc.invalidateQueries({ queryKey: ['appCounts'] }),
+  ]);
+
 const failed = (result?: SaveResult) =>
   toast.error(
     result?.status === 'invalid' && result.errors._form
@@ -45,7 +52,7 @@ export function BlockAuthorButton({
   return (
     <ConfirmDialog
       title={`Block ${shown}?`}
-      description="Their posts move to Disqualified within a few minutes, and are never emailed."
+      description="Their posts are marked Not for me and move to Disqualified within a few minutes. They are never emailed."
       confirmLabel="Block"
       onConfirm={async () => {
         let result: SaveResult;
@@ -62,6 +69,7 @@ export function BlockAuthorButton({
         if (result.status === 'saved') {
           toast.success(`Blocked ${shown}`);
           void invalidatePosts(qc);
+          void invalidateApplications(qc);
         } else failed(result);
       }}
       trigger={

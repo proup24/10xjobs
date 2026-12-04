@@ -253,13 +253,14 @@ describe('Block author', () => {
 
   it('confirms, then blocks the sharer by key and toasts', async () => {
     vi.mocked(blockAuthorAction).mockResolvedValue({ status: 'saved' });
+    const invalidate = vi.spyOn(qc, 'invalidateQueries');
     render(<PostSection details={details()} now={new Date(NOW)} />);
     fireEvent.click(screen.getByRole('button', { name: 'Block Sam Sharer' }));
     const dialog = within(screen.getByRole('alertdialog'));
     expect(dialog.getByText('Block Sam Sharer?')).toBeTruthy();
     expect(
       dialog.getByText(
-        'Their posts move to Disqualified within a few minutes, and are never emailed.',
+        'Their posts are marked Not for me and move to Disqualified within a few minutes. They are never emailed.',
       ),
     ).toBeTruthy();
     fireEvent.click(dialog.getByRole('button', { name: 'Block' }));
@@ -273,6 +274,9 @@ describe('Block author', () => {
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith('Blocked Sam Sharer'),
     );
+    // The block also dismisses matches: the Applications lists and counts read again.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['apps'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['appCounts'] });
   });
 
   it('links only http(s) URLs: a javascript: link or profile is plain text', () => {

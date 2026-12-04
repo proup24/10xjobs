@@ -211,7 +211,9 @@ policy_all work_authorizations_owner {
 
 // A LinkedIn post author the user never wants roles from. authorKey is `profile:<slug>` or
 // `company:<slug>`, the same key silenced_authors uses. Any change bumps
-// users.eligibilityVersion (trigger), so the matcher re-decides the user's post roles.
+// users.eligibilityVersion (trigger), so the matcher re-decides the user's post roles. A block also
+// dismisses the user's undecided matches from that author (job_decisions, source 'block'); an
+// unblock removes those dismissals.
 model BlockedAuthor {
   id         Uuid    @id @default(sql`gen_random_uuid()`) @onCreate(uuid(7))
   userId     Uuid
@@ -1536,13 +1538,13 @@ model JobDecision {
   note          String?
   decidedAt     TimestamptzJsDate(3) @default(now())
   matchSnapshot Jsonb?
-  // 'app' (the web app), 'webhook' (a signed callback from the user's receiver) or 'email'.
+  // 'app' (the web app), 'webhook' (a signed callback from the user's receiver), 'email', or 'block' (written by the blocked-author trigger).
   source        String               @default("app")
   +Timestamps
 
-  @@check(expression: sql`source IN ('app','webhook','email')`, name: "job_decisions_source")
+  @@check(expression: sql`source IN ('app','webhook','email','block')`, name: "job_decisions_source")
   @@check(expression: sql`status IN ('applied','dismissed','expired')`, name: "job_decisions_status")
-  @@check(expression: sql`reason IS NULL OR reason IN ('role','seniority','location','stack','salary','contract','languages','work_authorization','company','other')`, name: "job_decisions_reason")
+  @@check(expression: sql`reason IS NULL OR reason IN ('role','seniority','location','stack','salary','contract','languages','work_authorization','company','other','blocked_author')`, name: "job_decisions_reason")
   @@check(expression: sql`note IS NULL OR char_length(note) <= 500`, name: "job_decisions_note_length")
   @@check(expression: sql`status = 'dismissed' OR (reason IS NULL AND note IS NULL AND "matchSnapshot" IS NULL)`, name: "job_decisions_applied_bare")
   @@unique([userId, jobId])
