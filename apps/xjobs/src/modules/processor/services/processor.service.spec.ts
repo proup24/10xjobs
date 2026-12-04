@@ -1197,6 +1197,32 @@ describe('ProcessorService', () => {
       expect(job('post-1').processingStatus).toBe('pending');
     });
 
+    it('blocked after the claim: the post goes back to pending with the attempt given back', async () => {
+      addPost();
+      answer(hiring(['Backend Engineer']));
+      const guard = new ProcessorGuard(repo, config, now);
+      vi.spyOn(guard, 'check')
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce('over_budget');
+      const svc = createProcessorService({
+        repo,
+        vocab,
+        extraction,
+        config,
+        now,
+        guard,
+      });
+
+      await expect(svc.process('post-1')).resolves.toBe('over_budget');
+
+      expect(extraction.calls).toHaveLength(0);
+      expect(job('post-1')).toMatchObject({
+        processingStatus: 'pending',
+        processingAttempts: 0,
+        processingError: "Today's processing budget is spent",
+      });
+    });
+
     it('a post is processed with 300 post calls already logged today', async () => {
       for (let i = 0; i < 300; i++) repo.addSpend(0, now(), 'post');
       addPost();
