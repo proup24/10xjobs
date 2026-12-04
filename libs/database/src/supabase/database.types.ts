@@ -3110,6 +3110,13 @@ export type Database = {
         Returns: number;
       };
       email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
+      email_profile_fit: {
+        Args: { p_job: string; p_user: string };
+        Returns: {
+          fit: string;
+          profileId: string;
+        }[];
+      };
       email_profile_for: {
         Args: { p_job: string; p_user: string };
         Returns: string;
@@ -3177,6 +3184,10 @@ export type Database = {
           b_title_key: string;
         };
         Returns: boolean;
+      };
+      email_send_fit: {
+        Args: { p_checks: Json; p_reviewed_rule: string };
+        Returns: string;
       };
       email_sending_on: { Args: Record<PropertyKey, never>; Returns: boolean };
       email_settle_webhook: { Args: { p_id: string }; Returns: string };

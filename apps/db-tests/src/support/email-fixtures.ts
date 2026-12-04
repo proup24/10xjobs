@@ -22,6 +22,34 @@ export const SEEDED_POST_GATE = {
   gateModel: 'test',
 } as const;
 
+/**
+ * A match's checks that pass post_email_block's fit (email_send_fit): the location check
+ * passes, and the stack check passes with its one top-importance unit covered.
+ */
+export const SEND_FIT_CHECKS = [
+  {
+    rule: 'location',
+    outcome: 'pass',
+    jobValue: ['remote'],
+    profileValue: ['remote'],
+    reason: 'remote fits your locations',
+    unsure: false,
+    unsureField: null,
+  },
+  {
+    rule: 'stack',
+    outcome: 'pass',
+    jobValue: ['typescript'],
+    profileValue: ['typescript'],
+    reason: 'stack coverage 100',
+    unsure: false,
+    unsureField: null,
+    detail: {
+      units: [{ unit: 'typescript', importance: 5, mastery: 8 }],
+    },
+  },
+];
+
 export type Runtime = {
   sendingOn: boolean;
   gatePromptHash: string | null;
@@ -124,9 +152,9 @@ export type Emailable = {
 
 /**
  * A new user who can send: named, with a LinkedIn contact, a published profile with a resume and
- * post search on, and a Gmail connection switched on a day ago. Their qualified match on a fresh
- * (posted an hour ago, first seen now) role, titled `title`, of a sure hiring post stating
- * `email`. With withSendingOn, post_email_block is null for it.
+ * post search on, and a Gmail connection switched on a day ago. Their qualified match, which fits
+ * (SEND_FIT_CHECKS), on a fresh (posted an hour ago, first seen now) role, titled `title`, of a
+ * sure hiring post stating `email`. With withSendingOn, post_email_block is null for it.
  */
 export async function seedEmailable(
   opts: {
@@ -182,6 +210,7 @@ export async function seedEmailable(
   }
   const matchId = await seedMatchOn(user.id, profileId, role, {
     outcome: 'qualified',
+    checks: SEND_FIT_CHECKS,
   });
   return { user, profileId, post, role, matchId, address, siblings };
 }

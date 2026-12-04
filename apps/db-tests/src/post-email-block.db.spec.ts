@@ -13,6 +13,7 @@ import {
   postedAt,
   seedEmailable,
   seedSend,
+  SEND_FIT_CHECKS,
   withSendingOn,
   type Emailable,
   type Runtime,
@@ -81,6 +82,56 @@ const expectBlock = async (
   const r = await blockOf(e, runtime);
   expect(r.block).toBe(code);
   expect(r.pending).toBe(code === null || HOLD.includes(code));
+};
+
+const [FIT_LOCATION, FIT_STACK] = SEND_FIT_CHECKS;
+
+/** SEND_FIT_CHECKS with the location and stack checks' fields overridden. */
+const fitChecks = (
+  o: {
+    location?: Record<string, unknown>;
+    stack?: Record<string, unknown>;
+  } = {},
+) => [
+  { ...FIT_LOCATION, ...o.location },
+  { ...FIT_STACK, ...o.stack },
+];
+
+/** A stack check's detail with these [importance, mastery] units. */
+const stackUnits = (...units: [number, number | null][]) => ({
+  detail: {
+    units: units.map(([importance, mastery], i) => ({
+      unit: `tech${i}`,
+      importance,
+      mastery,
+    })),
+  },
+});
+
+/** Rewrites a match's checks. */
+const setChecks = (matchId: string, checks: unknown) =>
+  sql(`UPDATE public.job_matches SET checks = $2::jsonb WHERE id = $1`, [
+    matchId,
+    JSON.stringify(checks),
+  ]);
+
+/** e's match goes to review on `rule`, and the user settles it as qualified. */
+const reviewedQualified = async (e: Emailable, rule: string, field: string) => {
+  await sql(
+    `UPDATE public.job_matches SET outcome = 'review', "reviewRule" = $2, "reviewField" = $3
+      WHERE id = $1`,
+    [e.matchId, rule, field],
+  );
+  const { error } = await e.user.client.from('match_reviews').insert({
+    userId: e.user.id,
+    profileId: e.profileId,
+    matchId: e.matchId,
+    jobId: e.role.jobId,
+    choice: 'qualified',
+    rule,
+    field,
+  });
+  expect(error).toBeNull();
 };
 
 /** Upserts userId's email_settings row, then applies `set` (an SQL SET list) to it. */
@@ -455,6 +506,133 @@ describe('post_email_block', () => {
     });
   });
 
+  describe('send fit', () => {
+    it('the seeded role fits: null', async () => {
+      const e = await seedEmailable();
+      await expectBlock(e, null);
+    });
+
+    it('location_unconfirmed: the location check is unknown or fails', async () => {
+      const e = await seedEmailable();
+      await setChecks(
+        e.matchId,
+        fitChecks({ location: { outcome: 'unknown' } }),
+      );
+      await expectBlock(e, 'location_unconfirmed');
+      await setChecks(e.matchId, fitChecks({ location: { outcome: 'fail' } }));
+      await expectBlock(e, 'location_unconfirmed');
+    });
+
+    it('location_unconfirmed: tested before the stack, and with no checks', async () => {
+      const e = await seedEmailable();
+      await setChecks(
+        e.matchId,
+        fitChecks({
+          location: { outcome: 'fail' },
+          stack: { outcome: 'fail' },
+        }),
+      );
+      await expectBlock(e, 'location_unconfirmed');
+      await setChecks(e.matchId, {});
+      await expectBlock(e, 'location_unconfirmed');
+    });
+
+    it('lead_stack_uncovered: the stack check fails, or passes with no units', async () => {
+      const e = await seedEmailable();
+      await setChecks(e.matchId, fitChecks({ stack: { outcome: 'fail' } }));
+      await expectBlock(e, 'lead_stack_uncovered');
+      // JSON drops the undefined detail: no units key at all.
+      await setChecks(e.matchId, fitChecks({ stack: { detail: undefined } }));
+      await expectBlock(e, 'lead_stack_uncovered');
+    });
+
+    it('lead_stack_uncovered: every unit of the highest importance must be covered', async () => {
+      const e = await seedEmailable();
+      await setChecks(
+        e.matchId,
+        fitChecks({ stack: stackUnits([5, 8], [5, null], [3, 9]) }),
+      );
+      await expectBlock(e, 'lead_stack_uncovered');
+      await setChecks(
+        e.matchId,
+        fitChecks({ stack: stackUnits([5, 8], [3, null]) }),
+      );
+      await expectBlock(e, null);
+    });
+
+    it('a review settled as qualified waives its own rule only', async () => {
+      const e = await seedEmailable();
+      await reviewedQualified(e, 'location', 'openings');
+      await setChecks(e.matchId, fitChecks({ location: { outcome: 'fail' } }));
+      await expectBlock(e, null);
+      await setChecks(
+        e.matchId,
+        fitChecks({
+          location: { outcome: 'fail' },
+          stack: stackUnits([5, null], [3, 9]),
+        }),
+      );
+      await expectBlock(e, 'lead_stack_uncovered');
+    });
+
+    it('a stack review settled as qualified waives the whole stack test', async () => {
+      const e = await seedEmailable();
+      await reviewedQualified(e, 'stack', 'techStack');
+      await setChecks(
+        e.matchId,
+        fitChecks({ stack: { outcome: 'unknown', detail: {} } }),
+      );
+      await expectBlock(e, null);
+    });
+
+    it('order: after the decision and email_settled, before too_old', async () => {
+      const decided = await seedEmailable();
+      await setChecks(
+        decided.matchId,
+        fitChecks({ location: { outcome: 'fail' } }),
+      );
+      const { error } = await admin().from('job_decisions').insert({
+        userId: decided.user.id,
+        jobId: decided.role.jobId,
+        status: 'applied',
+      });
+      expect(error).toBeNull();
+      await expectBlock(decided, 'group_decided');
+
+      const settled = await seedEmailable();
+      await setChecks(
+        settled.matchId,
+        fitChecks({ location: { outcome: 'fail' } }),
+      );
+      await seedSend(settled, {
+        to: settled.address,
+        ago: '1 hour',
+        status: 'skipped',
+        job: { jobId: settled.role.jobId, postJobId: settled.post.jobId },
+      });
+      await expectBlock(settled, 'email_settled');
+
+      const old = await seedEmailable();
+      await setChecks(
+        old.matchId,
+        fitChecks({ location: { outcome: 'fail' } }),
+      );
+      await postedAt(old.role.jobId, `now() - interval '4 days'`);
+      await expectBlock(old, 'location_unconfirmed');
+    });
+
+    it('the fit codes are never holds', async () => {
+      const { rows } = await sql(
+        `SELECT c, public.email_block_is_hold(c) AS hold FROM unnest($1::text[]) c`,
+        [['location_unconfirmed', 'lead_stack_uncovered']],
+      );
+      expect(rows).toEqual([
+        { c: 'location_unconfirmed', hold: false },
+        { c: 'lead_stack_uncovered', hold: false },
+      ]);
+    });
+  });
+
   describe('hold', () => {
     it('sending_off: the kill switch is off (after first on)', async () => {
       const e = await seedEmailable();
@@ -730,7 +908,10 @@ describe('post_email_block', () => {
           WHERE id = $1`,
         [second],
       );
-      await seedMatchOn(e.user.id, second, e.role, { outcome: 'qualified' });
+      await seedMatchOn(e.user.id, second, e.role, {
+        outcome: 'qualified',
+        checks: SEND_FIT_CHECKS,
+      });
       expect(await profileFor(e)).toBe(e.profileId);
       await settings(
         e.user.id,
@@ -739,6 +920,30 @@ describe('post_email_block', () => {
       expect(await profileFor(e)).toBe(second);
       // The first-ranked profile has no resume: held, with no fallback.
       await expectBlock(e, 'no_resume');
+    });
+
+    it('prefers a qualified profile that fits; with none, the first-ranked one and its code', async () => {
+      const e = await seedEmailable();
+      const second = await seedProfile(e.user.id, { postSearch: true });
+      await publishProfile(second);
+      // Ranked after e's profile, with a resume, post search on before the role was first seen.
+      await sql(
+        `UPDATE public.profiles
+            SET "createdAt" = now() + interval '1 minute', "postSearchOnAt" = now() - interval '1 day',
+                "resumeKey" = $2, "resumeFilename" = 'sam.pdf'
+          WHERE id = $1`,
+        [second, `${e.user.id}/${second}/resume.pdf`],
+      );
+      const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
+        outcome: 'qualified',
+        checks: SEND_FIT_CHECKS,
+      });
+      await setChecks(e.matchId, fitChecks({ location: { outcome: 'fail' } }));
+      expect(await profileFor(e)).toBe(second);
+      await expectBlock(e, null);
+      await setChecks(secondMatch, fitChecks({ stack: { outcome: 'fail' } }));
+      expect(await profileFor(e)).toBe(e.profileId);
+      await expectBlock(e, 'location_unconfirmed');
     });
 
     it('is null when no published profile qualifies', async () => {

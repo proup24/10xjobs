@@ -15,6 +15,7 @@ import {
 import {
   connectGmail,
   postedAt,
+  SEND_FIT_CHECKS,
   withSendingOn,
 } from './support/email-fixtures.js';
 import { withCatalog } from './support/pg.js';
@@ -85,14 +86,20 @@ describe('post_email_pending', () => {
 
   it('is true for a qualified role of a sure hiring post that states an email', async () => {
     const role = await roleOf({ email: 'jobs@acme.test' });
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     expect(await contactEmail(role.jobId)).toBe('jobs@acme.test');
     expect(await pending(a.id, role.jobId)).toBe(true);
   });
 
   it('is false before switch-on', async () => {
     const role = await roleOf({ email: 'jobs@acme.test' });
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     const before = await withSendingOn(
       async (c) =>
         (
@@ -108,14 +115,20 @@ describe('post_email_pending', () => {
 
   it('is false without an email', async () => {
     const role = await roleOf({ email: null });
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     expect(await contactEmail(role.jobId)).toBeNull();
     expect(await pending(a.id, role.jobId)).toBe(false);
   });
 
   it('is false for another user, who has no match on the role', async () => {
     const role = await roleOf({ email: 'jobs@acme.test' });
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     const b = await createTestUser();
     expect(await pending(b.id, role.jobId)).toBe(false);
   });
@@ -141,6 +154,7 @@ describe('post_email_pending', () => {
     const matchId = await seedMatchOn(a.id, profileA, role, {
       outcome: 'review',
       review: { rule: 'hiringVerdict', field: 'verdict' },
+      checks: SEND_FIT_CHECKS,
     });
     await approve(matchId, role.jobId);
     expect(await pending(a.id, role.jobId)).toBe(false);
@@ -151,6 +165,7 @@ describe('post_email_pending', () => {
     const matchId = await seedMatchOn(a.id, profileA, role, {
       outcome: 'review',
       review: { rule: 'seniority', field: 'seniority' },
+      checks: SEND_FIT_CHECKS,
     });
     expect(await pending(a.id, role.jobId)).toBe(false);
     const { error } = await a.client.from('match_reviews').insert({
@@ -168,7 +183,10 @@ describe('post_email_pending', () => {
 
   it('is false when the user rescued the role', async () => {
     const role = await roleOf({ email: 'jobs@acme.test' });
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     expect(await pending(a.id, role.jobId)).toBe(true);
     const { error } = await admin().from('post_rescues').insert({
       userId: a.id,
@@ -187,7 +205,10 @@ describe('post_email_pending', () => {
     });
     const role = await seedPostRole(post, 'role');
     await postedAt(role.jobId);
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     expect(await pending(a.id, role.jobId)).toBe(true);
     const { error } = await admin().from('post_rescues').insert({
       userId: a.id,
@@ -203,7 +224,10 @@ describe('post_email_pending', () => {
     const key = `ats:greenhouse:acme:${randomUUID()}`;
     const listing = await seedKeyedListing({ jobKey: key });
     const role = await roleOf({ email: 'jobs@acme.test', linkKeys: [key] });
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     expect(await pending(a.id, role.jobId)).toBe(true);
     const { error } = await admin()
       .from('job_decisions')
@@ -243,7 +267,10 @@ describe('post_list_extras', () => {
       ],
     });
     const role = await seedPostRole(post, 'role');
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
 
     const { data, error } = await a.client.rpc('post_list_extras', {
       p_job_ids: [role.jobId, post.jobId],
