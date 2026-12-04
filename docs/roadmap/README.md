@@ -89,6 +89,8 @@ Report what's new and how the pipeline is performing: volume and pass rates per 
 
 Jobs can already be marked applied, not for me or expired ([job decisions](../superpowers/specs/2026-11-16-job-decisions-design.md)).
 
+Later idea: a rejection summary page for the job board: rejections per day by failed rule, with a few samples per rule, beside what `db:analyze` reports today. It stands in for a Disqualified list, which would hold about 33,000 rejected matches a week on dev (2026-12-04): too many to read or load ([matches list select](../superpowers/specs/2026-12-04-matches-list-select-design.md)).
+
 ## Platform
 
 Work no phase owns but every phase depends on: the database toolchain, CI and deploys. It runs alongside the phases, each slice briefed, brainstormed and specced on its own.
