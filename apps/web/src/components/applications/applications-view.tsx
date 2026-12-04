@@ -2,7 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState, type RefObject } from 'react';
-import { normalizeAddress } from '@xjobs/email';
 import { DISMISS_REASON_LABELS } from '@xjobs/database/enums';
 import { ListColumns } from '@/components/lists/list-columns';
 import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
@@ -312,7 +311,6 @@ function OpenApplication({
   now,
   backHref,
   onBack,
-  blockedAddresses,
   onSave,
   onClear,
 }: {
@@ -324,7 +322,6 @@ function OpenApplication({
   now: Date;
   backHref: string;
   onBack: () => void;
-  blockedAddresses: string[];
   onSave: (row: DecisionRow) => Save;
   onClear: (row: DecisionRow) => () => Promise<void>;
 }) {
@@ -349,9 +346,6 @@ function OpenApplication({
           key={jobId}
           email={email}
           gmailFrom={gmailFrom}
-          blocked={blockedAddresses.includes(
-            normalizeAddress(email.toAddress) ?? '',
-          )}
           now={now}
         />
       )}
@@ -404,7 +398,6 @@ export function ApplicationsView({
   labels,
   profileLabels,
   gmailFrom,
-  blockedAddresses = [],
 }: {
   /** The server render's time. */
   now: string;
@@ -416,8 +409,6 @@ export function ApplicationsView({
    * promise: only the open job's email waits for it.
    */
   gmailFrom: Promise<string | null>;
-  /** The user's blocked addresses, normalized. */
-  blockedAddresses?: string[];
 }) {
   const now = useNow(nowIso);
   const [url, setView] = useViewUrl(readAppView, appViewHref);
@@ -501,7 +492,6 @@ export function ApplicationsView({
               now={now}
               backHref={backHref}
               onBack={close}
-              blockedAddresses={blockedAddresses}
               onSave={save}
               onClear={clear}
             />

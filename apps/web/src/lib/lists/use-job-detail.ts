@@ -82,7 +82,7 @@ export type OpenApplication = {
 
 /**
  * The open job on Applications, read once per job into `jobKey('applications', id)` (the server
- * prefetch fills it for the URL's job). Its email has no Gmail address yet (`fromAddress` null).
+ * prefetch fills it for the URL's job).
  * Suspends until it is there; opening a job reads no list.
  */
 export function useAppJobDetail(

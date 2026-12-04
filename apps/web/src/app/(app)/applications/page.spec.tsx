@@ -143,9 +143,10 @@ describe('Applications page', () => {
         ['apps', 'dismissed'],
         ['appCounts'],
         ['job', 'applications', JOB],
+        ['blocked'],
       ]),
     );
-    expect(keys()).toHaveLength(3);
+    expect(keys()).toHaveLength(4);
   });
 
   it('reads no job without one, and hands the Gmail address to the view', async () => {

@@ -1,7 +1,9 @@
 'use client';
 
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, use, useState } from 'react';
 import { toast } from 'sonner';
+import { normalizeAddress } from '@xjobs/email';
 import { blockAddress } from '@/app/(app)/preferences/sending/actions';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -10,7 +12,13 @@ import {
   isGmailThreadId,
   type EmailRecord,
 } from '@/lib/applications/emails';
+import { blockedKey } from '@/lib/lists/keys';
 import { timeAgo } from '@/lib/matches/freshness';
+import {
+  loadBlockedAddresses,
+  type BlockedAddress,
+} from '@/lib/preferences/sending';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const BLOCK_FAILED = "Couldn't block this address. Try again.";
 
@@ -38,23 +46,28 @@ function GmailLink({
 
 /**
  * The email sent for an application: who it went to, when, what it said, and a way to stop.
- * The Gmail link waits on its own for `gmailFrom` (the connected address, still being read);
- * without it, the email's own `fromAddress` is used.
+ * Whether its address is blocked comes from the cached blocked list (`blockedKey`, prefetched by
+ * the page), so blocking it here shows on every email to that address. The Gmail link waits on
+ * its own for `gmailFrom` (the connected address, still being read).
  */
 export function EmailRecordSection({
   email,
-  blocked: alreadyBlocked,
   now,
   gmailFrom,
 }: {
   email: EmailRecord;
-  /** True when the address is already on the user's blocked list. */
-  blocked: boolean;
   now: Date;
   /** The connected Gmail address as the server's promise; null in it when it can't be read. */
-  gmailFrom?: Promise<string | null>;
+  gmailFrom: Promise<string | null>;
 }) {
-  const [blocked, setBlocked] = useState(alreadyBlocked);
+  const qc = useQueryClient();
+  const [supabase] = useState(createSupabaseBrowserClient);
+  const { data: blockedList } = useQuery({
+    queryKey: blockedKey(),
+    queryFn: () => loadBlockedAddresses(supabase),
+  });
+  const address = normalizeAddress(email.toAddress) ?? '';
+  const blocked = (blockedList ?? []).some((b) => b.address === address);
   const [pending, setPending] = useState(false);
   const stamp = email.maybeSent ? email.claimedAt : email.sentAt;
 
@@ -62,8 +75,13 @@ export function EmailRecordSection({
     setPending(true);
     try {
       const result = await blockAddress(email.toAddress);
-      if (result.status === 'saved') setBlocked(true);
-      else
+      if (result.status === 'saved') {
+        qc.setQueryData<BlockedAddress[]>(blockedKey(), (old = []) => [
+          { id: '', address, createdAt: new Date().toISOString() },
+          ...old,
+        ]);
+        void qc.invalidateQueries({ queryKey: blockedKey() });
+      } else
         toast.error(
           result.status === 'invalid' && result.errors._form
             ? result.errors._form
@@ -146,7 +164,7 @@ export function EmailRecordSection({
           <Suspense fallback={null}>
             <GmailLink
               threadId={email.threadId}
-              gmailFrom={gmailFrom ?? Promise.resolve(email.fromAddress)}
+              gmailFrom={gmailFrom}
             />
           </Suspense>
         )}

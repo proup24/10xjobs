@@ -46,3 +46,6 @@ export const appsKey = (status: AppStatus) => ['apps', status] as const;
 export const appCountsKey = () => ['appCounts'] as const;
 /** The sending facts the posts page words its email reasons with (recent sends, Gmail, the switch). */
 export const emailEnvKey = () => ['emailEnv'] as const;
+
+/** The user's blocked email addresses (normalized), as Applications' email sections show them. */
+export const blockedKey = () => ['blocked'] as const;

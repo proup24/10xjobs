@@ -4,7 +4,7 @@ import { ApplicationsView } from '@/components/applications/applications-view';
 import { isAppStatus, readAppView } from '@/lib/applications/view-state';
 import { engineClient } from '@/lib/engine/server';
 import { fetchJobDetail, type JobDetail } from '@/lib/lists/job-detail';
-import { jobKey } from '@/lib/lists/keys';
+import { blockedKey, jobKey } from '@/lib/lists/keys';
 import { prefetchAppCounts, prefetchApps } from '@/lib/lists/prefetch';
 import { getServerQueryClient } from '@/lib/lists/query-client';
 import { toParams, type SearchParams } from '@/lib/lists/search-params';
@@ -59,10 +59,13 @@ export default async function Page({
     if (isAppStatus(status) && status !== view.status)
       await prefetchApps(qc, supabase, status);
   };
-  const [lists, profiles, blocked] = await Promise.all([
+  const [lists, profiles] = await Promise.all([
     preferenceLists(),
     preferenceProfiles(),
-    loadBlockedAddresses(supabase),
+    qc.prefetchQuery({
+      queryKey: blockedKey(),
+      queryFn: () => loadBlockedAddresses(supabase),
+    }),
     prefetchApps(qc, supabase, view.status),
     prefetchAppCounts(qc, supabase),
     openJob(),
@@ -91,7 +94,6 @@ export default async function Page({
             profiles.labels[p.id] ?? p.position,
           ]),
         )}
-        blockedAddresses={blocked.map((b) => b.address)}
       />
     </HydrationBoundary>
   );

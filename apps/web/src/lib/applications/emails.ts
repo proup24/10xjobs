@@ -14,8 +14,6 @@ export type EmailRecord = {
   body: string | null;
   attachmentFilename: string | null;
   threadId: string | null;
-  /** The connected Gmail address; null when it can't be read. */
-  fromAddress: string | null;
   maybeSent: boolean;
   /** What the post asks of applicants, saved when the email was drafted. */
   questions: EmailQuestion[];
@@ -71,7 +69,6 @@ export async function loadEmailMarks(
 export async function loadEmail(
   supabase: SupabaseClient<Database>,
   jobId: string,
-  fromAddress: string | null,
 ): Promise<EmailRecord | null> {
   const r = await supabase
     .from('email_sends')
@@ -103,7 +100,6 @@ export async function loadEmail(
     body: row.body,
     attachmentFilename: row.attachmentFilename,
     threadId: row.gmailThreadId,
-    fromAddress,
     maybeSent: row.maybeSent,
     questions: (q.data ?? []).map((x) => ({
       quote: x.quote,

@@ -85,6 +85,8 @@ const db = {
   matches: {} as Record<string, MatchRow[]>,
   postings: {} as Record<string, JobPosting[]>,
   emails: [] as EmailRecord[],
+  /** The user's blocked addresses. */
+  blocked: [] as string[],
 };
 const filter = (c: Call, op: string, col: string) =>
   c.filters.find(([o, k]) => o === op && k === col)?.[2];
@@ -146,6 +148,12 @@ function answer(c: Call): unknown[] {
           maybeSent: e.maybeSent,
         }));
     }
+    case 'blocked_addresses':
+      return db.blocked.map((address, i) => ({
+        id: `b${i}`,
+        address,
+        createdAt: NOW,
+      }));
     case 'email_questions': {
       const send = filter(c, 'eq', 'emailSendId') as string;
       return db.emails.find((e) => `send-${e.jobId}` === send)?.questions ?? [];
@@ -214,6 +222,7 @@ beforeEach(() => {
   db.matches = {};
   db.postings = {};
   db.emails = [];
+  db.blocked = [];
   observers = [];
   vi.stubGlobal(
     'IntersectionObserver',
@@ -323,6 +332,7 @@ function renderView(
   if (initial.job && opts.selected) db.matches[initial.job] = opts.selected;
   if (initial.job && opts.postings) db.postings[initial.job] = opts.postings;
   if (opts.emails) db.emails = opts.emails;
+  if (opts.blockedAddresses) db.blocked = opts.blockedAddresses;
   window.history.replaceState(null, '', appViewHref(initial));
   render(
     <ApplicationsView
@@ -337,7 +347,6 @@ function renderView(
               opts.gmailFrom === undefined ? 'me@gmail.com' : opts.gmailFrom,
             )
       }
-      blockedAddresses={opts.blockedAddresses}
     />,
   );
 }
@@ -951,7 +960,6 @@ const email = (over: Partial<EmailRecord> = {}): EmailRecord => ({
   body: 'Hello,\nI saw your post.',
   attachmentFilename: 'cv.pdf',
   threadId: '18c2f0a9',
-  fromAddress: 'me@gmail.com',
   maybeSent: false,
   questions: [],
   ...over,
@@ -1072,7 +1080,10 @@ describe('ApplicationsView emails', () => {
   });
 
   it('blocks the address and then shows Blocked', async () => {
-    blockAddress.mockResolvedValue({ status: 'saved' });
+    blockAddress.mockImplementation(async (address: string) => {
+      db.blocked.push(address.toLowerCase());
+      return { status: 'saved' };
+    });
     open({ emails: [email()] });
     fireEvent.click(
       await screen.findByRole('button', { name: 'Never email this address' }),
@@ -1092,6 +1103,27 @@ describe('ApplicationsView emails', () => {
     );
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(screen.queryByText('Blocked')).toBeNull();
+  });
+
+  it('after blocking, another job to the same address shows Blocked', async () => {
+    blockAddress.mockImplementation(async (address: string) => {
+      db.blocked.push(address.toLowerCase());
+      return { status: 'saved' };
+    });
+    open({ emails: [email(), email({ jobId: A2, subject: 'Second' })] });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Never email this address' }),
+    );
+    await waitFor(() => expect(screen.getByText('Blocked')).toBeTruthy());
+    const [, second] = within(await list('Applied')).getAllByRole('link', {
+      hidden: true,
+    });
+    fireEvent.click(second);
+    expect(await screen.findByText('Second')).toBeTruthy();
+    expect(screen.getByText('Blocked')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Never email this address' }),
+    ).toBeNull();
   });
 
   it('shows Blocked from the start for an already blocked address', async () => {
