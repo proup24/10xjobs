@@ -19,6 +19,8 @@ import type { HandOffer } from '@/lib/posts/hand-send';
 import { RescueControls } from './rescue-dialog';
 
 const push = vi.fn();
+/** The page's close: it puts the list back in the URL. */
+const close = () => push('/posts');
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh }) }));
 vi.mock('@/app/(app)/actions', () => ({
@@ -79,7 +81,7 @@ async function openDialog(hand: HandOffer | null) {
   vi.mocked(loadHandOptionsAction).mockResolvedValue(hand);
   render(
     <QueryClientProvider client={qc}>
-      <RescueControls jobId={JOB} mode="rescue" closeHref="/posts" />
+      <RescueControls jobId={JOB} mode="rescue" onClose={close} />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
@@ -411,9 +413,7 @@ describe('Confirm', () => {
     confirm();
     await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
     await waitFor(() =>
-      expect(keys.every((k) => qc.getQueryState(k)?.isInvalidated)).toBe(
-        true,
-      ),
+      expect(keys.every((k) => qc.getQueryState(k)?.isInvalidated)).toBe(true),
     );
     expect(refresh).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('Moved to Matches');

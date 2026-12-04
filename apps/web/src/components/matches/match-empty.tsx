@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { inPlace } from '@/lib/lists/plain-click';
 import { buttonVariants } from '@/components/ui/button';
 import {
   Empty,
@@ -24,10 +25,23 @@ export type EmptyKind =
   | { kind: 'not-found' }
   | { kind: 'pick' };
 
-function Action({ href, children }: { href: string; children: string }) {
+function Action({
+  href,
+  onGo,
+  children,
+}: {
+  href: string;
+  /** Handles a plain click in place of the navigation (a page that keeps its view in the URL itself). */
+  onGo?: () => void;
+  children: string;
+}) {
   return (
     <EmptyContent>
-      <Link href={href} className={buttonVariants({ variant: 'outline' })}>
+      <Link
+        href={href}
+        onClick={inPlace(onGo)}
+        className={buttonVariants({ variant: 'outline' })}
+      >
         {children}
       </Link>
     </EmptyContent>
@@ -35,7 +49,12 @@ function Action({ href, children }: { href: string; children: string }) {
 }
 
 /** Every "nothing to show" state of the matches and social posts pages. */
-export function MatchEmpty(props: EmptyKind) {
+export function MatchEmpty(
+  props: EmptyKind & {
+    /** "Last 7 days" in place, instead of a navigation to `weekHref`. */
+    onWeek?: () => void;
+  },
+) {
   const [title, description] = TEXT[props.kind];
   return (
     <Empty>
@@ -47,7 +66,9 @@ export function MatchEmpty(props: EmptyKind) {
         <Action href="/setup">Set up your profile</Action>
       )}
       {'weekHref' in props && (
-        <Action href={props.weekHref}>Last 7 days</Action>
+        <Action href={props.weekHref} onGo={props.onWeek}>
+          Last 7 days
+        </Action>
       )}
       {props.kind === 'draft' && (
         <Action href={props.finishHref}>Finish setup</Action>

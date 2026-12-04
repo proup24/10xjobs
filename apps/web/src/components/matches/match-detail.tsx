@@ -43,6 +43,7 @@ import {
 import type { SaveResult } from '@/lib/setup/save-result';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { DismissDialog } from './dismiss-dialog';
+import { inPlace } from '@/lib/lists/plain-click';
 import { JobPostings, MergedBadge } from './job-postings';
 import { stackScoreText } from './match-row';
 import { ReportDialog, type Report } from './report-dialog';
@@ -352,13 +353,17 @@ function TechList({ title, items }: { title: string; items: string[] }) {
 export function BackLink({
   href,
   label = 'Back to matches',
+  onBack,
 }: {
   href: string;
   label?: string;
+  /** Closes the job in place instead of navigating to `href`. */
+  onBack?: () => void;
 }) {
   return (
     <Link
       href={href}
+      onClick={inPlace(onBack)}
       className="inline-flex w-fit items-center gap-1 rounded-sm text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:hidden"
     >
       <ChevronLeft aria-hidden />
@@ -382,6 +387,7 @@ export function MatchDetail({
   onReport,
   postings = [],
   scope,
+  onBack,
 }: {
   /** The job's rows, one per matching profile; non-empty. */
   rows: MatchRow[];
@@ -404,6 +410,8 @@ export function MatchDetail({
   postings?: JobPosting[];
   /** The list scope whose query cache marks the job viewed (PostLinks). */
   scope?: PageScope;
+  /** The back link closes the job in place instead of navigating. */
+  onBack?: () => void;
 }) {
   const [profileId, setProfileId] = useState(rows[0]?.profileId);
   // The caller chose which rows to show; a closed job it passes still shows.
@@ -444,7 +452,7 @@ export function MatchDetail({
 
   return (
     <article className="flex min-w-0 flex-col gap-6">
-      <BackLink href={backHref} label={backLabel} />
+      <BackLink href={backHref} label={backLabel} onBack={onBack} />
 
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

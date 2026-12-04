@@ -1,4 +1,5 @@
 import type { Tab } from '@/lib/matches/group';
+import { defaultProfile, knownProfile } from '@/lib/matches/view-state';
 
 /** Which list the page shows. */
 export type PostList = 'matches' | 'review' | 'disqualified' | 'junk';
@@ -49,4 +50,20 @@ export function postsViewStateHref(
   if (state.job) q.set('job', state.job);
   const s = q.toString();
   return s ? `/posts?${s}` : '/posts';
+}
+
+/**
+ * The page's view from its URL: the defaults applied (the last 24 hours, the default profile),
+ * and a stale or foreign profile (a draft deleted since, another user's id) read as the default
+ * one, so a list is never read for a profile the page does not offer.
+ */
+export function readPostsView(
+  params: URLSearchParams,
+  profiles: { id: string; state: 'draft' | 'published' }[],
+): PostsViewState {
+  const read = readPostsViewState(params, {
+    tab: '24h',
+    profile: defaultProfile(profiles),
+  });
+  return { ...read, profile: knownProfile(read.profile, profiles) };
 }

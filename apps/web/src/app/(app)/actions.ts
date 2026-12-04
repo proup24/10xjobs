@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { clearDecision, saveDecision } from '@/lib/applications/decide';
 import { saveReport } from '@/lib/matches/report';
 import { saveReview } from '@/lib/matches/review';
@@ -74,8 +73,6 @@ export async function rescuePostAction(input: unknown): Promise<SaveResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return FAILED;
   const result = await saveRescue(supabase, input);
-  // Task 8 removes this when /posts reads the cache
-  if (result.status === 'saved') revalidatePath('/posts');
   return result;
 }
 
@@ -85,8 +82,6 @@ export async function undoRescueAction(jobId: unknown): Promise<SaveResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return FAILED;
   const result = await undoRescue(supabase, jobId);
-  // Task 8 removes this when /posts reads the cache
-  if (result.status === 'saved') revalidatePath('/posts');
   return result;
 }
 
@@ -124,8 +119,6 @@ export async function handSendAction(input: unknown): Promise<HandSendResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return { ok: false, reason: 'failed' };
   const result = await handSend(supabase, input);
-  // Task 8 removes this when /posts reads the cache
-  if (result.ok) revalidatePath('/posts');
   return result;
 }
 
@@ -138,7 +131,5 @@ export async function cancelHandSendAction(id: unknown): Promise<CancelResult> {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return 'failed';
   const result = await cancelHandSend(supabase, id);
-  // Task 8 removes this when /posts reads the cache
-  if (result === 'cancelled') revalidatePath('/posts');
   return result;
 }

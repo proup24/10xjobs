@@ -6,10 +6,16 @@ import { Alert, AlertAction, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ListSkeleton } from './list-skeleton';
 
-export function ListError({ onRetry }: { onRetry: () => void }) {
+export function ListError({
+  onRetry,
+  title = "Couldn't load this list.",
+}: {
+  onRetry: () => void;
+  title?: string;
+}) {
   return (
     <Alert>
-      <AlertTitle>Couldn&apos;t load this list.</AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertAction>
         <Button variant="outline" size="sm" onClick={onRetry}>
           Retry
@@ -20,7 +26,7 @@ export function ListError({ onRetry }: { onRetry: () => void }) {
 }
 
 class Boundary extends Component<
-  { onReset: () => void; children: ReactNode },
+  { onReset: () => void; title?: string; children: ReactNode },
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -31,6 +37,7 @@ class Boundary extends Component<
     if (!this.state.failed) return this.props.children;
     return (
       <ListError
+        title={this.props.title}
         onRetry={() => {
           this.props.onReset();
           this.setState({ failed: false });
@@ -40,13 +47,24 @@ class Boundary extends Component<
   }
 }
 
-/** Suspense (skeleton rows) and an error boundary (inline Retry) around a list read. */
-export function ListBoundary({ children }: { children: ReactNode }) {
+/**
+ * Suspense (skeleton rows, or `fallback`) and an error boundary (inline Retry, titled `title`)
+ * around a read. Key it by what it reads, so an error from one read doesn't stick to the next.
+ */
+export function ListBoundary({
+  children,
+  fallback = <ListSkeleton />,
+  title,
+}: {
+  children: ReactNode;
+  fallback?: ReactNode;
+  title?: string;
+}) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
-        <Boundary onReset={reset}>
-          <Suspense fallback={<ListSkeleton />}>{children}</Suspense>
+        <Boundary onReset={reset} title={title}>
+          <Suspense fallback={fallback}>{children}</Suspense>
         </Boundary>
       )}
     </QueryErrorResetBoundary>

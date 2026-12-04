@@ -2,7 +2,6 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { renderTemplate } from '@xjobs/email';
 import {
@@ -398,19 +397,18 @@ export function RescueDialog({
 
 /**
  * The Rescue and Undo rescue buttons of an open post. A saved rescue closes the detail
- * (`closeHref`), invalidates the posts lists and toasts; an undo only invalidates them.
- * Until /posts reads the cache, the actions' `revalidatePath('/posts')` re-renders the page.
+ * (`onClose`), invalidates the posts lists and toasts; an undo only invalidates them.
  */
 export function RescueControls({
   jobId,
   mode,
-  closeHref,
+  onClose,
 }: {
   jobId: string;
   mode: 'rescue' | 'undo';
-  closeHref: string;
+  /** Closes the open post (the page keeps it in the URL). */
+  onClose: () => void;
 }) {
-  const router = useRouter();
   const qc = useQueryClient();
   const invalidate = () => invalidateAfterDecision(qc, 'posts', jobId);
   const [open, setOpen] = useState(false);
@@ -452,7 +450,7 @@ export function RescueControls({
     );
 
   const leave = () => {
-    router.push(closeHref);
+    onClose();
     void invalidate();
     toast.success('Moved to Matches');
   };
@@ -510,7 +508,9 @@ export function RescueControls({
               label: 'Undo',
               onClick: async () => {
                 if ((await cancelHand(sent.id)) === 'cancelled')
-                  void qc.invalidateQueries({ queryKey: jobKey('posts', jobId) });
+                  void qc.invalidateQueries({
+                    queryKey: jobKey('posts', jobId),
+                  });
               },
             },
           });

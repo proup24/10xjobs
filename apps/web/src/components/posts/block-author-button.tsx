@@ -13,8 +13,7 @@ import type { SaveResult } from '@/lib/setup/save-result';
 
 /**
  * A block moves the author's posts (the engine, within minutes): read the posts lists, counts
- * and details again. Until /posts reads the cache, the action's `revalidatePath('/posts')`
- * re-renders the page.
+ * and details again.
  */
 const invalidatePosts = (qc: QueryClient) =>
   qc.invalidateQueries({

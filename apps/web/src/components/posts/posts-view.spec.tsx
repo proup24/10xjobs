@@ -1,5 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render as rtlRender,
@@ -7,20 +8,35 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupByJob, type MatchRow } from '@/lib/matches/group';
 import type {
   JunkRow,
   PostDetails,
   PostExtras,
+  PostListItem,
   RescueRow,
 } from '@/lib/posts/load';
-import type { PostsViewState } from '@/lib/posts/view-state';
+import { groupJunk, matchedJobItems } from '@/lib/posts/load';
+import {
+  postsViewStateHref,
+  type PostsViewState,
+} from '@/lib/posts/view-state';
 import { NO_EMAIL_ENV, type EmailEnv } from '@/lib/posts/email-reason';
+import type { JobDetail } from '@/lib/lists/job-detail';
+import {
+  countsKey,
+  jobKey,
+  listKey,
+  type ListName,
+  type ListParams,
+} from '@/lib/lists/keys';
+import { makeQueryClient } from '@/lib/lists/query-client';
 import {
   NOW,
   P1,
+  P2,
   hoursAgo,
   labels,
   matchRow,
@@ -37,8 +53,43 @@ import { toast } from 'sonner';
 import { PostsView } from './posts-view';
 
 const refresh = vi.hoisted(() => vi.fn());
+const push = vi.hoisted(() => vi.fn());
+// A stand-in for Next's sync: useSearchParams follows pushState and popstate.
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh }),
+  useRouter: () => ({ push, refresh }),
+  useSearchParams: () => {
+    const [s, set] = useState(() => window.location.search);
+    useEffect(() => {
+      const on = () => set(window.location.search);
+      const orig = window.history.pushState;
+      window.history.pushState = function (
+        ...a: Parameters<History['pushState']>
+      ) {
+        orig.apply(this, a);
+        on();
+      };
+      window.addEventListener('popstate', on);
+      return () => {
+        window.history.pushState = orig;
+        window.removeEventListener('popstate', on);
+      };
+    }, []);
+    return new URLSearchParams(s);
+  },
+}));
+/** The browser client's reads; every call is recorded. */
+const rpc = vi.hoisted(() => vi.fn());
+const noHandEmail = () => {
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
+    order: () => chain,
+    limit: async () => ({ data: [], error: null }),
+  };
+  return chain;
+};
+vi.mock('@/lib/supabase/client', () => ({
+  createSupabaseBrowserClient: () => ({ rpc, from: noHandEmail }),
 }));
 vi.mock('@/app/(app)/actions', () => ({
   decideReviewAction: vi.fn(),
@@ -59,6 +110,9 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 beforeEach(() => {
   vi.mocked(loadHandOptionsAction).mockResolvedValue(null);
+  rpc.mockReset();
+  rpc.mockResolvedValue({ data: [], error: null });
+  window.history.replaceState(null, '', '/posts');
 });
 
 afterEach(cleanup);
@@ -156,9 +210,12 @@ const EXTRAS: Record<string, PostExtras> = {
 };
 
 /** The (app) layout's query client, fresh per test. */
-let qc = new QueryClient();
+let qc = makeQueryClient();
 beforeEach(() => {
-  qc = new QueryClient();
+  qc = makeQueryClient();
+  qc.setDefaultOptions({
+    queries: { ...qc.getDefaultOptions().queries, retry: false },
+  });
 });
 const render = (ui: ReactElement) =>
   rtlRender(ui, {
@@ -166,6 +223,53 @@ const render = (ui: ReactElement) =>
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
     ),
   });
+
+const params = (over: Partial<ListParams> = {}): ListParams => ({
+  scope: 'posts',
+  list: 'matches',
+  window: '24h',
+  profile: P1,
+  source: 'all',
+  ...over,
+});
+
+const items = (rows: MatchRow[]) => matchedJobItems(groupByJob(rows));
+const MATCHES: PostListItem[] = [
+  ...items(QUALIFIED),
+  { ...items([REJECTED[0]])[0], rescueOrigin: 'disqualified' },
+];
+const LISTS: Record<ListName, PostListItem[]> = {
+  matches: MATCHES,
+  review: items(REVIEW),
+  disqualified: items([REJECTED[1]]),
+  junk: groupJunk(JUNK),
+};
+const FAILED = {
+  r1: { [P1]: 'job seniority junior is below yours' },
+  d1: { [P1]: 'job seniority intern is below yours' },
+};
+const COUNTS = {
+  matches: { '24h': 2, '7d': 2 },
+  review: { '24h': 1, '7d': 1 },
+  disqualified: { '24h': 1, '7d': 1 },
+  junk: { '24h': 1, '7d': 1 },
+};
+
+/** One cached first page, as the server prefetch or an earlier visit leaves it. */
+function seedList(
+  p: ListParams,
+  list: PostListItem[],
+  extras: Record<string, PostExtras> = EXTRAS,
+) {
+  qc.setQueryData(listKey(p), {
+    pages: [
+      { items: list, jobs: [], extras, failedReasons: FAILED, next: null },
+    ],
+    pageParams: [null],
+  });
+}
+
+const PROFILES = [{ id: P1, label: 'Backend', state: 'published' as const }];
 
 function renderView(
   initial: Partial<PostsViewState> = {},
@@ -183,36 +287,49 @@ function renderView(
       maybeSent: boolean;
       reason: string | null;
     } | null;
+    /** Leave the list, the counts or both out of the cache. */
+    unseeded?: ('list' | 'counts')[];
   } = {},
 ) {
+  const state: PostsViewState = {
+    list: 'matches',
+    tab: '24h',
+    profile: P1,
+    job: null,
+    ...initial,
+  };
+  window.history.replaceState(
+    null,
+    '',
+    postsViewStateHref(state, { tab: '24h', profile: P1 }),
+  );
+  const p = params({ list: state.list, window: state.tab });
+  if (!open.unseeded?.includes('list'))
+    seedList(
+      p,
+      state.list === 'junk' && open.junk
+        ? groupJunk(open.junk)
+        : LISTS[state.list],
+      open.extras ?? EXTRAS,
+    );
+  if (!open.unseeded?.includes('counts')) qc.setQueryData(countsKey(p), COUNTS);
+  if (state.job) {
+    const detail: JobDetail = {
+      rows: open.selected ?? [],
+      details: open.details ?? null,
+      handEmail: open.handEmail ?? null,
+      rescues: open.rescues ?? RESCUES,
+    };
+    qc.setQueryData(jobKey('posts', state.job), detail);
+  }
   render(
     <PostsView
       tabs={{ indeed: false, posts: true }}
-      qualified={groupByJob(QUALIFIED)}
-      review={groupByJob(REVIEW)}
-      rejected={groupByJob(REJECTED)}
-      junk={open.junk ?? JUNK}
-      rescues={open.rescues ?? RESCUES}
-      extras={open.extras ?? EXTRAS}
-      failedReasons={{
-        r1: { [P1]: 'job seniority junior is below yours' },
-        d1: { [P1]: 'job seniority intern is below yours' },
-      }}
-      profiles={[{ id: P1, label: 'Backend', state: 'published' }]}
+      profiles={PROFILES}
       labels={labels}
-      initial={{
-        list: 'matches',
-        tab: '24h',
-        profile: P1,
-        job: null,
-        ...initial,
-      }}
       now={NOW}
       userId="u1"
-      selected={open.selected ?? null}
-      details={open.details ?? null}
       emailEnv={open.emailEnv}
-      handEmail={open.handEmail}
       notice={open.notice}
     />,
   );
@@ -220,6 +337,170 @@ function renderView(
 
 const rowsOf = (name: string) =>
   within(screen.getByRole('list', { name })).getAllByRole('listitem');
+
+/** A promise the test settles. */
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+const J = '99999999-9999-4999-8999-999999999999';
+const D = '88888888-8888-4888-8888-888888888888';
+
+describe('PostsView on the query layer', () => {
+  it('opening a post reads its detail and not the list', async () => {
+    const item = { ...items([post({ jobId: J, title: 'Uuid role' })])[0] };
+    seedList(params(), [item]);
+    qc.setQueryData(countsKey(params()), COUNTS);
+    render(
+      <PostsView
+        tabs={{ indeed: false, posts: true }}
+        profiles={PROFILES}
+        labels={labels}
+        now={NOW}
+        userId="u1"
+      />,
+    );
+    fireEvent.click(within(rowsOf('Matches')[0]).getByRole('link'));
+    expect(new URLSearchParams(window.location.search).get('job')).toBe(J);
+    await waitFor(() =>
+      expect(rpc).toHaveBeenCalledWith('post_details', { p_job_id: J }),
+    );
+    expect(rpc).toHaveBeenCalledWith(
+      'match_details',
+      expect.objectContaining({ p_job_id: J }),
+    );
+    expect(rpc.mock.calls.map(([fn]) => fn)).not.toContain('match_list_page');
+    expect(rpc.mock.calls.map(([fn]) => fn)).not.toContain('match_list_counts');
+    expect(push).not.toHaveBeenCalled();
+    // Back closes it again, from the URL alone.
+    act(() => {
+      window.history.replaceState(null, '', '/posts');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { current: 'true' })).toBeNull(),
+    );
+    expect(rpc.mock.calls.map(([fn]) => fn)).not.toContain('match_list_page');
+  });
+
+  it('switching to Disqualified shows a skeleton then its first page', async () => {
+    renderView();
+    const page = deferred<unknown>();
+    rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'match_list_page') return page.promise;
+      if (fn === 'match_details')
+        return {
+          data: [
+            post({
+              jobId: D,
+              title: 'Disqualified role',
+              outcome: 'rejected',
+              checks: [{ rule: 'stack', outcome: 'fail', reason: 'no stack' }],
+            }),
+          ],
+          error: null,
+        };
+      return { data: [], error: null };
+    });
+    const tab = screen.getByRole('tab', { name: /Disqualified/ });
+    fireEvent.click(tab);
+    await waitFor(() => expect(screen.getByLabelText('Loading')).toBeTruthy());
+    expect(new URLSearchParams(window.location.search).get('list')).toBe(
+      'disqualified',
+    );
+    await act(async () =>
+      page.resolve({
+        data: [
+          {
+            jobId: D,
+            k1: 'a',
+            k2: 'b',
+            profileIds: [P1],
+            rescueOrigin: null,
+          },
+        ],
+        error: null,
+      }),
+    );
+    const [row] = await waitFor(() => rowsOf('Disqualified'));
+    expect(within(row).getByText('Disqualified role')).toBeTruthy();
+    expect(within(row).getByText('no stack')).toBeTruthy();
+    expect(screen.queryByLabelText('Loading')).toBeNull();
+    const reads = rpc.mock.calls.filter(([fn]) => fn === 'match_list_page');
+    expect(reads).toHaveLength(1);
+    expect(reads[0][1]).toMatchObject({
+      p_list: 'disqualified',
+      p_window: '24h',
+      p_profile_id: P1,
+    });
+  });
+
+  it("a foreign profile in the URL reads the default profile's list", async () => {
+    window.history.replaceState(null, '', `/posts?profile=${P2}`);
+    render(
+      <PostsView
+        tabs={{ indeed: false, posts: true }}
+        profiles={PROFILES}
+        labels={labels}
+        now={NOW}
+        userId="u1"
+      />,
+    );
+    await waitFor(() =>
+      expect(rpc).toHaveBeenCalledWith(
+        'match_list_page',
+        expect.objectContaining({ p_profile_id: P1 }),
+      ),
+    );
+    expect(rpc).toHaveBeenCalledWith(
+      'match_list_counts',
+      expect.objectContaining({ p_profile_id: P1 }),
+    );
+    for (const [, args] of rpc.mock.calls)
+      expect(args?.p_profile_id).not.toBe(P2);
+    await waitFor(() =>
+      expect(screen.getByText('No matches in the last 24 hours')).toBeTruthy(),
+    );
+  });
+
+  it('list tab counts show – until counts arrive', async () => {
+    const counts = deferred<unknown>();
+    rpc.mockImplementation(async (fn: string) =>
+      fn === 'match_list_counts' ? counts.promise : { data: [], error: null },
+    );
+    renderView({}, { unseeded: ['counts'] });
+    const tabs = within(screen.getByRole('tablist', { name: 'List' }));
+    expect(tabs.getByRole('tab', { name: 'Matches (–)' })).toBeTruthy();
+    expect(tabs.getByRole('tab', { name: 'Junk (–)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Last 24 hours (–)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Last 7 days (–)' })).toBeTruthy();
+    await act(async () =>
+      counts.resolve({
+        data: [{ list: 'matches', count24h: 2, count7d: 5 }],
+        error: null,
+      }),
+    );
+    await waitFor(() =>
+      expect(tabs.getByRole('tab', { name: 'Matches (5)' })).toBeTruthy(),
+    );
+    expect(tabs.getByRole('tab', { name: 'Junk (0)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Last 24 hours (2)' })).toBeTruthy();
+  });
+
+  it('a failed list read offers Retry', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    rpc.mockImplementation(async (fn: string) =>
+      fn === 'match_list_page'
+        ? { data: null, error: { code: 'XX000', message: 'boom' } }
+        : { data: [], error: null },
+    );
+    renderView({}, { unseeded: ['list'] });
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
+    err.mockRestore();
+  });
+});
 
 describe('PostsView', () => {
   it('renders the notice under the heading', () => {
@@ -364,7 +645,7 @@ describe('PostsView', () => {
     expect(within(q1).queryByText(/emailed|sent/i)).toBeNull();
   });
 
-  it('lists a rescued job that is also rejected only in Matches', () => {
+  it('shows the Disqualified rows with their failed reason', () => {
     renderView({ list: 'disqualified' });
     const rows = rowsOf('Disqualified');
     expect(rows).toHaveLength(1);
@@ -412,7 +693,7 @@ describe('PostsView', () => {
   });
 
   it('shows the Junk empty state for a quiet day', () => {
-    renderView({ list: 'junk', profile: 'other' });
+    renderView({ list: 'junk' }, { junk: [] });
     expect(screen.getByText('No junk in the last 24 hours')).toBeTruthy();
   });
 
@@ -536,14 +817,6 @@ describe('PostsView', () => {
         { selected: disq({}), details: detailsOf({ jobId: 'd1' }), rescues },
       );
       expect(screen.queryByRole('button', { name: 'Rescue' })).toBeNull();
-      // Listed: r1 (not rescued here), not the covered d1.
-      const jobs = rowsOf('Disqualified').map((r) =>
-        new URL(
-          within(r).getByRole('link').getAttribute('href') ?? '',
-          'http://x',
-        ).searchParams.get('job'),
-      );
-      expect(jobs).toEqual(['r1']);
     });
 
     it('offers no Rescue on a role rejected for a blocked author', () => {
@@ -749,7 +1022,7 @@ describe('PostsView', () => {
           maybeSent: false,
           reason: null,
         });
-        qc.setQueryData(['job', 'posts', 'r1'], 1);
+        const invalidate = vi.spyOn(qc, 'invalidateQueries');
         fireEvent.click(
           article().getByRole('button', { name: 'Cancel email' }),
         );
@@ -757,9 +1030,9 @@ describe('PostsView', () => {
           expect(cancelHandSendAction).toHaveBeenCalledWith(SEND),
         );
         await waitFor(() =>
-          expect(qc.getQueryState(['job', 'posts', 'r1'])?.isInvalidated).toBe(
-            true,
-          ),
+          expect(invalidate).toHaveBeenCalledWith({
+            queryKey: ['job', 'posts'],
+          }),
         );
         expect(refresh).not.toHaveBeenCalled();
         expect(toast.success).toHaveBeenCalledWith('Email cancelled');

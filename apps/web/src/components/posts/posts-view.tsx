@@ -1,34 +1,39 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import {
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
+import { useMemo, useState, type ReactNode } from 'react';
 import { reportMismatchAction } from '@/app/(app)/actions';
+import { DetailSkeleton } from '@/components/lists/detail-skeleton';
+import { ListBoundary } from '@/components/lists/list-error';
+import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
 import { BackLink, MatchDetail } from '@/components/matches/match-detail';
 import { MatchEmpty, type EmptyKind } from '@/components/matches/match-empty';
 import { MatchFilters } from '@/components/matches/match-filters';
 import { SourceSwitch } from '@/components/matches/source-switch';
-import { useJobDecisions } from '@/components/matches/use-job-decisions';
+import { fetchCounts, type ListPage } from '@/lib/lists/fetch';
+import { countsKey, listKey, type ListParams } from '@/lib/lists/keys';
+import { useJobDetail } from '@/lib/lists/use-job-detail';
+import { useListDecisions } from '@/lib/lists/use-list-decisions';
+import { usePagedList } from '@/lib/lists/use-paged-list';
+import { useViewUrl } from '@/lib/lists/use-view-url';
 import type { Labels } from '@/lib/matches/checks';
-import type { MatchedJob, MatchRow } from '@/lib/matches/group';
+import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
 import type { EmailEnv } from '@/lib/posts/email-reason';
-import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
-import type {
-  JunkRow,
-  PostDetails,
-  PostExtras,
-  RescueRow,
-} from '@/lib/posts/load';
-import {
-  buildPostLists,
-  pickFailedReason,
-  selectPostItems,
-} from '@/lib/posts/lists';
+import { handEmailText } from '@/lib/posts/hand-send';
+import type { PostDetails, RescueRow } from '@/lib/posts/load';
+import { pickFailedReason } from '@/lib/posts/lists';
 import {
   postsViewStateHref,
+  readPostsView,
   type PostList,
   type PostsViewState,
 } from '@/lib/posts/view-state';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { UnblockAuthorButton } from './block-author-button';
 import { PostDetail } from './post-detail';
@@ -114,108 +119,291 @@ function rescueControl(f: {
   rows: MatchRow[];
   details: PostDetails | null;
   rescues: RescueRow[];
-  closeHref: string;
+  onClose: () => void;
 }): React.ReactNode {
-  const { jobId, closeHref } = f;
+  const { jobId, onClose } = f;
   const rescued = f.rescues.find((r) => r.jobId === jobId);
   if (rescued || f.details?.rescue)
     return rescued?.decisionStatus == null &&
       f.rows.every((r) => r.decisionStatus == null) ? (
-      <RescueControls jobId={jobId} mode="undo" closeHref={closeHref} />
+      <RescueControls jobId={jobId} mode="undo" onClose={onClose} />
     ) : null;
   // A role a live Junk rescue of its post covers is already rescued (`post_rescue` refuses it).
   if (f.rescues.some((r) => r.coveredJobIds?.includes(jobId))) return null;
   if (f.list === 'junk' && f.details && f.rows.length === 0)
-    return <RescueControls jobId={jobId} mode="rescue" closeHref={closeHref} />;
+    return <RescueControls jobId={jobId} mode="rescue" onClose={onClose} />;
   if (f.list !== 'disqualified' || f.rows.length === 0) return null;
   if (f.rows.some((r) => r.reviewChoice != null)) return null;
   if (f.rows.some((r) => hasFailed(r.checks, 'blockedAuthor')))
     return <UnblockControls rows={f.rows} />;
-  return <RescueControls jobId={jobId} mode="rescue" closeHref={closeHref} />;
+  return <RescueControls jobId={jobId} mode="rescue" onClose={onClose} />;
+}
+
+const countText = (n: number | undefined) => n ?? '–';
+
+/** One list, read a page at a time: its rows, then the sentinel that loads the next page. */
+function PostListPane({
+  params,
+  state,
+  href,
+  onOpen,
+  onWeek,
+  now,
+  emailEnv,
+  profileLabels,
+}: {
+  params: ListParams;
+  state: PostsViewState;
+  href: (next: PostsViewState) => string;
+  onOpen: (job: string) => void;
+  onWeek: () => void;
+  now: Date;
+  emailEnv?: EmailEnv;
+  profileLabels: Record<string, string>;
+}) {
+  const {
+    items,
+    extras,
+    failedReasons,
+    hasMore,
+    loadMore,
+    loadingMore,
+    fetching,
+  } = usePagedList(params);
+  if (items.length === 0) {
+    const empty: EmptyKind =
+      state.tab === '24h'
+        ? {
+            kind: EMPTY[state.list].day,
+            weekHref: href({ ...state, tab: '7d', job: null }),
+          }
+        : { kind: EMPTY[state.list].week };
+    return <MatchEmpty {...empty} onWeek={onWeek} />;
+  }
+  return (
+    <>
+      <ul
+        aria-label={LISTS.find((l) => l.value === state.list)?.label}
+        className="flex flex-col gap-1"
+      >
+        {items.map((item) => (
+          <li key={item.jobId}>
+            <PostRow
+              item={item}
+              list={state.list}
+              extras={extras[item.jobId]}
+              href={href({ ...state, job: item.jobId })}
+              onOpen={() => onOpen(item.jobId)}
+              selected={item.jobId === state.job}
+              now={now}
+              failedReason={pickFailedReason(
+                failedReasons[item.jobId],
+                state.profile,
+              )}
+              showProfiles={state.profile === 'all'}
+              profileLabels={profileLabels}
+              emailEnv={emailEnv}
+            />
+          </li>
+        ))}
+      </ul>
+      <ScrollSentinel
+        onVisible={loadMore}
+        disabled={!hasMore}
+        busy={fetching}
+        loading={loadingMore}
+      />
+    </>
+  );
+}
+
+/** The open post, read on its own (`useJobDetail`): never a list read. */
+function OpenPost({
+  jobId,
+  state,
+  profiles,
+  labels,
+  profileLabels,
+  now,
+  userId,
+  emailEnv,
+  backHref,
+  onClose,
+  decide,
+  onDecideJob,
+}: {
+  jobId: string;
+  state: PostsViewState;
+  profiles: Profile[];
+  labels: Labels;
+  profileLabels: Record<string, string>;
+  now: Date;
+  userId: string;
+  emailEnv?: EmailEnv;
+  backHref: string;
+  onClose: () => void;
+  decide: ReturnType<typeof useListDecisions>['decide'];
+  onDecideJob: ReturnType<ReturnType<typeof useListDecisions>['decideJob']>;
+}) {
+  const { selected, details, handEmail, rescues } = useJobDetail(
+    'posts',
+    jobId,
+    state.list,
+    { userId, profiles },
+  );
+  // In one profile, show that profile's reasons when it matched the job.
+  const own = selected?.filter((r) => r.profileId === state.profile) ?? [];
+  const detailRows = own.length ? own : (selected ?? []);
+  // The open role's profiles, first-ranked first (its rows are best-first).
+  const openProfileIds = [
+    ...new Set((selected ?? []).map((r) => r.profileId).filter(Boolean)),
+  ] as string[];
+  const rescue = rescueControl({
+    jobId,
+    list: state.list,
+    rows: detailRows,
+    details,
+    rescues,
+    onClose,
+  });
+  // The rescue buttons, and under them what became of the post's hand email.
+  const handText = handEmail ? handEmailText(handEmail) : null;
+  const rescueArea =
+    rescue || handText ? (
+      <>
+        {rescue}
+        {handEmail && handText && <HandEmailStatus email={handEmail} />}
+      </>
+    ) : null;
+  // A live rescue with no decision is decided like any match, match rows or none (a Junk
+  // rescue has none).
+  const openRescue = rescues.find((r) => r.jobId === jobId);
+  const decidableRescue =
+    state.list === 'matches' &&
+    Boolean(details?.rescue) &&
+    openRescue !== undefined &&
+    openRescue.decisionStatus == null;
+  if (detailRows.length === 0)
+    // A Junk post or a junk rescue has no match row: the post alone, with its verdict (and,
+    // on a rescue, the decision buttons).
+    return details ? (
+      <PostDetail
+        details={details}
+        now={now}
+        userId={userId}
+        backHref={backHref}
+        onBack={onClose}
+        actions={rescueArea}
+        emailEnv={emailEnv}
+        profileIds={openProfileIds}
+        profileLabels={profileLabels}
+        scope="posts"
+        onDecideJob={decidableRescue ? onDecideJob : undefined}
+      />
+    ) : (
+      <div className="flex flex-col gap-6">
+        <BackLink href={backHref} onBack={onClose} />
+        <MatchEmpty kind="not-found" />
+      </div>
+    );
+  return (
+    <MatchDetail
+      rows={detailRows}
+      labels={labels}
+      profileLabels={profileLabels}
+      now={now}
+      userId={userId}
+      backHref={backHref}
+      onBack={onClose}
+      scope="posts"
+      onDecide={state.list === 'review' ? decide : undefined}
+      onDecideJob={
+        state.list === 'matches' || state.list === 'review'
+          ? onDecideJob
+          : undefined
+      }
+      onReport={reportMismatchAction}
+      postings={[]}
+      actions={
+        details || rescueArea ? (
+          <>
+            {rescueArea}
+            {details && (
+              <PostSection
+                details={details}
+                now={now}
+                emailEnv={emailEnv}
+                profileIds={openProfileIds}
+                profileLabels={profileLabels}
+              />
+            )}
+          </>
+        ) : undefined
+      }
+    />
+  );
 }
 
 /**
  * The social posts page: four tabs (Matches, Review, Disqualified, Junk) beside the selected
- * post from `md` up, one or the other below it. Every choice lives in the URL.
+ * post from `md` up, one or the other below it. Every choice lives in the URL, changed in place
+ * (`pushState`): a list, window or profile reads that list's first page through the query
+ * cache, and opening a post reads only the post.
  */
 export function PostsView({
-  qualified,
-  review,
-  rejected,
-  junk,
-  rescues,
-  extras,
-  failedReasons,
   profiles,
   labels,
-  initial: state,
   now: nowIso,
   userId,
-  selected,
-  details,
   emailEnv,
-  handEmail,
   notice,
   tabs,
 }: {
-  /** Grouped qualified post roles of the last 7 days, post-search profiles only. */
-  qualified: MatchedJob[];
-  /** Grouped review post roles of the last 7 days. */
-  review: MatchedJob[];
-  /** Grouped rejected post roles of the last 7 days, as list rows. */
-  rejected: MatchedJob[];
-  junk: JunkRow[];
-  rescues: RescueRow[];
-  /** Per-job extras (apply kinds, Email pending), by job id. */
-  extras: Record<string, PostExtras>;
-  /** Disqualified's first failed check reason, by job then profile (computed on the server). */
-  failedReasons: Record<string, Record<string, string>>;
   /** The profiles with post search on. */
   profiles: Profile[];
   labels: Labels;
-  initial: PostsViewState;
   now: string;
   userId: string;
-  /** The `job` param's match rows; null without one (or on Junk). */
-  selected: MatchRow[] | null;
-  /** The open post's details; the post section renders them. */
-  details: PostDetails | null;
   /** The sending facts the page loaded once (Gmail, the kill switch, recent sends). */
   emailEnv?: EmailEnv;
-  /** The open job's newest hand email (rescued posts); null or absent when it has none. */
-  handEmail?: HandEmail | null;
   /** Shown under the heading, above the list: the paused searches notice, streamed in. */
   notice?: ReactNode;
   /** Which sibling Matches tabs exist, for the switch. */
   tabs: { indeed: boolean; posts: boolean };
 }) {
-  const router = useRouter();
-  const now = new Date(nowIso);
+  const now = useMemo(() => new Date(nowIso), [nowIso]);
   const defaults = { tab: '24h', profile: defaultProfile(profiles) } as const;
   const href = (next: PostsViewState) => postsViewStateHref(next, defaults);
-  const go = (next: Partial<PostsViewState>) =>
-    router.push(href({ ...state, ...next }));
-  const { decide, decideJob } = useJobDecisions(state.job, (job) =>
-    href({ ...state, job }),
-  );
+  const [state, setView] = useViewUrl((q) => readPostsView(q, profiles), href);
+  /** The view as the URL has it now: a decision's answer may come after the user moved on. */
+  const current = () =>
+    readPostsView(new URLSearchParams(window.location.search), profiles);
+  const go = (next: Partial<PostsViewState>) => setView({ ...state, ...next });
+  const openJob = (job: string | null) => setView({ ...current(), job });
 
-  const lists = buildPostLists({ qualified, review, rejected, junk, rescues });
-  const base = { profileId: state.profile, now };
-  const countOf = (list: PostList) =>
-    selectPostItems(lists[list], { ...base, list, tab: '7d' }).length;
-  const counts = {
-    '24h': selectPostItems(lists[state.list], {
-      ...base,
-      list: state.list,
-      tab: '24h',
-    }).length,
-    '7d': countOf(state.list),
-  };
-  const visible = selectPostItems(lists[state.list], {
-    ...base,
+  // The profile already fell back to the default one (readPostsView) before the key is built.
+  const params: ListParams = {
+    scope: 'posts',
     list: state.list,
-    tab: state.tab,
+    window: state.tab,
+    profile: state.profile,
+    source: 'all',
+  };
+  const isDraft =
+    profiles.find((p) => p.id === state.profile)?.state === 'draft';
+  const [supabase] = useState(createSupabaseBrowserClient);
+  const counts = useQuery({
+    queryKey: countsKey(params),
+    queryFn: () => fetchCounts(supabase, params),
+    enabled: !isDraft,
   });
+  const qc = useQueryClient();
+  const { decide, decideJob } = useListDecisions(state.job, params, openJob);
+  // The list as it is cached when the decision is made, for the next job to open.
+  const visibleIds = () =>
+    (
+      qc.getQueryData<InfiniteData<ListPage>>(listKey(params))?.pages ?? []
+    ).flatMap((pg) => pg.items.map((i) => i.jobId));
 
   const profileLabels = Object.fromEntries(
     profiles.map((p) => [p.id, p.label]),
@@ -233,152 +421,9 @@ export function PostsView({
           })),
         ]
       : null;
-  const isDraft =
-    profiles.find((p) => p.id === state.profile)?.state === 'draft';
-  const listLabel = LISTS.find((l) => l.value === state.list)?.label;
 
-  let list: React.ReactNode;
-  if (isDraft)
-    list = (
-      <MatchEmpty
-        kind="draft"
-        finishHref={`/preferences/new/${state.profile}/resume`}
-      />
-    );
-  else if (visible.length > 0)
-    list = (
-      <ul aria-label={listLabel} className="flex flex-col gap-1">
-        {visible.map((item) => (
-          <li key={item.jobId}>
-            <PostRow
-              item={item}
-              list={state.list}
-              extras={extras[item.jobId]}
-              href={href({ ...state, job: item.jobId })}
-              selected={item.jobId === state.job}
-              now={now}
-              failedReason={pickFailedReason(
-                failedReasons[item.jobId],
-                state.profile,
-              )}
-              showProfiles={state.profile === 'all'}
-              profileLabels={profileLabels}
-              emailEnv={emailEnv}
-            />
-          </li>
-        ))}
-      </ul>
-    );
-  else {
-    const empty: EmptyKind =
-      state.tab === '24h'
-        ? {
-            kind: EMPTY[state.list].day,
-            weekHref: href({ ...state, tab: '7d' }),
-          }
-        : { kind: EMPTY[state.list].week };
-    list = <MatchEmpty {...empty} />;
-  }
-
-  // In one profile, show that profile's reasons when it matched the job.
-  const own = selected?.filter((r) => r.profileId === state.profile) ?? [];
-  const detailRows = own.length ? own : (selected ?? []);
   const backHref = href({ ...state, job: null });
-  // The open role's profiles, first-ranked first (its rows are best-first).
-  const openProfileIds = [
-    ...new Set((selected ?? []).map((r) => r.profileId).filter(Boolean)),
-  ] as string[];
-  const rescue = state.job
-    ? rescueControl({
-        jobId: state.job,
-        list: state.list,
-        rows: detailRows,
-        details,
-        rescues,
-        closeHref: backHref,
-      })
-    : null;
-  // The rescue buttons, and under them what became of the post's hand email.
-  const handText = handEmail ? handEmailText(handEmail) : null;
-  const rescueArea =
-    rescue || handText ? (
-      <>
-        {rescue}
-        {handEmail && handText && <HandEmailStatus email={handEmail} />}
-      </>
-    ) : null;
-  // A live rescue with no decision is decided like any match, match rows or none (a Junk
-  // rescue has none).
-  const openRescue = state.job
-    ? rescues.find((r) => r.jobId === state.job)
-    : undefined;
-  const decidableRescue =
-    state.list === 'matches' &&
-    Boolean(details?.rescue) &&
-    openRescue !== undefined &&
-    openRescue.decisionStatus == null;
-  let detail: React.ReactNode;
-  if (state.job === null) detail = <MatchEmpty kind="pick" />;
-  else if (detailRows.length === 0)
-    // A Junk post or a junk rescue has no match row: the post alone, with its verdict (and,
-    // on a rescue, the decision buttons).
-    detail = details ? (
-      <PostDetail
-        key={state.job}
-        details={details}
-        now={now}
-        userId={userId}
-        backHref={backHref}
-        actions={rescueArea}
-        emailEnv={emailEnv}
-        profileIds={openProfileIds}
-        profileLabels={profileLabels}
-        onDecideJob={
-          decidableRescue ? decideJob(visible.map((i) => i.jobId)) : undefined
-        }
-      />
-    ) : (
-      <div className="flex flex-col gap-6">
-        <BackLink href={backHref} />
-        <MatchEmpty kind="not-found" />
-      </div>
-    );
-  else
-    detail = (
-      <MatchDetail
-        key={state.job}
-        rows={detailRows}
-        labels={labels}
-        profileLabels={profileLabels}
-        now={now}
-        userId={userId}
-        backHref={backHref}
-        onDecide={state.list === 'review' ? decide : undefined}
-        onDecideJob={
-          state.list === 'matches' || state.list === 'review'
-            ? decideJob(visible.map((i) => i.jobId))
-            : undefined
-        }
-        onReport={reportMismatchAction}
-        postings={[]}
-        actions={
-          details || rescueArea ? (
-            <>
-              {rescueArea}
-              {details && (
-                <PostSection
-                  details={details}
-                  now={now}
-                  emailEnv={emailEnv}
-                  profileIds={openProfileIds}
-                  profileLabels={profileLabels}
-                />
-              )}
-            </>
-          ) : undefined
-        }
-      />
-    );
+  const close = () => openJob(null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -400,7 +445,10 @@ export function PostsView({
           )}
         >
           <MatchFilters
-            lists={LISTS.map((l) => ({ ...l, count: countOf(l.value) }))}
+            lists={LISTS.map((l) => ({
+              ...l,
+              count: countText(counts.data?.[l.value]['7d']),
+            }))}
             list={state.list}
             onList={(v) => {
               const next = LISTS.find((l) => l.value === v)?.value;
@@ -413,13 +461,60 @@ export function PostsView({
             source="all"
             onSource={() => undefined}
             tab={state.tab}
-            counts={counts}
+            counts={{
+              '24h': countText(counts.data?.[state.list]['24h']),
+              '7d': countText(counts.data?.[state.list]['7d']),
+            }}
             onTab={(tab) => go({ tab })}
           />
-          {list}
+          {isDraft ? (
+            <MatchEmpty
+              kind="draft"
+              finishHref={`/preferences/new/${state.profile}/resume`}
+            />
+          ) : (
+            // Keyed by the list read, so a failed read doesn't stick to the next list.
+            <ListBoundary key={listKey(params).join('|')}>
+              <PostListPane
+                params={params}
+                state={state}
+                href={href}
+                onOpen={(job) => go({ job })}
+                onWeek={() => go({ tab: '7d', job: null })}
+                now={now}
+                emailEnv={emailEnv}
+                profileLabels={profileLabels}
+              />
+            </ListBoundary>
+          )}
         </div>
         <div className={cn('min-w-0 flex-1', !state.job && 'hidden md:block')}>
-          {detail}
+          {state.job === null ? (
+            <MatchEmpty kind="pick" />
+          ) : (
+            <ListBoundary
+              key={state.job}
+              fallback={<DetailSkeleton />}
+              title="Couldn't load this post."
+            >
+              <OpenPost
+                jobId={state.job}
+                state={state}
+                profiles={profiles}
+                labels={labels}
+                profileLabels={profileLabels}
+                now={now}
+                userId={userId}
+                emailEnv={emailEnv}
+                backHref={backHref}
+                onClose={close}
+                decide={decide}
+                onDecideJob={(status, extra) =>
+                  decideJob(visibleIds())(status, extra)
+                }
+              />
+            </ListBoundary>
+          )}
         </div>
       </div>
     </div>

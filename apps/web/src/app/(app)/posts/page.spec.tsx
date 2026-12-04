@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -87,8 +88,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+/** The (app) layout's query provider wraps the page. */
 const renderPage = async (sp: Record<string, string> = {}) =>
-  render(await Page({ searchParams: Promise.resolve(sp) }));
+  render(await Page({ searchParams: Promise.resolve(sp) }), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>
+        {children}
+      </QueryClientProvider>
+    ),
+  });
 
 describe('Social posts page', () => {
   it('redirects to the job board when no profile has post search on', async () => {
@@ -97,19 +105,49 @@ describe('Social posts page', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('reads post roles for its three match lists', async () => {
+  it("prefetches only the URL's list, its counts and the open job", async () => {
+    profiles.items = [profile(true)];
+    const J = '99999999-9999-4999-8999-999999999999';
+    await renderPage({ list: 'review', tab: '7d', job: J });
+    const calls = (fn: string) => rpc.mock.calls.filter(([f]) => f === fn);
+    expect(calls('match_list_page')).toHaveLength(1);
+    expect(calls('match_list_page')[0][1]).toMatchObject({
+      p_scope: 'posts',
+      p_list: 'review',
+      p_window: '7d',
+      p_profile_id: P1,
+      p_after_job: null,
+      p_limit: 20,
+    });
+    expect(calls('match_list_counts')).toHaveLength(1);
+    expect(calls('match_list_counts')[0][1]).toMatchObject({
+      p_scope: 'posts',
+      p_profile_id: P1,
+    });
+    expect(calls('post_junk_list')).toHaveLength(0);
+    // No read of every list: a match_details call names its jobs.
+    for (const [, args] of calls('match_details'))
+      expect(args.p_job_id ?? args.p_job_ids).toBeTruthy();
+    expect(calls('match_details')).toHaveLength(1);
+    expect(calls('match_details')[0][1]).toMatchObject({ p_job_id: J });
+    expect(calls('post_details')).toHaveLength(1);
+    expect(viewProps.last).not.toBeNull();
+  });
+
+  it('reads no job detail without a job in the URL', async () => {
     profiles.items = [profile(true)];
     await renderPage();
-    const reads = rpc.mock.calls.filter(([fn]) => fn === 'match_details');
-    expect(reads.map(([, args]) => args.p_outcome).sort()).toEqual([
-      'qualified',
-      'rejected',
-      'review',
-    ]);
-    for (const [, args] of reads) expect(args.p_kind).toBe('post_role');
-    expect(rpc).toHaveBeenCalledWith('post_junk_list', expect.anything());
-    expect(rpc).toHaveBeenCalledWith('post_rescue_list');
-    expect(viewProps.last).not.toBeNull();
+    const fns = rpc.mock.calls.map(([f]) => f).sort();
+    expect(fns).toEqual(['match_list_counts', 'match_list_page']);
+  });
+
+  it('a foreign profile in the URL prefetches the default profile', async () => {
+    profiles.items = [profile(true)];
+    await renderPage({ profile: '22222222-2222-4222-8222-222222222222' });
+    expect(rpc).toHaveBeenCalledWith(
+      'match_list_page',
+      expect.objectContaining({ p_profile_id: P1 }),
+    );
   });
 
   // A decision inherited through a linked group opens the copy that holds it.
@@ -151,64 +189,6 @@ describe('Social posts page', () => {
       'group_decision_job',
       expect.anything(),
     );
-  });
-
-  it('sends Disqualified its failed reasons, not the full rows', async () => {
-    profiles.items = [profile(true)];
-    const J = '99999999-9999-4999-8999-999999999999';
-    rpc.mockImplementation(
-      async (fn: string, args: Record<string, unknown>) => {
-        if (fn === 'match_details' && args.p_outcome === 'rejected')
-          return {
-            data: [
-              {
-                jobId: J,
-                matchId: 'm',
-                profileId: P1,
-                kind: 'post_role',
-                outcome: 'rejected',
-                postedAt: new Date().toISOString(),
-                firstSeenAt: new Date().toISOString(),
-                decidedAt: new Date().toISOString(),
-                closed: false,
-                channels: ['LINKEDIN_POSTS'],
-                descriptionText: 'the whole post',
-                conflicts: [{ field: 'x' }],
-                checks: [
-                  { rule: 'position', outcome: 'pass', reason: 'ok' },
-                  { rule: 'seniority', outcome: 'fail', reason: 'too junior' },
-                ],
-                facts: {
-                  arrangement: { code: 'remote', label: 'Remote' },
-                  seniority: { code: 'junior', label: 'Junior' },
-                  openings: [
-                    {
-                      arrangements: [{ code: 'remote', label: 'Remote' }],
-                      places: [],
-                    },
-                  ],
-                },
-              },
-            ],
-            error: null,
-          };
-        return { data: [], error: null };
-      },
-    );
-    await renderPage();
-    const props = viewProps.last as {
-      rejected: { jobId: string; rows: Record<string, unknown>[] }[];
-      failedReasons: Record<string, Record<string, string>>;
-    };
-    expect(props.failedReasons).toEqual({ [J]: { [P1]: 'too junior' } });
-    const [row] = props.rejected[0].rows;
-    expect(row.checks).toBeNull();
-    expect(row.descriptionText).toBeNull();
-    expect(row.conflicts).toBeNull();
-    expect(row.facts).toEqual({
-      arrangement: { code: 'remote', label: 'Remote' },
-      openings: [{ arrangements: [{ code: 'remote', label: 'Remote' }] }],
-    });
   });
 
   it('passes the paused notice to the view', async () => {

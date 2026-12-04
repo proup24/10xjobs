@@ -50,6 +50,7 @@ export function PostDetail({
   profileIds,
   profileLabels,
   scope,
+  onBack,
 }: {
   details: PostDetails;
   now: Date;
@@ -64,13 +65,15 @@ export function PostDetail({
   scope?: PageScope;
   profileIds?: string[];
   profileLabels?: Record<string, string>;
+  /** The back link closes the post in place instead of navigating. */
+  onBack?: () => void;
 }) {
   const { author } = postParts(details.sources);
   const shown = shownVerdict(details);
   const verdict = verdictLine(shown);
   return (
     <article className="flex min-w-0 flex-col gap-6">
-      <BackLink href={backHref} />
+      <BackLink href={backHref} onBack={onBack} />
       <header className="flex flex-col gap-1">
         <h2 className="min-w-0 text-title-3 break-words">
           {author?.name ? `Post by ${author.name}` : 'LinkedIn post'}
