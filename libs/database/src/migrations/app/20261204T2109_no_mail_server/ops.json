@@ -1,0 +1,28 @@
+[
+  {
+    "id": "functions.no_mail_server",
+    "invariantId": "no-mail-server-functions",
+    "label": "email_record_held, email_record_skipped: the no_mail_server hold and skip",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_sends"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace email_record_held",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_record_held(p_id uuid, p_reason text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid;\n  v_post uuid;\nBEGIN\n  IF p_reason NOT IN ('needs_answers', 'draft_failed', 'translation_failed', 'check_failed',\n                      'wrong_language', 'no_mail_server') THEN\n    RAISE EXCEPTION 'email_record_held: unknown hold reason %', p_reason;\n  END IF;\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  -- The post's email lock before the row (email_post_lock_key's lock order).\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  UPDATE public.email_sends s\n     SET status = 'held', reason = p_reason, \"claimedAt\" = NULL, \"updatedAt\" = now()\n   WHERE s.id = p_id AND s.source = 'auto' AND s.status IN ('pending', 'sending');\n  IF FOUND THEN\n    PERFORM public.email_settle_webhook(p_id);\n  END IF;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_record_held(uuid, text) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "create email_record_skipped",
+        "sql": "CREATE OR REPLACE FUNCTION public.email_record_skipped(p_id uuid, p_reason text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  v_user uuid;\n  v_post uuid;\nBEGIN\n  IF p_reason <> 'no_mail_server' THEN\n    RAISE EXCEPTION 'email_record_skipped: unknown skip reason %', p_reason;\n  END IF;\n  SELECT s.\"userId\", s.\"postJobId\" INTO v_user, v_post FROM public.email_sends s WHERE s.id = p_id;\n  IF NOT FOUND THEN\n    RETURN;\n  END IF;\n  -- The post's email lock before the row (email_post_lock_key's lock order).\n  PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));\n  -- A hand row only: it settles no webhook (an automatic row is held instead).\n  UPDATE public.email_sends s\n     SET status = 'skipped', reason = p_reason, \"claimedAt\" = NULL, \"updatedAt\" = now()\n   WHERE s.id = p_id AND s.source = 'hand' AND s.status = 'sending';\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.email_record_skipped(uuid, text) FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

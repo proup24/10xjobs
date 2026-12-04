@@ -422,6 +422,81 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
     });
   });
 
+  describe('no mail server', () => {
+    async function cols(id: string) {
+      const [r] = await db.query(
+        db.raw
+          .sql`SELECT status, reason, "claimedAt" IS NULL AS "unclaimed", attempts,
+            (SELECT count(*)::int FROM webhook_deliveries d WHERE d."emailSendId" = ${id}::uuid) AS deliveries
+          FROM email_sends WHERE id = ${id}::uuid`
+          .returnsRow({
+            status: TEXT,
+            reason: TEXT,
+            unclaimed: BOOL,
+            attempts: INT,
+            deliveries: INT,
+          })
+          .build(),
+      );
+      return r;
+    }
+    const sending = (id: string) =>
+      exec(
+        db.raw
+          .sql`UPDATE email_sends SET status = 'sending', "claimedAt" = now(), attempts = 1 WHERE id = ${id}::uuid`,
+      );
+    const skip = (id: string, reason: string) =>
+      exec(db.raw.sql`SELECT email_record_skipped(${id}::uuid, ${reason})`);
+
+    it('email_record_held holds a sending automatic row for no_mail_server', async () => {
+      const s = await seedHandRow({ source: 'auto' });
+      await sending(s.id);
+      await exec(
+        db.raw.sql`SELECT email_record_held(${s.id}::uuid, 'no_mail_server')`,
+      );
+      expect(await cols(s.id)).toMatchObject({
+        status: 'held',
+        reason: 'no_mail_server',
+        unclaimed: true,
+      });
+    });
+
+    it('email_record_skipped skips a sending hand row and makes no delivery', async () => {
+      const s = await seedHandRow();
+      await sending(s.id);
+      await skip(s.id, 'no_mail_server');
+      expect(await cols(s.id)).toEqual({
+        status: 'skipped',
+        reason: 'no_mail_server',
+        unclaimed: true,
+        attempts: 1,
+        deliveries: 0,
+      });
+    });
+
+    it('email_record_skipped leaves a pending hand row and a sending automatic row alone', async () => {
+      const pending = await seedHandRow();
+      await skip(pending.id, 'no_mail_server');
+      expect(await cols(pending.id)).toMatchObject({
+        status: 'pending',
+        reason: null,
+      });
+      const auto = await seedHandRow({ source: 'auto' });
+      await sending(auto.id);
+      await skip(auto.id, 'no_mail_server');
+      expect(await cols(auto.id)).toMatchObject({
+        status: 'sending',
+        reason: null,
+      });
+    });
+
+    it('email_record_skipped refuses any other reason', async () => {
+      const s = await seedHandRow();
+      await sending(s.id);
+      await expect(skip(s.id, 'other')).rejects.toThrow(/unknown skip reason/);
+    });
+  });
+
   describe('drafting', () => {
     const SLOTS = {
       company: 'Acme',
