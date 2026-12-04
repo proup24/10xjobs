@@ -11,6 +11,7 @@ import {
   type Decide,
   type DecideJob,
 } from '@/components/matches/match-detail';
+import { DecidedNotice, isDecided } from '@/components/matches/decided-notice';
 import { MatchEmpty, type EmptyKind } from '@/components/matches/match-empty';
 import { MatchFilters } from '@/components/matches/match-filters';
 import { SourceSwitch } from '@/components/matches/source-switch';
@@ -288,6 +289,9 @@ function OpenPost({
     Boolean(details?.rescue) &&
     openRescue !== undefined &&
     openRescue.decisionStatus == null;
+  // Decided since the list showed it (the browser's Back): no decisions or rescue, a way to
+  // Applications instead.
+  const decided = isDecided(selected);
   if (detailRows.length === 0)
     // A Junk post or a junk rescue has no match row: the post alone, with its verdict (and,
     // on a rescue, the decision buttons).
@@ -321,18 +325,22 @@ function OpenPost({
       backHref={backHref}
       onBack={onClose}
       scope="posts"
-      onDecide={state.list === 'review' ? decide : undefined}
+      onDecide={state.list === 'review' && !decided ? decide : undefined}
       onDecideJob={
-        state.list === 'matches' || state.list === 'review'
+        !decided && (state.list === 'matches' || state.list === 'review')
           ? onDecideJob
           : undefined
       }
       onReport={reportMismatchAction}
       postings={[]}
       actions={
-        details || rescueArea ? (
+        decided || details || rescueArea ? (
           <>
-            {rescueArea}
+            {decided && selected ? (
+              <DecidedNotice rows={selected} />
+            ) : (
+              rescueArea
+            )}
             {details && (
               <PostSection
                 details={details}

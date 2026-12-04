@@ -33,6 +33,7 @@ import {
   type Decide,
   type DecideJob,
 } from './match-detail';
+import { DecidedNotice, isDecided } from './decided-notice';
 import { MatchEmpty } from './match-empty';
 import { MatchFilters } from './match-filters';
 import { MatchList } from './match-list';
@@ -171,6 +172,8 @@ function OpenJob({
   // In one profile, show that profile's reasons when it matched the job.
   const own = selected?.filter((r) => r.profileId === profile) ?? [];
   const detailRows = own.length ? own : (selected ?? []);
+  // Decided since the list showed it (the browser's Back): no decisions, a way to Applications.
+  const decided = isDecided(selected);
   if (detailRows.length === 0)
     return (
       <div className="flex flex-col gap-6">
@@ -188,10 +191,13 @@ function OpenJob({
       backHref={backHref}
       onBack={onClose}
       scope={params.scope}
-      onDecide={params.list === 'review' ? decide : undefined}
-      onDecideJob={onDecideJob}
+      onDecide={params.list === 'review' && !decided ? decide : undefined}
+      onDecideJob={decided ? undefined : onDecideJob}
       onReport={reportMismatchAction}
       postings={postings}
+      actions={
+        decided && selected ? <DecidedNotice rows={selected} /> : undefined
+      }
     />
   );
 }

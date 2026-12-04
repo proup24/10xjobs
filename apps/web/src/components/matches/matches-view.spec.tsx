@@ -843,6 +843,39 @@ describe('MatchesView job decisions', () => {
   });
 });
 
+describe('MatchesView decided job', () => {
+  it('a decided job reopened by Back says so and links to Applications, with no decisions', async () => {
+    // The decision is inherited through a linked group: its copy J3 holds it.
+    rpc.mockImplementation(async (fn: string) =>
+      fn === 'group_decision_job'
+        ? { data: J3, error: null }
+        : { data: [], error: null },
+    );
+    renderView(
+      { job: J1 },
+      { selected: [{ ...FRESH, decisionStatus: 'dismissed' }] },
+    );
+    expect(screen.getByText('You already decided on this job')).toBeTruthy();
+    for (const name of ['Applied', 'Not for me', 'Expired'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('link', { name: 'See it in Applications' })
+          .getAttribute('href'),
+      ).toBe(`/applications?status=dismissed&job=${J3}`),
+    );
+    expect(rpc).toHaveBeenCalledWith('group_decision_job', { p_job_id: J1 });
+  });
+
+  it('an undecided job reads no group decision and offers the decisions', () => {
+    renderView({ job: J1 }, { selected: [FRESH] });
+    expect(screen.getByRole('button', { name: 'Applied' })).toBeTruthy();
+    expect(screen.queryByText('You already decided on this job')).toBeNull();
+    expect(fns()).not.toContain('group_decision_job');
+  });
+});
+
 describe('MatchesView notice slot', () => {
   it('shows the notice under the heading, above the list', () => {
     renderView({}, { notice: <p>Paused notice</p> });
