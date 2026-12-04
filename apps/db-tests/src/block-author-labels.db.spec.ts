@@ -5,6 +5,7 @@ import {
   cleanupDetailedJobs,
   postDetail,
   publishProfile,
+  seedKeyedListing,
   seedMatchOn,
   seedPost,
   seedPostRole,
@@ -210,6 +211,70 @@ describe('blocking an author labels their undecided matches', () => {
     expect((await decisions(a.id)).find((d) => d.jobId === r2)).toBeUndefined();
     expect((await decisions(b.id)).find((d) => d.jobId === r1)).toMatchObject({
       source: 'block',
+    });
+  });
+
+  describe('linked jobs', () => {
+    const linkKey = () => `ats:greenhouse:acme:${randomUUID()}`;
+    const linkedRole = async (
+      authorKey: string,
+      roleKey: string,
+      key: string,
+    ) => {
+      const post = await seedPost({
+        verdict: 'hiring',
+        roles: [{ roleKey }],
+        sources: [postDetail({ authorKey })],
+      });
+      const r = await seedPostRole(post, roleKey, [key]);
+      await seedMatchOn(a.id, p1, r, { outcome: 'qualified' });
+      return r.jobId;
+    };
+
+    it('a role linked to a listing is not labelled, nor is the listing', async () => {
+      const key = linkKey();
+      const listing = await seedKeyedListing({ jobKey: key });
+      await seedMatchOn(a.id, p1, listing, { outcome: 'qualified' });
+      const role = await linkedRole(jane, 'linked-listing', key);
+      await block(a, jane);
+      const ids = (await decisions(a.id)).map((d) => d.jobId);
+      expect(ids).not.toContain(role);
+      expect(ids).not.toContain(listing.jobId);
+    });
+
+    it('a role linked to a role of an unblocked author is not labelled', async () => {
+      const key = linkKey();
+      const other = await linkedRole(`profile:other-${randomUUID()}`, 'o', key);
+      const role = await linkedRole(jane, 'j', key);
+      await block(a, jane);
+      const ids = (await decisions(a.id)).map((d) => d.jobId);
+      expect(ids).not.toContain(role);
+      expect(ids).not.toContain(other);
+    });
+
+    it('roles linked across two blocked authors are labelled once both are blocked, and lose it when one is unblocked', async () => {
+      const key = linkKey();
+      const forJane = await linkedRole(jane, 'j', key);
+      const forAcme = await linkedRole(acme, 'a', key);
+      await block(a, jane);
+      expect((await decisions(a.id)).map((d) => d.jobId)).not.toContain(
+        forJane,
+      );
+      await block(a, acme);
+      const rows = (await decisions(a.id)).filter((d) =>
+        [forJane, forAcme].includes(d.jobId),
+      );
+      expect(rows.map((d) => d.jobId).sort()).toEqual(
+        [forJane, forAcme].sort(),
+      );
+      for (const d of rows)
+        expect(d).toMatchObject({ reason: 'blocked_author', source: 'block' });
+      await unblock(a, acme);
+      expect(
+        (await decisions(a.id)).filter((d) =>
+          [forJane, forAcme].includes(d.jobId),
+        ),
+      ).toEqual([]);
     });
   });
 });

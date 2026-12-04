@@ -19,8 +19,41 @@ import {
 // public.post_author_keys(jsonb) (20261127T1619_post_reads), which already returns the lowercased,
 // deduplicated key of each sources[].author and sources[].original.author, as the engine's
 // postAuthors (matcher.repository.ts) does (it also lists an empty key, which no block matches). A job
-// that already has a decision is never changed by a block; an unblock deletes only source
-// 'block' rows, and only on jobs with no remaining blocked author of that user.
+// that already has a decision is never changed by a block.
+//
+// A decision on any job of a role's linked group counts for the whole group (job_link_group,
+// group_decision_status), so a dismissal would also hide a linked listing or a linked role of an
+// unblocked author, which the matcher never rejected. So a block labels a role only when EVERY job
+// of its group is a role whose post has a blocked author of that user
+// (link_group_all_blocked), and only groups holding a role of the blocked author
+// (link_group_has_author). An unblock deletes only source 'block' rows of groups holding a role of
+// the unblocked author that are no longer entirely blocked: a role of another author in the same
+// group loses its label too, or it would keep hiding the group.
+
+const groupHelpers = String.raw`CREATE OR REPLACE FUNCTION public.link_group_all_blocked(p_user uuid, p_job uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT NOT EXISTS (
+    SELECT 1
+    FROM public.job_link_group(p_job) g(id)
+    JOIN public.normalized_jobs gj ON gj.id = g.id
+    LEFT JOIN public.normalized_jobs gp ON gp.id = gj."parentJobId"
+    WHERE gj.kind <> 'post_role' OR gp.id IS NULL
+       OR NOT EXISTS (
+         SELECT 1 FROM public.blocked_authors b
+         WHERE b."userId" = p_user
+           AND b."authorKey" = ANY (public.post_author_keys(gp."postSources"))))
+$$;
+REVOKE EXECUTE ON FUNCTION public.link_group_all_blocked(uuid, uuid) FROM PUBLIC, anon, authenticated;
+CREATE OR REPLACE FUNCTION public.link_group_has_author(p_job uuid, p_key text) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.job_link_group(p_job) g(id)
+    JOIN public.normalized_jobs gj ON gj.id = g.id AND gj.kind = 'post_role'
+    JOIN public.normalized_jobs gp ON gp.id = gj."parentJobId"
+    WHERE p_key = ANY (public.post_author_keys(gp."postSources")))
+$$;
+REVOKE EXECUTE ON FUNCTION public.link_group_has_author(uuid, text) FROM PUBLIC, anon, authenticated;`;
 
 const labelFunction = String.raw`CREATE OR REPLACE FUNCTION public.label_blocked_author_jobs() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -31,9 +64,9 @@ BEGIN
                    'matcherVersion', m."matcherVersion", 'checks', m.checks))
   FROM public.job_matches m
   JOIN public.normalized_jobs j ON j.id = m."jobId" AND j.kind = 'post_role'
-  JOIN public.normalized_jobs pj ON pj.id = j."parentJobId"
   WHERE m."userId" = NEW."userId"
-    AND NEW."authorKey" = ANY (public.post_author_keys(pj."postSources"))
+    AND public.link_group_has_author(m."jobId", NEW."authorKey")
+    AND public.link_group_all_blocked(NEW."userId", m."jobId")
   GROUP BY m."jobId"
   ON CONFLICT ("userId", "jobId") DO NOTHING;
   RETURN NULL;
@@ -48,15 +81,9 @@ const unlabelFunction = String.raw`CREATE OR REPLACE FUNCTION public.unlabel_blo
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   DELETE FROM public.job_decisions d
-  USING public.normalized_jobs j, public.normalized_jobs pj
   WHERE d."userId" = OLD."userId" AND d.source = 'block'
-    AND j.id = d."jobId" AND j.kind = 'post_role'
-    AND pj.id = j."parentJobId"
-    AND OLD."authorKey" = ANY (public.post_author_keys(pj."postSources"))
-    AND NOT EXISTS (
-      SELECT 1 FROM public.blocked_authors b
-      WHERE b."userId" = OLD."userId"
-        AND b."authorKey" = ANY (public.post_author_keys(pj."postSources")));
+    AND public.link_group_has_author(d."jobId", OLD."authorKey")
+    AND NOT public.link_group_all_blocked(OLD."userId", d."jobId");
   RETURN NULL;
 END
 $$;
@@ -109,6 +136,10 @@ export default class M extends Migration<Start, End> {
         },
         precheck: [],
         execute: [
+          {
+            description: 'link_group_all_blocked and link_group_has_author',
+            sql: groupHelpers,
+          },
           {
             description: 'label_blocked_author_jobs and its trigger',
             sql: labelFunction,
