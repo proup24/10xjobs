@@ -1,12 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
   fireEvent,
-  render,
+  render as rtlRender,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupByJob, type MatchRow } from '@/lib/matches/group';
 import type {
@@ -153,6 +154,18 @@ const EXTRAS: Record<string, PostExtras> = {
     rescued: true,
   },
 };
+
+/** The (app) layout's query client, fresh per test. */
+let qc = new QueryClient();
+beforeEach(() => {
+  qc = new QueryClient();
+});
+const render = (ui: ReactElement) =>
+  rtlRender(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    ),
+  });
 
 function renderView(
   initial: Partial<PostsViewState> = {},
@@ -723,7 +736,7 @@ describe('PostsView', () => {
         expect(article().getByText(text)).toBeTruthy();
       });
 
-      it('offers Cancel email only while pending; it cancels and reads the page again', async () => {
+      it('offers Cancel email only while pending; it cancels and reads the post again', async () => {
         vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
         rescued({ id: SEND, status: 'sent', maybeSent: false, reason: null });
         expect(
@@ -736,13 +749,19 @@ describe('PostsView', () => {
           maybeSent: false,
           reason: null,
         });
+        qc.setQueryData(['job', 'posts', 'r1'], 1);
         fireEvent.click(
           article().getByRole('button', { name: 'Cancel email' }),
         );
         await waitFor(() =>
           expect(cancelHandSendAction).toHaveBeenCalledWith(SEND),
         );
-        await waitFor(() => expect(refresh).toHaveBeenCalled());
+        await waitFor(() =>
+          expect(qc.getQueryState(['job', 'posts', 'r1'])?.isInvalidated).toBe(
+            true,
+          ),
+        );
+        expect(refresh).not.toHaveBeenCalled();
         expect(toast.success).toHaveBeenCalledWith('Email cancelled');
       });
 

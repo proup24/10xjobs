@@ -179,5 +179,6 @@ export async function unblockAuthorAction(
 
 function revalidateBlocked() {
   revalidatePath('/preferences/blocked-authors');
+  // Task 8 removes this when /posts reads the cache
   revalidatePath('/posts');
 }

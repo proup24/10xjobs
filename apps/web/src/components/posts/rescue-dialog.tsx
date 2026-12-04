@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
@@ -42,6 +43,8 @@ import {
   type HandEmail,
   type HandOffer,
 } from '@/lib/posts/hand-send';
+import { invalidateAfterDecision } from '@/lib/lists/cache-edits';
+import { jobKey } from '@/lib/lists/keys';
 import type { SaveResult } from '@/lib/setup/save-result';
 
 /** What the user chose under "Also email". */
@@ -395,7 +398,8 @@ export function RescueDialog({
 
 /**
  * The Rescue and Undo rescue buttons of an open post. A saved rescue closes the detail
- * (`closeHref`), reads the lists again and toasts; an undo only reads them again.
+ * (`closeHref`), invalidates the posts lists and toasts; an undo only invalidates them.
+ * Until /posts reads the cache, the actions' `revalidatePath('/posts')` re-renders the page.
  */
 export function RescueControls({
   jobId,
@@ -407,6 +411,8 @@ export function RescueControls({
   closeHref: string;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
+  const invalidate = () => invalidateAfterDecision(qc, 'posts', jobId);
   const [open, setOpen] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [hand, setHand] = useState<HandOffer | null>(null);
@@ -436,7 +442,7 @@ export function RescueControls({
             setUndoing(true);
             const result = await run(() => undoRescueAction(jobId));
             setUndoing(false);
-            if (result.status === 'saved') router.refresh();
+            if (result.status === 'saved') void invalidate();
             else refused(result);
           }}
         >
@@ -447,7 +453,7 @@ export function RescueControls({
 
   const leave = () => {
     router.push(closeHref);
-    router.refresh();
+    void invalidate();
     toast.success('Moved to Matches');
   };
 
@@ -504,7 +510,7 @@ export function RescueControls({
               label: 'Undo',
               onClick: async () => {
                 if ((await cancelHand(sent.id)) === 'cancelled')
-                  router.refresh();
+                  void qc.invalidateQueries({ queryKey: jobKey('posts', jobId) });
               },
             },
           });
@@ -520,7 +526,7 @@ export function RescueControls({
  * pending (the 30 second window), a Cancel email button next to it.
  */
 export function HandEmailStatus({ email }: { email: HandEmail }) {
-  const router = useRouter();
+  const qc = useQueryClient();
   const [cancelling, setCancelling] = useState(false);
   const text = handEmailText(email);
   if (!text) return null;
@@ -537,7 +543,9 @@ export function HandEmailStatus({ email }: { email: HandEmail }) {
             setCancelling(true);
             const result = await cancelHand(email.id);
             setCancelling(false);
-            if (result === 'cancelled') router.refresh();
+            // The open post's detail shows the email: read the posts details again.
+            if (result === 'cancelled')
+              void qc.invalidateQueries({ queryKey: ['job', 'posts'] });
           }}
         >
           Cancel email

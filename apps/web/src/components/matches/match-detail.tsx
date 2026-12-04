@@ -2,8 +2,9 @@
 
 import { Check, ChevronLeft, CircleHelp, CircleX } from 'lucide-react';
 import Link from 'next/link';
+import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { toast } from 'sonner';
 import type { DismissReason } from '@xjobs/database/enums';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +29,8 @@ import {
   type FactLine,
 } from '@/lib/matches/facts';
 import { postedPhrase } from '@/lib/matches/freshness';
+import { setViewed } from '@/lib/lists/cache-edits';
+import type { PageScope } from '@/lib/lists/keys';
 import { groupByJob, type MatchRow } from '@/lib/matches/group';
 import { markViewed } from '@/lib/matches/mark-viewed';
 import type { JobPosting } from '@/lib/matches/postings';
@@ -207,24 +210,31 @@ function ReviewReason({
 
 /**
  * The links that leave for the job's own pages, in a new tab. Either one marks the job
- * viewed; the tab opens at once and the list refreshes once the write is done.
+ * viewed; the tab opens at once and, once the write is done, the job reads as viewed: in the
+ * query cache of `scope` for a list read through it, else by refreshing the page.
  */
 export function PostLinks({
   postingUrl,
   applyUrl,
   userId,
   jobId,
+  scope,
 }: {
   postingUrl: string | null;
   applyUrl: string | null;
   userId: string;
   jobId: string;
+  /** The page's list scope when its lists read the query cache; absent: refresh the page. */
+  scope?: PageScope;
 }) {
   const router = useRouter();
+  // Read from the context: the server-rendered pages (and their tests) may have no client.
+  const qc = useContext(QueryClientContext);
   const onClick = () => {
-    void markViewed(createSupabaseBrowserClient(), userId, jobId).then(() =>
-      router.refresh(),
-    );
+    void markViewed(createSupabaseBrowserClient(), userId, jobId).then(() => {
+      if (scope && qc) setViewed(qc, scope, jobId);
+      else router.refresh();
+    });
   };
   return (
     <div className="flex flex-wrap gap-2">
@@ -371,6 +381,7 @@ export function MatchDetail({
   onDecideJob,
   onReport,
   postings = [],
+  scope,
 }: {
   /** The job's rows, one per matching profile; non-empty. */
   rows: MatchRow[];
@@ -391,6 +402,8 @@ export function MatchDetail({
   onReport?: Report;
   /** The postings merged into the job; the section shows for two or more. */
   postings?: JobPosting[];
+  /** The list scope whose query cache marks the job viewed (PostLinks). */
+  scope?: PageScope;
 }) {
   const [profileId, setProfileId] = useState(rows[0]?.profileId);
   // The caller chose which rows to show; a closed job it passes still shows.
@@ -475,6 +488,7 @@ export function MatchDetail({
         applyUrl={first.applyUrl}
         userId={userId}
         jobId={first.jobId}
+        scope={scope}
       />
 
       {onDecideJob && !inReview && <JobDecision onDecideJob={onDecideJob} />}

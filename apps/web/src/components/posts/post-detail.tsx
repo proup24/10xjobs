@@ -4,6 +4,7 @@ import {
   PostLinks,
   type DecideJob,
 } from '@/components/matches/match-detail';
+import type { PageScope } from '@/lib/lists/keys';
 import type { EmailEnv } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
 import { NotSure, VERDICTS, reasonText } from './post-row';
@@ -48,6 +49,7 @@ export function PostDetail({
   emailEnv,
   profileIds,
   profileLabels,
+  scope,
 }: {
   details: PostDetails;
   now: Date;
@@ -58,6 +60,8 @@ export function PostDetail({
   /** Marks a rescued post applied, not for me or expired; the buttons show only with it. */
   onDecideJob?: DecideJob;
   emailEnv?: EmailEnv;
+  /** The list scope whose query cache marks the post viewed (PostLinks). */
+  scope?: PageScope;
   profileIds?: string[];
   profileLabels?: Record<string, string>;
 }) {
@@ -83,6 +87,7 @@ export function PostDetail({
         applyUrl={null}
         userId={userId}
         jobId={details.jobId}
+        scope={scope}
       />
       {onDecideJob && <JobDecision onDecideJob={onDecideJob} />}
       {actions}

@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import {
@@ -59,8 +60,11 @@ const options = (over: Partial<HandOffer> = {}): HandOffer => ({
   ...over,
 });
 
+let qc: QueryClient;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  qc = new QueryClient();
   vi.mocked(rescuePostAction).mockResolvedValue({ status: 'saved' });
   vi.mocked(loadHandOptionsAction).mockResolvedValue(null);
   vi.mocked(handSendAction).mockResolvedValue({
@@ -73,7 +77,11 @@ beforeEach(() => {
 
 async function openDialog(hand: HandOffer | null) {
   vi.mocked(loadHandOptionsAction).mockResolvedValue(hand);
-  render(<RescueControls jobId={JOB} mode="rescue" closeHref="/posts" />);
+  render(
+    <QueryClientProvider client={qc}>
+      <RescueControls jobId={JOB} mode="rescue" closeHref="/posts" />
+    </QueryClientProvider>,
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Rescue' }));
   await screen.findByRole('dialog');
   await waitFor(() => expect(loadHandOptionsAction).toHaveBeenCalledWith(JOB));
@@ -389,6 +397,26 @@ describe('Confirm', () => {
     confirm();
     await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
     expect(handSendAction).not.toHaveBeenCalled();
+  });
+
+  it('a saved rescue invalidates the posts lists instead of refreshing', async () => {
+    const keys = [
+      ['list', 'posts', 'junk', '7d', 'all', 'all'],
+      ['list', 'posts', 'matches', '24h', 'all', 'all'],
+      ['counts', 'posts', 'all', 'all'],
+      ['job', 'posts', JOB],
+    ];
+    for (const k of keys) qc.setQueryData(k, 1);
+    await openDialog(options());
+    confirm();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
+    await waitFor(() =>
+      expect(keys.every((k) => qc.getQueryState(k)?.isInvalidated)).toBe(
+        true,
+      ),
+    );
+    expect(refresh).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith('Moved to Matches');
   });
 
   it('rescues first, then queues the email, and the toast offers Undo', async () => {
