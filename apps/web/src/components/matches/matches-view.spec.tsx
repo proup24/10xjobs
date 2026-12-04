@@ -488,12 +488,12 @@ describe('MatchesView lists', () => {
     expect(await options('List')).toEqual(['Matches (3)', 'Review (1)']);
   });
 
-  it('puts the List select before the Profile select', () => {
+  it('puts the Profile select before the List select', () => {
     renderView({}, { profiles: TWO });
-    const list = screen.getByRole('combobox', { name: 'List' });
     const profile = screen.getByRole('combobox', { name: 'Profile' });
+    const list = screen.getByRole('combobox', { name: 'List' });
     expect(
-      list.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING,
+      profile.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
