@@ -121,6 +121,11 @@ describe('WRITER_SYSTEM_PROMPT', () => {
     );
   });
 
+  it('asks for a grammatically correct fit line, first-person verbs included', () => {
+    expect(WRITER_SYSTEM_PROMPT).toContain('grammatically correct');
+    expect(WRITER_SYSTEM_PROMPT).toContain('"je corresponds", not "je correspond"');
+  });
+
   it('names the placeholders, the length rule and the untrusted post', () => {
     for (const p of [
       '{name}',
