@@ -547,6 +547,77 @@ describe('match_list_page', () => {
       expect(await ids(user, { scope: 'posts', list })).toEqual([]);
   });
 
+  /** A Junk post found by the user's profile, with a qualified, a review and a rejected role. */
+  async function junkPostWithRoles() {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({ verdict: 'junk', reason: 'funnel' });
+    const queryId = await seedPostQuery(profileId);
+    await seedPostRawItem(post.jobId, [queryId]);
+    const q = await seedPostRole(post, 'q');
+    const rv = await seedPostRole(post, 'rv');
+    const rj = await seedPostRole(post, 'rj');
+    await seedMatchOn(user.id, profileId, q);
+    await seedMatchOn(user.id, profileId, rv, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    await seedMatchOn(user.id, profileId, rj, { outcome: 'rejected' });
+    const rescue = async (jobId: string) =>
+      expect(
+        (await user.client.rpc('post_rescue', { p_job_id: jobId })).error,
+      ).toBeNull();
+    return { user, post, q, rv, rj, rescue };
+  }
+
+  it("a covered role's own Disqualified rescue is dropped so the post shows once", async () => {
+    const { user, post, q, rj, rescue } = await junkPostWithRoles();
+    // The role is rescued from Disqualified first, then its post from Junk.
+    await rescue(rj.jobId);
+    await rescue(post.jobId);
+
+    expect(await ids(user, { scope: 'posts', list: 'matches' })).toEqual([
+      post.jobId,
+    ]);
+    expect(
+      await ids(user, { scope: 'posts', list: 'disqualified' }),
+    ).not.toContain(rj.jobId);
+    expect(await ids(user, { scope: 'posts', list: 'matches' })).not.toContain(
+      q.jobId,
+    );
+  });
+
+  it('a decided Junk rescue still hides its roles from every list', async () => {
+    const { user, post, rescue } = await junkPostWithRoles();
+    await rescue(post.jobId);
+    const mark = await user.client
+      .from('job_decisions')
+      .insert({ userId: user.id, jobId: post.jobId, status: 'applied' });
+    expect(mark.error).toBeNull();
+
+    for (const list of ['matches', 'review', 'disqualified', 'junk'] as const)
+      expect(await ids(user, { scope: 'posts', list })).toEqual([]);
+  });
+
+  it('after Undo of a Junk rescue its roles return to their lists', async () => {
+    const { user, post, q, rv, rj, rescue } = await junkPostWithRoles();
+    await rescue(post.jobId);
+    expect(
+      (await user.client.rpc('post_rescue_undo', { p_job_id: post.jobId }))
+        .error,
+    ).toBeNull();
+
+    expect(await ids(user, { scope: 'posts', list: 'matches' })).toEqual([
+      q.jobId,
+    ]);
+    expect(await ids(user, { scope: 'posts', list: 'review' })).toEqual([
+      rv.jobId,
+    ]);
+    expect(await ids(user, { scope: 'posts', list: 'disqualified' })).toEqual([
+      rj.jobId,
+    ]);
+  });
+
   it('a decided rescue is hidden from every posts list and listed nowhere', async () => {
     const { user, profileId } = await userWithProfile();
     await enablePostSearch(profileId);

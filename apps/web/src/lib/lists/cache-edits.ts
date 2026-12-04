@@ -187,8 +187,8 @@ export function dropJob(
 }
 
 /**
- * After a decision: one invalidation of the scope's lists, counts and the job's detail, and of
- * Applications. Each list refetches its first page only (usePagedList's `pages: 1`). With
+ * After a decision: one invalidation of the scope's lists, counts and the job's detail, of every
+ * decided job's group copy (`decidedJobKey`: any decision may move it), and of Applications. Each list refetches its first page only (usePagedList's `pages: 1`). With
  * `left`, the job just left the list and its detail closes: the detail is dropped from the cache
  * instead of read again (the next open reads it fresh).
  */
@@ -206,6 +206,7 @@ export function invalidateAfterDecision(
       (!left &&
         k.length === job.length &&
         job.every((part, i) => k[i] === part)) ||
+      k[0] === 'decidedJob' ||
       k[0] === 'apps' ||
       k[0] === 'appCounts',
   });

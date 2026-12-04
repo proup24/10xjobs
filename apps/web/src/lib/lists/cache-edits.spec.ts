@@ -11,6 +11,7 @@ import type { PostListItem } from '@/lib/posts/load';
 import type { ListPage } from './fetch';
 import {
   countsKey,
+  decidedJobKey,
   listKey,
   type Cursor,
   type ListName,
@@ -322,6 +323,18 @@ describe('invalidateAfterDecision', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     const stale = keys.filter((k) => qc.getQueryState(k)?.isInvalidated);
     expect(stale).toEqual(keys.slice(0, 6));
+  });
+
+  it('an invalidation after a decision includes the decided-job keys', async () => {
+    for (const left of [false, true]) {
+      const qc = new QueryClient();
+      // Which copy of a linked group holds the decision may change with any decision.
+      qc.setQueryData(decidedJobKey('J1'), 'J1');
+      qc.setQueryData(decidedJobKey('J9'), 'J9');
+      await invalidateAfterDecision(qc, 'board', 'J1', { left });
+      expect(qc.getQueryState(decidedJobKey('J1'))?.isInvalidated).toBe(true);
+      expect(qc.getQueryState(decidedJobKey('J9'))?.isInvalidated).toBe(true);
+    }
   });
 
   it('with left, drops the job detail instead of invalidating it', async () => {

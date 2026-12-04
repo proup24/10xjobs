@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { TextLink } from '@/components/ui/text';
 import type { MatchRow } from '@/lib/matches/group';
-import { decidedJobHref, decidedJobId } from '@/lib/matches/selected';
+import { decidedJobKey } from '@/lib/lists/keys';
+import { decidedJobHref, groupDecisionJob } from '@/lib/matches/selected';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 /** True when the user has decided on the job (a row carries its group's decision). */
@@ -21,9 +22,11 @@ export const isDecided = (rows: MatchRow[] | null) =>
 export function DecidedNotice({ rows }: { rows: MatchRow[] }) {
   const [supabase] = useState(createSupabaseBrowserClient);
   const jobId = rows.find((r) => r.decisionStatus != null)?.jobId ?? '';
+  // Everything the read uses is in its key; any decision invalidates it (invalidateAfterDecision).
   const { data } = useQuery({
-    queryKey: ['decidedJob', jobId],
-    queryFn: () => decidedJobId(supabase, rows),
+    queryKey: decidedJobKey(jobId),
+    queryFn: () => groupDecisionJob(supabase, jobId),
+    enabled: jobId !== '',
   });
   return (
     <Alert>
