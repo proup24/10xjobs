@@ -94,21 +94,24 @@ describe('email_record_held', () => {
     expect(r.block).toBe('post_held');
   });
 
-  it('makes a not_emailed delivery', async () => {
-    const e = await seedHooked();
-    const r = await withSendingOn(async (c) => {
-      const id = await enqueued(c, e.matchId);
-      await held(c, id);
-      const { rows } = await c.query(
-        `SELECT trigger, "emailSendId", "matchId" FROM public.webhook_deliveries WHERE "jobId" = $1`,
-        [e.role.jobId],
-      );
-      return { id, rows };
-    });
-    expect(r.rows).toEqual([
-      { trigger: 'not_emailed', emailSendId: r.id, matchId: e.matchId },
-    ]);
-  });
+  it.each(['check_failed', 'no_mail_server'])(
+    'makes a not_emailed delivery for %s',
+    async (reason) => {
+      const e = await seedHooked();
+      const r = await withSendingOn(async (c) => {
+        const id = await enqueued(c, e.matchId);
+        await held(c, id, reason);
+        const { rows } = await c.query(
+          `SELECT trigger, "emailSendId", "matchId" FROM public.webhook_deliveries WHERE "jobId" = $1`,
+          [e.role.jobId],
+        );
+        return { id, rows };
+      });
+      expect(r.rows).toEqual([
+        { trigger: 'not_emailed', emailSendId: r.id, matchId: e.matchId },
+      ]);
+    },
+  );
 
   it('leaves a sent row alone', async () => {
     const e = await seedHooked();
