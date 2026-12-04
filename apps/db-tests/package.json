@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "db:volume": "tsx src/support/volume.ts"
+    "db:volume": "tsx src/support/volume.cli.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

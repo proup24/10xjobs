@@ -3,13 +3,12 @@
  * functions and for checking the app by hand. Everything the engine owns is tagged `volume:` so
  * cleanup finds it; the user's own rows go with the user.
  *
- *   pnpm --filter @xjobs/db-tests db:volume                    # seed volume@xjobs.test
+ *   pnpm --filter @xjobs/db-tests db:volume                    # volume.cli.ts: seed volume@xjobs.test
  *   pnpm --filter @xjobs/db-tests db:volume -- --email a@b.test
  *   pnpm --filter @xjobs/db-tests db:volume -- --cleanup       # remove every volume row and user
  *
  * Sign in as the user with `pnpm users link <email>`. Local stack only (assertLocal).
  */
-import { pathToFileURL } from 'node:url';
 import type pg from 'pg';
 import { admin } from './admin.js';
 import { detailedDocument, factsDocumentFor } from './fixtures.js';
@@ -377,25 +376,3 @@ export async function cleanupVolume(): Promise<void> {
     }
   });
 }
-
-async function main(argv: string[]): Promise<void> {
-  if (argv.includes('--cleanup')) {
-    await cleanupVolume();
-    console.log('Removed every volume row.');
-    return;
-  }
-  const at = argv.indexOf('--email');
-  const email = at >= 0 ? argv[at + 1] : VOLUME_EMAIL;
-  const userId = await volumeUser(email);
-  const started = Date.now();
-  const profileId = await seedVolume(userId);
-  console.log(
-    `Seeded ${email} (user ${userId}, profile ${profileId}) in ${Date.now() - started} ms.`,
-  );
-}
-
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)
-  main(process.argv.slice(2)).catch((e: unknown) => {
-    console.error(e);
-    process.exit(1);
-  });
