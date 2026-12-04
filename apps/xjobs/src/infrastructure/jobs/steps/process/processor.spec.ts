@@ -1,6 +1,7 @@
 import { UnrecoverableError } from 'bullmq';
 import type { ProcessorConfig } from 'src/modules/processor';
 import { processProcessJob } from './processor';
+import { processSweepConfig } from './config';
 
 const config: ProcessorConfig = {
   extractionModel: 'e',
@@ -10,7 +11,6 @@ const config: ProcessorConfig = {
   dailyBudgetUsd: 10,
   weeklyStopAt: 0.85,
   generationTries: 3,
-  postDailyCap: 250,
 };
 
 function deps(outcome = 'processed', spent = 0, paused = false) {
@@ -18,7 +18,6 @@ function deps(outcome = 'processed', spent = 0, paused = false) {
     service: {
       process: vi.fn(async () => outcome),
       isPaused: vi.fn(() => paused),
-      isPostCapReached: vi.fn(async () => false),
     },
     repo: {
       listPendingInScope: vi.fn(async () => ['j1', 'j2']),
@@ -54,14 +53,14 @@ describe('processProcessJob', () => {
     expect(d.service.process).not.toHaveBeenCalled();
   });
 
-  it('sweeps listings only while the post cap is reached', async () => {
+  it('lists posts whenever it lists listings', async () => {
     const d = deps();
-    d.service.isPostCapReached.mockResolvedValue(true);
     d.repo.listPendingPosts.mockResolvedValue(['p1']);
     const result = await processProcessJob(job('sweep'), d as never);
-    expect(d.repo.listPendingPosts).not.toHaveBeenCalled();
-    expect(d.queue.enqueue.mock.calls.map((c) => c[0])).toEqual(['j1', 'j2']);
-    expect(result).toMatchObject({ enqueued: 2 });
+    expect(d.repo.listPendingPosts).toHaveBeenCalledWith(
+      processSweepConfig.limit,
+    );
+    expect(result).toMatchObject({ enqueued: 3 });
   });
 
   it('sweeps the waiting listings first, then the posts', async () => {
@@ -171,6 +170,7 @@ describe('processProcessJob', () => {
       enqueued: 0,
     });
     expect(d.repo.listPendingInScope).not.toHaveBeenCalled();
+    expect(d.repo.listPendingPosts).not.toHaveBeenCalled();
     expect(d.queue.enqueue).not.toHaveBeenCalled();
   });
 

@@ -36,7 +36,6 @@ const config: ProcessorConfig = {
   dailyBudgetUsd: 0,
   weeklyStopAt: 0.85,
   generationTries: 2,
-  postDailyCap: 250,
 };
 
 const source = (id: string, text: string): PostDetail =>

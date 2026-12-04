@@ -22,7 +22,7 @@ const logger = new Logger('ProcessJob');
 const jobPayload = z.object({ jobId: z.string().min(1) });
 
 export interface ProcessJobDeps {
-  service: Pick<ProcessorService, 'process' | 'isPaused' | 'isPostCapReached'>;
+  service: Pick<ProcessorService, 'process' | 'isPaused'>;
   repo: Pick<
     ProcessorRepository,
     | 'listPendingInScope'
@@ -114,14 +114,11 @@ export async function processProcessJob(
       return { released, skipped: prefilter.skipped, enqueued: 0 };
     // Posts go at their lower queue priority, so a listing queued after them
     // (by this sweep or a later ingest nudge) is still taken first. Posts get
-    // the same limit, and none are listed while the daily post cap is
-    // reached, so they are not claimed and bounced every minute.
+    // the same limit.
     const listings = await deps.repo.listPendingInScope(
       processSweepConfig.limit,
     );
-    const posts = (await deps.service.isPostCapReached())
-      ? []
-      : await deps.repo.listPendingPosts(processSweepConfig.limit);
+    const posts = await deps.repo.listPendingPosts(processSweepConfig.limit);
     for (const jobId of listings) await deps.queue.enqueue(jobId);
     for (const jobId of posts) await deps.queue.enqueue(jobId, 'post');
     return {

@@ -21,7 +21,6 @@ const config: ProcessorConfig = {
   dailyBudgetUsd: 20,
   weeklyStopAt: 0.85,
   generationTries: 3,
-  postDailyCap: 250,
 };
 
 const obs = (
@@ -233,7 +232,7 @@ describe('ProcessorGuard', () => {
     });
   });
 
-  describe('post cap', () => {
+  describe('post calls', () => {
     const postCalls = async (repo: MemoryProcessorRepository, n: number) =>
       repo.recordAttempts(
         Array.from({ length: n }, () => ({
@@ -255,54 +254,15 @@ describe('ProcessorGuard', () => {
         })),
       );
 
-    it('blocks posts, not listings, once today reached the cap', async () => {
+    it('does not limit post calls: 300 logged today, check() is null', async () => {
       const repo = new MemoryProcessorRepository(() => NOW);
-      await postCalls(repo, 2);
+      await postCalls(repo, 300);
       const guard = new ProcessorGuard(
         repo,
-        { ...config, dailyBudgetUsd: 0, postDailyCap: 2 },
+        { ...config, dailyBudgetUsd: 0 },
         () => NOW,
       );
-      await expect(guard.check('post')).resolves.toBe('post_cap');
-      await expect(guard.check('listing')).resolves.toBeNull();
       await expect(guard.check()).resolves.toBeNull();
-    });
-
-    it('allows posts below the cap', async () => {
-      const repo = new MemoryProcessorRepository(() => NOW);
-      await postCalls(repo, 1);
-      const guard = new ProcessorGuard(
-        repo,
-        { ...config, postDailyCap: 2 },
-        () => NOW,
-      );
-      await expect(guard.check('post')).resolves.toBeNull();
-    });
-
-    it('resets at UTC midnight', async () => {
-      const repo = new MemoryProcessorRepository(() => NOW);
-      await postCalls(repo, 2);
-      let clock = NOW;
-      const guard = new ProcessorGuard(
-        repo,
-        { ...config, postDailyCap: 2 },
-        () => clock,
-      );
-      await expect(guard.check('post')).resolves.toBe('post_cap');
-      clock = new Date('2026-11-03T00:00:01Z');
-      await expect(guard.check('post')).resolves.toBeNull();
-    });
-
-    it('a cap of 0 always blocks posts and never listings', async () => {
-      const guard = make({ postDailyCap: 0 });
-      await expect(guard.check('post')).resolves.toBe('post_cap');
-      await expect(guard.check('listing')).resolves.toBeNull();
-    });
-
-    it('keeps pause priority over the cap', async () => {
-      const guard = make({ postDailyCap: 0 });
-      guard.pauseUntil(at(1000), 'usage_limit', 'x');
-      await expect(guard.check('post')).resolves.toBe('paused');
     });
   });
 });

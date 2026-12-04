@@ -30,10 +30,7 @@ import {
   ProcessorGuard,
   USAGE_LIMIT_FALLBACK_MS,
 } from './processor-guard.service';
-import {
-  createProcessorService,
-  ProcessorBlockedError,
-} from './processor.service';
+import { createProcessorService } from './processor.service';
 import { postKeyPromptHash } from './post-store.service';
 
 const EXT = 'anthropic/claude-opus-5.5';
@@ -48,7 +45,6 @@ const config: ProcessorConfig = {
   dailyBudgetUsd: 20,
   weeklyStopAt: 0.85,
   generationTries: 3,
-  postDailyCap: 250,
 };
 
 /** A valid generator output for `DESCRIPTION`. */
@@ -748,7 +744,6 @@ describe('ProcessorService', () => {
         dailyBudgetUsd: 20,
         posts: {
           callsToday: 0,
-          dailyCap: config.postDailyCap,
           estimatedCostTodayUsd: 0,
         },
         paused: false,
@@ -772,7 +767,6 @@ describe('ProcessorService', () => {
       expect(status.jobs.posts).toMatchObject({ pending: 1, processed: 1 });
       expect(status.posts).toEqual({
         callsToday: 2,
-        dailyCap: config.postDailyCap,
         estimatedCostTodayUsd: 0.75,
       });
       expect(status.estimatedCostTodayUsd).toBe(1.75);
@@ -1178,18 +1172,12 @@ describe('ProcessorService', () => {
       for (const r of roles) expect(own.has(r.currentExtractionId)).toBe(false);
     });
 
-    it('the post cap: post_cap, the job back to pending with the attempt given back', async () => {
+    it('over budget: a post stays pending with no attempt used', async () => {
+      repo.addSpend(20, now(), 'listing');
       addPost();
       answer(hiring(['Backend Engineer']));
-      const svc = createProcessorService({
-        repo,
-        vocab,
-        extraction,
-        config: { ...config, postDailyCap: 0 },
-        now,
-      });
 
-      await expect(svc.process('post-1')).resolves.toBe('post_cap');
+      await expect(service().process('post-1')).resolves.toBe('over_budget');
 
       expect(extraction.calls).toHaveLength(0);
       expect(job('post-1')).toMatchObject({
@@ -1199,33 +1187,23 @@ describe('ProcessorService', () => {
       expect(repo.extractions).toHaveLength(0);
     });
 
-    it('processNow at the post cap throws ProcessorBlockedError, the job left pending', async () => {
+    it('processNow on a post while over budget: outcome over_budget, the job left pending', async () => {
+      repo.addSpend(20, now(), 'listing');
       addPost('post-1', POST_TEXT, { processingStatus: 'processed' });
-      const svc = createProcessorService({
-        repo,
-        vocab,
-        extraction,
-        config: { ...config, postDailyCap: 0 },
-        now,
-      });
 
-      const error = await svc.processNow('post-1').catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(ProcessorBlockedError);
-      expect((error as ProcessorBlockedError).reason).toBe('post_cap');
+      const { outcome } = await service().processNow('post-1');
+      expect(outcome).toBe('over_budget');
       expect(extraction.calls).toHaveLength(0);
       expect(job('post-1').processingStatus).toBe('pending');
     });
 
-    it('the post cap does not hold listings back', async () => {
-      addJob();
-      const svc = createProcessorService({
-        repo,
-        vocab,
-        extraction,
-        config: { ...config, postDailyCap: 0 },
-        now,
-      });
-      await expect(svc.process('job-1')).resolves.toBe('processed');
+    it('a post is processed with 300 post calls already logged today', async () => {
+      for (let i = 0; i < 300; i++) repo.addSpend(0, now(), 'post');
+      addPost();
+      answer(hiring(['Backend Engineer']));
+
+      await expect(service().process('post-1')).resolves.toBe('processed');
+      expect(extraction.calls).toHaveLength(1);
     });
 
     it('processNow on a post runs the post path', async () => {

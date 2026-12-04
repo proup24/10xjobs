@@ -418,6 +418,16 @@ describe('worker process configuration', () => {
     });
   });
 
+  it('ignores a leftover POST_EXTRACTION_DAILY_CAP', () => {
+    const env = validateWorkerProcessEnvironment({
+      ...worker,
+      WORKER_ROLE: 'processor',
+      CLAUDE_CODE_OAUTH_TOKEN: 'oauth',
+      POST_EXTRACTION_DAILY_CAP: '250',
+    });
+    expect(env).not.toHaveProperty('POST_EXTRACTION_DAILY_CAP');
+  });
+
   it('takes a daily budget of 0 (no cap) and refuses a negative one', () => {
     const processor = {
       ...worker,
