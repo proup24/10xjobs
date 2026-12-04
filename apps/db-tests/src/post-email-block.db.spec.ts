@@ -185,7 +185,9 @@ describe('post_email_block', () => {
         .from('blocked_authors')
         .insert({ userId: e.user.id, authorKey: 'profile:poster' });
       expect(error).toBeNull();
-      // The block also dismisses the role (group_decided outranks); drop that to reach this rule.
+      // The block also dismisses the role, and group_decided outranks blocked_author.
+      await expectBlock(e, 'group_decided');
+      // Drop that decision to reach the blocked_author rule.
       await sql(`DELETE FROM public.job_decisions WHERE "userId" = $1`, [
         e.user.id,
       ]);

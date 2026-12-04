@@ -132,6 +132,9 @@ describe('blocking an author labels their undecided matches', () => {
     }[];
     expect(snap).toHaveLength(2);
     expect(snap.map((s) => s.profileId).sort()).toEqual([p1, p2].sort());
+    expect(
+      Object.fromEntries(snap.map((s) => [s.profileId, s.outcome])),
+    ).toEqual({ [p1]: 'qualified', [p2]: 'review' });
     for (const s of snap) {
       expect(s).toHaveProperty('outcome');
       expect(s).toHaveProperty('matcherVersion');
@@ -168,6 +171,7 @@ describe('blocking an author labels their undecided matches', () => {
 
   it('unblocking Jane removes only the block rows', async () => {
     await block(a, jane);
+    await block(b, jane);
     const edit = await a.client
       .from('job_decisions')
       .update({ reason: 'company', source: 'app' })
@@ -185,11 +189,18 @@ describe('blocking an author labels their undecided matches', () => {
     expect(rows.find((d) => d.jobId === r4)).toMatchObject({
       status: 'applied',
     });
+    // B's own block of Jane and its dismissal of R1 are untouched by A's unblock.
+    expect((await decisions(b.id)).find((d) => d.jobId === r1)).toMatchObject({
+      status: 'dismissed',
+      reason: 'blocked_author',
+      source: 'block',
+    });
   });
 
   it('a role with two blocked authors stays dismissed until both are unblocked', async () => {
     await block(a, acme);
     await block(a, jane);
+    await block(b, jane);
     await unblock(a, jane);
     expect((await decisions(a.id)).find((d) => d.jobId === r2)).toMatchObject({
       status: 'dismissed',
@@ -197,5 +208,8 @@ describe('blocking an author labels their undecided matches', () => {
     });
     await unblock(a, acme);
     expect((await decisions(a.id)).find((d) => d.jobId === r2)).toBeUndefined();
+    expect((await decisions(b.id)).find((d) => d.jobId === r1)).toMatchObject({
+      source: 'block',
+    });
   });
 });
