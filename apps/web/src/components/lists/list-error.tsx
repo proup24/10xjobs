@@ -2,7 +2,7 @@
 
 import { QueryErrorResetBoundary } from '@tanstack/react-query';
 import { Component, Suspense, type ReactNode } from 'react';
-import { Alert, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertAction, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ListSkeleton } from './list-skeleton';
 
@@ -10,11 +10,11 @@ export function ListError({ onRetry }: { onRetry: () => void }) {
   return (
     <Alert>
       <AlertTitle>Couldn&apos;t load this list.</AlertTitle>
-      <div data-slot="alert-action">
+      <AlertAction>
         <Button variant="outline" size="sm" onClick={onRetry}>
           Retry
         </Button>
-      </div>
+      </AlertAction>
     </Alert>
   );
 }

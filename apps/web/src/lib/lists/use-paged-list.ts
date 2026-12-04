@@ -1,11 +1,9 @@
 'use client';
 
 import {
-  useQueryClient,
+  replaceEqualDeep,
   useSuspenseInfiniteQuery,
   type InfiniteData,
-  type QueryClient,
-  type QueryKey,
 } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { MatchedJob } from '@/lib/matches/group';
@@ -14,27 +12,32 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { fetchListPage, type ListPage } from './fetch';
 import { listKey, type Cursor, type ListParams } from './keys';
 
-const STALE_MS = 30_000;
+const ONE_PAGE: object = { pages: 1 };
 
 type Pages = InfiniteData<ListPage, Cursor | null>;
 
 /**
- * Cuts a cached infinite list to its first page, keeping the data's age.
- *
- * Each page call recomputes the whole list on the server, and TanStack v5 has no `refetchPage`:
- * a refetch of an infinite query walks every cached page again. So before an invalidation or a
- * focus refetch the cache is trimmed to page one, and the refetch then reads exactly one page;
- * later pages load again on scroll. `updatedAt` is kept so the trim does not make stale data fresh.
+ * Keeps the later pages across a one-page refetch while page one's `next` cursor is unchanged
+ * (nothing was inserted before the old page boundary), so scroll stays and there is no gap.
+ * Otherwise the fresh first page stands alone and the later pages load again on scroll.
  */
-export function resetToFirstPage(qc: QueryClient, key: QueryKey): void {
-  const state = qc.getQueryState<Pages>(key);
-  const data = state?.data;
-  if (!data || data.pages.length <= 1) return;
-  qc.setQueryData<Pages>(
-    key,
-    { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
-    { updatedAt: state.dataUpdatedAt },
-  );
+export function keepLaterPages(
+  old: unknown,
+  next: unknown,
+): InfiniteData<ListPage, Cursor | null> {
+  const o = old as Pages | undefined;
+  const n = next as Pages;
+  if (o && n.pages.length === 1 && o.pages.length > 1) {
+    const a = o.pages[0].next;
+    const b = n.pages[0].next;
+    if (a && b && a.k1 === b.k1 && a.k2 === b.k2 && a.jobId === b.jobId) {
+      return {
+        pages: [n.pages[0], ...o.pages.slice(1)],
+        pageParams: o.pageParams,
+      };
+    }
+  }
+  return replaceEqualDeep(o, n) as Pages;
 }
 
 export type PagedList = {
@@ -49,7 +52,6 @@ export type PagedList = {
 
 /** One list, read one keyset page at a time. Suspends until the first page (or the cache) is there. */
 export function usePagedList(p: ListParams): PagedList {
-  const qc = useQueryClient();
   const [supabase] = useState(createSupabaseBrowserClient);
   const key = listKey(p);
   const q = useSuspenseInfiniteQuery({
@@ -57,12 +59,11 @@ export function usePagedList(p: ListParams): PagedList {
     queryFn: ({ pageParam }) => fetchListPage(supabase, p, pageParam),
     initialPageParam: null as Cursor | null,
     getNextPageParam: (last) => last.next ?? undefined,
-    // Focus: a stale list refetches its first page only (see resetToFirstPage).
-    refetchOnWindowFocus: (query) => {
-      if (!query.isStaleByTime(STALE_MS)) return false;
-      resetToFirstPage(qc, query.queryKey);
-      return true;
-    },
+    // Every refetch (focus, remount, invalidation) reads page one only: each page call recomputes
+    // the whole list on the server. `pages` reaches Query.fetch through the observer options.
+    // Not in the observer option types, but read by Query.fetch (query.ts: infiniteQueryBehavior(this.options.pages)).
+    ...ONE_PAGE,
+    structuralSharing: keepLaterPages,
   });
 
   const { pages } = q.data;
@@ -93,7 +94,7 @@ export function usePagedList(p: ListParams): PagedList {
     ...flat,
     hasMore: q.hasNextPage,
     loadMore: () => {
-      if (q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage();
+      if (q.hasNextPage && !q.isFetching) void q.fetchNextPage();
     },
     loadingMore: q.isFetchingNextPage,
   };
