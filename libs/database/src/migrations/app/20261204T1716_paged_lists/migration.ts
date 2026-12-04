@@ -493,14 +493,14 @@ REVOKE EXECUTE ON FUNCTION public.match_list_keys(text, text, uuid) FROM PUBLIC,
 // (24h by effective posted time, Junk by firstSeenAt). The one place the window and source rules
 // live: match_list_page and match_list_counts both read it, so a count cannot drift from its list.
 const matchListFiltered = String.raw`CREATE OR REPLACE FUNCTION public.match_list_filtered(p_scope text, p_list text, p_profile_id uuid, p_source text)
- RETURNS TABLE("jobId" uuid, k1 timestamp with time zone, k2 timestamp with time zone, "in24h" boolean, "rescueOrigin" text, channels text[])
+ RETURNS TABLE("jobId" uuid, k1 timestamp with time zone, k2 timestamp with time zone, "in24h" boolean, "rescueOrigin" text, channels text[], "profileIds" uuid[])
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
 SELECT k."jobId", k.k1, k.k2,
        CASE WHEN p_list = 'junk' THEN k."firstSeenAt" ELSE k."postedAt" END >= now() - interval '24 hours',
-       k."rescueOrigin", k.channels
+       k."rescueOrigin", k.channels, k."profileIds"
   FROM public.match_list_keys(p_scope, p_list, p_profile_id) k
  WHERE p_source IS NULL OR EXISTS (
          SELECT 1 FROM unnest(k.channels) c(channel)
@@ -511,13 +511,13 @@ REVOKE EXECUTE ON FUNCTION public.match_list_filtered(text, text, uuid, text) FR
 
 // One keyset page of a list: the window and source (match_list_filtered), then the jobs after the
 // cursor in k1 DESC, k2 DESC, jobId order.
-const matchListPage = String.raw`CREATE OR REPLACE FUNCTION public.match_list_page(p_scope text, p_list text, p_window text, p_profile_id uuid, p_source text, p_after_k1 timestamp with time zone, p_after_k2 timestamp with time zone, p_after_job uuid, p_limit integer)
- RETURNS TABLE("jobId" uuid, k1 timestamp with time zone, k2 timestamp with time zone, "rescueOrigin" text)
+const matchListPage = String.raw`CREATE OR REPLACE FUNCTION public.match_list_page(p_scope text, p_list text, p_window text, p_profile_id uuid DEFAULT NULL, p_source text DEFAULT NULL, p_after_k1 timestamp with time zone DEFAULT NULL, p_after_k2 timestamp with time zone DEFAULT NULL, p_after_job uuid DEFAULT NULL, p_limit integer DEFAULT 20)
+ RETURNS TABLE("jobId" uuid, k1 timestamp with time zone, k2 timestamp with time zone, "rescueOrigin" text, "profileIds" uuid[])
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-SELECT k."jobId", k.k1, k.k2, k."rescueOrigin"
+SELECT k."jobId", k.k1, k.k2, k."rescueOrigin", k."profileIds"
   FROM public.match_list_filtered(p_scope, p_list, p_profile_id, p_source) k
  WHERE p_window IN ('24h', '7d')
    AND (p_window = '7d' OR k."in24h")
@@ -526,13 +526,13 @@ SELECT k."jobId", k.k1, k.k2, k."rescueOrigin"
         OR (k.k1, k.k2) < (p_after_k1, p_after_k2)
         OR ((k.k1, k.k2) = (p_after_k1, p_after_k2) AND k."jobId" > p_after_job))
  ORDER BY k.k1 DESC, k.k2 DESC, k."jobId"
- LIMIT p_limit
+ LIMIT LEAST(COALESCE(p_limit, 20), 100)
 $function$;
 REVOKE EXECUTE ON FUNCTION public.match_list_page(text, text, text, uuid, text, timestamptz, timestamptz, uuid, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.match_list_page(text, text, text, uuid, text, timestamptz, timestamptz, uuid, integer) TO authenticated;`;
 
 // One row per list of the scope with its 24h and 7d counts, from the same filtered keys as the page.
-const matchListCounts = String.raw`CREATE OR REPLACE FUNCTION public.match_list_counts(p_scope text, p_profile_id uuid, p_source text)
+const matchListCounts = String.raw`CREATE OR REPLACE FUNCTION public.match_list_counts(p_scope text, p_profile_id uuid DEFAULT NULL, p_source text DEFAULT NULL)
  RETURNS TABLE(list text, "count24h" integer, "count7d" integer)
  LANGUAGE sql
  STABLE SECURITY DEFINER
@@ -554,7 +554,7 @@ REVOKE EXECUTE ON FUNCTION public.match_list_counts(text, uuid, text) FROM PUBLI
 GRANT EXECUTE ON FUNCTION public.match_list_counts(text, uuid, text) TO authenticated;`;
 
 // The sourceOf values present among the list's jobs over 7 days (sourceOptions' "present").
-const matchListSources = String.raw`CREATE OR REPLACE FUNCTION public.match_list_sources(p_scope text, p_list text, p_profile_id uuid)
+const matchListSources = String.raw`CREATE OR REPLACE FUNCTION public.match_list_sources(p_scope text, p_list text, p_profile_id uuid DEFAULT NULL)
  RETURNS TABLE(source text)
  LANGUAGE sql
  STABLE SECURITY DEFINER
@@ -571,7 +571,7 @@ GRANT EXECUTE ON FUNCTION public.match_list_sources(text, text, uuid) TO authent
 // Applications: one keyset page of the caller's decisions in one status, with
 // job_decision_list's columns and rules (latest: 20261116T2230_job_decision_reads), newest
 // decision first, then job id.
-const jobDecisionPage = String.raw`CREATE OR REPLACE FUNCTION public.job_decision_page(p_status text, p_after_at timestamp with time zone, p_after_job uuid, p_limit integer)
+const jobDecisionPage = String.raw`CREATE OR REPLACE FUNCTION public.job_decision_page(p_status text, p_after_at timestamp with time zone DEFAULT NULL, p_after_job uuid DEFAULT NULL, p_limit integer DEFAULT 20)
  RETURNS TABLE("jobId" uuid, status text, reason text, note text, "decidedAt" timestamp with time zone, kind text, title text, "companyName" text, location text, "publishedAt" text, "postedAt" timestamp with time zone, closed boolean, "postingUrl" text, "applyUrl" text, channels text[], "hasMatch" boolean)
  LANGUAGE sql
  STABLE SECURITY DEFINER
@@ -603,7 +603,7 @@ WHERE d."userId" = (SELECT auth.uid())
        OR d."decidedAt" < p_after_at
        OR (d."decidedAt" = p_after_at AND d."jobId" > p_after_job))
 ORDER BY d."decidedAt" DESC, d."jobId"
-LIMIT p_limit
+LIMIT LEAST(COALESCE(p_limit, 20), 100)
 $function$;
 REVOKE EXECUTE ON FUNCTION public.job_decision_page(text, timestamptz, uuid, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.job_decision_page(text, timestamptz, uuid, integer) TO authenticated;`;

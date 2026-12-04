@@ -7,7 +7,7 @@
  *   pnpm --filter @xjobs/db-tests db:volume -- --email a@b.test
  *   pnpm --filter @xjobs/db-tests db:volume -- --cleanup       # remove every volume row and user
  *
- * Sign in as the user with `pnpm users link <email>`. Local stack only (assertLocal).
+ * Sign in as the user with `pnpm users link <email>`. Refuses a remote database URL unless DB_TESTS_ALLOW_REMOTE=1 (assertLocal), like every db-tests helper.
  */
 import type pg from 'pg';
 import { admin } from './admin.js';

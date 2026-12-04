@@ -212,6 +212,14 @@ describe('job_decision_page and job_decision_counts', () => {
     expect(pages.flat().map((r) => r.jobId)).toEqual(tied);
   });
 
+  it('called with only p_status it returns the first page of 20', async () => {
+    const { data, error } = await c.client.rpc('job_decision_page', {
+      p_status: 'applied',
+    });
+    expect(error).toBeNull();
+    expect((data as PageRow[]).map((r) => r.jobId)).toEqual(applied);
+  });
+
   it('job_decision_counts counts each status', async () => {
     expect(await counts(c)).toEqual({ applied: 12, dismissed: 3, expired: 1 });
     expect((await page(c, 'expired', null, 20)).map((r) => r.jobId)).toEqual([

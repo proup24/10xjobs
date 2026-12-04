@@ -3230,9 +3230,9 @@ export type Database = {
       };
       job_decision_page: {
         Args: {
-          p_after_at: string;
-          p_after_job: string;
-          p_limit: number;
+          p_after_at?: string;
+          p_after_job?: string;
+          p_limit?: number;
           p_status: string;
         };
         Returns: {
@@ -3328,7 +3328,7 @@ export type Database = {
         }[];
       };
       match_list_counts: {
-        Args: { p_profile_id: string; p_scope: string; p_source: string };
+        Args: { p_profile_id?: string; p_scope: string; p_source?: string };
         Returns: {
           count24h: number;
           count7d: number;
@@ -3348,6 +3348,7 @@ export type Database = {
           jobId: string;
           k1: string;
           k2: string;
+          profileIds: string[];
           rescueOrigin: string;
         }[];
       };
@@ -3367,25 +3368,26 @@ export type Database = {
       };
       match_list_page: {
         Args: {
-          p_after_job: string;
-          p_after_k1: string;
-          p_after_k2: string;
-          p_limit: number;
+          p_after_job?: string;
+          p_after_k1?: string;
+          p_after_k2?: string;
+          p_limit?: number;
           p_list: string;
-          p_profile_id: string;
+          p_profile_id?: string;
           p_scope: string;
-          p_source: string;
+          p_source?: string;
           p_window: string;
         };
         Returns: {
           jobId: string;
           k1: string;
           k2: string;
+          profileIds: string[];
           rescueOrigin: string;
         }[];
       };
       match_list_sources: {
-        Args: { p_list: string; p_profile_id: string; p_scope: string };
+        Args: { p_list: string; p_profile_id?: string; p_scope: string };
         Returns: {
           source: string;
         }[];

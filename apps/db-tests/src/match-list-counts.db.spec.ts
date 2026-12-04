@@ -218,12 +218,31 @@ describe('match_list_counts and match_list_sources', () => {
       p_profile_id: null,
       p_source: null,
     });
-    expect(c.error).not.toBeNull();
+    expect(c.error?.message).toMatch(/permission denied/);
     const s = await anon().rpc('match_list_sources', {
       p_scope: 'board',
       p_list: 'matches',
       p_profile_id: null,
     });
-    expect(s.error).not.toBeNull();
+    expect(s.error?.message).toMatch(/permission denied/);
+  });
+
+  it('called with only the required arguments they return counts and sources', async () => {
+    const { user, profileId } = await userWithProfile();
+    const job = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, job);
+    const c = await user.client.rpc('match_list_counts', { p_scope: 'board' });
+    expect(c.error).toBeNull();
+    expect(c.data).toEqual(
+      expect.arrayContaining([
+        { list: 'matches', count24h: expect.any(Number), count7d: 1 },
+      ]),
+    );
+    const s = await user.client.rpc('match_list_sources', {
+      p_scope: 'board',
+      p_list: 'matches',
+    });
+    expect(s.error).toBeNull();
+    expect(s.data).toEqual([{ source: 'LINKEDIN_JOB_BOARD' }]);
   });
 });
