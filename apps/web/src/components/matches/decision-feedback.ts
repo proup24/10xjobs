@@ -1,6 +1,7 @@
 import { toast } from 'sonner';
 import { clearJobDecisionAction, decideJobAction } from '@/app/(app)/actions';
 import type { SaveResult } from '@/lib/setup/save-result';
+import { isWideScreen } from '@/lib/lists/wide-screen';
 import type { DecideJob } from './match-detail';
 
 /** The toast for a refused save: the form's own reason when it has one. */
@@ -25,10 +26,7 @@ export async function saved(call: () => Promise<SaveResult>) {
  * phone, where an open job hides the list.
  */
 export function nextJob(visibleJobIds: string[], jobId: string) {
-  const wide =
-    typeof window.matchMedia !== 'function' ||
-    window.matchMedia('(min-width: 768px)').matches;
-  if (!wide) return null;
+  if (!isWideScreen()) return null;
   const at = visibleJobIds.indexOf(jobId);
   return visibleJobIds[at + 1] ?? visibleJobIds[at - 1] ?? null;
 }

@@ -5,7 +5,13 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import {
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { loadEmailEnvAction, reportMismatchAction } from '@/app/(app)/actions';
 import { DetailSkeleton } from '@/components/lists/detail-skeleton';
 import { ListBoundary } from '@/components/lists/list-error';
@@ -25,6 +31,7 @@ import { useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListDecisions } from '@/lib/lists/use-list-decisions';
 import { usePagedList } from '@/lib/lists/use-paged-list';
 import { useViewUrl } from '@/lib/lists/use-view-url';
+import { useWideScreen } from '@/lib/lists/wide-screen';
 import type { Labels } from '@/lib/matches/checks';
 import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
@@ -156,6 +163,7 @@ function PostListPane({
   now,
   emailEnv,
   profileLabels,
+  scrollRoot,
 }: {
   params: ListParams;
   state: PostsViewState;
@@ -165,6 +173,8 @@ function PostListPane({
   now: Date;
   emailEnv?: EmailEnv;
   profileLabels: Record<string, string>;
+  /** The column the list scrolls in from `md` up; the viewport below it. */
+  scrollRoot?: RefObject<HTMLDivElement | null>;
 }) {
   const {
     items,
@@ -217,6 +227,7 @@ function PostListPane({
         disabled={!hasMore}
         busy={fetching}
         loading={loadingMore}
+        root={scrollRoot}
       />
     </>
   );
@@ -382,6 +393,8 @@ export function PostsView({
     readPostsView(new URLSearchParams(window.location.search), profiles);
   const go = (next: Partial<PostsViewState>) => setView({ ...state, ...next });
   const openJob = (job: string | null) => setView({ ...current(), job });
+  const wide = useWideScreen();
+  const listColumn = useRef<HTMLDivElement>(null);
 
   // The profile already fell back to the default one (readPostsView) before the key is built.
   const params: ListParams = {
@@ -453,6 +466,7 @@ export function PostsView({
       {notice}
       <div className="flex flex-col gap-6 md:flex-row">
         <div
+          ref={listColumn}
           className={cn(
             'flex flex-col gap-3 md:sticky md:top-0 md:-mt-4 md:max-h-svh md:w-96 md:shrink-0 md:self-start md:overflow-y-auto md:pt-4',
             state.job && 'hidden md:flex',
@@ -498,6 +512,7 @@ export function PostsView({
                 now={now}
                 emailEnv={emailEnv}
                 profileLabels={profileLabels}
+                scrollRoot={wide ? listColumn : undefined}
               />
             </ListBoundary>
           )}

@@ -76,4 +76,27 @@ describe('ScrollSentinel', () => {
     expect(observers).toHaveLength(0);
     expect(container.firstChild).toBeNull();
   });
+
+  it('uses the given root for the observer', () => {
+    const column = document.createElement('div');
+    const { unmount } = render(
+      <ScrollSentinel onVisible={vi.fn()} disabled={false} root={column} />,
+    );
+    expect(observers[0].opts.root).toBe(column);
+    expect(observers[0].opts.rootMargin).toBe('400px');
+    unmount();
+    render(
+      <ScrollSentinel
+        onVisible={vi.fn()}
+        disabled={false}
+        root={{ current: column }}
+      />,
+    );
+    expect(observers[1].opts.root).toBe(column);
+  });
+
+  it('uses the viewport without a root', () => {
+    render(<ScrollSentinel onVisible={vi.fn()} disabled={false} />);
+    expect(observers[0].opts.root).toBeNull();
+  });
 });
