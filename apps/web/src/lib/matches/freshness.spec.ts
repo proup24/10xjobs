@@ -85,6 +85,23 @@ describe('effectivePostedAt with a malformed publishedAt', () => {
   });
 });
 
+describe('effectivePostedAt as SQL effective_posted_at', () => {
+  const base = { postedAt: null, firstSeenAt: '2026-11-09T15:00:00+00:00' };
+  it('an impossible day rolls over the month', () => {
+    expect(
+      effectivePostedAt({ ...base, publishedAt: '2026-02-30' }).at,
+    ).toEqual(new Date('2026-03-02T00:00:00Z'));
+    expect(
+      effectivePostedAt({ ...base, publishedAt: '2026-04-31' }).at,
+    ).toEqual(new Date('2026-05-01T00:00:00Z'));
+  });
+  it('a year before 1000 falls back to firstSeenAt', () => {
+    expect(
+      effectivePostedAt({ ...base, publishedAt: '0999-01-01' }).at,
+    ).toEqual(new Date('2026-11-09T15:00:00Z'));
+  });
+});
+
 describe('postedPhrase', () => {
   it('words an exact time as an approximate age', () => {
     expect(postedPhrase(job('2026-11-10T18:00:00Z'), now)).toBe('~3 hours ago');
