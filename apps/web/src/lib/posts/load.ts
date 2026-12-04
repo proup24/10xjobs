@@ -23,18 +23,6 @@ export async function loadPostExtras(
   return new Map((r.data ?? []).map((e) => [e.jobId, e]));
 }
 
-/** Posts the engine dropped as junk since `since`, one row per job and author. */
-export async function loadJunk(
-  supabase: Client,
-  since: Date,
-): Promise<JunkRow[]> {
-  const r = await supabase.rpc('post_junk_list', {
-    p_since: since.toISOString(),
-  });
-  if (r.error) throw loadError('post junk read', r.error);
-  return r.data ?? [];
-}
-
 /** Posts the user rescued from junk, with their decision status. */
 export async function loadRescues(supabase: Client): Promise<RescueRow[]> {
   const r = await supabase.rpc('post_rescue_list');

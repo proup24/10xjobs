@@ -136,6 +136,20 @@ describe('match_list_page', () => {
     ]);
   });
 
+  it('source INDEED keeps only INDEED jobs', async () => {
+    const { user, profileId } = await userWithProfile({ indeedSearch: true });
+    const indeed = await seedDetailedJob({ channels: ['INDEED'] });
+    await seedMatchOn(user.id, profileId, indeed);
+    const board = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, board);
+    const ashby = await seedDetailedJob({ channels: ['ASHBY'] });
+    await seedMatchOn(user.id, profileId, ashby);
+
+    expect(
+      await ids(user, { scope: 'indeed', list: 'matches', source: 'INDEED' }),
+    ).toEqual([indeed.jobId]);
+  });
+
   it('review: a review row the user moved to Matches is on Matches, not Review', async () => {
     const { user, profileId } = await userWithProfile();
     const moved = await seedDetailedJob();
@@ -227,6 +241,66 @@ describe('match_list_page', () => {
     expect(
       await ids(user, { scope: 'posts', list: 'junk', profileId: p2 }),
     ).toEqual([older.jobId]);
+  });
+
+  it('posts junk 24h window goes by firstSeenAt, not posted time', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const q = await seedPostQuery(profileId);
+    // Both posts were posted on 2026-11-26 (seedPost); only one was first seen today.
+    const seenNow = await seedPost({ verdict: 'junk', firstSeenAt: ago(HOUR) });
+    await seedPostRawItem(seenNow.jobId, [q]);
+    const seenEarlier = await seedPost({
+      verdict: 'junk',
+      firstSeenAt: ago(2 * DAY),
+    });
+    await seedPostRawItem(seenEarlier.jobId, [q]);
+
+    expect(
+      await ids(user, { scope: 'posts', list: 'junk', window: '24h' }),
+    ).toEqual([seenNow.jobId]);
+    expect(
+      await ids(user, { scope: 'posts', list: 'junk', window: '7d' }),
+    ).toEqual([seenNow.jobId, seenEarlier.jobId]);
+  });
+
+  it('posts Review leaves out a review row the user rejected; it is on Disqualified', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'a', email: null },
+        { roleKey: 'b', email: null },
+      ],
+    });
+    const rejected = await seedPostRole(post, 'a');
+    const rejectedMatch = await seedMatchOn(user.id, profileId, rejected, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    const waiting = await seedPostRole(post, 'b');
+    await seedMatchOn(user.id, profileId, waiting, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    const choice = await user.client.from('match_reviews').insert({
+      userId: user.id,
+      profileId,
+      matchId: rejectedMatch,
+      jobId: rejected.jobId,
+      choice: 'rejected',
+      rule: SENIORITY.rule,
+      field: SENIORITY.field,
+    });
+    expect(choice.error).toBeNull();
+
+    expect(await ids(user, { scope: 'posts', list: 'review' })).toEqual([
+      waiting.jobId,
+    ]);
+    expect(await ids(user, { scope: 'posts', list: 'disqualified' })).toEqual([
+      rejected.jobId,
+    ]);
   });
 
   it('24h window keeps jobs posted within 24 hours by effective posted time', async () => {
@@ -409,7 +483,7 @@ describe('match_list_page', () => {
     ).toEqual([]);
   });
 
-  it('returns profileIds: every profile with a row on a plain job, merged with the rescue\'s on a rescue', async () => {
+  it("returns profileIds: every profile with a row on a plain job, merged with the rescue's on a rescue", async () => {
     const { user, profileId: p1 } = await userWithProfile();
     const p2 = await seedProfile(user.id);
     await publishProfile(p2);
@@ -514,8 +588,7 @@ describe('match_list_page', () => {
       review: SENIORITY,
     });
     expect(
-      (await user.client.rpc('post_rescue', { p_job_id: rescued.jobId }))
-        .error,
+      (await user.client.rpc('post_rescue', { p_job_id: rescued.jobId })).error,
     ).toBeNull();
     // A second row on the rescued job that would otherwise put it on Review.
     const p2 = await seedProfile(user.id);
