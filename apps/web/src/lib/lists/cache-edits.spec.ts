@@ -200,6 +200,62 @@ describe('removeJob', () => {
     // The restored list is not made fresher than it was.
     expect(qc.getQueryState(listKey(posts))?.dataUpdatedAt).toBe(before);
   });
+
+  it('undo after a second removal brings back only the first job', () => {
+    const { qc } = seeded();
+    const undoC = removeJob(qc, posts, 'C');
+    removeJob(qc, posts, 'D');
+    expect(ids(qc)).toEqual([['A', 'B'], []]);
+    expect(countsOf(qc)).toEqual({ '24h': 1, '7d': 2 });
+    undoC();
+    expect(ids(qc)).toEqual([['A', 'B'], ['C']]);
+    // C counted in 24h and 7d; D's removal stays counted.
+    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 3 });
+    // A second call does nothing.
+    undoC();
+    expect(ids(qc)).toEqual([['A', 'B'], ['C']]);
+    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 3 });
+  });
+
+  it('the undo keeps what changed since: a fresh page one and fresh counts stay', () => {
+    const { qc } = seeded();
+    const undoC = removeJob(qc, posts, 'C');
+    const fresh = page({ items: [item('N', 1), item('A', 2)] }, cursor('A'));
+    qc.setQueryData<Pages>(listKey(posts), (d) =>
+      d ? { ...d, pages: [fresh, ...d.pages.slice(1)] } : d,
+    );
+    qc.setQueryData(countsKey(posts), counts({ '24h': 7, '7d': 9 }));
+    undoC();
+    expect(ids(qc)).toEqual([
+      ['N', 'A'],
+      ['C', 'D'],
+    ]);
+    expect(countsOf(qc)).toEqual({ '24h': 8, '7d': 10 });
+  });
+
+  it('the undo puts the job at the end of a shorter page, skips a page that is gone, and never doubles it', () => {
+    const { qc } = seeded();
+    const undoD = removeJob(qc, posts, 'D');
+    qc.setQueryData<Pages>(listKey(posts), (d) =>
+      d ? { ...d, pages: [d.pages[0], { ...d.pages[1], items: [] }] } : d,
+    );
+    undoD();
+    expect(ids(qc)).toEqual([['A', 'B'], ['D']]);
+
+    const undoB = removeJob(qc, posts, 'B');
+    qc.setQueryData<Pages>(listKey(posts), (d) =>
+      d ? { ...d, pages: [page({ items: [item('B', 30)] })] } : d,
+    );
+    undoB();
+    expect(ids(qc)).toEqual([['B']]);
+
+    const undoGone = removeJob(qc, posts, 'B');
+    qc.setQueryData<Pages>(listKey(posts), (d) =>
+      d ? { ...d, pages: [] } : d,
+    );
+    undoGone();
+    expect(ids(qc)).toEqual([]);
+  });
 });
 
 describe('setViewed', () => {

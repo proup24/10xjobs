@@ -832,18 +832,26 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
   };
 
   /** The detail of j2 (posted 2 h ago), in a list j1, j2 | j3, j4. */
-  /** `paged`: the list is also shown (usePagedList), so an invalidation refetches page one. */
-  function harness(row: MatchRow = matchRow({ jobId: 'j2' }), paged = false) {
+  /**
+   * The detail of each row (one MatchDetail per row) over a list j1, j2 | `page2`.
+   * `paged`: the list is also shown (usePagedList), so an invalidation refetches page one.
+   */
+  function harness(
+    row: MatchRow | MatchRow[] = matchRow({ jobId: 'j2' }),
+    paged = false,
+    page2 = ['j3', 'j4'],
+  ) {
+    const rows = Array.isArray(row) ? row : [row];
     const qc = new QueryClient();
     const pages: Pages = {
-      pages: [page(['j1', 'j2'], cursor), page(['j3', 'j4'], null)],
+      pages: [page(['j1', 'j2'], cursor), page(page2, null)],
       pageParams: [null, cursor],
     };
     qc.setQueryData(listKey(params), pages);
     qc.setQueryData(countsKey(params), counts);
     const openJob = vi.fn();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
-    function Harness() {
+    function Harness({ row }: { row: MatchRow }) {
       const { decide, decideJob } = useListDecisions(
         row.jobId,
         params,
@@ -858,7 +866,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
           userId="u1"
           backHref="/"
           onDecide={decide}
-          onDecideJob={decideJob(['j1', 'j2', 'j3', 'j4'])}
+          onDecideJob={decideJob(['j1', 'j2', ...page2])}
         />
       );
     }
@@ -868,7 +876,9 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     }
     render(
       <QueryClientProvider client={qc}>
-        <Harness />
+        {rows.map((r) => (
+          <Harness key={r.jobId} row={r} />
+        ))}
         {paged && (
           <Suspense fallback={null}>
             <List />
@@ -890,6 +900,12 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
         new Promise((r) => (answer = r)),
       );
       const h = harness();
+      // What the cache holds when the invalidation starts.
+      let atInvalidation: unknown;
+      h.invalidate.mockImplementation(() => {
+        atInvalidation = { ids: h.ids(), matches: h.matches() };
+        return Promise.resolve();
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
       // The job leaves the list at once, before the save answers.
       await waitFor(() => expect(h.ids()).toEqual([['j1'], ['j3', 'j4']]));
@@ -906,8 +922,15 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
       expect(h.openJob).not.toHaveBeenCalled();
       expect(toast.success).not.toHaveBeenCalled();
-      // A refused save also reads the lists again, once.
+      // A refused save also reads the lists again, once, after the job is back.
       expect(h.invalidate).toHaveBeenCalledTimes(1);
+      expect(atInvalidation).toEqual({
+        ids: [
+          ['j1', 'j2'],
+          ['j3', 'j4'],
+        ],
+        matches: { '24h': 3, '7d': 4 },
+      });
   });
 
   it('a saved decision opens the next job and invalidates once', async () => {
@@ -965,6 +988,54 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     expect(toast.error).toHaveBeenCalledWith("Couldn't save. Try again.");
     expect(h.ids()).toEqual([['j1', 'j2'], ['j4']]);
     expect(h.invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('decide j3 then j5, Undo j3: j3 is back, j5 stays out', async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'saved' });
+    vi.mocked(clearJobDecisionAction).mockResolvedValue({ status: 'saved' });
+    // Page one comes back unchanged: page 2 stays from the cache after each refetch.
+    fetchListPage.mockResolvedValue(page(['j1', 'j2'], cursor));
+    const h = harness(
+      [matchRow({ jobId: 'j3' }), matchRow({ jobId: 'j5' })],
+      true,
+      ['j3', 'j4', 'j5'],
+    );
+    const [expiredJ3, expiredJ5] = screen.getAllByRole('button', {
+      name: 'Expired',
+    });
+    fireEvent.click(expiredJ3);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    fireEvent.click(expiredJ5);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    expect(h.ids()).toEqual([['j1', 'j2'], ['j4']]);
+    expect(h.matches()).toEqual({ '24h': 1, '7d': 2 });
+    const undoJ3 = vi.mocked(toast.success).mock.calls[0][1] as {
+      action: { onClick: () => Promise<void> };
+    };
+    await undoJ3.action.onClick();
+    expect(clearJobDecisionAction).toHaveBeenCalledWith('j3');
+    await waitFor(() =>
+      expect(h.qc.getQueryState(listKey(params))?.fetchStatus).toBe('idle'),
+    );
+    expect(h.ids()).toEqual([
+      ['j1', 'j2'],
+      ['j3', 'j4'],
+    ]);
+    expect(h.matches()).toEqual({ '24h': 2, '7d': 3 });
+  });
+
+  it('a refused review choice puts the job back and invalidates once', async () => {
+    vi.mocked(decideReviewAction).mockResolvedValue({ status: 'failed' });
+    const h = harness({ ...reviewRow(), jobId: 'j2' });
+    fireEvent.click(screen.getByRole('button', { name: 'Move to matches' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(h.ids()).toEqual([
+      ['j1', 'j2'],
+      ['j3', 'j4'],
+    ]);
+    expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
+    expect(h.invalidate).toHaveBeenCalledTimes(1);
+    expect(h.openJob).not.toHaveBeenCalled();
   });
 
   it('a saved review choice closes the job and invalidates once', async () => {

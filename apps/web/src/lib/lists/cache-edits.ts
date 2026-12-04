@@ -35,72 +35,110 @@ const holds = (data: Pages | undefined, jobId: string) =>
       pg.jobs.some((j) => j.jobId === jobId),
   ) ?? false;
 
+/** Where a removed job sat: its page, which array, its offset there, and the entry itself. */
+type Spot =
+  | { page: number; field: 'items'; at: number; value: ListPage['items'][number] }
+  | { page: number; field: 'jobs'; at: number; value: ListPage['jobs'][number] };
+
 /**
  * Takes the job out of every cached page of the list (both windows of it) and lowers the list's
  * 7d count, and its 24h count when the job counts there, by one. Page cursors stay, so scrolling
- * continues where it was. The returned undo puts back the pages and counts exactly as they were.
+ * continues where it was. The returned undo puts back only this job, at its page and offset (the
+ * end of that page when it got shorter; nowhere when the page is gone or the job is already
+ * back), and raises the counts by what was lowered. The rest of the cache is left as it is then,
+ * so a later removal or a refetch is never overwritten.
  */
 export function removeJob(
   qc: QueryClient,
   p: ListParams,
   jobId: string,
 ): () => void {
-  const saved: [QueryKey, unknown, number][] = [];
-  const keep = (key: QueryKey) => {
-    const state = qc.getQueryState(key);
-    saved.push([key, state?.data, state?.dataUpdatedAt ?? 0]);
-  };
-  const write = (key: QueryKey, data: unknown, updatedAt: number) =>
-    qc.setQueryData(key, data, { updatedAt });
+  // Data written here keeps its time, so an edit never makes a list look fresher.
+  const write = (key: QueryKey, data: unknown) =>
+    qc.setQueryData(key, data, {
+      updatedAt: qc.getQueryState(key)?.dataUpdatedAt ?? Date.now(),
+    });
 
+  const removed: { key: QueryKey; spots: Spot[] }[] = [];
   let in24h = false;
-  let found = false;
   for (const window of ['24h', '7d'] as const) {
     const key = listKey({ ...p, window });
     const data = qc.getQueryData<Pages>(key);
     if (!data || !holds(data, jobId)) continue;
-    found = true;
     if (window === '24h') in24h = true;
-    for (const pg of data.pages) {
+    const spots: Spot[] = [];
+    data.pages.forEach((pg, page) => {
       const t = windowTime(pg, p.list, jobId);
       if (!Number.isNaN(t) && Date.now() - t <= DAY_MS) in24h = true;
-    }
-    keep(key);
-    write(
-      key,
-      {
-        ...data,
-        pages: data.pages.map((pg) => ({
-          ...pg,
-          items: pg.items.filter((i) => i.jobId !== jobId),
-          jobs: pg.jobs.filter((j) => j.jobId !== jobId),
-        })),
-      },
-      qc.getQueryState(key)?.dataUpdatedAt ?? Date.now(),
-    );
+      pg.items.forEach((value, at) => {
+        if (value.jobId === jobId)
+          spots.push({ page, field: 'items', at, value });
+      });
+      pg.jobs.forEach((value, at) => {
+        if (value.jobId === jobId) spots.push({ page, field: 'jobs', at, value });
+      });
+    });
+    removed.push({ key, spots });
+    write(key, {
+      ...data,
+      pages: data.pages.map((pg) => ({
+        ...pg,
+        items: pg.items.filter((i) => i.jobId !== jobId),
+        jobs: pg.jobs.filter((j) => j.jobId !== jobId),
+      })),
+    });
   }
 
   const cKey = countsKey(p);
   const counts = qc.getQueryData<Counts>(cKey);
-  if (found && counts) {
-    keep(cKey);
+  let lowered = { '24h': 0, '7d': 0 };
+  if (removed.length > 0 && counts) {
     const c = counts[p.list];
-    write(
-      cKey,
-      {
-        ...counts,
-        [p.list]: {
-          '24h': in24h ? Math.max(0, c['24h'] - 1) : c['24h'],
-          '7d': Math.max(0, c['7d'] - 1),
-        },
+    lowered = {
+      '24h': in24h && c['24h'] > 0 ? 1 : 0,
+      '7d': c['7d'] > 0 ? 1 : 0,
+    };
+    write(cKey, {
+      ...counts,
+      [p.list]: {
+        '24h': c['24h'] - lowered['24h'],
+        '7d': c['7d'] - lowered['7d'],
       },
-      qc.getQueryState(cKey)?.dataUpdatedAt ?? Date.now(),
-    );
+    });
   }
 
+  let undone = false;
   return () => {
-    for (const [key, data, updatedAt] of saved)
-      if (data !== undefined) write(key, data, updatedAt);
+    if (undone) return;
+    undone = true;
+    for (const { key, spots } of removed) {
+      const data = qc.getQueryData<Pages>(key);
+      if (!data || holds(data, jobId)) continue;
+      const pages = data.pages.map((pg, page) => {
+        const here = spots.filter((s) => s.page === page);
+        if (here.length === 0) return pg;
+        const items = [...pg.items];
+        const jobs = [...pg.jobs];
+        for (const s of here) {
+          if (s.field === 'items')
+            items.splice(Math.min(s.at, items.length), 0, s.value);
+          else jobs.splice(Math.min(s.at, jobs.length), 0, s.value);
+        }
+        return { ...pg, items, jobs };
+      });
+      write(key, { ...data, pages });
+    }
+    const now = qc.getQueryData<Counts>(cKey);
+    if (now && (lowered['24h'] || lowered['7d'])) {
+      const c = now[p.list];
+      write(cKey, {
+        ...now,
+        [p.list]: {
+          '24h': c['24h'] + lowered['24h'],
+          '7d': c['7d'] + lowered['7d'],
+        },
+      });
+    }
   };
 }
 
