@@ -5,7 +5,7 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { useState, type ReactNode, type RefObject } from 'react';
 import { reportMismatchAction } from '@/app/(app)/actions';
 import { DetailSkeleton } from '@/components/lists/detail-skeleton';
 import { ListBoundary } from '@/components/lists/list-error';
@@ -25,6 +25,7 @@ import {
 } from '@/lib/lists/profile-items';
 import { useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListDecisions } from '@/lib/lists/use-list-decisions';
+import { useNow } from '@/lib/lists/use-now';
 import { usePagedList } from '@/lib/lists/use-paged-list';
 import { usePhoneScroll } from '@/lib/lists/use-phone-scroll';
 import { useViewUrl } from '@/lib/lists/use-view-url';
@@ -231,7 +232,7 @@ export function MatchesView({
   /** The tab's path, kept by every link and push: `/` (the default) or `/indeed`. */
   basePath?: '/' | '/indeed';
 }) {
-  const now = useMemo(() => new Date(nowIso), [nowIso]);
+  const now = useNow(nowIso);
   const scope = basePath === '/indeed' ? 'indeed' : 'board';
   const defaults = { tab: '24h', profile: defaultProfile(profiles) } as const;
   const href = (next: ViewState) => viewStateHref(next, defaults, basePath);
