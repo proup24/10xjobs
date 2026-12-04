@@ -486,9 +486,29 @@ SELECT x."jobId", x.k1, x.k2, x."postedAt", x."firstSeenAt", x."lastSeenAt", x."
 $function$;
 REVOKE EXECUTE ON FUNCTION public.match_list_keys(text, text, uuid) FROM PUBLIC, anon, authenticated;`;
 
-// One keyset page of a list: the window (24h by effective posted time, Junk by firstSeenAt; 7d
-// is match_list_keys' own window) and the source (sourceOf: a LinkedIn trial channel is
-// LINKEDIN_JOB_BOARD), then the jobs after the cursor in k1 DESC, k2 DESC, jobId order.
+// The jobs of a list that pass the source rule (sourceOf: a LinkedIn trial channel is
+// LINKEDIN_JOB_BOARD), over match_list_keys' 7 days, with whether each is also in the 24h window
+// (24h by effective posted time, Junk by firstSeenAt). The one place the window and source rules
+// live: match_list_page and match_list_counts both read it, so a count cannot drift from its list.
+const matchListFiltered = String.raw`CREATE OR REPLACE FUNCTION public.match_list_filtered(p_scope text, p_list text, p_profile_id uuid, p_source text)
+ RETURNS TABLE("jobId" uuid, k1 timestamp with time zone, k2 timestamp with time zone, "in24h" boolean, "rescueOrigin" text, channels text[])
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+SELECT k."jobId", k.k1, k.k2,
+       CASE WHEN p_list = 'junk' THEN k."firstSeenAt" ELSE k."postedAt" END >= now() - interval '24 hours',
+       k."rescueOrigin", k.channels
+  FROM public.match_list_keys(p_scope, p_list, p_profile_id) k
+ WHERE p_source IS NULL OR EXISTS (
+         SELECT 1 FROM unnest(k.channels) c(channel)
+          WHERE CASE WHEN c.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')
+                     THEN 'LINKEDIN_JOB_BOARD' ELSE c.channel END = p_source)
+$function$;
+REVOKE EXECUTE ON FUNCTION public.match_list_filtered(text, text, uuid, text) FROM PUBLIC, anon, authenticated;`;
+
+// One keyset page of a list: the window and source (match_list_filtered), then the jobs after the
+// cursor in k1 DESC, k2 DESC, jobId order.
 const matchListPage = String.raw`CREATE OR REPLACE FUNCTION public.match_list_page(p_scope text, p_list text, p_window text, p_profile_id uuid, p_source text, p_after_k1 timestamp with time zone, p_after_k2 timestamp with time zone, p_after_job uuid, p_limit integer)
  RETURNS TABLE("jobId" uuid, k1 timestamp with time zone, k2 timestamp with time zone, "rescueOrigin" text)
  LANGUAGE sql
@@ -496,14 +516,9 @@ const matchListPage = String.raw`CREATE OR REPLACE FUNCTION public.match_list_pa
  SET search_path TO ''
 AS $function$
 SELECT k."jobId", k.k1, k.k2, k."rescueOrigin"
-  FROM public.match_list_keys(p_scope, p_list, p_profile_id) k
+  FROM public.match_list_filtered(p_scope, p_list, p_profile_id, p_source) k
  WHERE p_window IN ('24h', '7d')
-   AND (p_window = '7d'
-        OR CASE WHEN p_list = 'junk' THEN k."firstSeenAt" ELSE k."postedAt" END >= now() - interval '24 hours')
-   AND (p_source IS NULL OR EXISTS (
-         SELECT 1 FROM unnest(k.channels) c(channel)
-          WHERE CASE WHEN c.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')
-                     THEN 'LINKEDIN_JOB_BOARD' ELSE c.channel END = p_source))
+   AND (p_window = '7d' OR k."in24h")
    -- After the cursor: a tie on both keys continues with the next job id.
    AND (p_after_k1 IS NULL
         OR (k.k1, k.k2) < (p_after_k1, p_after_k2)
@@ -513,6 +528,43 @@ SELECT k."jobId", k.k1, k.k2, k."rescueOrigin"
 $function$;
 REVOKE EXECUTE ON FUNCTION public.match_list_page(text, text, text, uuid, text, timestamptz, timestamptz, uuid, integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.match_list_page(text, text, text, uuid, text, timestamptz, timestamptz, uuid, integer) TO authenticated;`;
+
+// One row per list of the scope with its 24h and 7d counts, from the same filtered keys as the page.
+const matchListCounts = String.raw`CREATE OR REPLACE FUNCTION public.match_list_counts(p_scope text, p_profile_id uuid, p_source text)
+ RETURNS TABLE(list text, "count24h" integer, "count7d" integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+SELECT l.list,
+       (count(*) FILTER (WHERE k."in24h"))::integer,
+       count(k."jobId")::integer
+  FROM unnest(CASE p_scope
+                WHEN 'posts' THEN ARRAY['matches', 'review', 'disqualified', 'junk']
+                WHEN 'board' THEN ARRAY['matches', 'review']
+                WHEN 'indeed' THEN ARRAY['matches', 'review']
+                ELSE ARRAY[]::text[]
+              END) l(list)
+  LEFT JOIN LATERAL public.match_list_filtered(p_scope, l.list, p_profile_id, p_source) k ON true
+ GROUP BY l.list
+$function$;
+REVOKE EXECUTE ON FUNCTION public.match_list_counts(text, uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.match_list_counts(text, uuid, text) TO authenticated;`;
+
+// The sourceOf values present among the list's jobs over 7 days (sourceOptions' "present").
+const matchListSources = String.raw`CREATE OR REPLACE FUNCTION public.match_list_sources(p_scope text, p_list text, p_profile_id uuid)
+ RETURNS TABLE(source text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+SELECT DISTINCT CASE WHEN c.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')
+                     THEN 'LINKEDIN_JOB_BOARD' ELSE c.channel END
+  FROM public.match_list_keys(p_scope, p_list, p_profile_id) k
+ CROSS JOIN LATERAL unnest(k.channels) c(channel)
+$function$;
+REVOKE EXECUTE ON FUNCTION public.match_list_sources(text, text, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.match_list_sources(text, text, uuid) TO authenticated;`;
 
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
@@ -581,7 +633,28 @@ export default class M extends Migration<Start, End> {
         precheck: [],
         execute: [
           { description: 'create match_list_keys', sql: matchListKeys },
+          { description: 'create match_list_filtered', sql: matchListFiltered },
           { description: 'create match_list_page', sql: matchListPage },
+        ],
+        postcheck: [],
+      }),
+      rawSql({
+        id: 'functions.match_list_counts',
+        invariantId: 'paged-lists-counts',
+        label: 'match_list_counts, match_list_sources: list counts and sources',
+        operationClass: 'data',
+        target: {
+          id: 'postgres',
+          details: {
+            schema: 'public',
+            objectType: 'table',
+            name: 'job_matches',
+          },
+        },
+        precheck: [],
+        execute: [
+          { description: 'create match_list_counts', sql: matchListCounts },
+          { description: 'create match_list_sources', sql: matchListSources },
         ],
         postcheck: [],
       }),

@@ -3294,6 +3294,30 @@ export type Database = {
           viewedAt: string;
         }[];
       };
+      match_list_counts: {
+        Args: { p_profile_id: string; p_scope: string; p_source: string };
+        Returns: {
+          count24h: number;
+          count7d: number;
+          list: string;
+        }[];
+      };
+      match_list_filtered: {
+        Args: {
+          p_list: string;
+          p_profile_id: string;
+          p_scope: string;
+          p_source: string;
+        };
+        Returns: {
+          channels: string[];
+          in24h: boolean;
+          jobId: string;
+          k1: string;
+          k2: string;
+          rescueOrigin: string;
+        }[];
+      };
       match_list_keys: {
         Args: { p_list: string; p_profile_id: string; p_scope: string };
         Returns: {
@@ -3325,6 +3349,12 @@ export type Database = {
           k1: string;
           k2: string;
           rescueOrigin: string;
+        }[];
+      };
+      match_list_sources: {
+        Args: { p_list: string; p_profile_id: string; p_scope: string };
+        Returns: {
+          source: string;
         }[];
       };
       normalize_email_address: { Args: { p_input: string }; Returns: string };

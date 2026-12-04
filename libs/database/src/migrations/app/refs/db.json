@@ -75,6 +75,7 @@
     "create-profile-posting-languages",
     "paged-lists-effective-posted-at",
     "paged-lists-match-details-ids",
-    "paged-lists-page"
+    "paged-lists-page",
+    "paged-lists-counts"
   ]
 }
