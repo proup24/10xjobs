@@ -413,13 +413,10 @@ export function PostsView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div
-        className={cn(
-          'flex flex-wrap items-center justify-between gap-2',
-          state.job && 'hidden md:flex',
-        )}
-      >
-        <h1 className="text-title-3">Social posts</h1>
+      <h1 className={cn('text-title-3', state.job && 'hidden md:block')}>
+        Social posts
+      </h1>
+      <div className={cn(state.job && 'hidden md:block')}>
         <SourceSwitch current="posts" tabs={tabs} />
       </div>
       {notice}

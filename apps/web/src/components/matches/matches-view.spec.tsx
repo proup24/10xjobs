@@ -255,6 +255,18 @@ const url = () => window.location.pathname + window.location.search;
 
 const fns = () => rpc.mock.calls.map(([fn]) => fn);
 
+// Base UI commits a mouse pick only when the press started on the item.
+async function pickList(name: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: 'List' }));
+  const item = await screen.findByRole('option', { name });
+  fireEvent.pointerDown(item, { pointerType: 'mouse' });
+  fireEvent.click(item);
+}
+
+/** The List select's current label, with its count. */
+const listLabel = () =>
+  screen.getByRole('combobox', { name: 'List' }).textContent;
+
 async function options(combobox: string) {
   fireEvent.click(screen.getByRole('combobox', { name: combobox }));
   const found = await screen.findAllByRole('option');
@@ -321,17 +333,16 @@ describe('MatchesView on the query layer', () => {
     ).toBeDefined();
   });
 
-  it('list tab counts show – until counts arrive', () => {
+  it('list select counts show – until counts arrive', async () => {
     rpc.mockImplementation(async (fn: string) =>
       fn === 'match_list_counts'
         ? new Promise(() => undefined)
         : { data: [], error: null },
     );
     renderView({}, { unseeded: ['counts'] });
-    const tabs = within(screen.getByRole('tablist', { name: 'List' }));
-    expect(tabs.getByRole('tab', { name: 'Matches (–)' })).toBeTruthy();
-    expect(tabs.getByRole('tab', { name: 'Review (–)' })).toBeTruthy();
+    expect(listLabel()).toContain('Matches (–)');
     expect(screen.getByRole('tab', { name: 'Last 24 hours (–)' })).toBeTruthy();
+    expect(await options('List')).toEqual(['Matches (–)', 'Review (–)']);
   });
 
   it('a decision on the board edits the cache and never refreshes the router', async () => {
@@ -352,7 +363,7 @@ describe('MatchesView on the query layer', () => {
     expect(
       rowLinks().map((l) => within(l).getByRole('heading').textContent),
     ).toEqual(['Mid job']);
-    expect(screen.getByRole('tab', { name: 'Matches (2)' })).toBeTruthy();
+    expect(listLabel()).toContain('Matches (2)');
     expect(refresh).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
     // Undo puts it back, again without the router.
@@ -410,12 +421,10 @@ describe('MatchesView counts', () => {
     await waitFor(() =>
       expect(qc.getQueryState(countsKey(params()))?.status).toBe('error'),
     );
-    expect(screen.getByRole('tab', { name: 'Matches (–)' })).toBeTruthy();
+    expect(listLabel()).toContain('Matches (–)');
     recover();
     fireEvent.click(retry);
-    expect(
-      await screen.findByRole('tab', { name: 'Matches (3)' }),
-    ).toBeTruthy();
+    await waitFor(() => expect(listLabel()).toContain('Matches (3)'));
     err.mockRestore();
   });
 
@@ -430,9 +439,7 @@ describe('MatchesView counts', () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
-    expect(
-      await screen.findByRole('tab', { name: 'Matches (3)' }),
-    ).toBeTruthy();
+    await waitFor(() => expect(listLabel()).toContain('Matches (3)'));
     focusManager.setFocused(undefined);
   });
 
@@ -445,7 +452,7 @@ describe('MatchesView counts', () => {
         unseeded: ['list', 'counts', 'sources'],
       },
     );
-    expect(screen.queryByRole('tablist', { name: 'List' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'List' })).toBeNull();
     expect(screen.queryByRole('tablist', { name: 'Posted' })).toBeNull();
     expect(screen.queryByText(/–/)).toBeNull();
     expect(fns()).not.toContain('match_list_counts');
@@ -476,17 +483,33 @@ describe('MatchesView actor badges', () => {
 });
 
 describe('MatchesView lists', () => {
-  it('counts both lists on the List tabs', () => {
+  it('counts both lists in the List select', async () => {
     renderView({}, { reviewRows: REVIEW });
-    const tabs = within(screen.getByRole('tablist', { name: 'List' }));
-    expect(tabs.getByRole('tab', { name: 'Matches (3)' })).toBeTruthy();
-    expect(tabs.getByRole('tab', { name: 'Review (1)' })).toBeTruthy();
+    expect(await options('List')).toEqual(['Matches (3)', 'Review (1)']);
   });
 
-  it('switches to the review list in the URL, closing the open job', () => {
+  it('puts the List select before the Profile select', () => {
+    renderView({}, { profiles: TWO });
+    const list = screen.getByRole('combobox', { name: 'List' });
+    const profile = screen.getByRole('combobox', { name: 'Profile' });
+    expect(
+      list.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('switches to the review list in the URL, closing the open job', async () => {
     renderView({ job: J2 }, { reviewRows: REVIEW, selected: [MID] });
-    fireEvent.click(screen.getByRole('tab', { name: 'Review (1)' }));
+    await pickList('Review (1)');
     expect(url()).toBe('/?list=review');
+  });
+
+  it('picking the current list changes nothing', async () => {
+    renderView({ job: J2 }, { reviewRows: REVIEW, selected: [MID] });
+    await pickList('Matches (3)');
+    expect(url()).toBe(`/?job=${J2}`);
+    expect(
+      screen.getByRole('heading', { name: 'Mid job', level: 2 }),
+    ).toBeTruthy();
   });
 
   it('lists the review jobs on the review list', () => {
@@ -912,7 +935,7 @@ describe('MatchesView notice slot', () => {
       { job: J2 },
       { basePath: '/indeed', reviewRows: REVIEW, selected: [MID] },
     );
-    fireEvent.click(screen.getByRole('tab', { name: 'Review (1)' }));
+    await pickList('Review (1)');
     expect(url()).toBe('/indeed?list=review');
     await waitFor(() =>
       expect(rpc).toHaveBeenCalledWith(
