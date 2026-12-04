@@ -28,7 +28,8 @@ async function gmailAddress(): Promise<string | null> {
 
 /**
  * The server reads only what the URL shows into the query cache: its status's first page, the
- * counts, and the open job (with its decision and email); the view reads the rest in the browser
+ * counts, and the open job (with its decision and email); the connected Gmail address goes to the
+ * view as a promise, so the engine call never delays the page. The view reads the rest in the browser
  * as the user moves. A job listed under another status than the URL's also has that status read,
  * since the view shows the job's own.
  */
@@ -45,25 +46,23 @@ export default async function Page({
   const view = readAppView(toParams(await searchParams));
   const qc = getServerQueryClient();
   const job = view.job;
-  const from = gmailAddress();
+  // The engine call never holds up the page: the view's email part waits for it alone.
+  const gmailFrom = gmailAddress();
   const openJob = async () => {
     if (!job) return;
-    const gmailFrom = await from;
     await qc.prefetchQuery({
       queryKey: jobKey('applications', job),
-      queryFn: () =>
-        fetchJobDetail(supabase, userId, 'applications', job, { gmailFrom }),
+      queryFn: () => fetchJobDetail(supabase, userId, 'applications', job),
     });
     const status = qc.getQueryData<JobDetail>(jobKey('applications', job))
       ?.decision?.status;
     if (isAppStatus(status) && status !== view.status)
       await prefetchApps(qc, supabase, status);
   };
-  const [lists, profiles, blocked, gmailFrom] = await Promise.all([
+  const [lists, profiles, blocked] = await Promise.all([
     preferenceLists(),
     preferenceProfiles(),
     loadBlockedAddresses(supabase),
-    from,
     prefetchApps(qc, supabase, view.status),
     prefetchAppCounts(qc, supabase),
     openJob(),

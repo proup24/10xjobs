@@ -50,15 +50,14 @@ export const NO_JOB_DETAIL: JobDetail = {
 
 /**
  * Reads one job's detail for a scope, in parallel. A malformed id reads nothing (Postgres would
- * fail on the uuid, 22P02) and gives the empty detail. `gmailFrom` (Applications) is the connected
- * Gmail address the email's link opens as.
+ * fail on the uuid, 22P02) and gives the empty detail. An Applications email is read without the
+ * Gmail address its link opens as: the page adds it once the engine answers.
  */
 export async function fetchJobDetail(
   supabase: Client,
   userId: string,
   scope: DetailScope,
   jobId: string,
-  { gmailFrom = null }: { gmailFrom?: string | null } = {},
 ): Promise<JobDetail> {
   if (!UUID.test(jobId)) return NO_JOB_DETAIL;
   if (scope === 'applications') {
@@ -67,7 +66,7 @@ export async function fetchJobDetail(
       // Every outcome and kind, seen or not: "Why it matched" shows while one row is left.
       loadMatch(supabase, jobId, null, null, false),
       loadPostings(supabase, jobId),
-      loadEmail(supabase, jobId, gmailFrom),
+      loadEmail(supabase, jobId, null),
     ]);
     return { ...NO_JOB_DETAIL, rows, postings, decision, email };
   }

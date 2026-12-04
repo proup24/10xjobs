@@ -4,7 +4,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { DismissReason } from '@xjobs/database/enums';
 import { clearJobDecisionAction, decideJobAction } from '@/app/(app)/actions';
-import { dismissReason } from '@/components/applications/decision-row';
 import { refused, saved } from '@/components/matches/decision-feedback';
 import type { AppStatus, AppView } from '@/lib/applications/view-state';
 import {
@@ -28,28 +27,15 @@ export type AppSave = (
     | { status: 'dismissed'; reason?: DismissReason; note?: string },
 ) => Promise<boolean>;
 
-/** The save that puts a decision back as it was (Undo of a move). */
-function asBefore(row: DecisionRow) {
-  if (row.status !== 'dismissed')
-    return { status: row.status as 'applied' | 'expired' };
-  const reason = dismissReason(row);
-  const note = row.note as string | null;
-  return {
-    status: 'dismissed' as const,
-    ...(reason ? { reason } : {}),
-    ...(note ? { note } : {}),
-  };
-}
-
 /**
  * The open job's decisions on Applications, through the query cache. A move to another status
  * takes the job out of its list and moves the counts at once (`editAppJob`), an edited reason
  * changes the row; a saved change sets the open job's decision, follows a moved job to its new
  * status (only while it is still open: the answer may come after the user moved on) and
  * invalidates once (Applications, the Matches lists and counts, the job's details); a refused
- * one puts the cache back, invalidates and shows today's toast. A move's toast offers Undo, which
- * saves the old decision and puts the job back where it was. Moving back to Matches leaves the
- * list at once and closes the job once saved. No router refresh.
+ * one puts the cache back, invalidates and shows today's toast. A move's toast has no Undo, as
+ * today: undoing would save the decision again and lose its time. Moving back to Matches leaves
+ * the list at once and closes the job once saved. No router refresh.
  */
 export function useAppDecisions(
   show: (v: AppView) => void,
@@ -107,24 +93,7 @@ export function useAppDecisions(
         return true;
       }
       follow(row.jobId, after.status as AppStatus);
-      toast.success(`Moved to ${STATUS_LABELS[after.status as AppStatus]}`, {
-        action: {
-          label: 'Undo',
-          onClick: async () => {
-            const back = await saved(() =>
-              decideJobAction({ jobId: row.jobId, ...asBefore(row) }),
-            );
-            if (back.status !== 'saved') {
-              refused(back);
-              return;
-            }
-            undo();
-            setAppDecision(qc, row.jobId, row);
-            follow(row.jobId, row.status as AppStatus);
-            await invalidate(row.jobId);
-          },
-        },
-      });
+      toast.success(`Moved to ${STATUS_LABELS[after.status as AppStatus]}`);
       return true;
     };
 

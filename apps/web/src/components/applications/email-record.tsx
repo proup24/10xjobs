@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, use, useState } from 'react';
 import { toast } from 'sonner';
 import { blockAddress } from '@/app/(app)/preferences/sending/actions';
 import { Badge } from '@/components/ui/badge';
@@ -14,16 +14,45 @@ import { timeAgo } from '@/lib/matches/freshness';
 
 const BLOCK_FAILED = "Couldn't block this address. Try again.";
 
-/** The email sent for an application: who it went to, when, what it said, and a way to stop. */
+/** The "Open in Gmail" link, opened as the account the page's promise names; none without one. */
+function GmailLink({
+  threadId,
+  gmailFrom,
+}: {
+  threadId: string;
+  gmailFrom: Promise<string | null>;
+}) {
+  const fromAddress = use(gmailFrom);
+  if (!fromAddress) return null;
+  return (
+    <a
+      href={gmailThreadUrl(fromAddress, threadId)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={buttonVariants({ variant: 'outline' })}
+    >
+      Open in Gmail
+    </a>
+  );
+}
+
+/**
+ * The email sent for an application: who it went to, when, what it said, and a way to stop.
+ * The Gmail link waits on its own for `gmailFrom` (the connected address, still being read);
+ * without it, the email's own `fromAddress` is used.
+ */
 export function EmailRecordSection({
   email,
   blocked: alreadyBlocked,
   now,
+  gmailFrom,
 }: {
   email: EmailRecord;
   /** True when the address is already on the user's blocked list. */
   blocked: boolean;
   now: Date;
+  /** The connected Gmail address as the server's promise; null in it when it can't be read. */
+  gmailFrom?: Promise<string | null>;
 }) {
   const [blocked, setBlocked] = useState(alreadyBlocked);
   const [pending, setPending] = useState(false);
@@ -113,15 +142,13 @@ export function EmailRecordSection({
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {isGmailThreadId(email.threadId) && email.fromAddress && (
-          <a
-            href={gmailThreadUrl(email.fromAddress, email.threadId)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Open in Gmail
-          </a>
+        {isGmailThreadId(email.threadId) && (
+          <Suspense fallback={null}>
+            <GmailLink
+              threadId={email.threadId}
+              gmailFrom={gmailFrom ?? Promise.resolve(email.fromAddress)}
+            />
+          </Suspense>
         )}
         {!blocked && (
           <Button variant="outline" loading={pending} onClick={block}>

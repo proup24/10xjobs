@@ -315,7 +315,7 @@ function renderView(
     postings?: JobPosting[];
     emails?: EmailRecord[];
     blockedAddresses?: string[];
-    gmailFrom?: string | null;
+    gmailFrom?: string | null | Promise<string | null>;
   } = {},
 ) {
   if (opts.decisions) db.decisions = opts.decisions;
@@ -330,7 +330,13 @@ function renderView(
       userId="u1"
       labels={labels}
       profileLabels={{ [P1]: 'Full-stack engineer' }}
-      gmailFrom={opts.gmailFrom === undefined ? 'me@gmail.com' : opts.gmailFrom}
+      gmailFrom={
+        opts.gmailFrom instanceof Promise
+          ? opts.gmailFrom
+          : Promise.resolve(
+              opts.gmailFrom === undefined ? 'me@gmail.com' : opts.gmailFrom,
+            )
+      }
       blockedAddresses={opts.blockedAddresses}
     />,
   );
@@ -769,12 +775,7 @@ describe('ApplicationsView detail', () => {
     expect(
       await screen.findByRole('heading', { name: /^Not for me ·/ }),
     ).toBeTruthy();
-    expect(toast.success).toHaveBeenCalledWith(
-      'Moved to Not for me',
-      expect.objectContaining({
-        action: expect.objectContaining({ label: 'Undo' }),
-      }),
-    );
+    expect(toast.success).toHaveBeenCalledWith('Moved to Not for me');
   });
 
   it('a move never refreshes the router', async () => {
@@ -811,39 +812,16 @@ describe('ApplicationsView detail', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('Undo of a move restores the job in its old status', async () => {
-    decideJobAction.mockImplementation(
-      async (d: { jobId: string; status: string }) => {
-        const row = dbRow(d.jobId);
-        row.status = d.status;
-        return { status: 'saved' };
-      },
-    );
-    renderView({ initial: { job: A1 } });
-    expect(await rows('Applied')).toEqual(['Applied one', 'Applied two']);
+  it('a move toast offers no Undo', async () => {
+    decideJobAction.mockResolvedValue({ status: 'saved' });
+    renderView({ initial: { status: 'dismissed', job: D1 } });
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Move to Not for me' }),
+      await screen.findByRole('button', { name: 'Mark applied' }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Not for me' }));
     await waitFor(() =>
-      expect(window.location.search).toBe(`?status=dismissed&job=${A1}`),
+      expect(toast.success).toHaveBeenCalledWith('Moved to Applied'),
     );
-    const [, opts] = toast.success.mock.calls[0];
-    await act(async () => opts.action.onClick());
-    expect(decideJobAction).toHaveBeenLastCalledWith({
-      jobId: A1,
-      status: 'applied',
-    });
-    await waitFor(() => expect(window.location.search).toBe(`?job=${A1}`));
-    expect(await rows('Applied')).toEqual(['Applied one', 'Applied two']);
-    expect(
-      await screen.findByRole('heading', { name: 'Applied 5 h ago' }),
-    ).toBeTruthy();
-    await waitFor(() =>
-      expect(screen.getByRole('tab', { name: 'Not for me (1)' })).toBeTruthy(),
-    );
-    expect(screen.getByRole('tab', { name: 'Applied (2)' })).toBeTruthy();
-    expect(refresh).not.toHaveBeenCalled();
+    expect(toast.success.mock.calls[0]).toHaveLength(1);
   });
 
   it('shows the reason and note, and Mark applied moves it to Applied', async () => {
@@ -929,10 +907,7 @@ describe('ApplicationsView detail', () => {
       }),
     );
     await waitFor(() => expect(window.location.search).toBe(`?job=${X1}`));
-    expect(toast.success).toHaveBeenCalledWith(
-      'Moved to Applied',
-      expect.anything(),
-    );
+    expect(toast.success).toHaveBeenCalledWith('Moved to Applied');
   });
 
   it('Move to Not for me on an expired job saves a dismissal', async () => {
@@ -1002,6 +977,18 @@ describe('ApplicationsView emails', () => {
     ).toBe(true);
   });
 
+  it('the list renders while the Gmail address is still loading', async () => {
+    const never = new Promise<string | null>(() => undefined);
+    renderView({ initial: { job: A1 }, emails: [email()], gmailFrom: never });
+    expect(await rows('Applied')).toEqual(['Applied one', 'Applied two']);
+    // The email shows meanwhile, without the link that needs the address.
+    expect(
+      await screen.findByRole('heading', { name: 'Emailed' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Full-stack role')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open in Gmail' })).toBeNull();
+  });
+
   it('shows a sent email with its address, subject, body and Gmail link', async () => {
     open({ emails: [email()] });
     expect(
@@ -1013,7 +1000,9 @@ describe('ApplicationsView emails', () => {
     expect(body.textContent).toBe('Hello,\nI saw your post.');
     expect(body.className).toContain('whitespace-pre-wrap');
     expect(
-      screen.getByRole('link', { name: 'Open in Gmail' }).getAttribute('href'),
+      (await screen.findByRole('link', { name: 'Open in Gmail' })).getAttribute(
+        'href',
+      ),
     ).toBe(
       'https://mail.google.com/mail/?authuser=me%40gmail.com#all/18c2f0a9',
     );

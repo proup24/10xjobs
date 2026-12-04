@@ -26,12 +26,11 @@ const detailQuery = (
   userId: string,
   scope: DetailScope,
   jobId: string | null,
-  gmailFrom?: string | null,
 ) => ({
   queryKey: jobKey(scope, jobId ?? ''),
   queryFn: (): Promise<JobDetail> =>
     jobId
-      ? fetchJobDetail(supabase, userId, scope, jobId, { gmailFrom })
+      ? fetchJobDetail(supabase, userId, scope, jobId)
       : Promise.resolve(NO_JOB_DETAIL),
 });
 
@@ -83,17 +82,16 @@ export type OpenApplication = {
 
 /**
  * The open job on Applications, read once per job into `jobKey('applications', id)` (the server
- * prefetch fills it for the URL's job), its email linked as `gmailFrom`, the page's Gmail address.
+ * prefetch fills it for the URL's job). Its email has no Gmail address yet (`fromAddress` null).
  * Suspends until it is there; opening a job reads no list.
  */
 export function useAppJobDetail(
   jobId: string,
   userId: string,
-  gmailFrom: string | null,
 ): OpenApplication {
   const [supabase] = useState(createSupabaseBrowserClient);
   const { data } = useSuspenseQuery(
-    detailQuery(supabase, userId, 'applications', jobId, gmailFrom),
+    detailQuery(supabase, userId, 'applications', jobId),
   );
   return {
     selected: data.rows,
@@ -110,11 +108,10 @@ export function useAppJobDetail(
 export function useAppDecision(
   jobId: string | null,
   userId: string,
-  gmailFrom: string | null,
 ): DecisionRow | null | undefined {
   const [supabase] = useState(createSupabaseBrowserClient);
   const { data } = useQuery({
-    ...detailQuery(supabase, userId, 'applications', jobId, gmailFrom),
+    ...detailQuery(supabase, userId, 'applications', jobId),
     enabled: jobId !== null,
   });
   return jobId === null ? null : data?.decision;

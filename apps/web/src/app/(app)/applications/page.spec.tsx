@@ -154,7 +154,9 @@ describe('Applications page', () => {
     expect(reads('job_decision_page')[0].args).toMatchObject({
       p_status: 'applied',
     });
-    expect(viewProps.last).toMatchObject({ gmailFrom: 'me@gmail.com' });
+    await expect(
+      (viewProps.last as { gmailFrom: Promise<string | null> }).gmailFrom,
+    ).resolves.toBe('me@gmail.com');
   });
 
   it('also reads the status the open job is listed under when the link names another', async () => {
@@ -164,5 +166,19 @@ describe('Applications page', () => {
       .filter((c) => c.filters.length === 0)
       .map((c) => c.args?.p_status);
     expect(statuses).toEqual(['applied', 'expired']);
+  });
+
+  it('the list renders while the Gmail address is still loading', async () => {
+    gmailStatus.mockReturnValue(new Promise(() => undefined));
+    answers.fn = decided('applied');
+    render(await Page({ searchParams: Promise.resolve({ job: JOB }) }));
+    expect(keys()).toEqual(
+      expect.arrayContaining([
+        ['apps', 'applied'],
+        ['appCounts'],
+        ['job', 'applications', JOB],
+      ]),
+    );
+    expect(viewProps.last).toMatchObject({ gmailFrom: expect.any(Promise) });
   });
 });

@@ -318,7 +318,7 @@ function OpenApplication({
 }: {
   jobId: string;
   userId: string;
-  gmailFrom: string | null;
+  gmailFrom: Promise<string | null>;
   labels: Labels;
   profileLabels: Record<string, string>;
   now: Date;
@@ -331,7 +331,6 @@ function OpenApplication({
   const { selected, postings, decision, email } = useAppJobDetail(
     jobId,
     userId,
-    gmailFrom,
   );
   if (!decision)
     return (
@@ -349,6 +348,7 @@ function OpenApplication({
         <EmailRecordSection
           key={jobId}
           email={email}
+          gmailFrom={gmailFrom}
           blocked={blockedAddresses.includes(
             normalizeAddress(email.toAddress) ?? '',
           )}
@@ -411,8 +411,11 @@ export function ApplicationsView({
   userId: string;
   labels: Labels;
   profileLabels: Record<string, string>;
-  /** The connected Gmail address the emails link to; null when it can't be read. */
-  gmailFrom: string | null;
+  /**
+   * The connected Gmail address the emails link to (null when it can't be read), as the server's
+   * promise: only the open job's email waits for it.
+   */
+  gmailFrom: Promise<string | null>;
   /** The user's blocked addresses, normalized. */
   blockedAddresses?: string[];
 }) {
@@ -428,7 +431,7 @@ export function ApplicationsView({
   };
   const listColumn = useListColumn();
   // A link naming a job under another status shows the tab the job is listed in.
-  const openDecision = useAppDecision(url.job, userId, gmailFrom);
+  const openDecision = useAppDecision(url.job, userId);
   const state = viewForJob(url, openDecision ? [openDecision] : []);
   const href = (next: Partial<AppView>) => appViewHref({ ...state, ...next });
   const go = (next: Partial<AppView>) => show({ ...state, ...next });
