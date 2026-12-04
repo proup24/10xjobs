@@ -21,6 +21,7 @@ import {
 import type { ListPage } from '@/lib/lists/fetch';
 import {
   countsKey,
+  jobKey,
   listKey,
   type Cursor,
   type ListName,
@@ -895,42 +896,42 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
   }
 
   it('a refused decision puts the job back where it was and restores the counts', async () => {
-      let answer!: (r: { status: 'failed' }) => void;
-      vi.mocked(decideJobAction).mockReturnValue(
-        new Promise((r) => (answer = r)),
-      );
-      const h = harness();
-      // What the cache holds when the invalidation starts.
-      let atInvalidation: unknown;
-      h.invalidate.mockImplementation(() => {
-        atInvalidation = { ids: h.ids(), matches: h.matches() };
-        return Promise.resolve();
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
-      // The job leaves the list at once, before the save answers.
-      await waitFor(() => expect(h.ids()).toEqual([['j1'], ['j3', 'j4']]));
-      expect(h.matches()).toEqual({ '24h': 2, '7d': 3 });
-      answer({ status: 'failed' });
-      await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith("Couldn't save. Try again."),
-      );
-      expect(h.ids()).toEqual([
+    let answer!: (r: { status: 'failed' }) => void;
+    vi.mocked(decideJobAction).mockReturnValue(
+      new Promise((r) => (answer = r)),
+    );
+    const h = harness();
+    // What the cache holds when the invalidation starts.
+    let atInvalidation: unknown;
+    h.invalidate.mockImplementation(() => {
+      atInvalidation = { ids: h.ids(), matches: h.matches() };
+      return Promise.resolve();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    // The job leaves the list at once, before the save answers.
+    await waitFor(() => expect(h.ids()).toEqual([['j1'], ['j3', 'j4']]));
+    expect(h.matches()).toEqual({ '24h': 2, '7d': 3 });
+    answer({ status: 'failed' });
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Couldn't save. Try again."),
+    );
+    expect(h.ids()).toEqual([
+      ['j1', 'j2'],
+      ['j3', 'j4'],
+    ]);
+    expect(h.qc.getQueryData(listKey(params))).toEqual(h.pages);
+    expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
+    expect(h.openJob).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    // A refused save also reads the lists again, once, after the job is back.
+    expect(h.invalidate).toHaveBeenCalledTimes(1);
+    expect(atInvalidation).toEqual({
+      ids: [
         ['j1', 'j2'],
         ['j3', 'j4'],
-      ]);
-      expect(h.qc.getQueryData(listKey(params))).toEqual(h.pages);
-      expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
-      expect(h.openJob).not.toHaveBeenCalled();
-      expect(toast.success).not.toHaveBeenCalled();
-      // A refused save also reads the lists again, once, after the job is back.
-      expect(h.invalidate).toHaveBeenCalledTimes(1);
-      expect(atInvalidation).toEqual({
-        ids: [
-          ['j1', 'j2'],
-          ['j3', 'j4'],
-        ],
-        matches: { '24h': 3, '7d': 4 },
-      });
+      ],
+      matches: { '24h': 3, '7d': 4 },
+    });
   });
 
   it('a saved decision opens the next job and invalidates once', async () => {
@@ -1022,6 +1023,112 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       ['j3', 'j4'],
     ]);
     expect(h.matches()).toEqual({ '24h': 2, '7d': 3 });
+  });
+
+  /** j2 also cached in profile P2's Matches (both windows), Review and Disqualified lists. */
+  function otherLists(qc: QueryClient) {
+    const other = (list: ListName, window: '24h' | '7d'): ListParams => ({
+      ...params,
+      list,
+      window,
+      profile: P2,
+    });
+    const keys = [
+      other('matches', '7d'),
+      other('matches', '24h'),
+      other('review', '7d'),
+      other('disqualified', '7d'),
+    ];
+    for (const p of keys)
+      qc.setQueryData<Pages>(listKey(p), {
+        pages: [page(['j0'], cursor), page(['j2', 'j9'], null)],
+        pageParams: [null, cursor],
+      });
+    const ids = (p: ListParams) =>
+      qc
+        .getQueryData<Pages>(listKey(p))
+        ?.pages.map((pg) => pg.jobs.map((j) => j.jobId));
+    return { keys, ids };
+  }
+
+  it("a decision removes the job from another profile's cached list", async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'saved' });
+    const h = harness();
+    const o = otherLists(h.qc);
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
+    expect(h.ids()).toEqual([['j1'], ['j3', 'j4']]);
+    // Matches (both windows) and Review of the other profile lose it, from page 2 too.
+    for (const p of o.keys.slice(0, 3))
+      expect(o.ids(p)).toEqual([['j0'], ['j9']]);
+    // Disqualified keeps decided jobs.
+    expect(o.ids(o.keys[3])).toEqual([['j0'], ['j2', 'j9']]);
+  });
+
+  it('Undo restores it in both', async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'saved' });
+    vi.mocked(clearJobDecisionAction).mockResolvedValue({ status: 'saved' });
+    const h = harness();
+    const o = otherLists(h.qc);
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(o.ids(o.keys[0])).toEqual([['j0'], ['j9']]);
+    const undo = vi.mocked(toast.success).mock.calls[0][1] as {
+      action: { onClick: () => Promise<void> };
+    };
+    await undo.action.onClick();
+    expect(clearJobDecisionAction).toHaveBeenCalledWith('j2');
+    expect(h.ids()).toEqual([
+      ['j1', 'j2'],
+      ['j3', 'j4'],
+    ]);
+    expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
+    for (const p of o.keys) expect(o.ids(p)).toEqual([['j0'], ['j2', 'j9']]);
+  });
+
+  it('a refused decision puts the job back in every list it left', async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'failed' });
+    const h = harness();
+    const o = otherLists(h.qc);
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(h.ids()).toEqual([
+      ['j1', 'j2'],
+      ['j3', 'j4'],
+    ]);
+    for (const p of o.keys) expect(o.ids(p)).toEqual([['j0'], ['j2', 'j9']]);
+  });
+
+  it("a review choice leaves only this profile's list", async () => {
+    vi.mocked(decideReviewAction).mockResolvedValue({ status: 'saved' });
+    const h = harness({ ...reviewRow(), jobId: 'j2' });
+    const o = otherLists(h.qc);
+    fireEvent.click(screen.getByRole('button', { name: 'Move to matches' }));
+    await waitFor(() => expect(h.openJob).toHaveBeenCalledWith(null));
+    expect(h.ids()).toEqual([['j1'], ['j3', 'j4']]);
+    for (const p of o.keys) expect(o.ids(p)).toEqual([['j0'], ['j2', 'j9']]);
+  });
+
+  it("a saved decision drops the decided job's detail instead of reading it again", async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'saved' });
+    const h = harness();
+    h.qc.setQueryData(jobKey('board', 'j2'), { rows: [] });
+    h.qc.setQueryData(jobKey('board', 'j1'), { rows: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
+    expect(h.qc.getQueryState(jobKey('board', 'j2'))).toBeUndefined();
+    expect(h.qc.getQueryState(jobKey('board', 'j1'))?.isInvalidated).toBe(
+      false,
+    );
+  });
+
+  it("a refused decision reads the job's detail again", async () => {
+    vi.mocked(decideJobAction).mockResolvedValue({ status: 'failed' });
+    const h = harness();
+    h.qc.setQueryData(jobKey('board', 'j2'), { rows: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
+    await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
+    expect(h.qc.getQueryState(jobKey('board', 'j2'))?.isInvalidated).toBe(true);
   });
 
   it('a refused review choice puts the job back and invalidates once', async () => {

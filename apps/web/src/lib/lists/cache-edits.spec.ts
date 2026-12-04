@@ -324,6 +324,20 @@ describe('invalidateAfterDecision', () => {
     expect(stale).toEqual(keys.slice(0, 6));
   });
 
+  it('with left, drops the job detail instead of invalidating it', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['job', 'posts', 'J1'], 1);
+    qc.setQueryData(['job', 'posts', 'J2'], 1);
+    qc.setQueryData(['list', 'posts', 'matches', '7d', 'all', 'all'], 1);
+    await invalidateAfterDecision(qc, 'posts', 'J1', { left: true });
+    expect(qc.getQueryState(['job', 'posts', 'J1'])).toBeUndefined();
+    expect(qc.getQueryState(['job', 'posts', 'J2'])?.isInvalidated).toBe(false);
+    expect(
+      qc.getQueryState(['list', 'posts', 'matches', '7d', 'all', 'all'])
+        ?.isInvalidated,
+    ).toBe(true);
+  });
+
   /** Same mechanism as use-paged-list.spec's test of this name, through invalidateAfterDecision. */
   it('an invalidation refetches one page, not every loaded page', async () => {
     const rows = (from: number, n: number) =>
@@ -411,5 +425,31 @@ describe('dropJob', () => {
       qc.getQueryData<Counts>(countsKey({ ...posts, profile: 'p1' }))
         ?.disqualified,
     ).toEqual({ '24h': 1, '7d': 1 });
+  });
+
+  it('its undo puts the job back in every list it left, with the counts', () => {
+    const qc = new QueryClient();
+    const keys: ListParams[] = [
+      { ...posts, list: 'matches' },
+      { ...posts, list: 'review', profile: 'p1' },
+      { ...posts, list: 'matches', window: '24h', profile: 'p1' },
+    ];
+    for (const p of keys) qc.setQueryData(listKey(p), pages(['A', 'X']));
+    const counts = {
+      matches: { '24h': 2, '7d': 2 },
+      review: { '24h': 2, '7d': 2 },
+      disqualified: { '24h': 0, '7d': 0 },
+      junk: { '24h': 0, '7d': 0 },
+    };
+    qc.setQueryData(countsKey(posts), counts);
+    qc.setQueryData(countsKey({ ...posts, profile: 'p1' }), counts);
+    const undo = dropJob(qc, 'posts', 'X', ['matches', 'review']);
+    for (const p of keys) expect(ids(qc, p)).toEqual(['A']);
+    undo();
+    for (const p of keys) expect(ids(qc, p)).toEqual(['A', 'X']);
+    expect(qc.getQueryData(countsKey(posts))).toEqual(counts);
+    expect(qc.getQueryData(countsKey({ ...posts, profile: 'p1' }))).toEqual(
+      counts,
+    );
   });
 });

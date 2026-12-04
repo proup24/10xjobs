@@ -156,16 +156,19 @@ export function removeJob(
 /**
  * Takes the job out of every cached list of the scope named in `lists`, whatever its window,
  * profile or source, with their counts (`removeJob` per list, profile and source). For a move
- * between lists (a rescue leaves Junk or Disqualified, an undo leaves Matches): the following
- * invalidation refetches page one only, so a job on a later page would otherwise stay listed.
+ * between lists (a rescue leaves Junk or Disqualified, an undo leaves Matches) and for a job
+ * decision, which is per job, so every profile's list loses it: the following invalidation
+ * refetches page one only, so a job on a later page would otherwise stay listed. The returned
+ * undo runs each `removeJob` undo, so it puts the job back in every list it left.
  */
 export function dropJob(
   qc: QueryClient,
   scope: PageScope,
   jobId: string,
   lists: ListName[],
-): void {
+): () => void {
   const seen = new Set<string>();
+  const undos: (() => void)[] = [];
   for (const q of qc.getQueryCache().findAll({ queryKey: ['list', scope] })) {
     const [, , list, , profile, source] = q.queryKey as ReturnType<
       typeof listKey
@@ -174,24 +177,35 @@ export function dropJob(
     const id = `${list}|${profile}|${source}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    removeJob(qc, { scope, list, window: '7d', profile, source }, jobId);
+    undos.push(
+      removeJob(qc, { scope, list, window: '7d', profile, source }, jobId),
+    );
   }
+  return () => {
+    for (const undo of undos) undo();
+  };
 }
 
 /**
  * After a decision: one invalidation of the scope's lists, counts and the job's detail, and of
- * Applications. Each list refetches its first page only (usePagedList's `pages: 1`).
+ * Applications. Each list refetches its first page only (usePagedList's `pages: 1`). With
+ * `left`, the job just left the list and its detail closes: the detail is dropped from the cache
+ * instead of read again (the next open reads it fresh).
  */
 export function invalidateAfterDecision(
   qc: QueryClient,
   scope: PageScope,
   jobId: string,
+  { left = false }: { left?: boolean } = {},
 ): Promise<void> {
   const job = jobKey(scope, jobId);
+  if (left) qc.removeQueries({ queryKey: job, exact: true });
   return qc.invalidateQueries({
     predicate: ({ queryKey: k }) =>
       ((k[0] === 'list' || k[0] === 'counts') && k[1] === scope) ||
-      (k.length === job.length && job.every((part, i) => k[i] === part)) ||
+      (!left &&
+        k.length === job.length &&
+        job.every((part, i) => k[i] === part)) ||
       k[0] === 'apps' ||
       k[0] === 'appCounts',
   });
