@@ -714,6 +714,49 @@ describe('MatchesView job decisions', () => {
     });
   });
 
+  /** A save whose answer the test gives when it likes. */
+  function heldSave() {
+    let answer: (r: { status: 'saved' }) => void = () => undefined;
+    decideJobAction.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    return () => answer({ status: 'saved' });
+  }
+
+  it('a save answered after a list switch does not open a job from the old list', async () => {
+    const save = heldSave();
+    renderView({ job: J1 }, { selected: [FRESH] });
+    fireEvent.click(screen.getByRole('button', { name: 'Applied' }));
+    await waitFor(() => expect(decideJobAction).toHaveBeenCalled());
+    // The user moves to the last 7 days while the save runs; the decided job stays open.
+    fireEvent.click(screen.getByRole('tab', { name: /Last 7 days/ }));
+    expect(url()).toBe(`/?tab=7d&job=${J1}`);
+    await act(async () => save());
+    // Mid job was next in the 24h list: it is not opened in the 7d one; the decided job closes.
+    await waitFor(() => expect(url()).toBe('/?tab=7d'));
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it('a save answered after the user opened another job leaves that job open', async () => {
+    const save = heldSave();
+    renderView({ job: J1 }, { selected: [FRESH] });
+    qc.setQueryData(jobKey('board', J3), {
+      rows: [OLD],
+      details: null,
+      handEmail: null,
+      rescues: [],
+      postings: [],
+    } satisfies JobDetail);
+    fireEvent.click(screen.getByRole('button', { name: 'Applied' }));
+    await waitFor(() => expect(decideJobAction).toHaveBeenCalled());
+    act(() => {
+      window.history.pushState(null, '', `/?job=${J3}`);
+    });
+    await act(async () => save());
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(url()).toBe(`/?job=${J3}`);
+  });
+
   it('toasts an error and stays put when the save is refused', async () => {
     decideJobAction.mockResolvedValue({ status: 'failed' });
     // The refetch after the refusal stays pending: the job is back from the cache.

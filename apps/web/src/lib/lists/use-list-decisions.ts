@@ -18,12 +18,18 @@ import { countsKey, listKey, type ListName, type ListParams } from './keys';
  * profile's Matches and Review; a review choice: this list); a saved decision opens the next job
  * (`openJob`; null closes it), drops the decided job's detail and invalidates once; a refused one
  * puts the lists and counts back as they were and invalidates once, the detail included. The
- * toast's Undo restores them too.
+ * toast's Undo restores them too. The answer may come after the user moved on (`current` is the
+ * view the URL has then): it opens or closes nothing unless the decided job is still open, and a
+ * job decision opens the next job only in the list it was picked from.
  */
+const sameList = (a: ListParams, b: ListParams) =>
+  listKey(a).join('|') === listKey(b).join('|');
+
 export function useListDecisions(
   job: string | null,
   params: ListParams,
   openJob: (job: string | null) => void,
+  current: () => { params: ListParams; job: string | null },
 ): { decide: Decide; decideJob: (visibleJobIds: string[]) => DecideJob } {
   const qc = useQueryClient();
 
@@ -85,7 +91,7 @@ export function useListDecisions(
       refusedSave();
       return result;
     }
-    openJob(null);
+    if (current().job === jobId) openJob(null);
     if (jobId !== null) void invalidate(jobId, true);
     return result;
   };
@@ -105,7 +111,11 @@ export function useListDecisions(
         refused(result);
         return false;
       }
-      openJob(nextJob(visibleJobIds, jobId));
+      const now = current();
+      if (now.job === jobId)
+        openJob(
+          sameList(now.params, params) ? nextJob(visibleJobIds, jobId) : null,
+        );
       void invalidate(jobId, true);
       // A cleared decision puts the job back where it was (a refetch reads page one only, so
       // a later page would keep missing it), then reads the lists again.

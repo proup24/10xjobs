@@ -853,10 +853,12 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     const openJob = vi.fn();
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     function Harness({ row }: { row: MatchRow }) {
+      // The view still shows the decided job when the answer comes.
       const { decide, decideJob } = useListDecisions(
         row.jobId,
         params,
         openJob,
+        () => ({ params, job: row.jobId }),
       );
       return (
         <MatchDetail

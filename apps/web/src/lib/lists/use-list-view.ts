@@ -82,7 +82,15 @@ export function useListView<S extends { job: string | null }>({
     enabled: live,
   });
   const qc = useQueryClient();
-  const { decide, decideJob } = useListDecisions(state.job, params, openJob);
+  const { decide, decideJob } = useListDecisions(
+    state.job,
+    params,
+    openJob,
+    () => {
+      const now = current();
+      return { params: toParams(now), job: now.job };
+    },
+  );
   /** A job decision: the next job to open is picked from the list as cached at click time. */
   const decideOpenJob: DecideJob = (status, extra) =>
     decideJob(cachedJobIds(qc, params))(status, extra);
