@@ -659,6 +659,24 @@ describe('PostsView', () => {
     expect(screen.getByText('paused-notice')).toBeTruthy();
   });
 
+  it('shows the page switch under the heading', () => {
+    renderView();
+    const heading = screen.getByRole('heading', { name: 'Social posts' });
+    const nav = screen.getByRole('navigation', { name: 'Matches source' });
+    expect(
+      heading.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(heading.parentElement).not.toBe(nav.parentElement);
+  });
+
+  it('hides the heading and the page switch on a phone while a post is open', () => {
+    renderView({ job: 'q1' }, { selected: QUALIFIED, details: detailsOf({}) });
+    const heading = screen.getByRole('heading', { name: 'Social posts' });
+    const nav = screen.getByRole('navigation', { name: 'Matches source' });
+    expect(heading.className).toContain('hidden md:block');
+    expect(nav.parentElement?.className).toContain('hidden md:block');
+  });
+
   it('shows the four lists with their counts in the List select', async () => {
     renderView();
     expect(await listOptions()).toEqual([
