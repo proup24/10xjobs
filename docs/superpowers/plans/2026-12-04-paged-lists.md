@@ -182,7 +182,7 @@ The rules `match_list_keys` encodes, each one ported from the TS named:
 **Interfaces:**
 
 - Consumes: Task 5's keys and `fetchListPage`.
-- Rule: each page call recomputes the whole list, so a refetch of an infinite query must not re-read every loaded page. On invalidation and on focus only the first page refetches; later pages load again on scroll. The exact TanStack v5 mechanism (for example `refetchPage`-style limiting through `maxPages`, resetting the later pages, or a custom `queryFn` path) is the implementer's to verify against the v5 docs.
+- Rule: each page call recomputes the whole list, so a refetch of an infinite query must not re-read every loaded page. On invalidation and on focus only the first page refetches; later pages load again on scroll. The exact TanStack v5 mechanism (v5 has no `refetchPage`; for example trimming the cached pages to the first before invalidating, or `maxPages`) is the implementer's to verify against the v5 docs. PR 1's signatures as built (defaults, `profileIds`) are in its migration; Tasks 2–4's interface lines above predate those additions.
 - Produces:
   - `usePagedList(p: ListParams): { items: PostListItem[]; jobs: MatchedJob[]; extras; failedReasons; hasMore: boolean; loadMore: () => void; loadingMore: boolean }`, built on `useSuspenseInfiniteQuery`; pages are flattened and a job id already seen in an earlier page is dropped.
   - `useViewUrl<S>(read: (q: URLSearchParams) => S, href: (s: S) => string): [S, (next: S) => void]`: state read from `useSearchParams`; the setter calls `window.history.pushState(null, '', href(next))`. Back and forward work through Next's sync of `useSearchParams`.
