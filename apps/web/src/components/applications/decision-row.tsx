@@ -6,7 +6,8 @@ import {
 } from '@xjobs/database/enums';
 import { Badge } from '@/components/ui/badge';
 import type { EmailMark } from '@/lib/applications/emails';
-import type { DecisionRow } from '@/lib/applications/load';
+import type { DecisionRow } from '@/lib/lists/fetch';
+import { inPlace } from '@/lib/lists/plain-click';
 import { timeAgo } from '@/lib/matches/freshness';
 import { channelBadges } from '@/lib/matches/sources';
 import { cn } from '@/lib/utils';
@@ -40,16 +41,19 @@ export function decisionTitle(row: DecisionRow): string {
 export const isSocialPost = (row: DecisionRow) =>
   row.kind === 'post_role' || row.kind === 'post';
 
-/** One decided job in the list: a link that opens it in the detail. */
+/** One decided job in the list: a link that opens it in the detail (in place with `onOpen`). */
 export function DecisionRowLink({
   row,
   href,
+  onOpen,
   selected,
   now,
   email = null,
 }: {
   row: DecisionRow;
   href: string;
+  /** Opens the job in place on a plain click, instead of navigating to `href`. */
+  onOpen?: () => void;
   selected: boolean;
   now: Date;
   /** The job's sent (or maybe-sent) email; null when none. */
@@ -59,6 +63,7 @@ export function DecisionRowLink({
   return (
     <Link
       href={href}
+      onClick={inPlace(onOpen)}
       aria-current={selected ? 'true' : undefined}
       className={cn(
         'flex flex-col gap-1.5 rounded-lg border border-transparent p-3 hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',

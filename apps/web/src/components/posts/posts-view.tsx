@@ -15,7 +15,7 @@ import { DecidedNotice, isDecided } from '@/components/matches/decided-notice';
 import { MatchEmpty, type EmptyKind } from '@/components/matches/match-empty';
 import { MatchFilters } from '@/components/matches/match-filters';
 import { SourceSwitch } from '@/components/matches/source-switch';
-import { emailEnvKey, type ListParams } from '@/lib/lists/keys';
+import { emailEnvKey, listKey, type ListParams } from '@/lib/lists/keys';
 import {
   countText,
   profileItems,
@@ -426,8 +426,8 @@ export function PostsView({
       <ListColumns
         job={state.job}
         columnRef={view.listColumn.ref}
-        params={params}
-        isDraft={isDraft}
+        listId={listKey(params).join('|')}
+        draftProfile={isDraft ? params.profile : null}
         onRetry={view.retryCounts}
         filters={
           <MatchFilters

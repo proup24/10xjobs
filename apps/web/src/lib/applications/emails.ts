@@ -42,20 +42,23 @@ export const gmailThreadUrl = (fromAddress: string, threadId: string): string =>
   `https://mail.google.com/mail/?authuser=${encodeURIComponent(fromAddress)}#all/${threadId}`;
 
 /**
- * Which jobs have a sent email (or a send that may have gone out), for the list badges: only
- * jobId and maybeSent, newest first so the newest wins when a job has more than one (as in
+ * Which of `jobIds` have a sent email (or a send that may have gone out), for the list badges:
+ * only jobId and maybeSent, newest first so the newest wins when a job has more than one (as in
  * `loadEmail`). RLS limits the read to the user's own rows.
  */
 export async function loadEmailMarks(
   supabase: SupabaseClient<Database>,
+  jobIds: string[],
 ): Promise<Map<string, EmailMark>> {
+  const out = new Map<string, EmailMark>();
+  if (jobIds.length === 0) return out;
   const r = await supabase
     .from('email_sends')
     .select('jobId, maybeSent')
+    .in('jobId', jobIds)
     .or(SENT_OR_MAYBE)
     .order('claimedAt', { ascending: false, nullsFirst: false });
   if (r.error) throw loadError('email sends read', r.error);
-  const out = new Map<string, EmailMark>();
   for (const row of r.data ?? [])
     if (!out.has(row.jobId)) out.set(row.jobId, { maybeSent: row.maybeSent });
   return out;

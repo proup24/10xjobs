@@ -3,7 +3,6 @@
 import { Check, ChevronLeft, CircleHelp, CircleX } from 'lucide-react';
 import Link from 'next/link';
 import { QueryClientContext } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useContext, useState } from 'react';
 import { toast } from 'sonner';
 import type { DismissReason } from '@xjobs/database/enums';
@@ -30,7 +29,7 @@ import {
 } from '@/lib/matches/facts';
 import { postedPhrase } from '@/lib/matches/freshness';
 import { setViewed } from '@/lib/lists/cache-edits';
-import type { PageScope } from '@/lib/lists/keys';
+import type { DetailScope } from '@/lib/lists/keys';
 import { groupByJob, type MatchRow } from '@/lib/matches/group';
 import { markViewed } from '@/lib/matches/mark-viewed';
 import type { JobPosting } from '@/lib/matches/postings';
@@ -211,8 +210,8 @@ function ReviewReason({
 
 /**
  * The links that leave for the job's own pages, in a new tab. Either one marks the job
- * viewed; the tab opens at once and, once the write is done, the job reads as viewed: in the
- * query cache of `scope` for a list read through it, else by refreshing the page.
+ * viewed; the tab opens at once and, once the write is done, the job reads as viewed in the
+ * query cache of the lists `scope` reaches (`setViewed`).
  */
 export function PostLinks({
   postingUrl,
@@ -225,16 +224,14 @@ export function PostLinks({
   applyUrl: string | null;
   userId: string;
   jobId: string;
-  /** The page's list scope when its lists read the query cache; absent: refresh the page. */
-  scope?: PageScope;
+  /** The page the job is open on: its cached lists mark the job viewed. */
+  scope: DetailScope;
 }) {
-  const router = useRouter();
-  // Read from the context: the server-rendered pages (and their tests) may have no client.
+  // Read from the context: a test may render the detail without a client.
   const qc = useContext(QueryClientContext);
   const onClick = () => {
     void markViewed(createSupabaseBrowserClient(), userId, jobId).then(() => {
-      if (scope && qc) setViewed(qc, scope, jobId);
-      else router.refresh();
+      if (qc) setViewed(qc, scope, jobId);
     });
   };
   return (
@@ -408,8 +405,8 @@ export function MatchDetail({
   onReport?: Report;
   /** The postings merged into the job; the section shows for two or more. */
   postings?: JobPosting[];
-  /** The list scope whose query cache marks the job viewed (PostLinks). */
-  scope?: PageScope;
+  /** The page the job is open on, whose query cache marks the job viewed (PostLinks). */
+  scope: DetailScope;
   /** The back link closes the job in place instead of navigating. */
   onBack?: () => void;
 }) {

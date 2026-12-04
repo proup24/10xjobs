@@ -325,6 +325,8 @@ function renderView(
       handEmail: open.handEmail ?? null,
       rescues: open.rescues ?? RESCUES,
       postings: [],
+      decision: null,
+      email: null,
     };
     qc.setQueryData(jobKey('posts', state.job), detail);
   }

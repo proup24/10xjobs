@@ -77,19 +77,20 @@ describe('isGmailThreadId', () => {
 });
 
 describe('loadEmailMarks', () => {
-  it('reads only jobId and maybeSent of sent and maybe-sent rows, newest per job', async () => {
+  it('reads only jobId and maybeSent of the given jobs\' sent and maybe-sent rows, newest per job', async () => {
     const c = client([
       { jobId: 'j1', maybeSent: true },
       { jobId: 'j1', maybeSent: false },
       { jobId: 'j2', maybeSent: false },
     ]);
-    const m = await loadEmailMarks(c as never);
+    const m = await loadEmailMarks(c as never, ['j1', 'j2']);
     expect(c.from).toHaveBeenCalledWith('email_sends');
     expect(selected(c)).toBe('jobId, maybeSent');
     expect(c.calls).toContainEqual([
       'or',
       ['status.eq.sent,and(status.eq.failed,maybeSent.eq.true)'],
     ]);
+    expect(c.calls).toContainEqual(['in', ['jobId', ['j1', 'j2']]]);
     expect(c.calls).toContainEqual([
       'order',
       ['claimedAt', { ascending: false, nullsFirst: false }],
@@ -102,7 +103,13 @@ describe('loadEmailMarks', () => {
 
   it('throws on a read error', async () => {
     const c = client([], { message: 'x', code: '42' });
-    await expect(loadEmailMarks(c as never)).rejects.toThrow();
+    await expect(loadEmailMarks(c as never, ['j1'])).rejects.toThrow();
+  });
+
+  it('reads nothing for no jobs', async () => {
+    const c = client([{ jobId: 'j1', maybeSent: false }]);
+    expect((await loadEmailMarks(c as never, [])).size).toBe(0);
+    expect(c.from).not.toHaveBeenCalled();
   });
 });
 

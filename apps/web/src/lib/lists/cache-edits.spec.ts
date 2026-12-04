@@ -8,8 +8,10 @@ import { createElement, Suspense, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchedJob } from '@/lib/matches/group';
 import type { PostListItem } from '@/lib/posts/load';
-import type { ListPage } from './fetch';
+import type { AppPage, DecisionRow, ListPage } from './fetch';
 import {
+  appCountsKey,
+  appsKey,
   countsKey,
   decidedJobKey,
   listKey,
@@ -25,6 +27,7 @@ vi.mock('@/lib/supabase/client', () => ({
 
 import {
   dropJob,
+  editAppJob,
   invalidateAfterDecision,
   removeJob,
   setViewed,
@@ -525,5 +528,107 @@ describe('dropJob', () => {
     expect(qc.getQueryData(countsKey({ ...posts, profile: 'p1' }))).toEqual(
       counts,
     );
+  });
+});
+
+describe('Applications', () => {
+  const row = (jobId: string, status = 'applied') =>
+    ({ jobId, status, reason: null, note: null }) as unknown as DecisionRow;
+  const appPage = (rows: DecisionRow[], next: AppPage['next'] = null) => ({
+    rows,
+    emails: Object.fromEntries(rows.map((r) => [r.jobId, { maybeSent: false }])),
+    next,
+  });
+  const ids = (qc: QueryClient, status: 'applied' | 'dismissed' | 'expired') =>
+    qc
+      .getQueryData<InfiniteData<AppPage>>(appsKey(status))
+      ?.pages.map((pg) => pg.rows.map((r) => r.jobId));
+  function seededApps() {
+    const qc = new QueryClient();
+    qc.setQueryData(appsKey('applied'), {
+      pages: [
+        appPage([row('A'), row('B')], { at: 't', jobId: 'B' }),
+        appPage([row('C')]),
+      ],
+      pageParams: [null, { at: 't', jobId: 'B' }],
+    });
+    qc.setQueryData(appsKey('dismissed'), {
+      pages: [appPage([row('D', 'dismissed')])],
+      pageParams: [null],
+    });
+    qc.setQueryData(appCountsKey(), { applied: 3, dismissed: 1, expired: 0 });
+    return qc;
+  }
+
+  it('a move takes the job out of its status, puts it first in the new one and moves the counts; undo puts back exactly that', () => {
+    const qc = seededApps();
+    const undo = editAppJob(qc, row('C'), row('C', 'dismissed'));
+    expect(ids(qc, 'applied')).toEqual([['A', 'B'], []]);
+    expect(ids(qc, 'dismissed')).toEqual([['C', 'D']]);
+    expect(
+      qc.getQueryData<InfiniteData<AppPage>>(appsKey('dismissed'))?.pages[0]
+        .emails.C,
+    ).toEqual({ maybeSent: false });
+    expect(qc.getQueryData(appCountsKey())).toEqual({
+      applied: 2,
+      dismissed: 2,
+      expired: 0,
+    });
+    // Another edit meanwhile is kept.
+    editAppJob(qc, row('A'), null);
+    undo();
+    expect(ids(qc, 'applied')).toEqual([['B'], ['C']]);
+    expect(ids(qc, 'dismissed')).toEqual([['D']]);
+    expect(qc.getQueryData(appCountsKey())).toEqual({
+      applied: 2,
+      dismissed: 1,
+      expired: 0,
+    });
+  });
+
+  it('the same status changes the row in place', () => {
+    const qc = seededApps();
+    const after = { ...row('D', 'dismissed'), reason: 'salary' } as DecisionRow;
+    const undo = editAppJob(qc, row('D', 'dismissed'), after);
+    const first = () =>
+      qc.getQueryData<InfiniteData<AppPage>>(appsKey('dismissed'))?.pages[0]
+        .rows[0];
+    expect(first()?.reason).toBe('salary');
+    expect(qc.getQueryData(appCountsKey())).toMatchObject({ dismissed: 1 });
+    undo();
+    expect(first()?.reason).toBeNull();
+  });
+
+  it('a decision from Applications invalidates every scope and drops every detail of the job when it left', async () => {
+    const qc = new QueryClient();
+    const keys = [
+      listKey(board),
+      listKey(posts),
+      countsKey(posts),
+      ['job', 'applications', 'J1'],
+      ['job', 'posts', 'J1'],
+      ['apps', 'applied'],
+      ['appCounts'],
+    ];
+    for (const k of keys) qc.setQueryData(k, 1);
+    await invalidateAfterDecision(qc, 'applications', 'J1');
+    expect(keys.every((k) => qc.getQueryState(k)?.isInvalidated)).toBe(true);
+    await invalidateAfterDecision(qc, 'applications', 'J1', { left: true });
+    expect(qc.getQueryState(['job', 'applications', 'J1'])).toBeUndefined();
+    expect(qc.getQueryState(['job', 'posts', 'J1'])).toBeUndefined();
+  });
+
+  it('viewed from Applications marks the job in every cached list', () => {
+    const qc = new QueryClient();
+    for (const p of [board, posts])
+      qc.setQueryData(listKey(p), {
+        pages: [page({ jobs: [job('B')] })],
+        pageParams: [null],
+      });
+    setViewed(qc, 'applications', 'B');
+    for (const p of [board, posts])
+      expect(
+        qc.getQueryData<Pages>(listKey(p))?.pages[0].jobs[0].viewed,
+      ).toBe(true);
   });
 });

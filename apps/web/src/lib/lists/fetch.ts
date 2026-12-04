@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xjobs/database/types';
+import { loadEmailMarks, type EmailMark } from '@/lib/applications/emails';
+import {
+  APP_STATUSES,
+  isAppStatus,
+  type AppStatus,
+} from '@/lib/applications/view-state';
 import { groupByJob, type MatchedJob } from '@/lib/matches/group';
 import { CHANNEL_LABELS } from '@/lib/matches/sources';
 import {
@@ -15,6 +21,7 @@ import { loadError } from '@/lib/setup/load';
 import {
   FIRST_PAGE,
   MORE_PAGE,
+  type AppCursor,
   type Cursor,
   type ListName,
   type ListParams,
@@ -214,4 +221,93 @@ export async function fetchSources(
       label: CHANNEL_LABELS[s.source] ?? s.source,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** One decision on the Applications page, as `job_decision_page` returns it. */
+export type DecisionRow =
+  Database['public']['Functions']['job_decision_page']['Returns'][number];
+
+export type AppPage = {
+  rows: DecisionRow[];
+  /** Which of the page's jobs have a sent (or maybe-sent) email: the list badges. */
+  emails: Record<string, EmailMark>;
+  /** Null when the page came back short: the status has no more. */
+  next: AppCursor | null;
+};
+
+/**
+ * One keyset page of an Applications status, newest decision first (then job id), with the
+ * email badges of its jobs only. The jobs are read through the decisions, so a job stays listed
+ * after its match is gone.
+ */
+export async function fetchAppsPage(
+  supabase: Client,
+  status: AppStatus,
+  after: AppCursor | null,
+): Promise<AppPage> {
+  const limit = after ? MORE_PAGE : FIRST_PAGE;
+  const r = await supabase.rpc('job_decision_page', {
+    p_status: status,
+    p_after_at: (after?.at ?? null) as string,
+    p_after_job: (after?.jobId ?? null) as string,
+    p_limit: limit,
+  });
+  if (r.error) throw loadError('decisions page read', r.error);
+  const rows = r.data ?? [];
+  const last = rows[rows.length - 1];
+  const next =
+    rows.length < limit || !last
+      ? null
+      : { at: last.decidedAt, jobId: last.jobId };
+  const marks = await loadEmailMarks(
+    supabase,
+    rows.map((d) => d.jobId),
+  );
+  return { rows, emails: Object.fromEntries(marks), next };
+}
+
+/** How many decisions each Applications status holds; a status with none is zero. */
+export async function fetchAppCounts(
+  supabase: Client,
+): Promise<Record<AppStatus, number>> {
+  const r = await supabase.rpc('job_decision_counts');
+  if (r.error) throw loadError('decision counts read', r.error);
+  const out = Object.fromEntries(APP_STATUSES.map((s) => [s, 0])) as Record<
+    AppStatus,
+    number
+  >;
+  for (const c of r.data ?? []) if (isAppStatus(c.status)) out[c.status] = c.count;
+  return out;
+}
+
+/** The zero uuid: a cursor before every job id that shares a decision time. */
+const NIL_JOB = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * The user's decision on one job, as its Applications row; null without one. The decision's own
+ * status and time come first (RLS keeps the read to the user's rows), then its row from the
+ * page read, starting at that exact time: the job is among the first rows unless more than 100
+ * decisions share its millisecond.
+ */
+export async function fetchAppDecision(
+  supabase: Client,
+  jobId: string,
+): Promise<DecisionRow | null> {
+  const d = await supabase
+    .from('job_decisions')
+    .select('status, decidedAt')
+    .eq('jobId', jobId)
+    .maybeSingle();
+  if (d.error) throw loadError('decision read', d.error);
+  if (!d.data) return null;
+  const r = await supabase
+    .rpc('job_decision_page', {
+      p_status: d.data.status,
+      p_after_at: d.data.decidedAt,
+      p_after_job: NIL_JOB,
+      p_limit: 100,
+    })
+    .eq('jobId', jobId);
+  if (r.error) throw loadError('decision row read', r.error);
+  return r.data?.[0] ?? null;
 }

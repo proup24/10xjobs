@@ -6,7 +6,12 @@ import { reportMismatchAction } from '@/app/(app)/actions';
 import { ListColumns } from '@/components/lists/list-columns';
 import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
 import { fetchCounts, fetchSources } from '@/lib/lists/fetch';
-import { countsKey, sourcesKey, type ListParams } from '@/lib/lists/keys';
+import {
+  countsKey,
+  listKey,
+  sourcesKey,
+  type ListParams,
+} from '@/lib/lists/keys';
 import {
   countText,
   profileItems,
@@ -280,8 +285,8 @@ export function MatchesView({
       <ListColumns
         job={state.job}
         columnRef={view.listColumn.ref}
-        params={params}
-        isDraft={isDraft}
+        listId={listKey(params).join('|')}
+        draftProfile={isDraft ? params.profile : null}
         onRetry={view.retryCounts}
         filters={
           <MatchFilters

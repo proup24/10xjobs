@@ -371,6 +371,7 @@ describe('PostDetail', () => {
   it('shows a junk post with its verdict and the post, without facts or checks', () => {
     render(
       <PostDetail
+        scope="posts"
         details={junk}
         now={new Date(NOW)}
         userId="u1"
@@ -391,6 +392,7 @@ describe('PostDetail', () => {
   it('shows a not-hiring verdict', () => {
     render(
       <PostDetail
+        scope="posts"
         details={details({
           kind: 'post',
           verdict: {
@@ -411,6 +413,7 @@ describe('PostDetail', () => {
   it('shows a known reason code as words, and an unsure verdict as Not sure', () => {
     render(
       <PostDetail
+        scope="posts"
         details={details({
           kind: 'post',
           verdict: {
@@ -432,6 +435,7 @@ describe('PostDetail', () => {
   it('shows a rescued Junk post with the verdict it was rescued from', () => {
     render(
       <PostDetail
+        scope="posts"
         details={details({
           kind: 'post',
           verdict: { value: 'hiring', reason: 'hiring', confidence: 'sure' },

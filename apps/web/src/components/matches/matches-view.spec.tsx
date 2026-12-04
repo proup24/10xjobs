@@ -230,6 +230,8 @@ function renderView(
       handEmail: null,
       rescues: [],
       postings: [],
+      decision: null,
+      email: null,
     };
     qc.setQueryData(jobKey(scope, state.job), detail);
   }
@@ -814,6 +816,8 @@ describe('MatchesView job decisions', () => {
       handEmail: null,
       rescues: [],
       postings: [],
+      decision: null,
+      email: null,
     } satisfies JobDetail);
     fireEvent.click(screen.getByRole('button', { name: 'Applied' }));
     await waitFor(() => expect(decideJobAction).toHaveBeenCalled());
@@ -967,6 +971,8 @@ describe('MatchesView on a narrow screen', () => {
       handEmail: null,
       rescues: [],
       postings: [],
+      decision: null,
+      email: null,
     } satisfies JobDetail);
     fireEvent.click(rowLinks()[1]);
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
