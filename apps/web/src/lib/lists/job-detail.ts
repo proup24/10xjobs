@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xjobs/database/types';
 import { publishedRows, type MatchRow } from '@/lib/matches/group';
 import { loadMatch } from '@/lib/matches/load';
+import { loadPostings, type JobPosting } from '@/lib/matches/postings';
 import { loadHandEmail, type HandEmail } from '@/lib/posts/hand-send';
 import {
   loadPostDetails,
@@ -11,19 +12,22 @@ import {
 } from '@/lib/posts/load';
 import type { PostList } from '@/lib/posts/view-state';
 import { UUID } from '@/lib/setup/answers';
+import type { PageScope } from './keys';
 
 type Client = SupabaseClient<Database>;
 
 /**
- * The open post as `jobKey('posts', id)` caches it, the same for every list: the job's match
- * rows of every outcome (closed ones left out), the post's details, its newest hand email, and
- * the user's rescues that concern it (its own, or a Junk rescue of its post that covers it).
+ * The open job as `jobKey(scope, id)` caches it, the same for every list: the job's match rows
+ * of every outcome (closed ones left out). A post adds its details, its newest hand email, and
+ * the user's rescues that concern it (its own, or a Junk rescue of its post that covers it); a
+ * listing (job board, Indeed) adds the postings merged into it.
  */
 export type JobDetail = {
   rows: MatchRow[];
   details: PostDetails | null;
   handEmail: HandEmail | null;
   rescues: RescueRow[];
+  postings: JobPosting[];
 };
 
 export const NO_JOB_DETAIL: JobDetail = {
@@ -31,18 +35,32 @@ export const NO_JOB_DETAIL: JobDetail = {
   details: null,
   handEmail: null,
   rescues: [],
+  postings: [],
 };
 
 /**
- * Reads one post's detail, in parallel. A malformed id reads nothing (Postgres would fail on
- * the uuid, 22P02) and gives the empty detail.
+ * Reads one job's detail for a scope, in parallel. A malformed id reads nothing (Postgres would
+ * fail on the uuid, 22P02) and gives the empty detail.
  */
 export async function fetchJobDetail(
   supabase: Client,
   userId: string,
+  scope: PageScope,
   jobId: string,
 ): Promise<JobDetail> {
   if (!UUID.test(jobId)) return NO_JOB_DETAIL;
+  if (scope !== 'posts') {
+    const [rows, postings] = await Promise.all([
+      // Every outcome: each list keeps its own below, so one cached read serves them all.
+      loadMatch(supabase, jobId, null, 'job'),
+      loadPostings(supabase, jobId),
+    ]);
+    return {
+      ...NO_JOB_DETAIL,
+      rows: rows.filter((r) => !r.closed),
+      postings,
+    };
+  }
   const [rows, details, handEmail, rescues] = await Promise.all([
     // Every outcome: each list keeps its own below, so one cached read serves them all.
     loadMatch(supabase, jobId, null, 'post_role'),
@@ -54,6 +72,7 @@ export async function fetchJobDetail(
     rows: rows.filter((r) => !r.closed),
     details,
     handEmail,
+    postings: [],
     rescues: rescues.filter(
       (r) => r.jobId === jobId || r.coveredJobIds?.includes(jobId),
     ),

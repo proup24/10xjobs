@@ -235,3 +235,11 @@ export function setViewed(
     };
   });
 }
+
+/** The job ids of a list as its cached pages hold them now, in order (the next job to open). */
+export function cachedJobIds(qc: QueryClient, p: ListParams): string[] {
+  return (qc.getQueryData<Pages>(listKey(p))?.pages ?? []).flatMap((pg) => [
+    ...pg.items.map((i) => i.jobId),
+    ...pg.jobs.map((j) => j.jobId),
+  ]);
+}

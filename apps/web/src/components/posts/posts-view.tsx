@@ -1,19 +1,7 @@
 'use client';
 
-import {
-  useQuery,
-  useQueryClient,
-  type InfiniteData,
-} from '@tanstack/react-query';
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { loadEmailEnvAction, reportMismatchAction } from '@/app/(app)/actions';
 import { DetailSkeleton } from '@/components/lists/detail-skeleton';
 import { ListBoundary } from '@/components/lists/list-error';
@@ -22,18 +10,25 @@ import { BackLink, MatchDetail } from '@/components/matches/match-detail';
 import { MatchEmpty, type EmptyKind } from '@/components/matches/match-empty';
 import { MatchFilters } from '@/components/matches/match-filters';
 import { SourceSwitch } from '@/components/matches/source-switch';
-import { fetchCounts, type ListPage } from '@/lib/lists/fetch';
+import { cachedJobIds } from '@/lib/lists/cache-edits';
+import { fetchCounts } from '@/lib/lists/fetch';
 import {
   countsKey,
   emailEnvKey,
   listKey,
   type ListParams,
 } from '@/lib/lists/keys';
+import {
+  countText,
+  profileItems,
+  profileLabels as labelsOf,
+} from '@/lib/lists/profile-items';
 import { useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListDecisions } from '@/lib/lists/use-list-decisions';
 import { usePagedList } from '@/lib/lists/use-paged-list';
+import { usePhoneScroll } from '@/lib/lists/use-phone-scroll';
 import { useViewUrl } from '@/lib/lists/use-view-url';
-import { isWideScreen, useWideScreen } from '@/lib/lists/wide-screen';
+import { useListColumn } from '@/lib/lists/wide-screen';
 import type { Labels } from '@/lib/matches/checks';
 import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
@@ -152,8 +147,6 @@ function rescueControl(f: {
     return <UnblockControls rows={f.rows} />;
   return <RescueControls jobId={jobId} mode="rescue" onClose={onClose} />;
 }
-
-const countText = (n: number | undefined) => n ?? '–';
 
 /** One list, read a page at a time: its rows, then the sentinel that loads the next page. */
 function PostListPane({
@@ -393,41 +386,15 @@ export function PostsView({
   /** The view as the URL has it now: a decision's answer may come after the user moved on. */
   const current = () =>
     readPostsView(new URLSearchParams(window.location.search), profiles);
-  /**
-   * Below `md` an open job hides the list, and a job opened in place keeps the window's offset:
-   * the window's offset over the list is kept, the detail opens at the top, and closing the job
-   * (Back, the browser's back) puts the list back where it was. From `md` up nothing moves.
-   */
-  const listScroll = useRef<number | null>(null);
-  const shownJob = useRef(state.job);
+  // On a phone a job opens at the top and closing it puts the list back where it was.
+  const leaving = usePhoneScroll(state.job);
   const show = (next: PostsViewState) => {
-    if (current().job === null && next.job !== null && !isWideScreen())
-      listScroll.current = window.scrollY;
+    leaving(current().job, next.job);
     setView(next);
   };
-  // The browser's forward button opens a job without `show`: the offset is followed as it scrolls.
-  useEffect(() => {
-    if (state.job !== null) return;
-    const follow = () => {
-      if (shownJob.current === null) listScroll.current = window.scrollY;
-    };
-    window.addEventListener('scroll', follow, { passive: true });
-    return () => window.removeEventListener('scroll', follow);
-  }, [state.job]);
-  useLayoutEffect(() => {
-    const was = shownJob.current;
-    shownJob.current = state.job;
-    if (was === state.job || isWideScreen()) return;
-    if (state.job !== null) window.scrollTo(0, 0);
-    else {
-      window.scrollTo(0, listScroll.current ?? 0);
-      listScroll.current = null;
-    }
-  }, [state.job]);
   const go = (next: Partial<PostsViewState>) => show({ ...state, ...next });
   const openJob = (job: string | null) => show({ ...current(), job });
-  const wide = useWideScreen();
-  const listColumn = useRef<HTMLDivElement>(null);
+  const listColumn = useListColumn();
 
   // The profile already fell back to the default one (readPostsView) before the key is built.
   const params: ListParams = {
@@ -460,27 +427,9 @@ export function PostsView({
   const qc = useQueryClient();
   const { decide, decideJob } = useListDecisions(state.job, params, openJob);
   // The list as it is cached when the decision is made, for the next job to open.
-  const visibleIds = () =>
-    (
-      qc.getQueryData<InfiniteData<ListPage>>(listKey(params))?.pages ?? []
-    ).flatMap((pg) => pg.items.map((i) => i.jobId));
+  const visibleIds = () => cachedJobIds(qc, params);
 
-  const profileLabels = Object.fromEntries(
-    profiles.map((p) => [p.id, p.label]),
-  );
-  const published = profiles.filter((p) => p.state === 'published');
-  const profileItems =
-    profiles.length > 1
-      ? [
-          ...(published.length >= 2
-            ? [{ value: 'all', label: 'All profiles' }]
-            : []),
-          ...profiles.map((p) => ({
-            value: p.id,
-            label: p.state === 'draft' ? `${p.label} (Draft)` : p.label,
-          })),
-        ]
-      : null;
+  const profileLabels = labelsOf(profiles);
 
   const backHref = href({ ...state, job: null });
   const close = () => openJob(null);
@@ -499,7 +448,7 @@ export function PostsView({
       {notice}
       <div className="flex flex-col gap-6 md:flex-row">
         <div
-          ref={listColumn}
+          ref={listColumn.ref}
           className={cn(
             'flex flex-col gap-3 md:sticky md:top-0 md:-mt-4 md:max-h-svh md:w-96 md:shrink-0 md:self-start md:overflow-y-auto md:pt-4',
             state.job && 'hidden md:flex',
@@ -515,7 +464,7 @@ export function PostsView({
               const next = LISTS.find((l) => l.value === v)?.value;
               if (next) go({ list: next, job: null });
             }}
-            profileItems={profileItems}
+            profileItems={profileItems(profiles)}
             profile={state.profile}
             onProfile={(profile) => go({ profile })}
             sourceItems={isDraft ? null : []}
@@ -545,7 +494,7 @@ export function PostsView({
                 now={now}
                 emailEnv={emailEnv}
                 profileLabels={profileLabels}
-                scrollRoot={wide ? listColumn : undefined}
+                scrollRoot={listColumn.root}
               />
             </ListBoundary>
           )}

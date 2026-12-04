@@ -1,24 +1,12 @@
-import {
-  dehydrate,
-  HydrationBoundary,
-  type QueryClient,
-} from '@tanstack/react-query';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Database } from '@xjobs/database/types';
+import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { SearchesNotice } from '@/components/matches/searches-notice';
 import { PostsView } from '@/components/posts/posts-view';
-import { fetchCounts, fetchListPage } from '@/lib/lists/fetch';
 import { fetchJobDetail, selectedFor } from '@/lib/lists/job-detail';
-import {
-  countsKey,
-  emailEnvKey,
-  jobKey,
-  listKey,
-  type Cursor,
-  type ListParams,
-} from '@/lib/lists/keys';
+import { emailEnvKey, jobKey, type ListParams } from '@/lib/lists/keys';
+import { prefetchList } from '@/lib/lists/prefetch';
+import { toParams, type SearchParams } from '@/lib/lists/search-params';
 import { getServerQueryClient } from '@/lib/lists/query-client';
 import { decidedJobHref, decidedJobId } from '@/lib/matches/selected';
 import { loadEmailEnv } from '@/lib/posts/email-env';
@@ -27,37 +15,6 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { preferenceLists, preferenceProfiles } from '../preferences/data';
 
 export const dynamic = 'force-dynamic';
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-function toParams(sp: SearchParams): URLSearchParams {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(sp)) {
-    const first = Array.isArray(v) ? v[0] : v;
-    if (first !== undefined) q.set(k, first);
-  }
-  return q;
-}
-
-/** The URL's list first page and its counts, into the request's query client (same keys as the view). */
-function prefetchList(
-  qc: QueryClient,
-  supabase: SupabaseClient<Database>,
-  p: ListParams,
-) {
-  return Promise.all([
-    qc.prefetchInfiniteQuery({
-      queryKey: listKey(p),
-      queryFn: ({ pageParam }) => fetchListPage(supabase, p, pageParam),
-      initialPageParam: null as Cursor | null,
-      getNextPageParam: (last) => last.next ?? undefined,
-    }),
-    qc.prefetchQuery({
-      queryKey: countsKey(p),
-      queryFn: () => fetchCounts(supabase, p),
-    }),
-  ]);
-}
 
 /**
  * Matches' social posts sub-page: post roles and junk posts, for profiles with post search on.
@@ -109,7 +66,7 @@ export default async function Page({
     job
       ? qc.fetchQuery({
           queryKey: jobKey('posts', job),
-          queryFn: () => fetchJobDetail(supabase, userId, job),
+          queryFn: () => fetchJobDetail(supabase, userId, 'posts', job),
         })
       : null,
     // A draft profile shows "finish setup", no list.
