@@ -36,7 +36,7 @@ const job: JobAnswers = {
     { lang: 'en', level: 'fluent' },
     { lang: 'de', level: 'native' },
   ],
-  acceptsOtherPostingLanguages: false,
+  acceptsOtherPostingLanguages: true,
 };
 
 const terms: TermsAnswers = {
@@ -78,7 +78,7 @@ function storedRow(): ProfileRow {
     boardSearchOnAt: '2026-11-08T00:00:00Z',
     postSearchOnAt: null,
     indeedSearchOnAt: null,
-    acceptsOtherPostingLanguages: false,
+    acceptsOtherPostingLanguages: true,
     matchVersion: 0,
     searchesVersion: null,
     prefilterCheckedVersion: null,

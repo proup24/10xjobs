@@ -28,8 +28,7 @@ export function checkPostingLanguage(
   const result = decidePostingLanguage(facts, profile);
   if (!profile.acceptsOtherPostingLanguages || result.outcome === 'pass')
     return result;
-  const { codes, closeCalls, confident } = facts.postingLanguages;
-  const detected = confident && (codes.length > 0 || closeCalls.length > 0);
+  const { codes, closeCalls } = facts.postingLanguages;
   return {
     ...result,
     outcome: 'pass',
@@ -37,12 +36,20 @@ export function checkPostingLanguage(
     unsureField: null,
     detail: { acceptsOtherLanguages: true },
     reason: `you accept posts written in other languages (${
-      detected
+      isDetected(facts.postingLanguages)
         ? `written in ${writtenIn(codes, closeCalls).join(', ')}`
         : 'language not detected with confidence'
     })`,
   };
 }
+
+/** The detector is confident and found at least one language or close call. */
+const isDetected = ({
+  codes,
+  closeCalls,
+  confident,
+}: JobFactsDocument['postingLanguages']) =>
+  confident && (codes.length > 0 || closeCalls.length > 0);
 
 /** The languages a posting is written in, one entry per code and per close call. */
 const writtenIn = (codes: string[], closeCalls: string[][]) => [
@@ -54,14 +61,14 @@ function decidePostingLanguage(
   facts: JobFactsDocument,
   profile: MatchProfile,
 ): Check {
-  const { codes, closeCalls, confident } = facts.postingLanguages;
+  const { codes, closeCalls } = facts.postingLanguages;
   const base = {
     rule: 'postingLanguage' as const,
     jobValue: facts.postingLanguages,
     profileValue: profile.languages.map((l) => l.lang),
     ...restsOn(null),
   };
-  if (!confident || (codes.length === 0 && closeCalls.length === 0))
+  if (!isDetected(facts.postingLanguages))
     return {
       ...base,
       outcome: 'unknown',

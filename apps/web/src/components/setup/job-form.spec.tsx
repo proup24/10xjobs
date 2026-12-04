@@ -237,6 +237,20 @@ describe('JobForm', () => {
     });
   });
 
+  it('a saved true answer can be unticked and is saved as false', async () => {
+    const { onSave } = setup({ ...SAVED, acceptsOtherPostingLanguages: true });
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Accept posts written in other languages',
+      }),
+    );
+    submit();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      acceptsOtherPostingLanguages: false,
+    });
+  });
+
   it('a saved true answer starts ticked', () => {
     setup({ ...SAVED, acceptsOtherPostingLanguages: true });
     expect(
