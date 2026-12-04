@@ -17,7 +17,9 @@ Keep these exactly as written, character for character, the same number of times
 - every placeholder: {role}, {name}, {linkedin}, {company} and {fit};
 - every optional part's brackets: [[ and ]]. Translate the text inside an optional part, and keep its placeholder inside it.
 
-Keep the line breaks and blank lines where they are, and keep links, email addresses and names as written. The subject stays one line. Write natural, polite text a person would send; do not add or drop sentences.`;
+Keep the line breaks and blank lines where they are, and keep links, email addresses and names as written. The subject stays one line. Write natural, polite text a person would send; do not add or drop sentences.
+
+The writer's gender is unknown. Write the first person so that no word depends on it: never an alternative or inclusive form such as ravi(e), ravi·e, ravi/e, ravi-e, (ne) or ·ne, and never a form that assumes one gender. Rephrase instead: "Ce serait un plaisir d'échanger…", not "Je serais ravi(e) d'échanger…".`;
 
 const TOKEN = /\{(?:role|name|linkedin|company|fit)\}/g;
 

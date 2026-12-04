@@ -106,3 +106,14 @@ describe('translateTemplate', () => {
     ).rejects.toThrow('boom');
   });
 });
+
+describe('TRANSLATE_SYSTEM_PROMPT', () => {
+  it('asks for wording that does not depend on the writer’s gender', () => {
+    expect(TRANSLATE_SYSTEM_PROMPT).toContain("writer's gender is unknown");
+    for (const form of ['ravi(e)', 'ravi·e', 'ravi/e', 'ravi-e', '(ne)', '·ne'])
+      expect(TRANSLATE_SYSTEM_PROMPT).toContain(form);
+    expect(TRANSLATE_SYSTEM_PROMPT).toContain(
+      "Ce serait un plaisir d'échanger",
+    );
+  });
+});
