@@ -35,4 +35,16 @@ describe('effective_posted_at', () => {
   it('a malformed publishedAt falls back to firstSeenAt', async () => {
     expect(await effective(null, 'last week')).toBe('2026-12-03T10:00:00.000Z');
   });
+
+  it('an impossible publishedAt date never raises', async () => {
+    expect(await effective(null, '2026-02-30')).toBe(
+      '2026-03-02T00:00:00.000Z',
+    );
+  });
+
+  it('a publishedAt with month 13 falls back to firstSeenAt', async () => {
+    expect(await effective(null, '2026-13-01')).toBe(
+      '2026-12-03T10:00:00.000Z',
+    );
+  });
 });

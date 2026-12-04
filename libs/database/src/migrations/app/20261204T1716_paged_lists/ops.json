@@ -16,7 +16,7 @@
     "execute": [
       {
         "description": "create effective_posted_at",
-        "sql": "CREATE OR REPLACE FUNCTION public.effective_posted_at(p_posted_at timestamptz, p_published_at text, p_first_seen_at timestamptz)\n RETURNS timestamptz\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n  SELECT COALESCE(\n    p_posted_at,\n    CASE WHEN p_published_at ~ '^\\d{4}-\\d{2}-\\d{2}'\n         THEN (substr(p_published_at, 1, 10) || 'T00:00:00Z')::timestamptz END,\n    p_first_seen_at)\n$function$;\nREVOKE EXECUTE ON FUNCTION public.effective_posted_at(timestamptz, text, timestamptz) FROM PUBLIC, anon, authenticated;"
+        "sql": "CREATE OR REPLACE FUNCTION public.effective_posted_at(p_posted_at timestamptz, p_published_at text, p_first_seen_at timestamptz)\n RETURNS timestamptz\n LANGUAGE sql\n IMMUTABLE\n SET search_path TO ''\nAS $function$\n  SELECT COALESCE(\n    p_posted_at,\n    CASE WHEN p_published_at ~ '^[1-9]\\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])'\n         -- The first of the month plus (day - 1) days: an impossible day (02-30) rolls into the\n         -- next month, and no cast can fail.\n         THEN ((substr(p_published_at, 1, 7) || '-01')::date\n               + (substr(p_published_at, 9, 2)::int - 1))::timestamp AT TIME ZONE 'UTC' END,\n    p_first_seen_at)\n$function$;\nREVOKE EXECUTE ON FUNCTION public.effective_posted_at(timestamptz, text, timestamptz) FROM PUBLIC, anon, authenticated;"
       }
     ],
     "postcheck": []

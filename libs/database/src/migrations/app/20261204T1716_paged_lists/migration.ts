@@ -20,7 +20,8 @@ import {
 // at a time.
 // - effective_posted_at: the posting time a list sorts and pages by: postedAt, else the date of
 //   publishedAt at 00:00 UTC, else firstSeenAt. A publishedAt that does not start with
-//   YYYY-MM-DD falls through to firstSeenAt. Internal: no grant to anyone.
+//   a valid-looking YYYY-MM-DD (month 01-12, day 01-31) falls through to firstSeenAt; an
+//   impossible day rolls into the next month. It never raises. Internal: no grant to anyone.
 // - match_details (latest: 20261130T0918_channel_switch_gates): a new last argument p_job_ids
 //   (default null) narrows the rows to those jobs; everything else is unchanged. A new argument
 //   changes the signature, so the old one is dropped.
@@ -33,8 +34,11 @@ const effectivePostedAt = String.raw`CREATE OR REPLACE FUNCTION public.effective
 AS $function$
   SELECT COALESCE(
     p_posted_at,
-    CASE WHEN p_published_at ~ '^\d{4}-\d{2}-\d{2}'
-         THEN (substr(p_published_at, 1, 10) || 'T00:00:00Z')::timestamptz END,
+    CASE WHEN p_published_at ~ '^[1-9]\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])'
+         -- The first of the month plus (day - 1) days: an impossible day (02-30) rolls into the
+         -- next month, and no cast can fail.
+         THEN ((substr(p_published_at, 1, 7) || '-01')::date
+               + (substr(p_published_at, 9, 2)::int - 1))::timestamp AT TIME ZONE 'UTC' END,
     p_first_seen_at)
 $function$;
 REVOKE EXECUTE ON FUNCTION public.effective_posted_at(timestamptz, text, timestamptz) FROM PUBLIC, anon, authenticated;`;
