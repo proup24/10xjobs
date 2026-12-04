@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { QueryProvider } from '@/components/lists/query-provider';
 import { AppShell } from '@/components/layout/app-shell';
 import { isAdmin } from '@/lib/admin/is-admin';
 import { preferenceProfiles } from '@/app/(app)/preferences/data';
@@ -24,7 +25,7 @@ export default async function AppLayout({
       sending={loadSendingStatus()}
       profileLabels={profileLabels()}
     >
-      {children}
+      <QueryProvider>{children}</QueryProvider>
     </AppShell>
   );
 }

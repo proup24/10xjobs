@@ -34,9 +34,11 @@ export function effectivePostedAt(
   },
 ): { at: Date; exact: boolean } {
   if (row.postedAt) return { at: new Date(row.postedAt), exact: true };
-  if (row.publishedAt) {
-    const day = row.publishedAt.slice(0, 10);
-    return { at: new Date(`${day}T00:00:00Z`), exact: false };
+  // As SQL effective_posted_at: a publishedAt without a valid leading date falls through.
+  const day = row.publishedAt?.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  if (day) {
+    const at = new Date(`${day}T00:00:00Z`);
+    if (!Number.isNaN(at.getTime())) return { at, exact: false };
   }
   return { at: new Date(row.firstSeenAt), exact: false };
 }

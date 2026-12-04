@@ -67,6 +67,24 @@ describe('effectivePostedAt', () => {
   });
 });
 
+describe('effectivePostedAt with a malformed publishedAt', () => {
+  it('a malformed publishedAt shows firstSeenAt', () => {
+    const base = {
+      postedAt: null,
+      firstSeenAt: '2026-11-09T15:00:00+00:00',
+    };
+    for (const publishedAt of ['', 'yesterday', '2026-13-45', '11/10/2026']) {
+      expect(effectivePostedAt({ ...base, publishedAt })).toEqual({
+        at: new Date('2026-11-09T15:00:00Z'),
+        exact: false,
+      });
+    }
+    expect(
+      effectivePostedAt({ ...base, publishedAt: '2026-11-10T08:00:00Z' }).at,
+    ).toEqual(new Date('2026-11-10T00:00:00Z'));
+  });
+});
+
 describe('postedPhrase', () => {
   it('words an exact time as an approximate age', () => {
     expect(postedPhrase(job('2026-11-10T18:00:00Z'), now)).toBe('~3 hours ago');

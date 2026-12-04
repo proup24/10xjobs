@@ -1,0 +1,35 @@
+import type { AppStatus } from '@/lib/applications/view-state';
+
+export const FIRST_PAGE = 20;
+export const MORE_PAGE = 10;
+
+/** Named apart from `ListScope` (lib/matches/scope.ts), which has no `posts`. */
+export type PageScope = 'board' | 'indeed' | 'posts';
+export type ListName = 'matches' | 'review' | 'disqualified' | 'junk';
+
+export type ListParams = {
+  scope: PageScope;
+  list: ListName;
+  window: '24h' | '7d';
+  profile: string | 'all';
+  source: string | 'all';
+};
+
+/** A keyset cursor: `k1` and `k2` stay the exact strings the rpc returned (microseconds included). */
+export type Cursor = { k1: string; k2: string; jobId: string };
+
+export const listKey = (p: ListParams) =>
+  ['list', p.scope, p.list, p.window, p.profile, p.source] as const;
+
+export const countsKey = (p: Omit<ListParams, 'list' | 'window'>) =>
+  ['counts', p.scope, p.profile, p.source] as const;
+
+export const sourcesKey = (p: Omit<ListParams, 'window' | 'source'>) =>
+  ['sources', p.scope, p.list, p.profile] as const;
+
+export const jobKey = (scope: PageScope, jobId: string) =>
+  ['job', scope, jobId] as const;
+
+export const appsKey = (status: AppStatus) => ['apps', status] as const;
+
+export const appCountsKey = () => ['appCounts'] as const;

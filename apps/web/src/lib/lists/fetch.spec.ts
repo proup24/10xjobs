@@ -1,0 +1,181 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@xjobs/database/types';
+import { describe, expect, it } from 'vitest';
+import { hoursAgo, matchRow, P1 } from '@/components/matches/test-fixtures';
+import { fetchCounts, fetchListPage, fetchSources } from './fetch';
+import { FIRST_PAGE, MORE_PAGE, type ListParams } from './keys';
+
+type Call = { fn: string; args: Record<string, unknown> };
+
+function stub(
+  handlers: Record<string, (args: Record<string, unknown>) => unknown>,
+) {
+  const calls: Call[] = [];
+  const supabase = {
+    rpc: async (fn: string, args: Record<string, unknown> = {}) => {
+      calls.push({ fn, args });
+      const h = handlers[fn];
+      return { data: h ? h(args) : [], error: null };
+    },
+  } as unknown as SupabaseClient<Database>;
+  return { supabase, calls };
+}
+
+const board: ListParams = {
+  scope: 'board',
+  list: 'matches',
+  window: '24h',
+  profile: 'all',
+  source: 'all',
+};
+const posts = (list: ListParams['list']): ListParams => ({
+  ...board,
+  scope: 'posts',
+  list,
+});
+
+const page = (ids: string[]) =>
+  ids.map((jobId, i) => ({
+    jobId,
+    k1: `2026-11-10T20:00:00.${String(900000 - i).padStart(6, '0')}+00:00`,
+    k2: `2026-11-10T19:00:00.${String(100000 + i).padStart(6, '0')}+00:00`,
+    rescueOrigin: null,
+    profileIds: [P1],
+  }));
+
+describe('fetchListPage', () => {
+  it('first page asks for 20, later pages for 10', async () => {
+    const { supabase, calls } = stub({});
+    await fetchListPage(supabase, board, null);
+    await fetchListPage(supabase, board, {
+      k1: 'a',
+      k2: 'b',
+      jobId: 'c',
+    });
+    const pages = calls.filter((c) => c.fn === 'match_list_page');
+    expect(pages[0].args.p_limit).toBe(FIRST_PAGE);
+    expect(pages[1].args.p_limit).toBe(MORE_PAGE);
+    expect(pages[0].args.p_profile_id).toBeNull();
+    expect(pages[0].args.p_source).toBeNull();
+    expect(pages[0].args.p_after_job).toBeNull();
+  });
+
+  it('next is the last job keys, null on a short page', async () => {
+    const full = page(Array.from({ length: 20 }, (_, i) => `J${i}`));
+    const { supabase } = stub({
+      match_list_page: () => full,
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) => matchRow({ jobId })),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    expect(r.next).toEqual({ k1: full[19].k1, k2: full[19].k2, jobId: 'J19' });
+    const short = stub({
+      match_list_page: () => page(['J0']),
+      match_details: () => [matchRow({ jobId: 'J0' })],
+    });
+    expect((await fetchListPage(short.supabase, board, null)).next).toBeNull();
+  });
+
+  it('items keep the page order even when match_details returns rows in another order', async () => {
+    const { supabase } = stub({
+      match_list_page: () => page(['A', 'B', 'C']),
+      match_details: () => [
+        matchRow({ jobId: 'C', postedAt: hoursAgo(1) }),
+        matchRow({ jobId: 'A', postedAt: hoursAgo(9) }),
+        matchRow({ jobId: 'B', postedAt: hoursAgo(5) }),
+      ],
+    });
+    const r = await fetchListPage(supabase, board, null);
+    expect(r.jobs.map((j) => j.jobId)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('the cursor passes k1 and k2 through as the strings the rpc returned', async () => {
+    const after = {
+      k1: '2026-11-10T20:00:00.123456+00:00',
+      k2: '2026-11-10T19:00:00.654321+00:00',
+      jobId: 'J9',
+    };
+    const { supabase, calls } = stub({});
+    await fetchListPage(supabase, board, after);
+    const args = calls.find((c) => c.fn === 'match_list_page')!.args;
+    expect(args.p_after_k1).toBe(after.k1);
+    expect(args.p_after_k2).toBe(after.k2);
+    expect(args.p_after_job).toBe('J9');
+  });
+
+  it('disqualified reads details and fills failedReasons', async () => {
+    const checks = [{ rule: 'stack', outcome: 'fail', reason: 'no stack' }];
+    const { supabase, calls } = stub({
+      match_list_page: () => page(['A']),
+      match_details: () => [
+        matchRow({
+          jobId: 'A',
+          outcome: 'rejected',
+          kind: 'post_role',
+          checks,
+        }),
+      ],
+    });
+    const r = await fetchListPage(supabase, posts('disqualified'), null);
+    const d = calls.find((c) => c.fn === 'match_details')!.args;
+    expect(d.p_details).toBe(true);
+    expect(d.p_outcome).toBe('rejected');
+    expect(d.p_since).toBeNull();
+    expect(d.p_kind).toBe('post_role');
+    expect(r.failedReasons).toEqual({ A: { [P1]: 'no stack' } });
+    expect(r.items[0].job?.rows[0].checks).toBeNull();
+  });
+
+  it('a rescue with no match rows becomes a rescue item', async () => {
+    const rescue = {
+      jobId: 'R',
+      kind: 'post_role',
+      title: 'Rescued',
+      companyName: null,
+      postingUrl: null,
+      postedAt: hoursAgo(3),
+      firstSeenAt: hoursAgo(4),
+      profileIds: ['old'],
+      decisionStatus: null,
+      authorName: 'Ann',
+      origin: 'junk',
+      coveredJobIds: [],
+    };
+    const { supabase, calls } = stub({
+      match_list_page: () => [
+        { ...page(['R'])[0], rescueOrigin: 'junk', profileIds: [P1] },
+      ],
+      post_rescue_list: () => [rescue],
+    });
+    const r = await fetchListPage(supabase, posts('matches'), null);
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]).toMatchObject({
+      jobId: 'R',
+      rescueOrigin: 'junk',
+      profileIds: [P1],
+      job: null,
+    });
+    expect(calls.some((c) => c.fn === 'post_rescue_list')).toBe(true);
+  });
+});
+
+describe('fetchCounts and fetchSources', () => {
+  it('counts per list, zero for a list the scope lacks', async () => {
+    const { supabase } = stub({
+      match_list_counts: () => [{ list: 'matches', count24h: 2, count7d: 5 }],
+    });
+    const c = await fetchCounts(supabase, board);
+    expect(c.matches).toEqual({ '24h': 2, '7d': 5 });
+    expect(c.junk).toEqual({ '24h': 0, '7d': 0 });
+  });
+
+  it('sources are labelled and sorted by label', async () => {
+    const { supabase } = stub({
+      match_list_sources: () => [{ source: 'INDEED' }, { source: 'ASHBY' }],
+    });
+    expect(await fetchSources(supabase, board)).toEqual([
+      { value: 'ASHBY', label: 'Ashby' },
+      { value: 'INDEED', label: 'Indeed' },
+    ]);
+  });
+});
