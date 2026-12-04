@@ -523,9 +523,8 @@ describe('ApplicationsView list', () => {
     expect(row.textContent).toContain(
       'Not for me · You blocked this author · 3 days ago',
     );
-    expect((await screen.findAllByText('You blocked this author')).length).toBe(
-      2,
-    );
+    // The open job's Reason line (the row's text also holds the date, so it is not this element).
+    expect(await screen.findByText('You blocked this author')).toBeTruthy();
     expect(screen.queryByText('No reason')).toBeNull();
   });
 
