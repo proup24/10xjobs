@@ -4,7 +4,7 @@ import {
   PostLinks,
   type DecideJob,
 } from '@/components/matches/match-detail';
-import type { PageScope } from '@/lib/lists/keys';
+import type { DetailScope } from '@/lib/lists/keys';
 import type { EmailEnv } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
 import { NotSure, VERDICTS, reasonText } from './post-row';
@@ -61,8 +61,8 @@ export function PostDetail({
   /** Marks a rescued post applied, not for me or expired; the buttons show only with it. */
   onDecideJob?: DecideJob;
   emailEnv?: EmailEnv;
-  /** The list scope whose query cache marks the post viewed (PostLinks). */
-  scope?: PageScope;
+  /** The page the post is open on, whose query cache marks it viewed (PostLinks). */
+  scope: DetailScope;
   profileIds?: string[];
   profileLabels?: Record<string, string>;
   /** The back link closes the post in place instead of navigating. */

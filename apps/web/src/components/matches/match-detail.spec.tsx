@@ -87,6 +87,7 @@ const renderDetail = (
 ) =>
   render(
     <MatchDetail
+      scope="board"
       rows={rows}
       labels={labels}
       profileLabels={PROFILE_LABELS}
@@ -135,6 +136,7 @@ const renderWithJobDecision = (
 ) => {
   render(
     <MatchDetail
+      scope="board"
       rows={[row]}
       labels={labels}
       profileLabels={PROFILE_LABELS}
@@ -219,6 +221,7 @@ describe('MatchDetail', () => {
     unmount();
     render(
       <MatchDetail
+        scope="board"
         rows={[matchRow()]}
         labels={labels}
         profileLabels={PROFILE_LABELS}
@@ -241,6 +244,7 @@ describe('MatchDetail', () => {
     const onReport = vi.fn().mockResolvedValue({ status: 'saved' });
     render(
       <MatchDetail
+        scope="board"
         rows={[matchRow()]}
         labels={labels}
         profileLabels={PROFILE_LABELS}
@@ -268,19 +272,19 @@ describe('MatchDetail', () => {
     );
   });
 
-  it('marks the job viewed, then refreshes, when "Open post" or "Apply" is clicked', async () => {
+  it('marks the job viewed when "Open post" or "Apply" is clicked, never refreshing', async () => {
     markViewed.mockResolvedValue(undefined);
     renderDetail([
       matchRow({ jobId: 'j9', applyUrl: 'https://acme.test/apply' }),
     ]);
     fireEvent.click(screen.getByRole('link', { name: 'Open post' }));
-    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-    expect(markViewed).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(markViewed).toHaveBeenCalledTimes(1));
     expect(markViewed).toHaveBeenLastCalledWith(expect.anything(), 'u1', 'j9');
     fireEvent.click(screen.getByRole('link', { name: 'Apply' }));
-    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
-    expect(markViewed).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(markViewed).toHaveBeenCalledTimes(2));
     expect(markViewed).toHaveBeenLastCalledWith(expect.anything(), 'u1', 'j9');
+    await Promise.resolve();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('with a list scope, marks the job viewed in the cache instead of refreshing', async () => {
@@ -702,6 +706,7 @@ describe('MatchDetail', () => {
   ) => {
     render(
       <MatchDetail
+        scope="board"
         rows={[row]}
         labels={labels}
         profileLabels={PROFILE_LABELS}
@@ -862,6 +867,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       );
       return (
         <MatchDetail
+          scope="board"
           rows={[row]}
           labels={labels}
           profileLabels={PROFILE_LABELS}

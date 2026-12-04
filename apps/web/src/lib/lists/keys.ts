@@ -5,6 +5,8 @@ export const MORE_PAGE = 10;
 
 /** Named apart from `ListScope` (lib/matches/scope.ts), which has no `posts`. */
 export type PageScope = 'board' | 'indeed' | 'posts';
+/** A scope a job's detail is read in: a list page, or Applications. */
+export type DetailScope = PageScope | 'applications';
 export type ListName = 'matches' | 'review' | 'disqualified' | 'junk';
 
 export type ListParams = {
@@ -14,6 +16,9 @@ export type ListParams = {
   profile: string | 'all';
   source: string | 'all';
 };
+
+/** An Applications page's keyset cursor: the last row's decision time (the rpc's exact string) and job. */
+export type AppCursor = { at: string; jobId: string };
 
 /** A keyset cursor: `k1` and `k2` stay the exact strings the rpc returned (microseconds included). */
 export type Cursor = { k1: string; k2: string; jobId: string };
@@ -27,7 +32,7 @@ export const countsKey = (p: Omit<ListParams, 'list' | 'window'>) =>
 export const sourcesKey = (p: Omit<ListParams, 'window' | 'source'>) =>
   ['sources', p.scope, p.list, p.profile] as const;
 
-export const jobKey = (scope: PageScope, jobId: string) =>
+export const jobKey = (scope: DetailScope, jobId: string) =>
   ['job', scope, jobId] as const;
 
 /**
@@ -41,3 +46,6 @@ export const appsKey = (status: AppStatus) => ['apps', status] as const;
 export const appCountsKey = () => ['appCounts'] as const;
 /** The sending facts the posts page words its email reasons with (recent sends, Gmail, the switch). */
 export const emailEnvKey = () => ['emailEnv'] as const;
+
+/** The user's blocked email addresses (normalized), as Applications' email sections show them. */
+export const blockedKey = () => ['blocked'] as const;

@@ -77,19 +77,20 @@ describe('isGmailThreadId', () => {
 });
 
 describe('loadEmailMarks', () => {
-  it('reads only jobId and maybeSent of sent and maybe-sent rows, newest per job', async () => {
+  it('reads only jobId and maybeSent of the given jobs\' sent and maybe-sent rows, newest per job', async () => {
     const c = client([
       { jobId: 'j1', maybeSent: true },
       { jobId: 'j1', maybeSent: false },
       { jobId: 'j2', maybeSent: false },
     ]);
-    const m = await loadEmailMarks(c as never);
+    const m = await loadEmailMarks(c as never, ['j1', 'j2']);
     expect(c.from).toHaveBeenCalledWith('email_sends');
     expect(selected(c)).toBe('jobId, maybeSent');
     expect(c.calls).toContainEqual([
       'or',
       ['status.eq.sent,and(status.eq.failed,maybeSent.eq.true)'],
     ]);
+    expect(c.calls).toContainEqual(['in', ['jobId', ['j1', 'j2']]]);
     expect(c.calls).toContainEqual([
       'order',
       ['claimedAt', { ascending: false, nullsFirst: false }],
@@ -102,14 +103,20 @@ describe('loadEmailMarks', () => {
 
   it('throws on a read error', async () => {
     const c = client([], { message: 'x', code: '42' });
-    await expect(loadEmailMarks(c as never)).rejects.toThrow();
+    await expect(loadEmailMarks(c as never, ['j1'])).rejects.toThrow();
+  });
+
+  it('reads nothing for no jobs', async () => {
+    const c = client([{ jobId: 'j1', maybeSent: false }]);
+    expect((await loadEmailMarks(c as never, [])).size).toBe(0);
+    expect(c.from).not.toHaveBeenCalled();
   });
 });
 
 describe('loadEmail', () => {
   it("reads the open job's newest sent or maybe-sent email in full", async () => {
     const c = client([row()]);
-    const e = await loadEmail(c as never, 'j1', 'me@gmail.com');
+    const e = await loadEmail(c as never, 'j1');
     expect(c.calls).toContainEqual(['eq', ['jobId', 'j1']]);
     expect(c.calls).toContainEqual([
       'or',
@@ -127,7 +134,6 @@ describe('loadEmail', () => {
       body: 'Hi\nthere',
       attachmentFilename: 'cv.pdf',
       threadId: 't1',
-      fromAddress: 'me@gmail.com',
       maybeSent: false,
       questions: [],
     });
@@ -140,7 +146,7 @@ describe('loadEmail', () => {
         { quote: 'Tell us a joke', required: 'unsure' },
       ],
     });
-    const e = await loadEmail(c as never, 'j1', null);
+    const e = await loadEmail(c as never, 'j1');
     expect(c.from).toHaveBeenCalledWith('email_questions');
     expect(c.qcalls).toContainEqual(['eq', ['emailSendId', 's1']]);
     expect(c.qcalls).toContainEqual([
@@ -157,7 +163,7 @@ describe('loadEmail', () => {
     const c = client([row()], null, {
       data: [{ quote: 'Send a sample', required: 'maybe' }],
     });
-    const e = await loadEmail(c as never, 'j1', null);
+    const e = await loadEmail(c as never, 'j1');
     expect(e?.questions).toEqual([
       { quote: 'Send a sample', required: 'unsure' },
     ]);
@@ -169,14 +175,14 @@ describe('loadEmail', () => {
       data: [],
       error: { code: '42501', message: 'secret quote' },
     });
-    const e = await loadEmail(c as never, 'j1', null);
+    const e = await loadEmail(c as never, 'j1');
     expect(e?.questions).toEqual([]);
     expect(JSON.stringify(spy.mock.calls)).not.toContain('secret quote');
     spy.mockRestore();
   });
 
   it('is null for a job without one', async () => {
-    expect(await loadEmail(client([]) as never, 'j1', null)).toBeNull();
+    expect(await loadEmail(client([]) as never, 'j1')).toBeNull();
   });
 
   it('keeps a maybe-sent row as maybe sent', async () => {
@@ -188,14 +194,13 @@ describe('loadEmail', () => {
         gmailThreadId: null,
       }),
     ]);
-    const e = await loadEmail(c as never, 'j1', null);
+    const e = await loadEmail(c as never, 'j1');
     expect(e?.maybeSent).toBe(true);
     expect(e?.threadId).toBeNull();
-    expect(e?.fromAddress).toBeNull();
   });
 
   it('throws on a read error', async () => {
     const c = client([], { message: 'x', code: '42' });
-    await expect(loadEmail(c as never, 'j1', null)).rejects.toThrow();
+    await expect(loadEmail(c as never, 'j1')).rejects.toThrow();
   });
 });

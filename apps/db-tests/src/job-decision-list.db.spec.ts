@@ -227,6 +227,15 @@ describe('job_decision_page and job_decision_counts', () => {
     ]);
   });
 
+  it('each job_decision_counts count equals job_decision_page paged to the end', async () => {
+    const n = await counts(c);
+    for (const status of ['applied', 'dismissed', 'expired']) {
+      const rows = (await all(c, status, 5)).flat();
+      expect(new Set(rows.map((r) => r.jobId)).size).toBe(rows.length);
+      expect(rows.length).toBe(n[status]);
+    }
+  });
+
   it("another user's decisions never appear", async () => {
     expect(await counts(d)).toEqual({ applied: 2, dismissed: 0, expired: 0 });
     const dApplied = (await page(d, 'applied', null, 20)).map((r) => r.jobId);

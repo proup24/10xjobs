@@ -1,12 +1,13 @@
+import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import { redirect } from 'next/navigation';
 import { ApplicationsView } from '@/components/applications/applications-view';
-import { loadEmail, loadEmailMarks } from '@/lib/applications/emails';
-import { loadDecisions } from '@/lib/applications/load';
-import { readAppView } from '@/lib/applications/view-state';
-import { loadMatch } from '@/lib/matches/load';
-import { loadPostings } from '@/lib/matches/postings';
-import { UUID } from '@/lib/setup/answers';
+import { isAppStatus, readAppView } from '@/lib/applications/view-state';
 import { engineClient } from '@/lib/engine/server';
+import { fetchJobDetail, type JobDetail } from '@/lib/lists/job-detail';
+import { blockedKey, jobKey } from '@/lib/lists/keys';
+import { prefetchAppCounts, prefetchApps } from '@/lib/lists/prefetch';
+import { getServerQueryClient } from '@/lib/lists/query-client';
+import { toParams, type SearchParams } from '@/lib/lists/search-params';
 import { loadBlockedAddresses } from '@/lib/preferences/sending';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { preferenceLists, preferenceProfiles } from '../preferences/data';
@@ -14,11 +15,6 @@ import { preferenceLists, preferenceProfiles } from '../preferences/data';
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Applications · 10xjobs' };
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-const first = (v: string | string[] | undefined) =>
-  Array.isArray(v) ? v[0] : v;
 
 /** The connected Gmail address from the engine, or null when it can't be read. */
 async function gmailAddress(): Promise<string | null> {
@@ -30,6 +26,13 @@ async function gmailAddress(): Promise<string | null> {
   }
 }
 
+/**
+ * The server reads only what the URL shows into the query cache: its status's first page, the
+ * counts, and the open job (with its decision and email); the connected Gmail address goes to the
+ * view as a promise, so the engine call never delays the page. The view reads the rest in the browser
+ * as the user moves. A job listed under another status than the URL's also has that status read,
+ * since the view shows the job's own.
+ */
 export default async function Page({
   searchParams,
 }: {
@@ -40,72 +43,58 @@ export default async function Page({
   const userId = data?.claims?.sub;
   if (!userId) redirect('/sign-in');
 
-  const sp = await searchParams;
-  const params = new URLSearchParams();
-  for (const key of ['status', 'job']) {
-    const v = first(sp[key]);
-    if (v !== undefined) params.set(key, v);
-  }
-  const view = readAppView(params);
-  // The open job's match rows of any outcome and any kind (a listing or a post role), so "Why
-  // it matched" shows while one is left.
-  // None (or a malformed id, which the uuid argument would refuse) shows the job alone.
-  const selectedRead =
-    view.job === null
-      ? Promise.resolve(null)
-      : UUID.test(view.job)
-        ? loadMatch(supabase, view.job, null, null, false)
-        : Promise.resolve([]);
-  // Every email's jobId and maybeSent for the list badges; the full record (subject, body) only
-  // for the open job.
-  const openJob = view.job !== null && UUID.test(view.job) ? view.job : null;
-  const [
-    decisions,
-    lists,
-    profiles,
-    selected,
-    postings,
-    emails,
-    email,
-    blocked,
-  ] = await Promise.all([
-    loadDecisions(supabase),
+  const view = readAppView(toParams(await searchParams));
+  const qc = getServerQueryClient();
+  const job = view.job;
+  // The engine call never holds up the page: the view's email part waits for it alone.
+  const gmailFrom = gmailAddress();
+  const openJob = async () => {
+    if (!job) return;
+    await qc.prefetchQuery({
+      queryKey: jobKey('applications', job),
+      queryFn: () => fetchJobDetail(supabase, userId, 'applications', job),
+    });
+    const status = qc.getQueryData<JobDetail>(jobKey('applications', job))
+      ?.decision?.status;
+    if (isAppStatus(status) && status !== view.status)
+      await prefetchApps(qc, supabase, status);
+  };
+  const [lists, profiles] = await Promise.all([
     preferenceLists(),
     preferenceProfiles(),
-    selectedRead,
-    loadPostings(supabase, view.job),
-    loadEmailMarks(supabase),
-    openJob
-      ? gmailAddress().then((from) => loadEmail(supabase, openJob, from))
-      : Promise.resolve(null),
-    loadBlockedAddresses(supabase),
+    qc.prefetchQuery({
+      queryKey: blockedKey(),
+      queryFn: () => loadBlockedAddresses(supabase),
+    }),
+    prefetchApps(qc, supabase, view.status),
+    prefetchAppCounts(qc, supabase),
+    openJob(),
   ]);
 
   return (
-    <ApplicationsView
-      decisions={decisions}
-      initial={view}
-      now={new Date().toISOString()}
-      userId={userId}
-      labels={{
-        positions: lists.positions,
-        seniorities: lists.seniorities,
-        techs: lists.techs,
-        countries: lists.countries,
-        regions: lists.regions,
-        cities: lists.cities,
-        languages: lists.languages,
-        currencies: lists.currencies,
-        contractTypes: lists.contractTypes,
-      }}
-      profileLabels={Object.fromEntries(
-        profiles.items.map((p) => [p.id, profiles.labels[p.id] ?? p.position]),
-      )}
-      selected={selected}
-      postings={postings}
-      emails={Object.fromEntries(emails)}
-      email={email}
-      blockedAddresses={blocked.map((b) => b.address)}
-    />
+    <HydrationBoundary state={dehydrate(qc)}>
+      <ApplicationsView
+        now={new Date().toISOString()}
+        userId={userId}
+        gmailFrom={gmailFrom}
+        labels={{
+          positions: lists.positions,
+          seniorities: lists.seniorities,
+          techs: lists.techs,
+          countries: lists.countries,
+          regions: lists.regions,
+          cities: lists.cities,
+          languages: lists.languages,
+          currencies: lists.currencies,
+          contractTypes: lists.contractTypes,
+        }}
+        profileLabels={Object.fromEntries(
+          profiles.items.map((p) => [
+            p.id,
+            profiles.labels[p.id] ?? p.position,
+          ]),
+        )}
+      />
+    </HydrationBoundary>
   );
 }

@@ -1,11 +1,21 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xjobs/database/types';
-import { fetchCounts, fetchListPage, fetchSources } from './fetch';
+import type { AppStatus } from '@/lib/applications/view-state';
 import {
+  fetchAppCounts,
+  fetchAppsPage,
+  fetchCounts,
+  fetchListPage,
+  fetchSources,
+} from './fetch';
+import {
+  appCountsKey,
+  appsKey,
   countsKey,
   listKey,
   sourcesKey,
+  type AppCursor,
   type Cursor,
   type ListParams,
 } from './keys';
@@ -41,3 +51,23 @@ export function prefetchList(
       : null,
   ]);
 }
+
+/** An Applications status's first page into the request's query client (`useAppsList`'s key). */
+export const prefetchApps = (
+  qc: QueryClient,
+  supabase: Client,
+  status: AppStatus,
+) =>
+  qc.prefetchInfiniteQuery({
+    queryKey: appsKey(status),
+    queryFn: ({ pageParam }) => fetchAppsPage(supabase, status, pageParam),
+    initialPageParam: null as AppCursor | null,
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+
+/** The Applications status counts into the request's query client. */
+export const prefetchAppCounts = (qc: QueryClient, supabase: Client) =>
+  qc.prefetchQuery({
+    queryKey: appCountsKey(),
+    queryFn: () => fetchAppCounts(supabase),
+  });

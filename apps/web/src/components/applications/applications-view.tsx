@@ -1,14 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { toast } from 'sonner';
-import { normalizeAddress } from '@xjobs/email';
-import {
-  DISMISS_REASON_LABELS,
-  type DismissReason,
-} from '@xjobs/database/enums';
-import { clearJobDecisionAction, decideJobAction } from '@/app/(app)/actions';
+import { useQuery } from '@tanstack/react-query';
+import { useState, type RefObject } from 'react';
+import { DISMISS_REASON_LABELS } from '@xjobs/database/enums';
+import { ListColumns } from '@/components/lists/list-columns';
+import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
 import {
   BackLink,
   MatchDetail,
@@ -26,30 +22,36 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { EmailMark, EmailRecord } from '@/lib/applications/emails';
-import type { DecisionRow } from '@/lib/applications/load';
 import {
   APP_STATUSES,
   appViewHref,
   isAppStatus,
+  readAppView,
   viewForJob,
   type AppStatus,
   type AppView,
 } from '@/lib/applications/view-state';
+import { fetchAppCounts, type DecisionRow } from '@/lib/lists/fetch';
+import { appCountsKey, appsKey } from '@/lib/lists/keys';
+import { countText } from '@/lib/lists/profile-items';
+import {
+  STATUS_LABELS,
+  useAppDecisions,
+  type AppSave,
+} from '@/lib/lists/use-app-decisions';
+import { useAppDecision, useAppJobDetail } from '@/lib/lists/use-job-detail';
+import { useNow } from '@/lib/lists/use-now';
+import { useAppsList } from '@/lib/lists/use-paged-list';
+import { usePhoneScroll } from '@/lib/lists/use-phone-scroll';
+import { useViewUrl } from '@/lib/lists/use-view-url';
+import { useListColumn } from '@/lib/lists/wide-screen';
 import type { Labels } from '@/lib/matches/checks';
 import { timeAgo } from '@/lib/matches/freshness';
-import type { MatchRow } from '@/lib/matches/group';
 import type { JobPosting } from '@/lib/matches/postings';
-import type { SaveResult } from '@/lib/setup/save-result';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
 import { EmailRecordSection } from './email-record';
 import { DecisionRowLink, decisionTitle, dismissReason } from './decision-row';
-
-const STATUS_LABELS: Record<AppStatus, string> = {
-  applied: 'Applied',
-  dismissed: 'Not for me',
-  expired: 'Expired',
-};
 
 const EMPTY_TEXT: Record<AppStatus, string> = {
   applied: 'Jobs you mark applied show here',
@@ -84,6 +86,7 @@ function JobHeader({
   row,
   userId,
   backHref,
+  onBack,
   actions,
   postings,
   now,
@@ -91,6 +94,7 @@ function JobHeader({
   row: DecisionRow;
   userId: string;
   backHref: string;
+  onBack: () => void;
   actions: React.ReactNode;
   /** The postings merged into the job; the section shows for two or more. */
   postings: JobPosting[];
@@ -98,7 +102,7 @@ function JobHeader({
 }) {
   return (
     <article className="flex min-w-0 flex-col gap-6">
-      <BackLink href={backHref} label={BACK_LABEL} />
+      <BackLink href={backHref} label={BACK_LABEL} onBack={onBack} />
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="min-w-0 text-title-3 break-words">
@@ -121,18 +125,14 @@ function JobHeader({
         applyUrl={row.applyUrl}
         userId={userId}
         jobId={row.jobId}
+        scope="applications"
       />
       {actions}
     </article>
   );
 }
 
-type Save = (
-  input:
-    | { status: 'applied' }
-    | { status: 'expired' }
-    | { status: 'dismissed'; reason?: DismissReason; note?: string },
-) => Promise<boolean>;
+type Save = AppSave;
 
 /** The decision and the ways to change or undo it. */
 function DecisionActions({
@@ -254,218 +254,250 @@ function DecisionActions({
   );
 }
 
-/**
- * The Applications page: the user's applied, not-for-me or expired jobs beside the selected one from
- * `md` up, one or the other below it. The choice lives in the URL; the server reloads on
- * navigation.
- */
-export function ApplicationsView({
-  decisions,
-  initial,
-  now: nowIso,
+/** One status, read a page at a time: its rows, then the sentinel that loads the next page. */
+function StatusListPane({
+  status,
+  openJob,
+  hrefFor,
+  onOpen,
+  now,
+  scrollRoot,
+}: {
+  status: AppStatus;
+  openJob: string | null;
+  hrefFor: (job: string) => string;
+  onOpen: (job: string) => void;
+  now: Date;
+  /** The column the list scrolls in from `md` up; the viewport below it. */
+  scrollRoot?: RefObject<HTMLDivElement | null>;
+}) {
+  const { rows, emails, hasMore, loadMore, loadingMore, fetching } =
+    useAppsList(status);
+  if (rows.length === 0) return <Nothing title={EMPTY_TEXT[status]} />;
+  return (
+    <>
+      <ul aria-label={STATUS_LABELS[status]} className="flex flex-col gap-1">
+        {rows.map((row) => (
+          <li key={row.jobId}>
+            <DecisionRowLink
+              row={row}
+              href={hrefFor(row.jobId)}
+              onOpen={() => onOpen(row.jobId)}
+              selected={row.jobId === openJob}
+              email={emails[row.jobId] ?? null}
+              now={now}
+            />
+          </li>
+        ))}
+      </ul>
+      <ScrollSentinel
+        onVisible={loadMore}
+        disabled={!hasMore}
+        busy={fetching}
+        loading={loadingMore}
+        root={scrollRoot}
+      />
+    </>
+  );
+}
+
+/** The open job, read on its own (`useAppJobDetail`): never a list read. */
+function OpenApplication({
+  jobId,
   userId,
+  gmailFrom,
   labels,
   profileLabels,
-  selected,
-  postings,
-  emails = {},
-  email: openEmail = null,
-  blockedAddresses = [],
+  now,
+  backHref,
+  onBack,
+  onSave,
+  onClear,
 }: {
-  /** Every decision of the user, newest first. */
-  decisions: DecisionRow[];
-  initial: AppView;
-  now: string;
+  jobId: string;
   userId: string;
+  gmailFrom: Promise<string | null>;
   labels: Labels;
   profileLabels: Record<string, string>;
-  /** The `job` param's match rows, any outcome; null without one, empty when it has none. */
-  selected: MatchRow[] | null;
-  /** The postings merged into the open job; empty without one. */
-  postings: JobPosting[];
-  /** Which jobs have a sent (or maybe-sent) email, by job id: the list badges. */
-  emails?: Record<string, EmailMark>;
-  /** The open job's email in full; null without one. */
-  email?: EmailRecord | null;
-  /** The user's blocked addresses, normalized. */
-  blockedAddresses?: string[];
+  now: Date;
+  backHref: string;
+  onBack: () => void;
+  onSave: (row: DecisionRow) => Save;
+  onClear: (row: DecisionRow) => () => Promise<void>;
 }) {
-  const router = useRouter();
-  const now = new Date(nowIso);
-  const state = viewForJob(initial, decisions);
-  const href = (next: Partial<AppView>) => appViewHref({ ...state, ...next });
-
-  const byStatus = Object.fromEntries(
-    APP_STATUSES.map((s) => [s, decisions.filter((d) => d.status === s)]),
-  ) as Record<AppStatus, DecisionRow[]>;
-  const visible = byStatus[state.status];
-  const open = decisions.find((d) => d.jobId === state.job) ?? null;
-
-  const refused = (result: SaveResult) =>
-    toast.error(
-      result.status === 'invalid' && result.errors._form
-        ? result.errors._form
-        : "Couldn't save. Try again.",
-    );
-
-  // A changed status follows the job to its new list; an edited reason stays put.
-  const save =
-    (row: DecisionRow): Save =>
-    async (input) => {
-      let result: SaveResult;
-      try {
-        result = await decideJobAction({ jobId: row.jobId, ...input });
-      } catch {
-        result = { status: 'failed' };
-      }
-      if (result.status !== 'saved') {
-        refused(result);
-        return false;
-      }
-      if (input.status !== row.status) {
-        router.push(href({ status: input.status, job: row.jobId }));
-        toast.success(`Moved to ${STATUS_LABELS[input.status]}`);
-      } else toast.success('Reason saved');
-      router.refresh();
-      return true;
-    };
-
-  const clear = (row: DecisionRow) => async () => {
-    let result: SaveResult;
-    try {
-      result = await clearJobDecisionAction(row.jobId);
-    } catch {
-      result = { status: 'failed' };
-    }
-    if (result.status !== 'saved') {
-      refused(result);
-      // Keeps the confirm open; the toast has said why.
-      throw new Error('not cleared');
-    }
-    router.push(href({ job: null }));
-    router.refresh();
-    toast.success('Moved back to Matches');
-  };
-
-  const backHref = href({ job: null });
-  let detail: React.ReactNode;
-  if (state.job === null)
-    detail = (
-      <Nothing
-        title="Choose a job"
-        description="Its details and your decision show here."
-      />
-    );
-  else if (!open)
-    detail = (
+  const { selected, postings, decision, email } = useAppJobDetail(
+    jobId,
+    userId,
+  );
+  if (!decision)
+    return (
       <div className="flex flex-col gap-6">
-        <BackLink href={backHref} label={BACK_LABEL} />
+        <BackLink href={backHref} label={BACK_LABEL} onBack={onBack} />
         <Nothing
           title="This job isn't in your applications"
           description="It may have been moved back to Matches."
         />
       </div>
     );
-  else {
-    const email = openEmail?.jobId === open.jobId ? openEmail : null;
-    const actions = (
-      <>
-        {email && (
-          <EmailRecordSection
-            key={open.jobId}
-            email={email}
-            blocked={blockedAddresses.includes(
-              normalizeAddress(email.toAddress) ?? '',
-            )}
-            now={now}
-          />
-        )}
-        <DecisionActions
-          key={`${open.jobId}:${open.status}`}
-          row={open}
-          now={now}
-          onSave={save(open)}
-          onClear={clear(open)}
-        />
-      </>
-    );
-    detail =
-      selected && selected.length > 0 ? (
-        <MatchDetail
-          key={open.jobId}
-          rows={selected}
-          labels={labels}
-          profileLabels={profileLabels}
-          now={now}
-          userId={userId}
-          backHref={backHref}
-          backLabel={BACK_LABEL}
-          actions={actions}
-          postings={postings}
-        />
-      ) : (
-        <JobHeader
-          row={open}
-          userId={userId}
-          backHref={backHref}
-          actions={actions}
-          postings={postings}
+  const actions = (
+    <>
+      {email && (
+        <EmailRecordSection
+          key={jobId}
+          email={email}
+          gmailFrom={gmailFrom}
           now={now}
         />
-      );
-  }
+      )}
+      <DecisionActions
+        key={`${jobId}:${decision.status}`}
+        row={decision}
+        now={now}
+        onSave={onSave(decision)}
+        onClear={onClear(decision)}
+      />
+    </>
+  );
+  return selected.length > 0 ? (
+    <MatchDetail
+      key={jobId}
+      rows={selected}
+      labels={labels}
+      profileLabels={profileLabels}
+      now={now}
+      userId={userId}
+      backHref={backHref}
+      backLabel={BACK_LABEL}
+      onBack={onBack}
+      actions={actions}
+      postings={postings}
+      scope="applications"
+    />
+  ) : (
+    <JobHeader
+      row={decision}
+      userId={userId}
+      backHref={backHref}
+      onBack={onBack}
+      actions={actions}
+      postings={postings}
+      now={now}
+    />
+  );
+}
+
+/**
+ * The Applications page: the user's applied, not-for-me or expired jobs beside the selected one
+ * from `md` up, one or the other below it. The view lives in the URL and changes in place; the
+ * shown status is read a page at a time, the counts and the open job on their own, all through
+ * the query cache (the server prefetch fills the URL's).
+ */
+export function ApplicationsView({
+  now: nowIso,
+  userId,
+  labels,
+  profileLabels,
+  gmailFrom,
+}: {
+  /** The server render's time. */
+  now: string;
+  userId: string;
+  labels: Labels;
+  profileLabels: Record<string, string>;
+  /**
+   * The connected Gmail address the emails link to (null when it can't be read), as the server's
+   * promise: only the open job's email waits for it.
+   */
+  gmailFrom: Promise<string | null>;
+}) {
+  const now = useNow(nowIso);
+  const [url, setView] = useViewUrl(readAppView, appViewHref);
+  /** The view as the URL has it now: a save's answer may come after the user moved on. */
+  const current = () => readAppView(new URLSearchParams(window.location.search));
+  // On a phone a job opens at the top and closing it puts the list back where it was.
+  const leaving = usePhoneScroll(url.job);
+  const show = (next: AppView) => {
+    leaving(current().job, next.job);
+    setView(next);
+  };
+  const listColumn = useListColumn();
+  // A link naming a job under another status shows the tab the job is listed in.
+  const openDecision = useAppDecision(url.job, userId);
+  const state = viewForJob(url, openDecision ? [openDecision] : []);
+  const href = (next: Partial<AppView>) => appViewHref({ ...state, ...next });
+  const go = (next: Partial<AppView>) => show({ ...state, ...next });
+
+  const [supabase] = useState(createSupabaseBrowserClient);
+  const counts = useQuery({
+    queryKey: appCountsKey(),
+    queryFn: () => fetchAppCounts(supabase),
+  });
+  const { save, clear } = useAppDecisions(show, current);
+  const backHref = href({ job: null });
+  const close = () => go({ job: null });
 
   return (
     <div className="flex flex-col gap-4">
       <h1 className={cn('text-title-3', state.job && 'hidden md:block')}>
         Applications
       </h1>
-      <div className="flex flex-col gap-6 md:flex-row">
-        <div
-          className={cn(
-            'flex flex-col gap-3 md:sticky md:top-0 md:-mt-4 md:max-h-svh md:w-96 md:shrink-0 md:self-start md:overflow-y-auto md:pt-4',
-            state.job && 'hidden md:flex',
-          )}
-        >
+      <ListColumns
+        job={state.job}
+        columnRef={listColumn.ref}
+        listId={appsKey(state.status).join('|')}
+        onRetry={() => {
+          if (counts.isError) void counts.refetch();
+        }}
+        filters={
           <Tabs
             value={state.status}
             onValueChange={(v) => {
-              if (isAppStatus(v)) router.push(href({ status: v, job: null }));
+              if (isAppStatus(v)) go({ status: v, job: null });
             }}
           >
             <TabsList aria-label="Status" className="w-full">
               {APP_STATUSES.map((status) => (
                 <TabsTrigger key={status} value={status}>
-                  {STATUS_LABELS[status]} ({byStatus[status].length})
+                  {STATUS_LABELS[status]} ({countText(counts.data?.[status])})
                 </TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
-          {visible.length > 0 ? (
-            <ul
-              aria-label={STATUS_LABELS[state.status]}
-              className="flex flex-col gap-1"
-            >
-              {visible.map((row) => (
-                <li key={row.jobId}>
-                  <DecisionRowLink
-                    row={row}
-                    href={href({ job: row.jobId })}
-                    selected={row.jobId === state.job}
-                    email={emails[row.jobId] ?? null}
-                    now={now}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Nothing title={EMPTY_TEXT[state.status]} />
-          )}
-        </div>
-        <div className={cn('min-w-0 flex-1', !state.job && 'hidden md:block')}>
-          {detail}
-        </div>
-      </div>
+        }
+        list={
+          <StatusListPane
+            status={state.status}
+            openJob={state.job}
+            hrefFor={(job) => href({ job })}
+            onOpen={(job) => go({ job })}
+            now={now}
+            scrollRoot={listColumn.root}
+          />
+        }
+        pick={
+          <Nothing
+            title="Choose a job"
+            description="Its details and your decision show here."
+          />
+        }
+        detailTitle="Couldn't load this job."
+        detail={
+          state.job && (
+            <OpenApplication
+              jobId={state.job}
+              userId={userId}
+              gmailFrom={gmailFrom}
+              labels={labels}
+              profileLabels={profileLabels}
+              now={now}
+              backHref={backHref}
+              onBack={close}
+              onSave={save}
+              onClear={clear}
+            />
+          )
+        }
+      />
     </div>
   );
 }

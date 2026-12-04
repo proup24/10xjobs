@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import BoardLoading from '@/app/(app)/(board)/loading';
 import IndeedLoading from '@/app/(app)/indeed/loading';
 import PostsLoading from '@/app/(app)/posts/loading';
+import ApplicationsLoading from '@/app/(app)/applications/loading';
 
 afterEach(cleanup);
 
@@ -45,6 +46,16 @@ describe('list page loading: the first frame of its page', () => {
   it('shows no job detail skeleton: whether a job is open is not known yet', () => {
     render(<BoardLoading />);
     // One busy region: the list rows.
+    expect(screen.getAllByLabelText('Loading')).toHaveLength(1);
+  });
+
+  it('Applications: the heading, the status tabs and rows, no window tabs', () => {
+    render(<ApplicationsLoading />);
+    expect(screen.getByRole('heading', { name: 'Applications' })).toBeTruthy();
+    expect(placeholders('list-tabs')).toHaveLength(1);
+    expect(placeholders('window-tabs')).toEqual([]);
+    expect(placeholders('source-select')).toEqual([]);
+    expect(placeholders('switch')).toEqual([]);
     expect(screen.getAllByLabelText('Loading')).toHaveLength(1);
   });
 });
