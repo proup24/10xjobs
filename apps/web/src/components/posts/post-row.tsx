@@ -112,6 +112,8 @@ export function PostRow({
   return (
     <Link
       href={href}
+      // Opens in place; the href only serves a new tab, so nothing to prefetch.
+      prefetch={false}
       onClick={inPlace(onOpen)}
       aria-current={selected ? 'true' : undefined}
       className={cn(
