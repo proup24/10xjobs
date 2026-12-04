@@ -41,6 +41,18 @@ uses:
 
 Measured on the 97 sends: 25 would have gone (26%).
 
+## What this supersedes
+
+The posts qualify spec (2026-11-25) chose "same as listings" for unknown facts on a post: the
+owner rejected both a stricter matcher for posts and a stricter send ("never auto-email an
+unverified match"), so as not to miss posts. This spec keeps the first part (matching stays the
+same as listings) and reverses the second for sending: a stricter send, though on the location
+and stack checks rather than the `unverified` flag (which since 2026-11-26 ignores `unknown`
+checks, so it could not catch a bare "Remote"). The reason is a week of sending: about 70% of
+automatic emails went with an unconfirmed location, including roles in India and US-only roles,
+which is the anti-goal of emailing recruiters about roles the user cannot take. Missed posts are
+limited by keeping every held-back role on the Posts page, emailable by hand.
+
 ## Non-goals
 
 - No change to matching. `qualified`, `review`, `rejected` and the Posts and Matches pages stay as
@@ -104,7 +116,8 @@ Owner handed over the how; approach 1 is the call.
 ## Left to the builder
 
 - The exact SQL for the top-importance test (ties: all units sharing the highest importance must
-  be covered; a stack with no main/must unit has outcome `unknown`, so it is blocked).
+  be covered). An `unknown` stack never reaches this rule: since 2026-11-26 the matcher sends it to
+  `review`, so the role is not `qualified`.
 - How the Posts page offers the hand send for these roles (reuse the rescued-role send).
 - Invariant names and the migration, following the `drop_burst_guard` migration's pattern (ref
   hash and `database.types.ts`, per the migration notes).
