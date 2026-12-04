@@ -74,6 +74,7 @@
     "profile-posting-languages-grants",
     "create-profile-posting-languages",
     "paged-lists-effective-posted-at",
-    "paged-lists-match-details-ids"
+    "paged-lists-match-details-ids",
+    "paged-lists-page"
   ]
 }

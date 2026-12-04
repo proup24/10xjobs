@@ -3294,6 +3294,39 @@ export type Database = {
           viewedAt: string;
         }[];
       };
+      match_list_keys: {
+        Args: { p_list: string; p_profile_id: string; p_scope: string };
+        Returns: {
+          channels: string[];
+          firstSeenAt: string;
+          jobId: string;
+          k1: string;
+          k2: string;
+          lastSeenAt: string;
+          postedAt: string;
+          profileIds: string[];
+          rescueOrigin: string;
+        }[];
+      };
+      match_list_page: {
+        Args: {
+          p_after_job: string;
+          p_after_k1: string;
+          p_after_k2: string;
+          p_limit: number;
+          p_list: string;
+          p_profile_id: string;
+          p_scope: string;
+          p_source: string;
+          p_window: string;
+        };
+        Returns: {
+          jobId: string;
+          k1: string;
+          k2: string;
+          rescueOrigin: string;
+        }[];
+      };
       normalize_email_address: { Args: { p_input: string }; Returns: string };
       post_author_keys: { Args: { p_post_sources: Json }; Returns: string[] };
       post_author_of: { Args: { p_post_sources: Json }; Returns: Json };

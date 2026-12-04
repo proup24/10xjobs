@@ -1,0 +1,431 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { admin, anon } from './support/admin.js';
+import {
+  cleanupDetailedJobs,
+  enablePostSearch,
+  publishProfile,
+  seedDetailedJob,
+  seedMatchOn,
+  seedPost,
+  seedPostQuery,
+  seedPostRawItem,
+  seedPostRole,
+  seedProfile,
+  type SeededJob,
+} from './support/fixtures.js';
+import {
+  cleanupTestUsers,
+  createTestUser,
+  type TestUser,
+} from './support/test-users.js';
+
+// Detailed jobs reference the users' profiles, so they go before the users.
+afterAll(async () => {
+  await cleanupDetailedJobs();
+  await cleanupTestUsers();
+});
+
+type PageRow = {
+  jobId: string;
+  k1: string;
+  k2: string;
+  rescueOrigin: string | null;
+};
+
+type PageArgs = {
+  scope: 'board' | 'indeed' | 'posts';
+  list: 'matches' | 'review' | 'disqualified' | 'junk';
+  window?: '24h' | '7d';
+  profileId?: string | null;
+  source?: string | null;
+  after?: { k1: string; k2: string; jobId: string } | null;
+  limit?: number;
+};
+
+const args = (p: PageArgs) => ({
+  p_scope: p.scope,
+  p_list: p.list,
+  p_window: p.window ?? '7d',
+  p_profile_id: p.profileId ?? null,
+  p_source: p.source ?? null,
+  p_after_k1: p.after?.k1 ?? null,
+  p_after_k2: p.after?.k2 ?? null,
+  p_after_job: p.after?.jobId ?? null,
+  p_limit: p.limit ?? 100,
+});
+
+async function page(user: TestUser, p: PageArgs): Promise<PageRow[]> {
+  const { data, error } = await user.client.rpc('match_list_page', args(p));
+  expect(error).toBeNull();
+  return (data ?? []) as PageRow[];
+}
+
+const ids = async (user: TestUser, p: PageArgs): Promise<string[]> =>
+  (await page(user, p)).map((r) => r.jobId);
+
+const sorted = (xs: string[]) => [...xs].sort();
+
+/** A signed-in user with one published profile (board search on, as by default). */
+async function userWithProfile(
+  profile: Record<string, unknown> = {},
+): Promise<{ user: TestUser; profileId: string }> {
+  const user = await createTestUser();
+  const profileId = await seedProfile(user.id, profile);
+  await publishProfile(profileId);
+  return { user, profileId };
+}
+
+async function updateJob(jobId: string, values: Record<string, unknown>) {
+  const { error } = await admin()
+    .from('normalized_jobs')
+    .update(values)
+    .eq('id', jobId);
+  expect(error).toBeNull();
+}
+
+async function setDecidedAt(matchId: string, at: string) {
+  const { error } = await admin()
+    .from('job_matches')
+    .update({ decidedAt: at })
+    .eq('id', matchId);
+  expect(error).toBeNull();
+}
+
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+const SENIORITY = { rule: 'seniority', field: 'seniority' };
+
+describe('match_list_page', () => {
+  it('board matches: qualified, undecided, published, open, board-channel jobs only', async () => {
+    const { user, profileId } = await userWithProfile({ indeedSearch: true });
+    const draft = await seedProfile(user.id);
+
+    const good = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, good);
+    const rejected = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, rejected, { outcome: 'rejected' });
+    const decided = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, decided);
+    const mark = await user.client
+      .from('job_decisions')
+      .insert({ userId: user.id, jobId: decided.jobId, status: 'dismissed' });
+    expect(mark.error).toBeNull();
+    const onDraft = await seedDetailedJob();
+    await seedMatchOn(user.id, draft, onDraft);
+    const closed = await seedDetailedJob({ factsClosed: true });
+    await seedMatchOn(user.id, profileId, closed);
+    const indeedOnly = await seedDetailedJob({ channels: ['INDEED'] });
+    await seedMatchOn(user.id, profileId, indeedOnly);
+
+    expect(await ids(user, { scope: 'board', list: 'matches' })).toEqual([
+      good.jobId,
+    ]);
+  });
+
+  it('indeed matches: an INDEED job only', async () => {
+    const { user, profileId } = await userWithProfile({ indeedSearch: true });
+    const board = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, board);
+    const indeed = await seedDetailedJob({ channels: ['INDEED'] });
+    await seedMatchOn(user.id, profileId, indeed);
+
+    expect(await ids(user, { scope: 'indeed', list: 'matches' })).toEqual([
+      indeed.jobId,
+    ]);
+  });
+
+  it('review: a review row the user moved to Matches is on Matches, not Review', async () => {
+    const { user, profileId } = await userWithProfile();
+    const moved = await seedDetailedJob();
+    const movedMatch = await seedMatchOn(user.id, profileId, moved, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    const waiting = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, waiting, {
+      outcome: 'review',
+      review: SENIORITY,
+    });
+    const choice = await user.client.from('match_reviews').insert({
+      userId: user.id,
+      profileId,
+      matchId: movedMatch,
+      jobId: moved.jobId,
+      choice: 'qualified',
+      rule: SENIORITY.rule,
+      field: SENIORITY.field,
+    });
+    expect(choice.error).toBeNull();
+
+    expect(await ids(user, { scope: 'board', list: 'matches' })).toEqual([
+      moved.jobId,
+    ]);
+    expect(await ids(user, { scope: 'board', list: 'review' })).toEqual([
+      waiting.jobId,
+    ]);
+  });
+
+  it('posts: a rescued job leaves Disqualified and joins Matches with its rescueOrigin, even when last seen 10 days ago', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'old', email: null },
+        { roleKey: 'fresh', email: null },
+      ],
+    });
+    const old = await seedPostRole(post, 'old');
+    const tenDaysAgo = ago(10 * DAY);
+    await updateJob(old.jobId, {
+      firstSeenAt: tenDaysAgo,
+      lastSeenAt: tenDaysAgo,
+    });
+    await seedMatchOn(user.id, profileId, old, { outcome: 'rejected' });
+    const fresh = await seedPostRole(post, 'fresh');
+    await seedMatchOn(user.id, profileId, fresh, { outcome: 'rejected' });
+    const rescue = await user.client.rpc('post_rescue', {
+      p_job_id: old.jobId,
+    });
+    expect(rescue.error).toBeNull();
+
+    expect(await ids(user, { scope: 'posts', list: 'disqualified' })).toEqual([
+      fresh.jobId,
+    ]);
+    expect(await page(user, { scope: 'posts', list: 'matches' })).toEqual([
+      expect.objectContaining({
+        jobId: old.jobId,
+        rescueOrigin: 'disqualified',
+      }),
+    ]);
+  });
+
+  it('posts junk: one item per job, newest firstSeenAt first', async () => {
+    const { user, profileId: p1 } = await userWithProfile();
+    await enablePostSearch(p1);
+    const p2 = await seedProfile(user.id);
+    await publishProfile(p2);
+    await enablePostSearch(p2);
+    const q1 = await seedPostQuery(p1);
+    const q2 = await seedPostQuery(p2);
+    const older = await seedPost({
+      verdict: 'junk',
+      firstSeenAt: ago(2 * HOUR),
+    });
+    await seedPostRawItem(older.jobId, [q1, q2]);
+    const newer = await seedPost({ verdict: 'junk', firstSeenAt: ago(HOUR) });
+    await seedPostRawItem(newer.jobId, [q1]);
+
+    const rows = await page(user, { scope: 'posts', list: 'junk' });
+    expect(rows.map((r) => r.jobId)).toEqual([newer.jobId, older.jobId]);
+    expect(new Date(rows[0].k1).getTime()).toBeGreaterThan(
+      new Date(rows[1].k1).getTime(),
+    );
+    // The post both profiles found is one item, and on either profile's list.
+    expect(
+      await ids(user, { scope: 'posts', list: 'junk', profileId: p2 }),
+    ).toEqual([older.jobId]);
+  });
+
+  it('24h window keeps jobs posted within 24 hours by effective posted time', async () => {
+    const { user, profileId } = await userWithProfile();
+    // postedAt two hours ago.
+    const recent = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
+    await seedMatchOn(user.id, profileId, recent);
+    // No postedAt, published today: today 00:00 UTC is within 24 hours.
+    const today = await seedDetailedJob();
+    await updateJob(today.jobId, {
+      publishedAt: new Date().toISOString().slice(0, 10),
+    });
+    await seedMatchOn(user.id, profileId, today);
+    // First seen now, but published on 2026-11-01: out of 24h.
+    const old = await seedDetailedJob();
+    await seedMatchOn(user.id, profileId, old);
+
+    expect(
+      sorted(
+        await ids(user, { scope: 'board', list: 'matches', window: '24h' }),
+      ),
+    ).toEqual(sorted([recent.jobId, today.jobId]));
+    expect(
+      sorted(
+        await ids(user, { scope: 'board', list: 'matches', window: '7d' }),
+      ),
+    ).toEqual(sorted([recent.jobId, today.jobId, old.jobId]));
+  });
+
+  it('source LINKEDIN_JOB_BOARD includes a LINKEDIN_JOB_BOARD_CHEAP job', async () => {
+    const { user, profileId } = await userWithProfile({ indeedSearch: true });
+    const cheap = await seedDetailedJob({
+      channels: ['LINKEDIN_JOB_BOARD_CHEAP'],
+    });
+    await seedMatchOn(user.id, profileId, cheap);
+    const both = await seedDetailedJob({
+      channels: ['LINKEDIN_JOB_BOARD', 'INDEED'],
+    });
+    await seedMatchOn(user.id, profileId, both);
+    const board = (source: string) =>
+      ids(user, { scope: 'board', list: 'matches', source });
+
+    expect(sorted(await board('LINKEDIN_JOB_BOARD'))).toEqual(
+      sorted([cheap.jobId, both.jobId]),
+    );
+    expect(await board('INDEED')).toEqual([both.jobId]);
+    // A trial channel is no source of its own, as sourceOf has it.
+    expect(await board('LINKEDIN_JOB_BOARD_CHEAP')).toEqual([]);
+  });
+
+  it("profile filter keeps jobs one of whose rows is that profile's", async () => {
+    const { user, profileId: p1 } = await userWithProfile();
+    const p2 = await seedProfile(user.id);
+    await publishProfile(p2);
+    const shared = await seedDetailedJob();
+    await seedMatchOn(user.id, p1, shared);
+    await seedMatchOn(user.id, p2, shared);
+    const onlyP2 = await seedDetailedJob();
+    await seedMatchOn(user.id, p2, onlyP2);
+    const onlyP1 = await seedDetailedJob();
+    await seedMatchOn(user.id, p1, onlyP1);
+
+    expect(
+      sorted(
+        await ids(user, { scope: 'board', list: 'matches', profileId: p1 }),
+      ),
+    ).toEqual(sorted([shared.jobId, onlyP1.jobId]));
+    // One row per job, never one per match row.
+    expect(
+      sorted(await ids(user, { scope: 'board', list: 'matches' })),
+    ).toEqual(sorted([shared.jobId, onlyP2.jobId, onlyP1.jobId]));
+  });
+
+  it('keyset tie: 25 jobs with the same publishedAt page as 20 + 5 with no gap or repeat', async () => {
+    const { user, profileId } = await userWithProfile();
+    const jobs: SeededJob[] = [];
+    // All have publishedAt 2026-11-01 and no postedAt: one sort key for all 25.
+    for (let i = 0; i < 25; i++) {
+      const job = await seedDetailedJob();
+      await seedMatchOn(user.id, profileId, job);
+      jobs.push(job);
+    }
+
+    const first = await page(user, {
+      scope: 'board',
+      list: 'matches',
+      limit: 20,
+    });
+    expect(first).toHaveLength(20);
+    const last = first[first.length - 1];
+    const second = await page(user, {
+      scope: 'board',
+      list: 'matches',
+      limit: 20,
+      after: { k1: last.k1, k2: last.k2, jobId: last.jobId },
+    });
+    expect(second).toHaveLength(5);
+    const all = [...first, ...second].map((r) => r.jobId);
+    expect(new Set(all).size).toBe(25);
+    expect(all).toEqual(sorted(jobs.map((j) => j.jobId)));
+  }, 120_000);
+
+  it('disqualified orders by newest decidedAt, then posted time', async () => {
+    const { user, profileId: p1 } = await userWithProfile();
+    await enablePostSearch(p1);
+    const p2 = await seedProfile(user.id);
+    await publishProfile(p2);
+    await enablePostSearch(p2);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'a', email: null },
+        { roleKey: 'b', email: null },
+        { roleKey: 'c', email: null },
+      ],
+    });
+    const sameDecision = ago(HOUR);
+    // a: decided three hours ago on p1, ten minutes ago on p2 (its newest).
+    const a = await seedPostRole(post, 'a');
+    await updateJob(a.jobId, { postedAt: ago(6 * HOUR) });
+    await setDecidedAt(
+      await seedMatchOn(user.id, p1, a, { outcome: 'rejected' }),
+      ago(3 * HOUR),
+    );
+    await setDecidedAt(
+      await seedMatchOn(user.id, p2, a, { outcome: 'rejected' }),
+      ago(10 * 60_000),
+    );
+    // b and c: decided at the same time; c was posted later.
+    const b = await seedPostRole(post, 'b');
+    await updateJob(b.jobId, { postedAt: ago(5 * HOUR) });
+    await setDecidedAt(
+      await seedMatchOn(user.id, p1, b, { outcome: 'rejected' }),
+      sameDecision,
+    );
+    const c = await seedPostRole(post, 'c');
+    await updateJob(c.jobId, { postedAt: ago(4 * HOUR) });
+    await setDecidedAt(
+      await seedMatchOn(user.id, p1, c, { outcome: 'rejected' }),
+      sameDecision,
+    );
+
+    expect(await ids(user, { scope: 'posts', list: 'disqualified' })).toEqual([
+      a.jobId,
+      c.jobId,
+      b.jobId,
+    ]);
+    // A page boundary between b and c keeps the order.
+    const [, second] = await page(user, {
+      scope: 'posts',
+      list: 'disqualified',
+      limit: 2,
+    });
+    expect(
+      await ids(user, {
+        scope: 'posts',
+        list: 'disqualified',
+        after: second,
+      }),
+    ).toEqual([b.jobId]);
+  });
+
+  it("another user's matches never appear", async () => {
+    const { user: a, profileId: pa } = await userWithProfile();
+    const { user: b, profileId: pb } = await userWithProfile();
+    const jobA = await seedDetailedJob();
+    await seedMatchOn(a.id, pa, jobA);
+    const jobB = await seedDetailedJob();
+    await seedMatchOn(b.id, pb, jobB);
+
+    expect(await ids(a, { scope: 'board', list: 'matches' })).toEqual([
+      jobA.jobId,
+    ]);
+    expect(await ids(b, { scope: 'board', list: 'matches' })).toEqual([
+      jobB.jobId,
+    ]);
+    // Naming the other user's profile reads nothing.
+    expect(
+      await ids(a, { scope: 'board', list: 'matches', profileId: pb }),
+    ).toEqual([]);
+  });
+
+  it('anon cannot execute match_list_page', async () => {
+    const { data, error } = await anon().rpc(
+      'match_list_page',
+      args({ scope: 'board', list: 'matches' }),
+    );
+    expect(error).not.toBeNull();
+    expect(error?.message).toMatch(/permission denied/);
+    expect(data).toBeNull();
+  });
+
+  it('match_list_keys is internal: a signed-in user cannot execute it', async () => {
+    const { user } = await userWithProfile();
+    const { error } = await user.client.rpc('match_list_keys', {
+      p_scope: 'board',
+      p_list: 'matches',
+      p_profile_id: null,
+    });
+    expect(error).not.toBeNull();
+    expect(error?.message).toMatch(/permission denied/);
+  });
+});

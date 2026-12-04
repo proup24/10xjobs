@@ -3,8 +3,9 @@
   "to": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
   "providedInvariants": [
     "paged-lists-effective-posted-at",
-    "paged-lists-match-details-ids"
+    "paged-lists-match-details-ids",
+    "paged-lists-page"
   ],
   "createdAt": "2026-12-04T17:16:58.999Z",
-  "migrationHash": "b2fe70484657a6dd3447df8a371677c8584829993b26bc2c6dd237f1783673a3"
+  "migrationHash": "e5c1becd40b04926d376a5812359e4f9a73c1954bda6bf836186d063a43df9b8"
 }
