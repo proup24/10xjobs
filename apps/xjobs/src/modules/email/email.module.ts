@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { mailServerOf } from '@xjobs/email/mail-server';
 import { DatabaseModule } from 'src/database';
 import { GmailCoreModule } from 'src/modules/gmail';
 import type { ProcessorEnvironmentVariables } from 'src/config';
@@ -23,6 +24,7 @@ import {
 import { EMAIL_WRITER_MODEL, EmailWriter } from './writer/email-writer';
 import { EmailDraftService } from './services/email-draft.service';
 import { EmailSendService } from './services/email-send.service';
+import { MAIL_SERVER_CHECK } from './services/mail-server';
 
 /** Sends the users' application emails from their Gmail: gate, draft, claim, one send. */
 @Module({
@@ -53,6 +55,10 @@ import { EmailSendService } from './services/email-send.service';
     },
     // The draft reads the post's text as the processor does (loadJob only).
     { provide: ProcessorRepository, useClass: PrismaProcessorRepository },
+    {
+      provide: MAIL_SERVER_CHECK,
+      useValue: (address: string) => mailServerOf(address),
+    },
     EmailWriter,
     EmailDraftService,
     EmailGateService,

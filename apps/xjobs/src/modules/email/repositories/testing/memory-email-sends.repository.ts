@@ -261,6 +261,15 @@ export class MemoryEmailSendsRepository extends EmailSendsRepository {
     r.claimedAt = null;
   }
 
+  async recordSkipped(id: string, reason: 'no_mail_server'): Promise<void> {
+    this.calls.push(`recordSkipped:${reason}`);
+    const r = this.rows.get(id);
+    if (!r || r.source !== 'hand' || r.status !== 'sending') return;
+    r.status = 'skipped';
+    r.reason = reason;
+    r.claimedAt = null;
+  }
+
   async findTemplate(
     userId: string,
     profileId: string | null,

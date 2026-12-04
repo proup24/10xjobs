@@ -31,6 +31,7 @@ import { translationSchema } from '../writer/translate';
 import { EmailDraftService } from './email-draft.service';
 import type { EmailGateService } from './email-gate.service';
 import { EmailSendService } from './email-send.service';
+import type { MailServerCheck } from './mail-server';
 
 const USER = '00000000-0000-7000-8000-0000000000a1';
 const ROW = '00000000-0000-7000-8000-0000000000e1';
@@ -113,6 +114,7 @@ const draftInput = (
   jobId: POST,
   postJobId: POST,
   profileId: PROFILE,
+  toAddress: 'Jobs@Acme.test',
   extractedTitle: 'Backend Engineer',
   techRequirements: [
     {
@@ -214,6 +216,7 @@ async function setup(
     drafted?: boolean;
     draftInput?: Partial<Omit<DraftInput, 'id' | 'userId'>>;
     otherLanguages?: 'translate' | 'as_is';
+    mailServer?: MailServerCheck;
   } = {},
 ) {
   now = T0;
@@ -291,6 +294,7 @@ async function setup(
     new EmailWriter(fake.model),
     processor,
     fake.model,
+    opts.mailServer ?? (async () => 'yes'),
   );
   const service = new EmailSendService(
     repo,
@@ -300,6 +304,7 @@ async function setup(
     storage,
     connections,
     drafts,
+    opts.mailServer ?? (async () => 'yes'),
     clock,
   );
   return {
@@ -360,6 +365,53 @@ describe('EmailSendService.send', () => {
       Buffer.from(r.sent!.body, 'utf8').toString('base64').slice(0, 60),
     );
     expect(gmail.calls[0].accessToken).toBe('at-1');
+  });
+
+  it('auto row, no mail server at send time: held no_mail_server, skipped, nothing sent', async () => {
+    const asked: string[] = [];
+    const { repo, gmail, service } = await setup({
+      mailServer: async (a) => {
+        asked.push(a);
+        return 'no';
+      },
+    });
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(repo.calls).toContain('recordHeld:no_mail_server');
+    expect(row(repo)).toMatchObject({
+      status: 'held',
+      reason: 'no_mail_server',
+    });
+    expect(asked).toContain('Jobs@Acme.test');
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('hand row, no mail server: skipped no_mail_server, no hold, nothing sent', async () => {
+    const { repo, gmail, service } = await setup({
+      source: 'hand',
+      mailServer: async () => 'no',
+    });
+    expect(await service.send(ROW)).toEqual({
+      result: 'skipped',
+      userId: USER,
+    });
+    expect(repo.calls).toContain('recordSkipped:no_mail_server');
+    expect(repo.calls.some((c) => c.startsWith('recordHeld'))).toBe(false);
+    expect(row(repo)).toMatchObject({
+      status: 'skipped',
+      reason: 'no_mail_server',
+    });
+    expect(gmail.calls).toHaveLength(0);
+  });
+
+  it('unknown mail server: sent as usual', async () => {
+    const { gmail, service } = await setup({
+      mailServer: async () => 'unknown',
+    });
+    expect((await service.send(ROW)).result).toBe('sent');
+    expect(gmail.calls).toHaveLength(1);
   });
 
   it('gate off, hand row: skipped sending_off (never held), nothing sent', async () => {

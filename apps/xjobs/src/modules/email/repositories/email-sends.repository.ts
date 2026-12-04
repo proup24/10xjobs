@@ -17,7 +17,8 @@ export type HoldReason =
   | 'draft_failed'
   | 'translation_failed'
   | 'check_failed'
-  | 'wrong_language';
+  | 'wrong_language'
+  | 'no_mail_server';
 
 /** email_settings.otherLanguages: a post in a language the user has no template in. */
 export type OtherLanguages = 'translate' | 'as_is';
@@ -44,6 +45,8 @@ export interface DraftInput {
   postJobId: string;
   /** The profile the claim will send with (email_profile_for). */
   profileId: string;
+  /** The address the email goes to, as stored. */
+  toAddress: string;
   /** The role's title in the post's extraction, else the row's title. */
   extractedTitle: string;
   /** The role facts' techStack requirements ([] without facts). */
@@ -161,6 +164,8 @@ export abstract class EmailSendsRepository {
   abstract delayDraft(id: string, error: string): Promise<void>;
   /** email_record_held: a pending or sending automatic row is held for good. */
   abstract recordHeld(id: string, reason: HoldReason): Promise<void>;
+  /** email_record_skipped: a sending hand row is skipped, nothing goes out. */
+  abstract recordSkipped(id: string, reason: 'no_mail_server'): Promise<void>;
   /** The user's template in `language`: the profile's override, else the user-wide one. */
   abstract findTemplate(
     userId: string,
@@ -243,6 +248,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
     const { raw } = this.db;
     const [r] = await this.db.query(
       raw.sql`SELECT s.id, s."userId", s."jobId", s."postJobId", pr.id AS "profileId",
+          s."toAddress",
           COALESCE((SELECT f.title FROM email_role_facts(s."jobId") f), s."roleTitle", '')
             AS "extractedTitle",
           jf.facts->'techStack'->'value'->'requirements' AS "techRequirements",
@@ -267,6 +273,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
           jobId: UUID,
           postJobId: UUID,
           profileId: UUID,
+          toAddress: TEXT,
           extractedTitle: TEXT,
           techRequirements: JSONB,
           postingLanguages: JSONB,
@@ -295,6 +302,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
       jobId: r.jobId as string,
       postJobId: r.postJobId as string,
       profileId: r.profileId as string,
+      toAddress: r.toAddress as string,
       extractedTitle: r.extractedTitle as string,
       techRequirements: Array.isArray(r.techRequirements)
         ? (r.techRequirements as DraftInput['techRequirements'])
@@ -398,6 +406,15 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
     const { raw } = this.db;
     await this.db.query(
       raw.sql`SELECT 1 AS ok FROM email_record_held(${id}::uuid, ${reason}::text)`
+        .returnsRow({ ok: INT })
+        .build(),
+    );
+  }
+
+  async recordSkipped(id: string, reason: 'no_mail_server'): Promise<void> {
+    const { raw } = this.db;
+    await this.db.query(
+      raw.sql`SELECT 1 AS ok FROM email_record_skipped(${id}::uuid, ${reason}::text)`
         .returnsRow({ ok: INT })
         .build(),
     );

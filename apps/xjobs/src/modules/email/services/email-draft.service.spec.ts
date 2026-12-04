@@ -18,6 +18,7 @@ import {
 import { EmailWriter } from '../writer/email-writer';
 import type { WriterOutput } from '../writer/slots';
 import { EmailDraftService } from './email-draft.service';
+import type { MailServerCheck } from './mail-server';
 
 const USER = '00000000-0000-7000-8000-0000000000a1';
 const ROW = '00000000-0000-7000-8000-0000000000e1';
@@ -74,6 +75,7 @@ const draftInput = (
   jobId: ROLE,
   postJobId: POST,
   profileId: PROFILE,
+  toAddress: 'jobs@northwind.test',
   extractedTitle: 'Backend Engineer',
   techRequirements: [
     {
@@ -108,6 +110,7 @@ function setup(
     out?: WriterOutput | (() => never);
     input?: Partial<Omit<DraftInput, 'id' | 'userId'>>;
     source?: 'auto' | 'hand';
+    mailServer?: MailServerCheck;
   } = {},
 ) {
   now = T0;
@@ -143,6 +146,7 @@ function setup(
     new EmailWriter(model),
     processor,
     model,
+    opts.mailServer ?? (async () => 'yes'),
   );
   return { repo, service, calls, row: () => repo.rows.get(ROW)! };
 }
@@ -337,6 +341,31 @@ describe('EmailDraftService.draft', () => {
     });
     await s.service.draft(ROW);
     expect(s.row().draft?.language).toBe('fr');
+  });
+
+  it('no mail server: held no_mail_server, the writer never called, the check got the row address', async () => {
+    const asked: string[] = [];
+    const s = setup({
+      mailServer: async (a) => {
+        asked.push(a);
+        return 'no';
+      },
+    });
+    expect(await s.service.draft(ROW)).toEqual({
+      result: 'held',
+      userId: USER,
+    });
+    expect(s.repo.calls).toContain('recordHeld:no_mail_server');
+    expect(s.row().status).toBe('held');
+    expect(s.row().reason).toBe('no_mail_server');
+    expect(s.calls).toHaveLength(0);
+    expect(asked).toEqual(['jobs@northwind.test']);
+  });
+
+  it('unknown mail server: drafted as usual', async () => {
+    const s = setup({ mailServer: async () => 'unknown' });
+    expect((await s.service.draft(ROW)).result).toBe('drafted');
+    expect(s.calls).toHaveLength(1);
   });
 
   it('none: a blocked row, a hand row or a drafted row; no writer call', async () => {
