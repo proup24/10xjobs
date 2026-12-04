@@ -1465,6 +1465,10 @@ describe('the sweeps', () => {
         `INSERT INTO public.blocked_authors ("userId", "authorKey") VALUES ($1, 'profile:poster')`,
         [e.user.id],
       );
+      // The block also dismisses the role (group_decided outranks); drop that to reach this rule.
+      await c.query(`DELETE FROM public.job_decisions WHERE "userId" = $1`, [
+        e.user.id,
+      ]);
       await c.query(`SELECT public.email_sweep_settle()`);
       return rowOf(c, id);
     });

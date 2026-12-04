@@ -1,0 +1,201 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { admin } from './support/admin.js';
+import {
+  cleanupDetailedJobs,
+  postDetail,
+  publishProfile,
+  seedMatchOn,
+  seedPost,
+  seedPostRole,
+  seedProfile,
+} from './support/fixtures.js';
+import {
+  cleanupTestUsers,
+  createTestUser,
+  type TestUser,
+} from './support/test-users.js';
+
+// Detailed jobs reference the users' profiles, so they go before the users.
+afterAll(async () => {
+  await cleanupDetailedJobs();
+  await cleanupTestUsers();
+});
+
+describe('blocking an author labels their undecided matches', () => {
+  let a: TestUser;
+  let b: TestUser;
+  let p1: string;
+  let p2: string;
+  let jane: string;
+  let acme: string;
+  let r1: string;
+  let r2: string;
+  let r3: string;
+  let r4: string;
+
+  const role = async (sources: Record<string, unknown>[], roleKey: string) => {
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [{ roleKey }],
+      sources,
+    });
+    return seedPostRole(post, roleKey);
+  };
+
+  beforeEach(async () => {
+    a = await createTestUser();
+    b = await createTestUser();
+    p1 = await seedProfile(a.id);
+    await publishProfile(p1);
+    p2 = await seedProfile(a.id);
+    await publishProfile(p2);
+    const pb = await seedProfile(b.id);
+    await publishProfile(pb);
+    jane = `profile:jane-${randomUUID()}`;
+    acme = `company:acme-${randomUUID()}`;
+    const other = `profile:other-${randomUUID()}`;
+
+    const j1 = await role([postDetail({ authorKey: jane })], 'r1');
+    await seedMatchOn(a.id, p1, j1, { outcome: 'qualified' });
+    await seedMatchOn(a.id, p2, j1, {
+      outcome: 'review',
+      review: { rule: 'stack', field: 'techTags' },
+    });
+    await seedMatchOn(b.id, pb, j1, { outcome: 'qualified' });
+    r1 = j1.jobId;
+
+    const j2 = await role(
+      [
+        postDetail({
+          authorKey: jane,
+          original: { authorKey: acme, authorName: 'Acme' },
+        }),
+      ],
+      'r2',
+    );
+    await seedMatchOn(a.id, p1, j2, { outcome: 'rejected' });
+    r2 = j2.jobId;
+
+    const j3 = await role([postDetail({ authorKey: other })], 'r3');
+    await seedMatchOn(a.id, p1, j3, { outcome: 'qualified' });
+    r3 = j3.jobId;
+
+    const j4 = await role([postDetail({ authorKey: jane })], 'r4');
+    await seedMatchOn(a.id, p1, j4, { outcome: 'qualified' });
+    r4 = j4.jobId;
+    const { error } = await admin()
+      .from('job_decisions')
+      .insert({ userId: a.id, jobId: r4, status: 'applied', source: 'app' });
+    expect(error).toBeNull();
+  });
+
+  const block = async (user: TestUser, authorKey: string) => {
+    const { error } = await user.client
+      .from('blocked_authors')
+      .insert({ id: randomUUID(), userId: user.id, authorKey });
+    expect(error).toBeNull();
+  };
+  const unblock = async (user: TestUser, authorKey: string) => {
+    const { error } = await user.client
+      .from('blocked_authors')
+      .delete()
+      .eq('userId', user.id)
+      .eq('authorKey', authorKey);
+    expect(error).toBeNull();
+  };
+  const decisions = async (userId: string) => {
+    const { data, error } = await admin()
+      .from('job_decisions')
+      .select('*')
+      .eq('userId', userId);
+    expect(error).toBeNull();
+    return data ?? [];
+  };
+
+  it('blocking Jane as A dismisses R1 and R2 with reason blocked_author and source block', async () => {
+    await block(a, jane);
+    const rows = await decisions(a.id);
+    const blocked = rows.filter((d) => d.source === 'block');
+    expect(blocked.map((d) => d.jobId).sort()).toEqual([r1, r2].sort());
+    for (const d of blocked)
+      expect(d).toMatchObject({
+        status: 'dismissed',
+        reason: 'blocked_author',
+        source: 'block',
+      });
+    const snap = blocked.find((d) => d.jobId === r1)!.matchSnapshot as {
+      profileId: string;
+      outcome: string;
+      matcherVersion: number;
+      checks: unknown;
+    }[];
+    expect(snap).toHaveLength(2);
+    expect(snap.map((s) => s.profileId).sort()).toEqual([p1, p2].sort());
+    for (const s of snap) {
+      expect(s).toHaveProperty('outcome');
+      expect(s).toHaveProperty('matcherVersion');
+      expect(s).toHaveProperty('checks');
+    }
+  });
+
+  it("leaves R3, R4's applied decision, and B's decisions untouched", async () => {
+    await block(a, jane);
+    const rows = await decisions(a.id);
+    expect(rows.find((d) => d.jobId === r3)).toBeUndefined();
+    expect(rows.find((d) => d.jobId === r4)).toMatchObject({
+      status: 'applied',
+      source: 'app',
+    });
+    expect(await decisions(b.id)).toEqual([]);
+  });
+
+  it('matches the key case-insensitively', async () => {
+    const id = randomUUID();
+    const mixed = await role(
+      [postDetail({ authorKey: `profile:Mixed-${id}` })],
+      'mixed',
+    );
+    await seedMatchOn(a.id, p1, mixed);
+    await block(a, `profile:mixed-${id}`);
+    const rows = await decisions(a.id);
+    expect(rows.find((d) => d.jobId === mixed.jobId)).toMatchObject({
+      status: 'dismissed',
+      reason: 'blocked_author',
+      source: 'block',
+    });
+  });
+
+  it('unblocking Jane removes only the block rows', async () => {
+    await block(a, jane);
+    const edit = await a.client
+      .from('job_decisions')
+      .update({ reason: 'company', source: 'app' })
+      .eq('jobId', r1)
+      .select();
+    expect(edit.error).toBeNull();
+    expect(edit.data).toHaveLength(1);
+    await unblock(a, jane);
+    const rows = await decisions(a.id);
+    expect(rows.find((d) => d.jobId === r1)).toMatchObject({
+      reason: 'company',
+      source: 'app',
+    });
+    expect(rows.find((d) => d.jobId === r2)).toBeUndefined();
+    expect(rows.find((d) => d.jobId === r4)).toMatchObject({
+      status: 'applied',
+    });
+  });
+
+  it('a role with two blocked authors stays dismissed until both are unblocked', async () => {
+    await block(a, acme);
+    await block(a, jane);
+    await unblock(a, jane);
+    expect((await decisions(a.id)).find((d) => d.jobId === r2)).toMatchObject({
+      status: 'dismissed',
+      source: 'block',
+    });
+    await unblock(a, acme);
+    expect((await decisions(a.id)).find((d) => d.jobId === r2)).toBeUndefined();
+  });
+});

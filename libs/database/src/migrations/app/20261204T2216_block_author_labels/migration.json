@@ -1,0 +1,9 @@
+{
+  "from": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
+  "to": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b",
+  "providedInvariants": [
+    "block-author-labels-triggers"
+  ],
+  "createdAt": "2026-12-04T22:16:50.061Z",
+  "migrationHash": "1bc6013ab68d423712575fa0d766202243925e774f1af4bd91c2872e35508193"
+}

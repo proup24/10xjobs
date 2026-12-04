@@ -1,0 +1,222 @@
+[
+  {
+    "id": "dropCheckConstraint.job_decisions.job_decisions_reason_f322f92c",
+    "label": "Drop check constraint \"job_decisions_reason_f322f92c\" on \"job_decisions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_decisions_reason_f322f92c",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_decisions_reason_f322f92c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_reason_f322f92c",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"job_decisions_reason_f322f92c\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"job_decisions_reason_f322f92c\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" DROP CONSTRAINT \"job_decisions_reason_f322f92c\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"job_decisions_reason_f322f92c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_reason_f322f92c",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_decisions_reason_f322f92c\" on \"job_decisions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.job_decisions.job_decisions_source_687a1c8c",
+    "label": "Drop check constraint \"job_decisions_source_687a1c8c\" on \"job_decisions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_decisions_source_687a1c8c",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_decisions_source_687a1c8c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_source_687a1c8c",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"job_decisions_source_687a1c8c\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"job_decisions_source_687a1c8c\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" DROP CONSTRAINT \"job_decisions_source_687a1c8c\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"job_decisions_source_687a1c8c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_source_687a1c8c",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_decisions_source_687a1c8c\" on \"job_decisions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.job_decisions.job_decisions_reason_4667154e",
+    "label": "Add check constraint \"job_decisions_reason_4667154e\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_decisions_reason_4667154e",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_decisions_reason_4667154e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_reason_4667154e",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_decisions_reason_4667154e\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"job_decisions_reason_4667154e\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" ADD CONSTRAINT \"job_decisions_reason_4667154e\" CHECK (reason IS NULL OR reason IN ('role','seniority','location','stack','salary','contract','languages','work_authorization','company','other','blocked_author'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"job_decisions_reason_4667154e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "job_decisions_reason_4667154e",
+          "public",
+          "\"public\".\"job_decisions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.job_decisions.job_decisions_source_59e77594",
+    "label": "Add check constraint \"job_decisions_source_59e77594\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_decisions_source_59e77594",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_decisions_source_59e77594\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_source_59e77594",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_decisions_source_59e77594\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"job_decisions_source_59e77594\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" ADD CONSTRAINT \"job_decisions_source_59e77594\" CHECK (source IN ('app','webhook','email','block'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"job_decisions_source_59e77594\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "job_decisions_source_59e77594",
+          "public",
+          "\"public\".\"job_decisions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "triggers.blocked_author_labels",
+    "invariantId": "block-author-labels-triggers",
+    "label": "blocked_authors: an insert dismisses the undecided matches, a delete removes those dismissals",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "blocked_authors"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "label_blocked_author_jobs and its trigger",
+        "sql": "CREATE OR REPLACE FUNCTION public.label_blocked_author_jobs() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  INSERT INTO public.job_decisions (\"userId\", \"jobId\", status, reason, source, \"matchSnapshot\")\n  SELECT NEW.\"userId\", m.\"jobId\", 'dismissed', 'blocked_author', 'block',\n         jsonb_agg(jsonb_build_object('profileId', m.\"profileId\", 'outcome', m.outcome,\n                   'matcherVersion', m.\"matcherVersion\", 'checks', m.checks))\n  FROM public.job_matches m\n  JOIN public.normalized_jobs j ON j.id = m.\"jobId\" AND j.kind = 'post_role'\n  JOIN public.normalized_jobs pj ON pj.id = j.\"parentJobId\"\n  WHERE m.\"userId\" = NEW.\"userId\"\n    AND NEW.\"authorKey\" = ANY (public.post_author_keys(pj.\"postSources\"))\n  GROUP BY m.\"jobId\"\n  ON CONFLICT (\"userId\", \"jobId\") DO NOTHING;\n  RETURN NULL;\nEND\n$$;\nREVOKE EXECUTE ON FUNCTION public.label_blocked_author_jobs() FROM PUBLIC, anon, authenticated;\nDROP TRIGGER IF EXISTS label_blocked_author_jobs ON public.blocked_authors;\nCREATE TRIGGER label_blocked_author_jobs AFTER INSERT ON public.blocked_authors\n  FOR EACH ROW EXECUTE FUNCTION public.label_blocked_author_jobs();"
+      },
+      {
+        "description": "unlabel_blocked_author_jobs and its trigger",
+        "sql": "CREATE OR REPLACE FUNCTION public.unlabel_blocked_author_jobs() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  DELETE FROM public.job_decisions d\n  USING public.normalized_jobs j, public.normalized_jobs pj\n  WHERE d.\"userId\" = OLD.\"userId\" AND d.source = 'block'\n    AND j.id = d.\"jobId\" AND j.kind = 'post_role'\n    AND pj.id = j.\"parentJobId\"\n    AND OLD.\"authorKey\" = ANY (public.post_author_keys(pj.\"postSources\"))\n    AND NOT EXISTS (\n      SELECT 1 FROM public.blocked_authors b\n      WHERE b.\"userId\" = OLD.\"userId\"\n        AND b.\"authorKey\" = ANY (public.post_author_keys(pj.\"postSources\")));\n  RETURN NULL;\nEND\n$$;\nREVOKE EXECUTE ON FUNCTION public.unlabel_blocked_author_jobs() FROM PUBLIC, anon, authenticated;\nDROP TRIGGER IF EXISTS unlabel_blocked_author_jobs ON public.blocked_authors;\nCREATE TRIGGER unlabel_blocked_author_jobs AFTER DELETE ON public.blocked_authors\n  FOR EACH ROW EXECUTE FUNCTION public.unlabel_blocked_author_jobs();"
+      }
+    ],
+    "postcheck": []
+  }
+]
