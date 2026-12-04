@@ -1,35 +1,21 @@
 'use client';
 
-import {
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useState, type ReactNode, type RefObject } from 'react';
 import { reportMismatchAction } from '@/app/(app)/actions';
-import { DetailSkeleton } from '@/components/lists/detail-skeleton';
-import { ListBoundary } from '@/components/lists/list-error';
+import { ListColumns } from '@/components/lists/list-columns';
 import { ScrollSentinel } from '@/components/lists/scroll-sentinel';
-import { cachedJobIds } from '@/lib/lists/cache-edits';
 import { fetchCounts, fetchSources } from '@/lib/lists/fetch';
-import {
-  countsKey,
-  listKey,
-  sourcesKey,
-  type ListParams,
-} from '@/lib/lists/keys';
+import { countsKey, sourcesKey, type ListParams } from '@/lib/lists/keys';
 import {
   countText,
   profileItems,
   profileLabels as labelsOf,
 } from '@/lib/lists/profile-items';
 import { useJobDetail } from '@/lib/lists/use-job-detail';
-import { useListDecisions } from '@/lib/lists/use-list-decisions';
+import { useListView } from '@/lib/lists/use-list-view';
 import { useNow } from '@/lib/lists/use-now';
 import { usePagedList } from '@/lib/lists/use-paged-list';
-import { usePhoneScroll } from '@/lib/lists/use-phone-scroll';
-import { useViewUrl } from '@/lib/lists/use-view-url';
-import { useListColumn } from '@/lib/lists/wide-screen';
 import type { Labels } from '@/lib/matches/checks';
 import { channelLabel } from '@/lib/matches/sources';
 import {
@@ -41,7 +27,12 @@ import {
 } from '@/lib/matches/view-state';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
-import { BackLink, MatchDetail } from './match-detail';
+import {
+  BackLink,
+  MatchDetail,
+  type Decide,
+  type DecideJob,
+} from './match-detail';
 import { MatchEmpty } from './match-empty';
 import { MatchFilters } from './match-filters';
 import { MatchList } from './match-list';
@@ -168,8 +159,8 @@ function OpenJob({
   userId: string;
   backHref: string;
   onClose: () => void;
-  decide: ReturnType<typeof useListDecisions>['decide'];
-  onDecideJob: ReturnType<ReturnType<typeof useListDecisions>['decideJob']>;
+  decide: Decide;
+  onDecideJob: DecideJob;
 }) {
   const { selected, postings } = useJobDetail(
     params.scope,
@@ -235,43 +226,20 @@ export function MatchesView({
   const now = useNow(nowIso);
   const scope = basePath === '/indeed' ? 'indeed' : 'board';
   const defaults = { tab: '24h', profile: defaultProfile(profiles) } as const;
-  const href = (next: ViewState) => viewStateHref(next, defaults, basePath);
-  const [state, setView] = useViewUrl(
-    (q) => readMatchesView(q, profiles),
-    href,
-  );
-  /** The view as the URL has it now: a decision's answer may come after the user moved on. */
-  const current = () =>
-    readMatchesView(new URLSearchParams(window.location.search), profiles);
-  // On a phone a job opens at the top and closing it puts the list back where it was.
-  const leaving = usePhoneScroll(state.job);
-  const show = (next: ViewState) => {
-    leaving(current().job, next.job);
-    setView(next);
-  };
-  const go = (next: Partial<ViewState>) => show({ ...state, ...next });
-  const openJob = (job: string | null) => show({ ...current(), job });
-  const listColumn = useListColumn();
-
-  // The profile already fell back to the default one (readMatchesView) before the key is built.
-  const params = matchesListParams(scope, state);
-  const isDraft =
-    profiles.find((p) => p.id === state.profile)?.state === 'draft';
-  const live = profiles.length > 0 && !isDraft;
-  const [supabase] = useState(createSupabaseBrowserClient);
-  const counts = useQuery({
-    queryKey: countsKey(params),
-    queryFn: () => fetchCounts(supabase, params),
-    enabled: live,
+  // The profile falls back to the default one (readMatchesView) before the key is built.
+  const view = useListView({
+    read: (q) => readMatchesView(q, profiles),
+    href: (next: ViewState) => viewStateHref(next, defaults, basePath),
+    toParams: (s) => matchesListParams(scope, s),
+    profiles,
   });
+  const { state, params, href, go, counts, isDraft } = view;
   // The list's sources whatever the source filter, for the select.
   const sources = useQuery({
     queryKey: sourcesKey(params),
-    queryFn: () => fetchSources(supabase, params),
-    enabled: live,
+    queryFn: () => fetchSources(view.supabase, params),
+    enabled: view.live,
   });
-  const qc = useQueryClient();
-  const { decide, decideJob } = useListDecisions(state.job, params, openJob);
 
   if (profiles.length === 0) {
     return (
@@ -296,7 +264,6 @@ export function MatchesView({
       value: params.source,
       label: channelLabel(params.source),
     });
-  const backHref = href({ ...state, job: null });
 
   return (
     <div className="flex flex-col gap-4">
@@ -304,14 +271,12 @@ export function MatchesView({
         Matches
       </h1>
       {notice}
-      <div className="flex flex-col gap-6 md:flex-row">
-        <div
-          ref={listColumn.ref}
-          className={cn(
-            'flex flex-col gap-3 md:sticky md:top-0 md:-mt-4 md:max-h-svh md:w-96 md:shrink-0 md:self-start md:overflow-y-auto md:pt-4',
-            state.job && 'hidden md:flex',
-          )}
-        >
+      <ListColumns
+        job={state.job}
+        columnRef={view.listColumn.ref}
+        params={params}
+        isDraft={isDraft}
+        filters={
           <MatchFilters
             lists={[
               {
@@ -342,54 +307,36 @@ export function MatchesView({
             }}
             onTab={(tab) => go({ tab })}
           />
-          {isDraft ? (
-            <MatchEmpty
-              kind="draft"
-              finishHref={`/preferences/new/${state.profile}/resume`}
+        }
+        list={
+          <JobListPane
+            empty={{ params, state, href, go, listingSearchesOff }}
+            onOpen={(job) => go({ job })}
+            now={now}
+            profileLabels={profileLabels}
+            scrollRoot={view.listColumn.root}
+          />
+        }
+        detailTitle="Couldn't load this job."
+        detail={
+          state.job && (
+            <OpenJob
+              params={params}
+              jobId={state.job}
+              profile={state.profile}
+              profiles={profiles}
+              labels={labels}
+              profileLabels={profileLabels}
+              now={now}
+              userId={userId}
+              backHref={view.backHref}
+              onClose={view.close}
+              decide={view.decide}
+              onDecideJob={view.decideJob}
             />
-          ) : (
-            // Keyed by the list read, so a failed read doesn't stick to the next list.
-            <ListBoundary key={listKey(params).join('|')}>
-              <JobListPane
-                empty={{ params, state, href, go, listingSearchesOff }}
-                onOpen={(job) => go({ job })}
-                now={now}
-                profileLabels={profileLabels}
-                scrollRoot={listColumn.root}
-              />
-            </ListBoundary>
-          )}
-        </div>
-        <div className={cn('min-w-0 flex-1', !state.job && 'hidden md:block')}>
-          {state.job === null ? (
-            <MatchEmpty kind="pick" />
-          ) : (
-            <ListBoundary
-              key={state.job}
-              fallback={<DetailSkeleton />}
-              title="Couldn't load this job."
-            >
-              <OpenJob
-                params={params}
-                jobId={state.job}
-                profile={state.profile}
-                profiles={profiles}
-                labels={labels}
-                profileLabels={profileLabels}
-                now={now}
-                userId={userId}
-                backHref={backHref}
-                onClose={() => openJob(null)}
-                decide={decide}
-                // The list as it is cached when the decision is made, for the next job to open.
-                onDecideJob={(status, extra) =>
-                  decideJob(cachedJobIds(qc, params))(status, extra)
-                }
-              />
-            </ListBoundary>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
     </div>
   );
 }
