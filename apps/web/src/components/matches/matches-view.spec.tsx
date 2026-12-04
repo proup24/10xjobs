@@ -340,6 +340,7 @@ describe('MatchesView on the query layer', () => {
     renderView({}, { unseeded: ['counts'] });
     expect(listLabel()).toContain('Matches (–)');
     expect(screen.getByRole('tab', { name: 'Last 24 hours (–)' })).toBeTruthy();
+    expect(await options('List')).toEqual(['Matches (–)', 'Review (–)']);
   });
 
   it('a decision on the board edits the cache and never refreshes the router', async () => {
