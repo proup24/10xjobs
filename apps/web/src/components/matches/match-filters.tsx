@@ -50,7 +50,7 @@ function FilterSelect({
 }
 
 /**
- * The list, profile and source selects (the list options carry their counts), then the two time
+ * The profile, list and source selects (the list options carry their counts), then the two time
  * tabs with their counts.
  */
 export function MatchFilters({
@@ -89,6 +89,14 @@ export function MatchFilters({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
+        {profileItems && (
+          <FilterSelect
+            label="Profile"
+            items={profileItems}
+            value={profile}
+            onChange={onProfile}
+          />
+        )}
         {sourceItems && (
           <FilterSelect
             label="List"
@@ -100,14 +108,6 @@ export function MatchFilters({
             onChange={(v) => {
               if (v !== list) onList(v);
             }}
-          />
-        )}
-        {profileItems && (
-          <FilterSelect
-            label="Profile"
-            items={profileItems}
-            value={profile}
-            onChange={onProfile}
           />
         )}
         {sourceItems && sourceItems.length > 0 && (
