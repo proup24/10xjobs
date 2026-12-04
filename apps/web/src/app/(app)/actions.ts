@@ -1,5 +1,6 @@
 'use server';
 
+import { mailServerOf } from '@xjobs/email/mail-server';
 import { clearDecision, saveDecision } from '@/lib/applications/decide';
 import { saveReport } from '@/lib/matches/report';
 import { saveReview } from '@/lib/matches/review';
@@ -120,7 +121,7 @@ export async function handSendAction(input: unknown): Promise<HandSendResult> {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims.sub) return { ok: false, reason: 'failed' };
-  const result = await handSend(supabase, input);
+  const result = await handSend(supabase, input, (a) => mailServerOf(a));
   return result;
 }
 

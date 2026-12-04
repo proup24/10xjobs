@@ -17,6 +17,7 @@ import { checkDraft } from '../writer/check-draft';
 import { EMAIL_WRITER_MODEL, EmailWriter } from '../writer/email-writer';
 import { pickTech } from '../writer/pick-tech';
 import { translateTemplate } from '../writer/translate';
+import { MAIL_SERVER_CHECK, type MailServerCheck } from './mail-server';
 
 /**
  * `drafted` (ready: the claim may send it), `held` (held for good, by a check, a required
@@ -52,6 +53,7 @@ export class EmailDraftService {
     private readonly writer: EmailWriter,
     private readonly processor: ProcessorRepository,
     @Inject(EMAIL_WRITER_MODEL) private readonly model: ExtractionModel,
+    @Inject(MAIL_SERVER_CHECK) private readonly mailServer: MailServerCheck,
   ) {}
 
   /** Drafts a due pending automatic row with no draft. Never throws but for its own writes. */
@@ -61,6 +63,12 @@ export class EmailDraftService {
       const input = await this.repo.loadForDraft(id);
       if (!input) return { result: 'none', userId: null };
       userId = input.userId;
+      // No mail server: held before any Claude call is spent on the draft.
+      if ((await this.mailServer(input.toAddress)) === 'no') {
+        await this.repo.recordHeld(id, 'no_mail_server');
+        this.logger.log(`Email ${id} (user ${userId}) held: no_mail_server`);
+        return { result: 'held', userId };
+      }
       const post = await this.processor.loadJob(input.postJobId);
       if (!post) return this.failed(id, userId, 'post missing');
       const { postText } = buildPostInput(post);

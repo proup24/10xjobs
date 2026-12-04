@@ -41,6 +41,12 @@ function client(
 }
 
 describe('handReasonText', () => {
+  it('words no_mail_server', () => {
+    expect(handReasonText('no_mail_server')).toBe(
+      "The address's domain has no mail server",
+    );
+  });
+
   it('words a refusal plainly, never the Waiting phrasing', () => {
     expect(handReasonText('address_today')).toBe(
       'Address already emailed today',
@@ -103,6 +109,12 @@ describe('handEmailText', () => {
       'May have been sent, check Gmail',
     );
     expect(handEmailText(row('cancelled'))).toBeNull();
+  });
+
+  it('a skipped no_mail_server row words the missing mail server', () => {
+    expect(handEmailText(row('skipped', false, 'no_mail_server'))).toBe(
+      "Not sent: The address's domain has no mail server",
+    );
   });
 
   it('an undone rescue says so, not "Rescue this post first"', () => {
@@ -243,6 +255,38 @@ describe('handSend', () => {
       p_title: ' Dev ',
       p_profile: P1,
     });
+  });
+
+  it('refuses without the database when the domain has no mail server', async () => {
+    const { supabase, rpc } = client({}, {});
+    const check = vi.fn().mockResolvedValue('no');
+    expect(await handSend(supabase, input, check)).toEqual({
+      ok: false,
+      reason: 'no_mail_server',
+    });
+    expect(check).toHaveBeenCalledWith('jobs@acme.test');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['unknown', () => Promise.resolve('unknown' as const)],
+    ['a throw', () => Promise.reject(new Error('dns'))],
+  ])('still sends when the check answers %s', async (_n, check) => {
+    const { supabase, rpc } = client(
+      {},
+      {
+        email_hand_send: {
+          data: { ok: true, id: SEND, dueAt: 'x' },
+          error: null,
+        },
+      },
+    );
+    expect(await handSend(supabase, input, check)).toEqual({
+      ok: true,
+      id: SEND,
+      dueAt: 'x',
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 
   it('passes a refusal code through', async () => {

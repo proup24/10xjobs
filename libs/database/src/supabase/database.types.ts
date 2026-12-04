@@ -3148,6 +3148,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      email_record_skipped: {
+        Args: { p_id: string; p_reason: string };
+        Returns: undefined;
+      };
       email_recover_stuck: {
         Args: Record<PropertyKey, never>;
         Returns: number;

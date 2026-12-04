@@ -10,6 +10,11 @@
       "@xjobs/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./mail-server": {
+      "@xjobs/source": "./src/mail-server.ts",
+      "types": "./dist/mail-server.d.ts",
+      "default": "./dist/mail-server.js"
     }
   },
   "files": [

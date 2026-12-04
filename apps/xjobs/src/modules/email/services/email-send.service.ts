@@ -31,6 +31,7 @@ import {
 import { fillSubject, noticeText } from '../writer/fill-subject';
 import { type DraftOutcome, EmailDraftService } from './email-draft.service';
 import { EmailGateService } from './email-gate.service';
+import { MAIL_SERVER_CHECK, type MailServerCheck } from './mail-server';
 
 /** The clock; `new Date()` unless a test replaces it. */
 export const EMAIL_CLOCK = Symbol('EMAIL_CLOCK');
@@ -121,6 +122,7 @@ export class EmailSendService {
     private readonly storage: StorageService,
     private readonly connections: GmailConnectionsRepository,
     private readonly drafts: EmailDraftService,
+    @Inject(MAIL_SERVER_CHECK) private readonly mailServer: MailServerCheck,
     @Optional()
     @Inject(EMAIL_CLOCK)
     private readonly now: () => Date = () => new Date(),
@@ -221,6 +223,12 @@ export class EmailSendService {
     const input = await this.repo.loadForSend(id);
     if (!input) return { result: 'gone', userId: null };
     const { userId } = input;
+
+    // The domain may have lost its mail server since the draft: nothing goes out.
+    if ((await this.mailServer(input.toAddress)) === 'no')
+      return input.source === 'auto'
+        ? this.hold(input, 'no_mail_server')
+        : this.skip(input);
 
     let prepared: { rendered: Template; resume: Buffer; filename: string };
     try {
@@ -579,6 +587,17 @@ export class EmailSendService {
     );
     await this.write('recordHeld', () =>
       this.repo.recordHeld(input.id, reason),
+    );
+    return { result: 'skipped', userId: input.userId };
+  }
+
+  /** A hand row with no mail server at its domain: skipped, nothing goes out. */
+  private async skip(input: SendInput): Promise<EmailSendOutcome> {
+    this.logger.warn(
+      `Email ${input.id} (user ${input.userId}) skipped: no_mail_server`,
+    );
+    await this.write('recordSkipped', () =>
+      this.repo.recordSkipped(input.id, 'no_mail_server'),
     );
     return { result: 'skipped', userId: input.userId };
   }

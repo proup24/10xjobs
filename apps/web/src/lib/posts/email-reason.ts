@@ -35,6 +35,7 @@ const HELD_REASONS: Record<string, string> = {
   wrong_language: 'Email held: the email came out in the wrong language',
   translation_failed: "Email held: your template couldn't be translated",
   draft_failed: "Email held: the email couldn't be written",
+  no_mail_server: "Email held: the address's domain has no mail server",
 };
 
 /**
@@ -108,6 +109,8 @@ export function emailReasonText(
         return s.maybeSent
           ? 'May have been sent, check Gmail'
           : 'Email failed, not sent';
+      if (s.status === 'skipped' && s.reason === 'no_mail_server')
+        return "Not emailed: the address's domain has no mail server";
       return s.status === 'skipped' || s.status === 'cancelled'
         ? 'Not emailed'
         : null;

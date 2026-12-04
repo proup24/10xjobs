@@ -1,0 +1,9 @@
+{
+  "from": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
+  "to": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
+  "providedInvariants": [
+    "no-mail-server-functions"
+  ],
+  "createdAt": "2026-12-04T21:09:36.810Z",
+  "migrationHash": "3475117f57649b3272a6d5e1540a24662703c28c9b2b650c02668111163b14f0"
+}

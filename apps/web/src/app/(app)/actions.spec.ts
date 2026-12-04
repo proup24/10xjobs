@@ -19,6 +19,8 @@ const saveDecision = vi.hoisted(() => vi.fn());
 const clearDecision = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/applications/decide', () => ({ saveDecision, clearDecision }));
 
+const mailServerOf = vi.hoisted(() => vi.fn());
+vi.mock('@xjobs/email/mail-server', () => ({ mailServerOf }));
 const loadHandOptions = vi.hoisted(() => vi.fn());
 const handSend = vi.hoisted(() => vi.fn());
 const cancelHandSend = vi.hoisted(() => vi.fn());
@@ -181,7 +183,11 @@ describe('handSendAction and cancelHandSendAction', () => {
       id: 'e1',
       dueAt: 'x',
     });
-    expect(handSend).toHaveBeenCalledWith(client, input);
+    expect(handSend).toHaveBeenCalledWith(client, input, expect.any(Function));
+    mailServerOf.mockResolvedValue('no');
+    const check = handSend.mock.calls[0][2] as (a: string) => Promise<string>;
+    expect(await check('a@b.test')).toBe('no');
+    expect(mailServerOf).toHaveBeenCalledWith('a@b.test');
   });
 
   it('refuses without a session and sends nothing', async () => {
