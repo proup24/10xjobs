@@ -23,6 +23,7 @@ export function ListColumns({
   list,
   detail,
   detailTitle,
+  onRetry,
 }: {
   job: string | null;
   columnRef: RefObject<HTMLDivElement | null>;
@@ -33,6 +34,8 @@ export function ListColumns({
   detail: ReactNode;
   /** The open job's failed read, e.g. "Couldn't load this job." */
   detailTitle: string;
+  /** Runs with the list's Retry: the counts read again when they failed too. */
+  onRetry: () => void;
 }) {
   return (
     <div className="flex flex-col gap-6 md:flex-row">
@@ -50,7 +53,9 @@ export function ListColumns({
             finishHref={`/preferences/new/${params.profile}/resume`}
           />
         ) : (
-          <ListBoundary key={listKey(params).join('|')}>{list}</ListBoundary>
+          <ListBoundary key={listKey(params).join('|')} onRetry={onRetry}>
+            {list}
+          </ListBoundary>
         )}
       </div>
       <div className={cn('min-w-0 flex-1', !job && 'hidden md:block')}>

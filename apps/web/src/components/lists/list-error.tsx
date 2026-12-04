@@ -26,7 +26,12 @@ export function ListError({
 }
 
 class Boundary extends Component<
-  { onReset: () => void; title?: string; children: ReactNode },
+  {
+    onReset: () => void;
+    onRetry?: () => void;
+    title?: string;
+    children: ReactNode;
+  },
   { failed: boolean }
 > {
   override state = { failed: false };
@@ -40,6 +45,7 @@ class Boundary extends Component<
         title={this.props.title}
         onRetry={() => {
           this.props.onReset();
+          this.props.onRetry?.();
           this.setState({ failed: false });
         }}
       />
@@ -50,20 +56,23 @@ class Boundary extends Component<
 /**
  * Suspense (skeleton rows, or `fallback`) and an error boundary (inline Retry, titled `title`)
  * around a read. Key it by what it reads, so an error from one read doesn't stick to the next.
+ * `onRetry` runs with Retry too, for a read beside the boundary that failed with it.
  */
 export function ListBoundary({
   children,
   fallback = <ListSkeleton />,
   title,
+  onRetry,
 }: {
   children: ReactNode;
   fallback?: ReactNode;
   title?: string;
+  onRetry?: () => void;
 }) {
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
-        <Boundary onReset={reset} title={title}>
+        <Boundary onReset={reset} onRetry={onRetry} title={title}>
           <Suspense fallback={fallback}>{children}</Suspense>
         </Boundary>
       )}

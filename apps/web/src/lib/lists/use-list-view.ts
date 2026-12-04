@@ -35,6 +35,8 @@ export type ListView<S> = {
   /** A published profile is picked: the list, its counts and sources are read. */
   live: boolean;
   counts: UseQueryResult<Awaited<ReturnType<typeof fetchCounts>>>;
+  /** Reads the counts again if they failed (the list's Retry); a focused window does too. */
+  retryCounts: () => void;
   supabase: ReturnType<typeof createSupabaseBrowserClient>;
   decide: Decide;
   decideJob: DecideJob;
@@ -107,6 +109,11 @@ export function useListView<S extends { job: string | null }>({
     isDraft,
     live,
     counts,
+    // Read from the cache: the render's result tracks only the data it showed, not the error.
+    retryCounts: () => {
+      if (qc.getQueryState(countsKey(params))?.status === 'error')
+        void counts.refetch();
+    },
     supabase,
     decide,
     decideJob: decideOpenJob,

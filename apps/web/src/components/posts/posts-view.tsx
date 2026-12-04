@@ -420,6 +420,7 @@ export function PostsView({
         columnRef={view.listColumn.ref}
         params={params}
         isDraft={isDraft}
+        onRetry={view.retryCounts}
         filters={
           <MatchFilters
             lists={LISTS.map((l) => ({

@@ -276,6 +276,7 @@ export function MatchesView({
         columnRef={view.listColumn.ref}
         params={params}
         isDraft={isDraft}
+        onRetry={view.retryCounts}
         filters={
           <MatchFilters
             lists={[

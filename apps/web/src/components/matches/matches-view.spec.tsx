@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -379,6 +379,74 @@ describe('MatchesView on the query layer', () => {
     renderView({}, { unseeded: ['list'] });
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
     err.mockRestore();
+  });
+});
+
+describe('MatchesView counts', () => {
+  const failingCounts = () => {
+    let fail = true;
+    rpc.mockImplementation(async (fn: string) => {
+      if (fn === 'match_list_counts' && fail)
+        return { data: null, error: { code: 'XX000', message: 'boom' } };
+      if (fn === 'match_list_counts')
+        return {
+          data: [{ list: 'matches', count24h: 2, count7d: 3 }],
+          error: null,
+        };
+      if (fn === 'match_list_page' && fail)
+        return { data: null, error: { code: 'XX000', message: 'boom' } };
+      return { data: [], error: null };
+    });
+    return () => (fail = false);
+  };
+
+  it("the list's Retry also reads the failed counts again", async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const recover = failingCounts();
+    renderView({}, { unseeded: ['list', 'counts'] });
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    await waitFor(() =>
+      expect(qc.getQueryState(countsKey(params()))?.status).toBe('error'),
+    );
+    expect(screen.getByRole('tab', { name: 'Matches (–)' })).toBeTruthy();
+    recover();
+    fireEvent.click(retry);
+    expect(
+      await screen.findByRole('tab', { name: 'Matches (3)' }),
+    ).toBeTruthy();
+    err.mockRestore();
+  });
+
+  it('failed counts read again when the window regains focus', async () => {
+    const recover = failingCounts();
+    renderView({}, { unseeded: ['counts'] });
+    await waitFor(() =>
+      expect(qc.getQueryState(countsKey(params()))?.status).toBe('error'),
+    );
+    recover();
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    expect(
+      await screen.findByRole('tab', { name: 'Matches (3)' }),
+    ).toBeTruthy();
+    focusManager.setFocused(undefined);
+  });
+
+  it('a draft profile shows no count tabs and reads no counts', () => {
+    renderView(
+      {},
+      {
+        profiles: [{ id: P1, label: 'Full-stack engineer', state: 'draft' }],
+        rows: [],
+        unseeded: ['list', 'counts', 'sources'],
+      },
+    );
+    expect(screen.queryByRole('tablist', { name: 'List' })).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Posted' })).toBeNull();
+    expect(screen.queryByText(/–/)).toBeNull();
+    expect(fns()).not.toContain('match_list_counts');
   });
 });
 
