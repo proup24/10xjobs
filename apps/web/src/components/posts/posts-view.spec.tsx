@@ -290,6 +290,9 @@ function renderView(
       maybeSent: boolean;
       reason: string | null;
     } | null;
+    profiles?:
+      | typeof PROFILES
+      | { id: string; label: string; state: 'draft' }[];
     /** Leave the list, the counts or both out of the cache. */
     unseeded?: ('list' | 'counts')[];
   } = {},
@@ -331,13 +334,26 @@ function renderView(
   render(
     <PostsView
       tabs={{ indeed: false, posts: true }}
-      profiles={PROFILES}
+      profiles={open.profiles ?? PROFILES}
       labels={labels}
       now={NOW}
       userId="u1"
       notice={open.notice}
     />,
   );
+}
+
+async function listOptions() {
+  fireEvent.click(screen.getByRole('combobox', { name: 'List' }));
+  return (await screen.findAllByRole('option')).map((o) => o.textContent);
+}
+
+// Base UI commits a mouse pick only when the press started on the item.
+async function pickList(name: string | RegExp) {
+  fireEvent.click(screen.getByRole('combobox', { name: 'List' }));
+  const item = await screen.findByRole('option', { name });
+  fireEvent.pointerDown(item, { pointerType: 'mouse' });
+  fireEvent.click(item);
 }
 
 const rowsOf = (name: string) =>
@@ -438,8 +454,7 @@ describe('PostsView on the query layer', () => {
         };
       return { data: [], error: null };
     });
-    const tab = screen.getByRole('tab', { name: /Disqualified/ });
-    fireEvent.click(tab);
+    await pickList(/Disqualified/);
     await waitFor(() => expect(screen.getByLabelText('Loading')).toBeTruthy());
     expect(new URLSearchParams(window.location.search).get('list')).toBe(
       'disqualified',
@@ -505,9 +520,12 @@ describe('PostsView on the query layer', () => {
       fn === 'match_list_counts' ? counts.promise : { data: [], error: null },
     );
     renderView({}, { unseeded: ['counts'] });
-    const tabs = within(screen.getByRole('tablist', { name: 'List' }));
-    expect(tabs.getByRole('tab', { name: 'Matches (–)' })).toBeTruthy();
-    expect(tabs.getByRole('tab', { name: 'Junk (–)' })).toBeTruthy();
+    expect(await listOptions()).toEqual([
+      'Matches (–)',
+      'Review (–)',
+      'Disqualified (–)',
+      'Junk (–)',
+    ]);
     expect(screen.getByRole('tab', { name: 'Last 24 hours (–)' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Last 7 days (–)' })).toBeTruthy();
     await act(async () =>
@@ -517,9 +535,13 @@ describe('PostsView on the query layer', () => {
       }),
     );
     await waitFor(() =>
-      expect(tabs.getByRole('tab', { name: 'Matches (5)' })).toBeTruthy(),
+      expect(
+        screen.getByRole('combobox', { name: 'List' }).textContent,
+      ).toContain('Matches (5)'),
     );
-    expect(tabs.getByRole('tab', { name: 'Junk (0)' })).toBeTruthy();
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain(
+      'Junk (0)',
+    );
     expect(screen.getByRole('tab', { name: 'Last 24 hours (2)' })).toBeTruthy();
   });
 
@@ -637,13 +659,19 @@ describe('PostsView', () => {
     expect(screen.getByText('paused-notice')).toBeTruthy();
   });
 
-  it('shows the four tabs with their counts', () => {
+  it('shows the four lists with their counts in the List select', async () => {
     renderView();
-    const tabs = within(screen.getByRole('tablist', { name: 'List' }));
-    expect(tabs.getByRole('tab', { name: 'Matches (2)' })).toBeTruthy();
-    expect(tabs.getByRole('tab', { name: 'Review (1)' })).toBeTruthy();
-    expect(tabs.getByRole('tab', { name: 'Disqualified (1)' })).toBeTruthy();
-    expect(tabs.getByRole('tab', { name: 'Junk (1)' })).toBeTruthy();
+    expect(await listOptions()).toEqual([
+      'Matches (2)',
+      'Review (1)',
+      'Disqualified (1)',
+      'Junk (1)',
+    ]);
+  });
+
+  it('has no List select for a draft profile', () => {
+    renderView({}, { profiles: [{ ...PROFILES[0], state: 'draft' as const }] });
+    expect(screen.queryByRole('combobox', { name: 'List' })).toBeNull();
   });
 
   it('shows Email pending and Rescued on Matches, with how to apply', () => {

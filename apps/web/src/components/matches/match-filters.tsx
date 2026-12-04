@@ -50,8 +50,8 @@ function FilterSelect({
 }
 
 /**
- * The list tabs (the page's lists, e.g. matches and review) with their counts, then the profile
- * and source selects, then the two time tabs with their counts.
+ * The list, profile and source selects (the list options carry their counts), then the two time
+ * tabs with their counts.
  */
 export function MatchFilters({
   lists,
@@ -88,23 +88,20 @@ export function MatchFilters({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      {sourceItems && (
-        <Tabs
-          value={list}
-          onValueChange={(v) => {
-            if (typeof v === 'string') onList(v);
-          }}
-        >
-          <TabsList aria-label="List" className="w-full">
-            {lists.map((l) => (
-              <TabsTrigger key={l.value} value={l.value}>
-                {l.label} ({l.count})
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      )}
       <div className="flex flex-wrap gap-2">
+        {sourceItems && (
+          <FilterSelect
+            label="List"
+            items={lists.map((l) => ({
+              value: l.value,
+              label: `${l.label} (${l.count})`,
+            }))}
+            value={list}
+            onChange={(v) => {
+              if (v !== list) onList(v);
+            }}
+          />
+        )}
         {profileItems && (
           <FilterSelect
             label="Profile"
