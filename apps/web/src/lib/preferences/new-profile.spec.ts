@@ -36,6 +36,7 @@ const job: JobAnswers = {
     { lang: 'en', level: 'fluent' },
     { lang: 'de', level: 'native' },
   ],
+  acceptsOtherPostingLanguages: false,
 };
 
 const terms: TermsAnswers = {

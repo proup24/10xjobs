@@ -47,6 +47,7 @@ const jobAnswers: JobAnswers = {
     { code: 'saas', rating: 3 },
   ],
   languages: [{ lang: 'en', level: 'fluent' }],
+  acceptsOtherPostingLanguages: false,
 };
 
 const terms: TermsAnswers = {
@@ -404,6 +405,13 @@ describe('termsSchema', () => {
 });
 
 describe('parseDraft', () => {
+  it('an old draft without the key still parses, as false', () => {
+    const { acceptsOtherPostingLanguages: _, ...old } = jobAnswers;
+    expect(
+      parseDraft({ version: 1, job: old })?.job?.acceptsOtherPostingLanguages,
+    ).toBe(false);
+  });
+
   it('reads a version 1 draft', () => {
     expect(parseDraft({ version: 1, job: jobAnswers, terms })).toEqual({
       version: 1,
@@ -542,6 +550,14 @@ describe('parseNewProfileDraft', () => {
         terms: { ...terms, places: [worldwide] },
       }),
     ).toEqual({ version: 2, ...ids, job: jobAnswers });
+  });
+
+  it('an old draft without the key still parses, as false', () => {
+    const { acceptsOtherPostingLanguages: _, ...old } = jobAnswers;
+    expect(
+      parseNewProfileDraft({ version: 2, ...ids, job: old })?.job
+        ?.acceptsOtherPostingLanguages,
+    ).toBe(false);
   });
 
   it('is null when an answer has the wrong shape', () => {

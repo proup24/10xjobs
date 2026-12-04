@@ -35,6 +35,7 @@ const job: JobAnswers = {
     { lang: 'en', level: 'fluent' },
     { lang: 'de', level: 'native' },
   ],
+  acceptsOtherPostingLanguages: true,
 };
 
 const terms: TermsAnswers = {
@@ -78,7 +79,6 @@ function storedRow(over: Partial<ProfileRow> = {}): ProfileRow {
     boardSearchOnAt: '2026-11-08T00:00:00Z',
     postSearchOnAt: null,
     indeedSearchOnAt: null,
-    acceptsOtherPostingLanguages: false,
     matchVersion: 0,
     searchesVersion: null,
     prefilterCheckedVersion: null,
@@ -161,6 +161,16 @@ describe('rating ↔ mastery', () => {
   });
 });
 
+describe('jobColumns', () => {
+  it('jobColumns carries acceptsOtherPostingLanguages', () => {
+    expect(jobColumns(job).acceptsOtherPostingLanguages).toBe(true);
+    expect(
+      jobColumns({ ...job, acceptsOtherPostingLanguages: false })
+        .acceptsOtherPostingLanguages,
+    ).toBe(false);
+  });
+});
+
 describe('toProfileWrite', () => {
   it('writes exactly the create_profile_from_setup keys', () => {
     const { profile } = toProfileWrite(job, terms);
@@ -177,6 +187,7 @@ describe('toProfileWrite', () => {
         'contractTypes',
         'locations',
         'languages',
+        'acceptsOtherPostingLanguages',
         'salaryMin',
         'salaryCurrency',
         'salaryPeriod',
@@ -261,6 +272,9 @@ describe('toProfileWrite', () => {
 describe('fromProfile', () => {
   it('round-trips the answers', () => {
     expect(fromProfile(storedRow(), storedSkills())).toEqual({ job, terms });
+    expect(
+      fromProfile(storedRow(), storedSkills()).job.acceptsOtherPostingLanguages,
+    ).toBe(true);
   });
 
   it('round-trips no salary and any currency', () => {

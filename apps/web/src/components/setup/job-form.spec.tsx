@@ -43,6 +43,7 @@ const SAVED: JobAnswers = {
   seniorities: ['senior'],
   techs: [{ code: 'postgresql', rating: 4 }],
   languages: [{ lang: 'en', level: 'fluent' }],
+  acceptsOtherPostingLanguages: false,
 };
 
 function setup(
@@ -209,6 +210,42 @@ describe('JobForm', () => {
     submit();
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(onSave).toHaveBeenCalledWith(SAVED);
+  });
+
+  it('the accept-other-languages checkbox has the exact copy', () => {
+    setup();
+    const box = screen.getByRole('checkbox', {
+      name: 'Accept posts written in other languages',
+    });
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    expect(
+      screen.getByText('Jobs still need the languages they ask for.'),
+    ).toBeTruthy();
+  });
+
+  it('ticking accept-other-languages is saved', async () => {
+    const { onSave } = setup(SAVED);
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Accept posts written in other languages',
+      }),
+    );
+    submit();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).toMatchObject({
+      acceptsOtherPostingLanguages: true,
+    });
+  });
+
+  it('a saved true answer starts ticked', () => {
+    setup({ ...SAVED, acceptsOtherPostingLanguages: true });
+    expect(
+      screen
+        .getByRole('checkbox', {
+          name: 'Accept posts written in other languages',
+        })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
   });
 
   it('ticking a seniority and editing years are saved', async () => {

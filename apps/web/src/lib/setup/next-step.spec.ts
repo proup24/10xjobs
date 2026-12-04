@@ -10,6 +10,7 @@ const job: JobAnswers = {
   seniorities: ['senior'],
   techs: [{ code: 'typescript', rating: 4 }],
   languages: [{ lang: 'en', level: 'fluent' }],
+  acceptsOtherPostingLanguages: false,
 };
 
 const finished: SetupSnapshot = {

@@ -189,6 +189,7 @@ const JOB: JobAnswers = {
     { lang: 'en', level: 'fluent' },
     { lang: 'fr', level: 'native' },
   ],
+  acceptsOtherPostingLanguages: false,
 };
 
 const CITY = '0b8f5c1e-1d2a-4c3b-9e4f-5a6b7c8d9e0f';
