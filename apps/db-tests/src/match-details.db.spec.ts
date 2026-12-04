@@ -1144,3 +1144,42 @@ describe("match_details' seen filter matches profile_sees_job", () => {
     expect(shown).toEqual(seen);
   });
 });
+
+describe('match_details by job ids', () => {
+  let u: TestUser;
+  let profile: string;
+  let jobs: string[];
+
+  const call = async (params: Record<string, unknown>) => {
+    const { data, error } = await u.client.rpc('match_details', {
+      p_profile_id: profile,
+      p_details: false,
+      ...params,
+    });
+    if (error) throw new Error(error.message);
+    return (data as Array<{ jobId: string }>).map((r) => r.jobId).sort();
+  };
+
+  beforeAll(async () => {
+    u = await createTestUser();
+    profile = await seedProfile(u.id);
+    await publishProfile(profile);
+    jobs = [];
+    for (let i = 0; i < 3; i++) {
+      const job = await seedDetailedJob();
+      await seedMatchOn(u.id, profile, job);
+      jobs.push(job.jobId);
+    }
+  });
+
+  it("p_job_ids returns only the named jobs' rows", async () => {
+    const named = [jobs[0], jobs[2]];
+    expect(await call({ p_job_ids: named })).toEqual([...named].sort());
+  });
+
+  it("p_job_ids null keeps today's result", async () => {
+    const without = await call({});
+    expect(without).toEqual([...jobs].sort());
+    expect(await call({ p_job_ids: null })).toEqual(without);
+  });
+});

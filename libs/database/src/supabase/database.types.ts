@@ -3035,6 +3035,14 @@ export type Database = {
         Args: { p_profile: Json; p_skills: Json };
         Returns: string;
       };
+      effective_posted_at: {
+        Args: {
+          p_first_seen_at: string;
+          p_posted_at: string;
+          p_published_at: string;
+        };
+        Returns: string;
+      };
       email_block_is_hold: { Args: { code: string }; Returns: boolean };
       email_claim: {
         Args: { p_id: string; p_sending_on: boolean };
@@ -3192,8 +3200,41 @@ export type Database = {
         Args: { p_job: string; p_user: string };
         Returns: string;
       };
+      job_decision_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          count: number;
+          status: string;
+        }[];
+      };
       job_decision_list: {
         Args: Record<PropertyKey, never>;
+        Returns: {
+          applyUrl: string;
+          channels: string[];
+          closed: boolean;
+          companyName: string;
+          decidedAt: string;
+          hasMatch: boolean;
+          jobId: string;
+          kind: string;
+          location: string;
+          note: string;
+          postedAt: string;
+          postingUrl: string;
+          publishedAt: string;
+          reason: string;
+          status: string;
+          title: string;
+        }[];
+      };
+      job_decision_page: {
+        Args: {
+          p_after_at?: string;
+          p_after_job?: string;
+          p_limit?: number;
+          p_status: string;
+        };
         Returns: {
           applyUrl: string;
           channels: string[];
@@ -3238,6 +3279,7 @@ export type Database = {
         Args: {
           p_details?: boolean;
           p_job_id?: string;
+          p_job_ids?: string[];
           p_kind?: string;
           p_outcome?: string;
           p_profile_id?: string;
@@ -3283,6 +3325,71 @@ export type Database = {
           title: string;
           unverified: boolean;
           viewedAt: string;
+        }[];
+      };
+      match_list_counts: {
+        Args: { p_profile_id?: string; p_scope: string; p_source?: string };
+        Returns: {
+          count24h: number;
+          count7d: number;
+          list: string;
+        }[];
+      };
+      match_list_filtered: {
+        Args: {
+          p_list: string;
+          p_profile_id: string;
+          p_scope: string;
+          p_source: string;
+        };
+        Returns: {
+          channels: string[];
+          in24h: boolean;
+          jobId: string;
+          k1: string;
+          k2: string;
+          profileIds: string[];
+          rescueOrigin: string;
+        }[];
+      };
+      match_list_keys: {
+        Args: { p_list: string; p_profile_id: string; p_scope: string };
+        Returns: {
+          channels: string[];
+          firstSeenAt: string;
+          jobId: string;
+          k1: string;
+          k2: string;
+          lastSeenAt: string;
+          postedAt: string;
+          profileIds: string[];
+          rescueOrigin: string;
+        }[];
+      };
+      match_list_page: {
+        Args: {
+          p_after_job?: string;
+          p_after_k1?: string;
+          p_after_k2?: string;
+          p_limit?: number;
+          p_list: string;
+          p_profile_id?: string;
+          p_scope: string;
+          p_source?: string;
+          p_window: string;
+        };
+        Returns: {
+          jobId: string;
+          k1: string;
+          k2: string;
+          profileIds: string[];
+          rescueOrigin: string;
+        }[];
+      };
+      match_list_sources: {
+        Args: { p_list: string; p_profile_id?: string; p_scope: string };
+        Returns: {
+          source: string;
         }[];
       };
       normalize_email_address: { Args: { p_input: string }; Returns: string };
