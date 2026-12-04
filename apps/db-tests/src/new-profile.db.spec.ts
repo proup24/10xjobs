@@ -95,6 +95,29 @@ describe('create_profile_from_draft', () => {
     expect(await draftOf(a.id)).toEqual([]);
   });
 
+  it('create_profile_from_draft stores acceptsOtherPostingLanguages', async () => {
+    const a = await createTestUser();
+    const newId = await seedNewProfileDraft(a.id);
+    const { error } = await create(a, newId, {
+      ...profileFields(),
+      acceptsOtherPostingLanguages: true,
+    });
+    expect(error).toBeNull();
+    expect((await profilesOf(a.id))[0]['acceptsOtherPostingLanguages']).toBe(
+      true,
+    );
+  });
+
+  it('create_profile_from_draft without the key defaults to false', async () => {
+    const a = await createTestUser();
+    const newId = await seedNewProfileDraft(a.id);
+    const { error } = await create(a, newId);
+    expect(error).toBeNull();
+    expect((await profilesOf(a.id))[0]['acceptsOtherPostingLanguages']).toBe(
+      false,
+    );
+  });
+
   it('a repeated call returns the same profile and inserts nothing', async () => {
     const a = await createTestUser();
     await seedProfile(a.id);

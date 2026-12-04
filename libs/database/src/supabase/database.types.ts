@@ -2088,6 +2088,7 @@ export type Database = {
         Row: {
           acceptedCurrencies: string[];
           acceptsAnyCurrency: boolean;
+          acceptsOtherPostingLanguages: boolean;
           boardSearch: boolean;
           boardSearchOnAt: string | null;
           contractTypes: string[];
@@ -2127,6 +2128,7 @@ export type Database = {
         Insert: {
           acceptedCurrencies?: string[];
           acceptsAnyCurrency?: boolean;
+          acceptsOtherPostingLanguages?: boolean;
           boardSearch?: boolean;
           boardSearchOnAt?: string | null;
           contractTypes: string[];
@@ -2165,6 +2167,7 @@ export type Database = {
         Update: {
           acceptedCurrencies?: string[];
           acceptsAnyCurrency?: boolean;
+          acceptsOtherPostingLanguages?: boolean;
           boardSearch?: boolean;
           boardSearchOnAt?: string | null;
           contractTypes?: string[];

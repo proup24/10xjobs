@@ -145,6 +145,7 @@ export class FakeProfilesRepository extends ProfilesRepository {
       salaryPeriod: data.salary?.period ?? null,
       acceptsAnyCurrency: data.acceptsAnyCurrency,
       acceptedCurrencies: data.acceptedCurrencies,
+      acceptsOtherPostingLanguages: false,
       noticePeriodDays: data.noticePeriodDays,
       resumeKey: null,
       resumeFilename: null,

@@ -106,6 +106,30 @@ describe('create_profile_from_setup', () => {
     expect(await draftOf(a.id)).toEqual([]);
   });
 
+  it('create_profile_from_setup stores acceptsOtherPostingLanguages', async () => {
+    const u = await createTestUser();
+    await seedSetupDraft(u.id);
+    const { error } = await create(
+      u,
+      { ...profileFields(), acceptsOtherPostingLanguages: true },
+      twoSkills,
+    );
+    expect(error).toBeNull();
+    expect((await profilesOf(u.id))[0]['acceptsOtherPostingLanguages']).toBe(
+      true,
+    );
+  });
+
+  it('create_profile_from_setup without the key defaults to false', async () => {
+    const u = await createTestUser();
+    await seedSetupDraft(u.id);
+    const { error } = await create(u, profileFields(), twoSkills);
+    expect(error).toBeNull();
+    expect((await profilesOf(u.id))[0]['acceptsOtherPostingLanguages']).toBe(
+      false,
+    );
+  });
+
   it('second call after success raises P0002 and creates nothing', async () => {
     const { data, error } = await create(a, profileFields(), twoSkills);
     expect(error?.code).toBe('P0002');

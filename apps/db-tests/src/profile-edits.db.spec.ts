@@ -69,6 +69,25 @@ describe('published profiles are editable by their owner', () => {
     expect(await version(pub)).toBe(before + 1);
   });
 
+  it('a new profile has acceptsOtherPostingLanguages false', async () => {
+    const id = await seedProfile(a.id);
+    expect((await row(id))['acceptsOtherPostingLanguages']).toBe(false);
+  });
+
+  it('the owner sets acceptsOtherPostingLanguages on a published profile and matchVersion bumps', async () => {
+    const pub = (await published(a)).id;
+    const before = await version(pub);
+    const { data, error } = await a.client
+      .from('profiles')
+      .update({ acceptsOtherPostingLanguages: true })
+      .eq('id', pub)
+      .select();
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    expect((await row(pub))['acceptsOtherPostingLanguages']).toBe(true);
+    expect(await version(pub)).toBe(before + 1);
+  });
+
   it('a save of the same values does not bump', async () => {
     const { id } = await published(a);
     const current = (await row(id))['noticePeriodDays'];

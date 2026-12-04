@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'746caff3c4dbf9069f804ff9b11569a0edf46d9618099dda495ee6a0afbaffc1'>;
+  StorageHashBase<'b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338'>;
 export type ExecutionHash =
   ExecutionHashBase<'1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d'>;
 export type ProfileHash =
@@ -1265,6 +1265,7 @@ export namespace Models {
   export type public_Profile = {
     acceptedCurrencies: FieldOutputTypes['public']['Profile']['acceptedCurrencies'];
     acceptsAnyCurrency: FieldOutputTypes['public']['Profile']['acceptsAnyCurrency'];
+    acceptsOtherPostingLanguages: FieldOutputTypes['public']['Profile']['acceptsOtherPostingLanguages'];
     boardSearch: FieldOutputTypes['public']['Profile']['boardSearch'];
     boardSearchOnAt: FieldOutputTypes['public']['Profile']['boardSearchOnAt'];
     contractTypes: FieldOutputTypes['public']['Profile']['contractTypes'];
@@ -6065,6 +6066,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly acceptsOtherPostingLanguages: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
                   readonly many: false;
                 };
@@ -11954,6 +11965,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
+              readonly acceptsOtherPostingLanguages: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly boardSearch: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
@@ -12172,6 +12187,9 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly acceptedCurrencies: { readonly column: 'acceptedCurrencies' };
                 readonly acceptsAnyCurrency: { readonly column: 'acceptsAnyCurrency' };
+                readonly acceptsOtherPostingLanguages: {
+                  readonly column: 'acceptsOtherPostingLanguages';
+                };
                 readonly boardSearch: { readonly column: 'boardSearch' };
                 readonly boardSearchOnAt: { readonly column: 'boardSearchOnAt' };
                 readonly contractTypes: { readonly column: 'contractTypes' };

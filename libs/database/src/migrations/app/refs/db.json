@@ -1,5 +1,5 @@
 {
-  "hash": "746caff3c4dbf9069f804ff9b11569a0edf46d9618099dda495ee6a0afbaffc1",
+  "hash": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -70,6 +70,8 @@
     "email-claim-drafted",
     "drop-burst-guard-unpause",
     "drop-burst-guard-functions",
-    "drop-burst-guard-trips"
+    "drop-burst-guard-trips",
+    "profile-posting-languages-grants",
+    "create-profile-posting-languages"
   ]
 }

@@ -77,6 +77,7 @@ function storedRow(): ProfileRow {
     boardSearchOnAt: '2026-11-08T00:00:00Z',
     postSearchOnAt: null,
     indeedSearchOnAt: null,
+    acceptsOtherPostingLanguages: false,
     matchVersion: 0,
     searchesVersion: null,
     prefilterCheckedVersion: null,

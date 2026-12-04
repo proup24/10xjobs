@@ -559,6 +559,8 @@ model Profile {
   // Either any currency, or a non-empty list of ISO 4217 codes.
   acceptsAnyCurrency Boolean               @default(true)
   acceptedCurrencies String[]              @default([])
+  // Posts written in a language not listed pass the matcher's postingLanguage rule.
+  acceptsOtherPostingLanguages Boolean @default(false)
   resumeKey          String?
   resumeFilename     String?
   resumeSizeBytes    Int?
