@@ -44,13 +44,13 @@ One lookup with a short timeout (my call: 5 s). Results are not cached; sending 
 
 1. **Web, on Send (hand rows).** The hand-send server action (`handSendAction` in `apps/web/src/app/(app)/actions.ts`, which calls `handSend`) checks the chosen address's domain before calling `email_hand_send`. On `no` it returns `{ ok: false, reason: 'no_mail_server' }`: nothing is queued, and the toast shows the reason text (below). `unknown` goes ahead.
 2. **Engine, at the draft step (automatic rows).** `EmailDraftService.draft` checks the row's address before the writer's Claude call. On `no` the row is held for good with `no_mail_server` (`email_record_held`, its allowed reasons extended). This is the existing permanent hold: the row is never sent, counts toward no limit, keeps the post's one live row, the post shows in Matches and its `not_emailed` webhook is made, so the user can still apply another way (an apply link, a DM).
-3. **Engine, in `send()` after the claim and before Gmail (every row).** This catches a domain that changed after the draft or after the click. On `no`, an automatic row is held as in 2. A hand row is never held, so it is `skipped` with reason `no_mail_server` (my call: a small SQL function for the engine to record it, like the claim's own hand skips). Either way nothing is sent and the attempt isn't counted.
+3. **Engine, in `send()` after the claim and before Gmail (every row).** This catches a domain that changed after the draft or after the click. On `no`, an automatic row is held as in 2. A hand row is never held, so it is `skipped` with reason `no_mail_server` (my call: a small SQL function for the engine to record it, like the claim's own hand skips). Either way nothing is sent; the row's attempts stay as the claim left them (a held or skipped row counts toward no limit).
 
 Logs name the row id and the `no_mail_server` code, never the address or the domain, as the module's logging rule says.
 
 ## What the user sees
 
-- Hand send refused at the click: the toast says "Not sent: the address's domain has no mail server".
+- Hand send refused at the click: the toast says "Rescued, but not emailed: The address's domain has no mail server" (the dialog's existing prefix).
 - An automatic row held: the posts page shows "Email held: the address's domain has no mail server" (`HELD_REASONS`).
 - A hand row skipped by the engine: the same words on the role, in place of the generic "Not emailed" (the `email_settled` case reads the row's reason).
 
