@@ -72,6 +72,8 @@
     "drop-burst-guard-functions",
     "drop-burst-guard-trips",
     "profile-posting-languages-grants",
-    "create-profile-posting-languages"
+    "create-profile-posting-languages",
+    "paged-lists-effective-posted-at",
+    "paged-lists-match-details-ids"
   ]
 }

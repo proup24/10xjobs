@@ -3035,6 +3035,14 @@ export type Database = {
         Args: { p_profile: Json; p_skills: Json };
         Returns: string;
       };
+      effective_posted_at: {
+        Args: {
+          p_first_seen_at: string;
+          p_posted_at: string;
+          p_published_at: string;
+        };
+        Returns: string;
+      };
       email_block_is_hold: { Args: { code: string }; Returns: boolean };
       email_claim: {
         Args: { p_id: string; p_sending_on: boolean };
@@ -3238,6 +3246,7 @@ export type Database = {
         Args: {
           p_details?: boolean;
           p_job_id?: string;
+          p_job_ids?: string[];
           p_kind?: string;
           p_outcome?: string;
           p_profile_id?: string;
