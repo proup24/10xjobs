@@ -201,8 +201,9 @@ export function HandEmailFields({
       {shown && (
         <FieldGroup>
           <FieldDescription>
-            It goes out under your name 30 seconds after you confirm, and you
-            can undo it until then. An email can&apos;t be unsent after that.
+            It goes out under your name 30 seconds after you{' '}
+            {optional ? 'confirm' : 'press Send'}, and you can undo it until
+            then. An email can&apos;t be unsent after that.
           </FieldDescription>
           {several && (
             <FieldSet>

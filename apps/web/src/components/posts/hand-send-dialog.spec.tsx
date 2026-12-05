@@ -83,6 +83,16 @@ const sendButton = () =>
 const disabled = (el: HTMLElement) => el.hasAttribute('disabled');
 
 describe('Email by hand', () => {
+  it('describes the dialog and says the email goes 30 seconds after Send', async () => {
+    await openDialog(options());
+    await waitFor(() => expect(disabled(sendButton())).toBe(false));
+    expect(
+      screen.getByText('It goes from your Gmail, with your resume attached.'),
+    ).toBeTruthy();
+    expect(screen.getByText(/30 seconds after you press Send/)).toBeTruthy();
+    expect(screen.queryByText(/after you confirm/)).toBeNull();
+  });
+
   it('sends to the only address, toasts with Undo, and Undo cancels', async () => {
     const invalidate = vi.spyOn(qc, 'invalidateQueries');
     await openDialog(options());

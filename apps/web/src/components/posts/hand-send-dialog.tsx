@@ -118,11 +118,13 @@ export function HandSendControls({ jobId }: { jobId: string }) {
           <form onSubmit={submit} noValidate className="grid gap-4">
             <DialogHeader>
               <DialogTitle>Email this role</DialogTitle>
-              {(hand === null || hand?.addresses.length === 0) && (
-                <DialogDescription>
-                  This role can&apos;t be emailed by hand now
-                </DialogDescription>
-              )}
+              <DialogDescription>
+                {hand === undefined
+                  ? 'Reading your email options…'
+                  : hand === null || hand.addresses.length === 0
+                    ? "This role can't be emailed by hand now"
+                    : 'It goes from your Gmail, with your resume attached.'}
+              </DialogDescription>
             </DialogHeader>
             {hand && hand.addresses.length > 0 && (
               <HandEmailFields
