@@ -1,0 +1,9 @@
+{
+  "from": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b",
+  "to": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b",
+  "providedInvariants": [
+    "post-send-fit-hand-functions"
+  ],
+  "createdAt": "2026-12-05T00:26:06.952Z",
+  "migrationHash": "429a9b253dd805d3c4ba803dda775b66af09f57498081faff39a56ced925630d"
+}

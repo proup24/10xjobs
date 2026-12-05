@@ -3,6 +3,7 @@ import { admin } from './support/admin.js';
 import type pg from 'pg';
 import {
   actAs,
+  SEND_FIT_CHECKS,
   seedEmailable,
   seedSend,
   withSendingOn,
@@ -882,13 +883,174 @@ describe('email_claim of a hand row: the rescue and the age', () => {
   });
 });
 
+describe('hand send of a fit-blocked role (send fit)', () => {
+  const [FIT_LOCATION, FIT_STACK] = SEND_FIT_CHECKS;
+
+  /** A user's qualified role the send fit holds back (location unknown), not rescued. */
+  const seedFitBlocked = async (
+    fit: 'location' | 'stack' = 'location',
+  ): Promise<Emailable> => {
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    const checks =
+      fit === 'location'
+        ? [{ ...FIT_LOCATION, outcome: 'unknown' }, FIT_STACK]
+        : [
+            FIT_LOCATION,
+            {
+              ...FIT_STACK,
+              detail: {
+                units: [
+                  { unit: 'go', importance: 5, mastery: null },
+                  { unit: 'typescript', importance: 3, mastery: 8 },
+                ],
+              },
+            },
+          ];
+    await sql(
+      `UPDATE public.job_matches SET checks = $2::jsonb WHERE id = $1`,
+      [e.matchId, JSON.stringify(checks)],
+    );
+    return e;
+  };
+
+  const claim = async (c: pg.Client, id: string) => {
+    await c.query(
+      `UPDATE public.email_sends SET "dueAt" = now() - interval '1 second' WHERE id = $1`,
+      [id],
+    );
+    return (
+      await c.query<{ result: string; reason: string | null }>(
+        `SELECT * FROM public.email_claim($1, true)`,
+        [id],
+      )
+    ).rows[0];
+  };
+
+  it('email_hand_options: the addresses and profiles, with no rescue', async () => {
+    for (const fit of ['location', 'stack'] as const) {
+      const e = await seedFitBlocked(fit);
+      const { data, error } = await e.user.client.rpc('email_hand_options', {
+        p_job: e.role.jobId,
+      });
+      expect(error).toBeNull();
+      expect(data).toMatchObject({
+        addresses: ['Jobs@Acme.test'],
+        title: 'Senior Backend Engineer',
+        profiles: [{ id: e.profileId, hasResume: true }],
+      });
+    }
+  });
+
+  it('email_hand_send queues a hand row due 30 seconds later', async () => {
+    const e = await seedFitBlocked();
+    const r = await withSendingOn(async (c) => {
+      const result = await handSend(c, e.user.id, sendArgs(e));
+      const { rows } = await c.query<{ lag: number }>(
+        `SELECT extract(epoch FROM "dueAt" - now())::float AS lag
+           FROM public.email_sends WHERE "userId" = $1`,
+        [e.user.id],
+      );
+      return { result, rows: await sendsOf(c, e.user.id), lag: rows[0]?.lag };
+    });
+    expect(r.result).toMatchObject({ ok: true });
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]).toMatchObject({
+      source: 'hand',
+      status: 'pending',
+      profileId: e.profileId,
+      matchId: e.matchId,
+    });
+    expect(r.lag).toBeGreaterThan(29);
+    expect(r.lag).toBeLessThanOrEqual(30.001);
+  });
+
+  it('email_hand_send after the automatic row was skipped location_unconfirmed (deploy case)', async () => {
+    const e = await seedFitBlocked();
+    const skipped = await seedSend(e, {
+      to: e.address,
+      ago: '1 hour',
+      status: 'skipped',
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+    await sql(
+      `UPDATE public.email_sends SET reason = 'location_unconfirmed' WHERE id = $1`,
+      [skipped],
+    );
+    const r = await withSendingOn((c) => handSend(c, e.user.id, sendArgs(e)));
+    expect(r).toMatchObject({ ok: true });
+  });
+
+  it('a fitting qualified role that is not rescued: options raise, send is not_rescued', async () => {
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    const options = await e.user.client.rpc('email_hand_options', {
+      p_job: e.role.jobId,
+    });
+    expect(options.error).not.toBeNull();
+    const r = await withSendingOn((c) => handSend(c, e.user.id, sendArgs(e)));
+    expect(r).toEqual({ ok: false, reason: 'not_rescued' });
+  });
+
+  it('a decided fit-blocked role: group_decided (email_hand_block)', async () => {
+    const e = await seedFitBlocked();
+    await sql(
+      `INSERT INTO public.job_decisions ("userId", "jobId", status) VALUES ($1, $2, 'applied')`,
+      [e.user.id, e.role.jobId],
+    );
+    const r = await withSendingOn((c) => handSend(c, e.user.id, sendArgs(e)));
+    expect(r).toEqual({ ok: false, reason: 'group_decided' });
+  });
+
+  it('the claim of its hand row: sending', async () => {
+    const e = await seedFitBlocked();
+    const r = await withSendingOn(async (c) => {
+      const sent = await handSend(c, e.user.id, sendArgs(e));
+      if (!sent.ok) throw new Error('send refused');
+      return claim(c, sent.id);
+    });
+    expect(r).toEqual({ result: 'sending', reason: null });
+  });
+
+  it('its match rejected before the claim: skipped not_qualified', async () => {
+    const e = await seedFitBlocked();
+    const r = await withSendingOn(async (c) => {
+      const sent = await handSend(c, e.user.id, sendArgs(e));
+      if (!sent.ok) throw new Error('send refused');
+      await c.query(
+        `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+        [e.matchId],
+      );
+      return {
+        claim: await claim(c, sent.id),
+        row: (await sendsOf(c, e.user.id))[0],
+      };
+    });
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'not_qualified' });
+    expect(r.row).toMatchObject({ status: 'skipped', reason: 'not_qualified' });
+  });
+
+  it('a rescued role whose rescue was undone: still not_rescued', async () => {
+    const e = await seedRescuedRole();
+    const r = await withSendingOn(async (c) => {
+      const sent = await handSend(c, e.user.id, sendArgs(e));
+      if (!sent.ok) throw new Error('send refused');
+      await c.query(
+        `UPDATE public.post_rescues SET "undoneAt" = now() WHERE "userId" = $1`,
+        [e.user.id],
+      );
+      return claim(c, sent.id);
+    });
+    expect(r).toEqual({ result: 'skipped', reason: 'not_rescued' });
+  });
+});
+
 describe('hand send grants', () => {
-  it('the client RPCs are for signed-in users; email_hand_block is engine-only', async () => {
+  it('the client RPCs are for signed-in users; email_hand_block and email_hand_fit_blocked are engine-only', async () => {
     const fns = [
       ['email_hand_options(uuid)', true],
       ['email_hand_send(uuid, text, text, uuid)', true],
       ['email_hand_cancel(uuid)', true],
       ['email_hand_block(uuid, uuid, text, uuid, text)', false],
+      ['email_hand_fit_blocked(uuid, uuid)', false],
     ] as const;
     const rows = await withCatalog(async (c) => {
       const out: unknown[] = [];

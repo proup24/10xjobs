@@ -3083,6 +3083,10 @@ export type Database = {
         Returns: string;
       };
       email_hand_cancel: { Args: { p_id: string }; Returns: boolean };
+      email_hand_fit_blocked: {
+        Args: { p_job: string; p_user: string };
+        Returns: boolean;
+      };
       email_hand_options: { Args: { p_job: string }; Returns: Json };
       email_hand_rescued: {
         Args: { p_job: string; p_user: string };
