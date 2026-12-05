@@ -38,7 +38,7 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 14  | [Decisive activity signals](14-decisive-activity-signals.md)                   | Harvest | Built (PR 184); pause verified on dev 2026-12-01, wake check open                     |
 | 15  | [Paused searches per channel](15-paused-per-channel.md)                        | Harvest | Built                                                                                 |
 | 16  | [Thursday checks](16-thursday-checks.md)                                       | Ops     | Planned for 2026-12-03                                                                |
-| 17  | [Post send fit](17-post-send-fit.md)                                           | Match   | Spec written (2026-12-04); plan next                                                  |
+| 17  | [Post send fit](17-post-send-fit.md)                                           | Match   | Built (2026-12-04); dev checks after deploy                                           |
 | 18  | [Where you can work from](18-where-you-can-work-from.md)                       | Match   | Idea; brainstorm with 20                                                              |
 | 19  | [Engagement and commitment](19-engagement-and-commitment.md)                   | Match   | Idea                                                                                  |
 | 20  | [Fit tiers](20-fit-tiers.md)                                                   | Match   | Idea; brainstorm with 18                                                              |

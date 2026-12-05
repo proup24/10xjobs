@@ -14,6 +14,7 @@ import {
   actAs,
   connectGmail,
   postedAt,
+  SEND_FIT_CHECKS,
   withSendingOn,
 } from './support/email-fixtures.js';
 import {
@@ -192,7 +193,8 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
     });
 
   /**
-   * A qualified role of a sure hiring post, first seen an hour ago, and A's match on it. With
+   * A qualified role of a sure hiring post, first seen an hour ago, and A's match on it, which
+   * fits (SEND_FIT_CHECKS). With
    * `email` the role states a contact email, so it is Email pending; with `linkKeys` its apply
    * links resolve to those job keys.
    */
@@ -218,6 +220,8 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
         outcome === 'review'
           ? { rule: 'seniority', field: 'seniority' }
           : undefined,
+      // It fits, so an emailable role is Email pending.
+      checks: SEND_FIT_CHECKS,
     });
     return { job, matchId };
   };

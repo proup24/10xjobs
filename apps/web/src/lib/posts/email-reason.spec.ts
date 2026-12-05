@@ -6,6 +6,7 @@ import {
   isEmailHold,
   emailContextFor,
   emailReasonText,
+  fitBlock,
   NO_EMAIL_ENV,
   waitingText,
 } from './email-reason';
@@ -280,5 +281,47 @@ describe('emailContextFor', () => {
     expect(
       emailContextFor(env, { ...o, address: 'c@x.test' }).sentOn,
     ).toBeUndefined();
+  });
+});
+
+describe('post send fit words', () => {
+  const LOC = "Not emailed automatically: the location isn't confirmed for you";
+  const STACK =
+    "Not emailed automatically: its main technology isn't in your skills";
+  it('words the two fit codes', () => {
+    expect(emailReasonText('location_unconfirmed')).toBe(LOC);
+    expect(emailReasonText('lead_stack_uncovered')).toBe(STACK);
+  });
+  it('words a settled skipped row with a fit reason', () => {
+    const settled = (reason: string) => ({
+      settled: { status: 'skipped', maybeSent: false, reason },
+    });
+    expect(
+      emailReasonText('email_settled', settled('lead_stack_uncovered')),
+    ).toBe(STACK);
+    expect(
+      emailReasonText('email_settled', settled('location_unconfirmed')),
+    ).toBe(LOC);
+    expect(emailReasonText('email_settled', settled('too_old'))).toBe(
+      'Not emailed',
+    );
+  });
+  it('is not a hold', () => {
+    expect(waitingText('location_unconfirmed', {})).toBeNull();
+    expect(isEmailHold('lead_stack_uncovered')).toBe(false);
+  });
+  it('fitBlock names the fit code', () => {
+    expect(fitBlock('lead_stack_uncovered')).toBe('lead_stack_uncovered');
+    const s = (status: string) => ({
+      status,
+      maybeSent: false,
+      reason: 'location_unconfirmed',
+    });
+    expect(fitBlock('email_settled', s('skipped'))).toBe(
+      'location_unconfirmed',
+    );
+    expect(fitBlock('email_settled', s('sent'))).toBeNull();
+    expect(fitBlock('too_old')).toBeNull();
+    expect(fitBlock(null)).toBeNull();
   });
 });

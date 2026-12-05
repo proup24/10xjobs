@@ -453,3 +453,19 @@ describe('handMissing', () => {
     expect(handMissing(tpl('[[At {company}]]'), values, [], null)).toBeNull();
   });
 });
+
+describe('not_qualified words', () => {
+  it('words a refusal and a skipped hand row', () => {
+    expect(handReasonText('not_qualified')).toBe(
+      'This role is no longer a match',
+    );
+    expect(
+      handEmailText({
+        id: 'x',
+        status: 'skipped',
+        maybeSent: false,
+        reason: 'not_qualified',
+      }),
+    ).toBe('Not sent: it is no longer a match');
+  });
+});

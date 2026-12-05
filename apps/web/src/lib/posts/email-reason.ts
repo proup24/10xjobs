@@ -76,7 +76,34 @@ const FIXED: Record<string, string> = {
   webhook_sent: 'Sent to your webhook',
   old_extraction: 'Read by an older version; not emailed',
   group_pending: 'Another post of this listing is being emailed',
+  location_unconfirmed:
+    "Not emailed automatically: the location isn't confirmed for you",
+  lead_stack_uncovered:
+    "Not emailed automatically: its main technology isn't in your skills",
 };
+
+/** The codes of a role the send fit holds back: not holds, the user may email it by hand. */
+export const FIT_CODES = [
+  'location_unconfirmed',
+  'lead_stack_uncovered',
+] as const;
+export type FitCode = (typeof FIT_CODES)[number];
+
+const asFit = (c: string | null | undefined): FitCode | null =>
+  FIT_CODES.find((f) => f === c) ?? null;
+
+/**
+ * The fit code behind a role's send block: the code itself, or, for `email_settled`, the reason
+ * of its skipped send (a row skipped at deploy). Null otherwise.
+ */
+export function fitBlock(
+  code: string | null | undefined,
+  settled?: EmailReasonContext['settled'],
+): FitCode | null {
+  if (code === 'email_settled')
+    return settled?.status === 'skipped' ? asFit(settled.reason) : null;
+  return asFit(code);
+}
 
 /**
  * Why a post role is not emailed, as words, from a `post_email_block` code. Null when the page
@@ -109,6 +136,8 @@ export function emailReasonText(
         return s.maybeSent
           ? 'May have been sent, check Gmail'
           : 'Email failed, not sent';
+      if (s.status === 'skipped' && fitBlock(code, s))
+        return FIXED[s.reason as string];
       if (s.status === 'skipped' && s.reason === 'no_mail_server')
         return "Not emailed: the address's domain has no mail server";
       return s.status === 'skipped' || s.status === 'cancelled'

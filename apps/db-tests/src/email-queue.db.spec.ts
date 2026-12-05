@@ -7,6 +7,7 @@ import {
   blockOn,
   seedEmailable,
   seedSend,
+  SEND_FIT_CHECKS,
   withSendingOn,
   type Emailable,
 } from './support/email-fixtures.js';
@@ -106,6 +107,18 @@ const claim = async (c: pg.Client, id: string, sendingOn = true) => {
 const rowOf = async (c: pg.Client, id: string) =>
   (await c.query<Send>(`SELECT * FROM public.email_sends WHERE id = $1`, [id]))
     .rows[0];
+
+/** SEND_FIT_CHECKS with the location check failing. */
+const LOCATION_FAILS = [
+  { ...SEND_FIT_CHECKS[0], outcome: 'fail' },
+  SEND_FIT_CHECKS[1],
+];
+
+const setChecks = (c: pg.Client, matchId: string, checks: unknown) =>
+  c.query(`UPDATE public.job_matches SET checks = $2::jsonb WHERE id = $1`, [
+    matchId,
+    JSON.stringify(checks),
+  ]);
 
 const deliveriesOf = async (c: pg.Client, jobId: string) =>
   (
@@ -523,6 +536,7 @@ describe('email_claim', () => {
       );
       const nextMatch = await seedMatchOn(e.user.id, e.profileId, nextRole, {
         outcome: 'qualified',
+        checks: SEND_FIT_CHECKS,
       });
       const r = await withSendingOn(async (c) => {
         const id = await enqueued(c, e.matchId);
@@ -829,6 +843,29 @@ describe('settled webhooks with two qualified profiles', () => {
     );
   });
 
+  it('the claim stamps the profile that fits, and its match', async () => {
+    const { e, second, secondMatch } = await seedTwoProfiles();
+    await sql(
+      `UPDATE public.profiles SET "resumeKey" = $2, "resumeFilename" = 'sam.pdf' WHERE id = $1`,
+      [second, `${e.user.id}/${second}/resume.pdf`],
+    );
+    const r = await withSendingOn(async (c) => {
+      await setChecks(c, secondMatch, SEND_FIT_CHECKS);
+      const id = await enqueued(c, e.matchId);
+      const before = await rowOf(c, id);
+      // The first-ranked profile stops fitting after enqueue.
+      await setChecks(c, e.matchId, LOCATION_FAILS);
+      const claimed = await claim(c, id);
+      return { before, claimed, row: await rowOf(c, id) };
+    });
+    expect(r.before).toMatchObject({
+      profileId: e.profileId,
+      matchId: e.matchId,
+    });
+    expect(r.claimed).toEqual({ result: 'sending', reason: null });
+    expect(r.row).toMatchObject({ profileId: second, matchId: secondMatch });
+  });
+
   it('a sent row creates one emailed delivery, for its own profile', async () => {
     const { e } = await seedTwoProfiles();
     const r = await withSendingOn(async (c) => {
@@ -969,6 +1006,7 @@ describe('channel switches', () => {
     );
     const match = await seedMatchOn(e.user.id, second, e.role, {
       outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
     });
     return { second, match };
   };
@@ -1060,6 +1098,7 @@ describe('a deleted profile', () => {
     );
     const secondMatch = await seedMatchOn(e.user.id, second, e.role, {
       outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
     });
     const r = await withSendingOn(async (c) => {
       const id = await enqueued(c, e.matchId);
@@ -1116,6 +1155,7 @@ describe('linked roles of two posts', () => {
     );
     const otherMatch = await seedMatchOn(e.user.id, e.profileId, otherRole, {
       outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
     });
     return { e, otherRole, otherMatch };
   };
@@ -1479,6 +1519,28 @@ describe('the sweeps', () => {
     expect(r).toMatchObject({ status: 'skipped', reason: 'blocked_author' });
   });
 
+  it('email_sweep_settle: a pending row whose location stops fitting is skipped location_unconfirmed, with one not_emailed delivery', async () => {
+    const e = await seedHooked();
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      await setChecks(c, e.matchId, LOCATION_FAILS);
+      await c.query(`SELECT public.email_sweep_settle()`);
+      await c.query(`SELECT public.email_sweep_settle()`);
+      return {
+        id,
+        row: await rowOf(c, id),
+        deliveries: await deliveriesOf(c, e.role.jobId),
+      };
+    });
+    expect(r.row).toMatchObject({
+      status: 'skipped',
+      reason: 'location_unconfirmed',
+    });
+    expect(r.deliveries).toMatchObject([
+      { trigger: 'not_emailed', emailSendId: r.id, matchId: e.matchId },
+    ]);
+  });
+
   it('email_sweep_settle leaves a held row of a fresh post', async () => {
     const e = await seedHooked();
     await seedSend(e, { to: e.address, ago: '1 hour' });
@@ -1563,6 +1625,8 @@ describe('grants', () => {
     'email_counted_sends(uuid, timestamptz, timestamptz)',
     'email_post_lock_key(uuid, uuid)',
     'email_delay_draft(uuid, text)',
+    'email_profile_fit(uuid, uuid)',
+    'email_profile_for(uuid, uuid)',
   ];
 
   it('every function is engine-only, runs as its owner, with an empty search_path', async () => {
@@ -1589,6 +1653,27 @@ describe('grants', () => {
         anon: false,
       });
     }
+  });
+
+  it('the send fit functions are not callable by a signed-in user', async () => {
+    const e = await seedHooked();
+    for (const [fn, args] of [
+      ['email_send_fit', { p_checks: [], p_reviewed_rule: null }],
+      ['email_profile_fit', { p_user: e.user.id, p_job: e.role.jobId }],
+      ['email_profile_for', { p_user: e.user.id, p_job: e.role.jobId }],
+    ] as const) {
+      const { error } = await e.user.client.rpc(fn as never, args as never);
+      expect(error, fn).not.toBeNull();
+    }
+    const { rows } = await sql(
+      `SELECT p.proconfig AS config,
+              has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+              has_function_privilege('anon', p.oid, 'EXECUTE') AS anon
+         FROM pg_proc p WHERE p.oid = 'public.email_send_fit(jsonb, text)'::regprocedure`,
+    );
+    expect(rows).toEqual([
+      { config: ['search_path=""'], authed: false, anon: false },
+    ]);
   });
 
   it('email_burst_trips is gone', async () => {

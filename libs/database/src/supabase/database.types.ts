@@ -3083,6 +3083,10 @@ export type Database = {
         Returns: string;
       };
       email_hand_cancel: { Args: { p_id: string }; Returns: boolean };
+      email_hand_fit_blocked: {
+        Args: { p_job: string; p_user: string };
+        Returns: boolean;
+      };
       email_hand_options: { Args: { p_job: string }; Returns: Json };
       email_hand_rescued: {
         Args: { p_job: string; p_user: string };
@@ -3110,6 +3114,13 @@ export type Database = {
         Returns: number;
       };
       email_preview_role: { Args: Record<PropertyKey, never>; Returns: string };
+      email_profile_fit: {
+        Args: { p_job: string; p_user: string };
+        Returns: {
+          fit: string;
+          profileId: string;
+        }[];
+      };
       email_profile_for: {
         Args: { p_job: string; p_user: string };
         Returns: string;
@@ -3177,6 +3188,10 @@ export type Database = {
           b_title_key: string;
         };
         Returns: boolean;
+      };
+      email_send_fit: {
+        Args: { p_checks: Json; p_reviewed_rule: string };
+        Returns: string;
       };
       email_sending_on: { Args: Record<PropertyKey, never>; Returns: boolean };
       email_settle_webhook: { Args: { p_id: string }; Returns: string };

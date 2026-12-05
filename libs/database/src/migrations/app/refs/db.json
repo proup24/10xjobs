@@ -79,6 +79,8 @@
     "paged-lists-counts",
     "paged-lists-applications",
     "no-mail-server-functions",
-    "block-author-labels-triggers"
+    "block-author-labels-triggers",
+    "post-send-fit-functions",
+    "post-send-fit-hand-functions"
   ]
 }

@@ -1,6 +1,6 @@
 # 17: Post send fit
 
-Found 2026-12-04 on `10xjobs-dev`. Spec: [2026-12-04-post-send-fit-design.md](../../superpowers/specs/2026-12-04-post-send-fit-design.md). The owner writes the plan.
+Found 2026-12-04 on `10xjobs-dev`. Spec: [2026-12-04-post-send-fit-design.md](../../superpowers/specs/2026-12-04-post-send-fit-design.md). Plan: [2026-12-04-post-send-fit.md](../../superpowers/plans/2026-12-04-post-send-fit.md). Status: built (2026-12-04); dev checks after deploy.
 
 ## Problem
 

@@ -28,8 +28,13 @@ import { usePagedList } from '@/lib/lists/use-paged-list';
 import type { Labels } from '@/lib/matches/checks';
 import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
-import type { EmailEnv } from '@/lib/posts/email-reason';
-import { handEmailText } from '@/lib/posts/hand-send';
+import {
+  emailContextFor,
+  fitBlock,
+  NO_EMAIL_ENV,
+  type EmailEnv,
+} from '@/lib/posts/email-reason';
+import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
 import { pickFailedReason } from '@/lib/posts/lists';
 import {
@@ -42,6 +47,7 @@ import { cn } from '@/lib/utils';
 import { UnblockAuthorButton } from './block-author-button';
 import { PostDetail } from './post-detail';
 import { PostRow } from './post-row';
+import { HandSendControls } from './hand-send-dialog';
 import { PostSection } from './post-section';
 import { HandEmailStatus, RescueControls } from './rescue-dialog';
 
@@ -141,6 +147,40 @@ function rescueControl(f: {
   if (f.rows.some((r) => hasFailed(r.checks, 'blockedAuthor')))
     return <UnblockControls rows={f.rows} />;
   return <RescueControls jobId={jobId} mode="rescue" onClose={onClose} />;
+}
+
+/**
+ * The open role's Email by hand button: a Matches post role, not rescued and with no decision,
+ * that the send fit holds back (or skipped for it at deploy, `email_settled`), with no hand email
+ * under way (none, cancelled, or skipped and surely not sent).
+ */
+function handSendControl(f: {
+  jobId: string;
+  list: PostList;
+  rows: MatchRow[];
+  details: PostDetails | null;
+  handEmail: HandEmail | null;
+  emailEnv?: EmailEnv;
+  profileIds: string[];
+  profileLabels: Record<string, string>;
+}): React.ReactNode {
+  const { details, handEmail } = f;
+  if (f.list !== 'matches' || details?.kind !== 'post_role' || details.rescue)
+    return null;
+  if (!f.rows.every((r) => r.decisionStatus == null)) return null;
+  const ctx = emailContextFor(f.emailEnv ?? NO_EMAIL_ENV, {
+    jobId: f.jobId,
+    profileIds: f.profileIds,
+    profileLabels: f.profileLabels,
+  });
+  if (!fitBlock(details.emailReason, ctx.settled)) return null;
+  if (
+    handEmail &&
+    handEmail.status !== 'cancelled' &&
+    !(handEmail.status === 'skipped' && !handEmail.maybeSent)
+  )
+    return null;
+  return <HandSendControls jobId={f.jobId} />;
 }
 
 /** One list, read a page at a time: its rows, then the sentinel that loads the next page. */
@@ -272,12 +312,23 @@ function OpenPost({
     rescues,
     onClose,
   });
-  // The rescue buttons, and under them what became of the post's hand email.
+  const handSend = handSendControl({
+    jobId,
+    list: state.list,
+    rows: detailRows,
+    details,
+    handEmail,
+    emailEnv,
+    profileIds: openProfileIds,
+    profileLabels,
+  });
+  // The rescue and Email by hand buttons, and under them what became of the post's hand email.
   const handText = handEmail ? handEmailText(handEmail) : null;
   const rescueArea =
-    rescue || handText ? (
+    rescue || handSend || handText ? (
       <>
         {rescue}
+        {handSend}
         {handEmail && handText && <HandEmailStatus email={handEmail} />}
       </>
     ) : null;

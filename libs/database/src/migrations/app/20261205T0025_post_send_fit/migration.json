@@ -1,0 +1,9 @@
+{
+  "from": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b",
+  "to": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b",
+  "providedInvariants": [
+    "post-send-fit-functions"
+  ],
+  "createdAt": "2026-12-05T00:25:33.937Z",
+  "migrationHash": "311803349eb906b80be429ff00ccee857632b1fadf489c118c2d2c3fbdddc788"
+}

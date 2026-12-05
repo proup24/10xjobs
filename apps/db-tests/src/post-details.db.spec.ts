@@ -15,6 +15,7 @@ import {
   seedProfile,
   type SeededJob,
 } from './support/fixtures.js';
+import { SEND_FIT_CHECKS } from './support/email-fixtures.js';
 import {
   cleanupTestUsers,
   createTestUser,
@@ -58,7 +59,11 @@ describe('post_details', () => {
       sources,
     });
     role = await seedPostRole(post, 'role', [key, otherKey]);
-    await seedMatchOn(a.id, profileA, role, { outcome: 'qualified' });
+    // It fits: the reason below is the first one left, not_switched_on.
+    await seedMatchOn(a.id, profileA, role, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
     await seedMatchOn(a.id, profileA, listing, { outcome: 'qualified' });
 
     junk = await seedPost({ verdict: 'junk', reason: 'funnel' });

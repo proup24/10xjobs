@@ -60,7 +60,7 @@ export type ConfirmResult = boolean | string;
 const TITLE_MAX = 200;
 
 /** Undo of a hand email (the toast, or Cancel email on the detail), and what it says. */
-async function cancelHand(id: string): Promise<CancelResult> {
+export async function cancelHand(id: string): Promise<CancelResult> {
   let result: CancelResult;
   try {
     result = await cancelHandSendAction(id);
@@ -75,17 +75,67 @@ async function cancelHand(id: string): Promise<CancelResult> {
 }
 
 /**
+ * The address, title and profile of a hand email, and what is wrong with them. They start from
+ * the options: the only address, Extract's title, the first profile with a resume (else the
+ * first). No options (the dialog closed) leaves them as they are.
+ */
+export function useHandChoice(hand: HandOffer | null) {
+  const [address, setAddress] = useState('');
+  const [title, setTitle] = useState('');
+  const [profileId, setProfileId] = useState('');
+
+  useEffect(() => {
+    if (!hand) return;
+    setAddress(hand.addresses.length === 1 ? hand.addresses[0] : '');
+    setTitle(hand.title ?? '');
+    setProfileId(
+      (hand.profiles.find((p) => p.hasResume) ?? hand.profiles[0])?.id ?? '',
+    );
+  }, [hand]);
+
+  /** The first thing wrong with the email choices, in words; null when they can be sent. */
+  const problem = (): string | null => {
+    if (!hand) return null;
+    if (!address) return 'Pick the address to email';
+    if (!title.trim() || title.trim().length > TITLE_MAX)
+      return handReasonText('bad_title');
+    const profile = hand.profiles.find((p) => p.id === profileId);
+    if (!profile) return handReasonText('bad_profile');
+    if (!profile.hasResume)
+      return handReasonText('no_resume', { profileLabel: profile.label });
+    return handMissing(
+      profile.template,
+      hand.values,
+      hand.missing,
+      hand.company,
+    );
+  };
+
+  return {
+    address,
+    setAddress,
+    title,
+    setTitle,
+    profileId,
+    setProfileId,
+    problem,
+  };
+}
+
+/**
  * The "Also email" part of the rescue confirmation: off until the user ticks it, then the
  * address (they pick when the post has several), the role title (Extract's, editable only
  * when it has none), the profile whose resume goes (only with several) and the email as it
  * will be sent, with its From, To and attachment. An email can't be unsent, so each choice is
  * shown before Confirm. While sending is off or paused, the option
- * is shown off with the reason, and Confirm only rescues.
+ * is shown off with the reason, and Confirm only rescues. With `optional` false (Email by
+ * hand) there is no checkbox: the fields are always on, unless sending is off or paused.
  */
-function HandEmailFields({
+export function HandEmailFields({
   hand,
   blocked,
-  on,
+  optional = true,
+  on = false,
   onOn,
   address,
   onAddress,
@@ -98,8 +148,10 @@ function HandEmailFields({
   hand: HandOffer;
   /** Why no email can go now (the option is off); null when it can. */
   blocked: string | null;
-  on: boolean;
-  onOn(on: boolean): void;
+  /** True (the default): an "Also email" checkbox turns the fields on; false: always on. */
+  optional?: boolean;
+  on?: boolean;
+  onOn?(on: boolean): void;
   address: string;
   onAddress(a: string): void;
   title: string;
@@ -124,30 +176,34 @@ function HandEmailFields({
       })
     : null;
   const about = hand.title ? ` about ${hand.title}` : '';
+  const shown = (on || !optional) && !blocked;
   return (
     <FieldSet>
-      <Field
-        orientation="horizontal"
-        data-disabled={blocked ? true : undefined}
-      >
-        <Checkbox
-          id={`${id}-on`}
-          checked={on && !blocked}
-          disabled={blocked !== null}
-          onCheckedChange={(v) => onOn(v === true)}
-        />
-        <FieldLabel htmlFor={`${id}-on`}>
-          {several
-            ? `Also email this post${about} from my Gmail`
-            : `Also email ${hand.addresses[0]}${about} from my Gmail`}
-        </FieldLabel>
-      </Field>
+      {optional && (
+        <Field
+          orientation="horizontal"
+          data-disabled={blocked ? true : undefined}
+        >
+          <Checkbox
+            id={`${id}-on`}
+            checked={on && !blocked}
+            disabled={blocked !== null}
+            onCheckedChange={(v) => onOn?.(v === true)}
+          />
+          <FieldLabel htmlFor={`${id}-on`}>
+            {several
+              ? `Also email this post${about} from my Gmail`
+              : `Also email ${hand.addresses[0]}${about} from my Gmail`}
+          </FieldLabel>
+        </Field>
+      )}
       {blocked && <FieldDescription>{blocked}</FieldDescription>}
-      {on && !blocked && (
+      {shown && (
         <FieldGroup>
           <FieldDescription>
-            It goes out under your name 30 seconds after you confirm, and you
-            can undo it until then. An email can&apos;t be unsent after that.
+            It goes out under your name 30 seconds after you{' '}
+            {optional ? 'confirm' : 'press Send'}, and you can undo it until
+            then. An email can&apos;t be unsent after that.
           </FieldDescription>
           {several && (
             <FieldSet>
@@ -249,46 +305,26 @@ export function RescueDialog({
   const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
   const [emailOn, setEmailOn] = useState(false);
-  const [address, setAddress] = useState('');
-  const [title, setTitle] = useState('');
-  const [profileId, setProfileId] = useState('');
+  const {
+    address,
+    setAddress,
+    title,
+    setTitle,
+    profileId,
+    setProfileId,
+    problem,
+  } = useHandChoice(hand);
   const [message, setMessage] = useState<string | null>(null);
   const blocked = hand ? handBlocked(hand) : null;
   const wanted =
     hand !== null && hand.addresses.length > 0 && emailOn && blocked === null;
 
-  // The choices start from the options: the only address, Extract's title, the first profile
-  // with a resume (else the first). No options (the dialog closed): the email starts unticked.
+  // No options (the dialog closed): the email starts unticked.
   useEffect(() => {
-    if (!hand) {
-      setEmailOn(false);
-      setMessage(null);
-      return;
-    }
-    setAddress(hand.addresses.length === 1 ? hand.addresses[0] : '');
-    setTitle(hand.title ?? '');
-    setProfileId(
-      (hand.profiles.find((p) => p.hasResume) ?? hand.profiles[0])?.id ?? '',
-    );
+    if (hand) return;
+    setEmailOn(false);
+    setMessage(null);
   }, [hand]);
-
-  /** The first thing wrong with the email choices, in words; null when they can be sent. */
-  const problem = (): string | null => {
-    if (!hand) return null;
-    if (!address) return 'Pick the address to email';
-    if (!title.trim() || title.trim().length > TITLE_MAX)
-      return handReasonText('bad_title');
-    const profile = hand.profiles.find((p) => p.id === profileId);
-    if (!profile) return handReasonText('bad_profile');
-    if (!profile.hasResume)
-      return handReasonText('no_resume', { profileLabel: profile.label });
-    return handMissing(
-      profile.template,
-      hand.values,
-      hand.missing,
-      hand.company,
-    );
-  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

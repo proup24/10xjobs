@@ -95,6 +95,7 @@ const HAND_REASONS: Record<string, string> = {
   post_held: 'Another role of this post is held for you to apply by hand',
   group_decided: 'You already decided on this job',
   no_mail_server: "The address's domain has no mail server",
+  not_qualified: 'This role is no longer a match',
 };
 
 /**
@@ -167,6 +168,8 @@ export function handEmailText(row: HandEmail): string | null {
       // The claim skipped it because the user undid the rescue after sending.
       if (row.reason === 'not_rescued')
         return 'Not sent: the rescue was undone';
+      if (row.reason === 'not_qualified')
+        return 'Not sent: it is no longer a match';
       return `Not sent: ${handReasonText(row.reason ?? '')}`;
     default:
       return null;
