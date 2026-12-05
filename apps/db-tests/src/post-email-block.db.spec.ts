@@ -585,6 +585,13 @@ describe('post_email_block', () => {
       await expectBlock(e, null);
     });
 
+    it('a review on another rule settled as qualified waives neither fit rule', async () => {
+      const e = await seedEmailable();
+      await reviewedQualified(e, 'seniority', 'seniority');
+      await setChecks(e.matchId, fitChecks({ location: { outcome: 'fail' } }));
+      await expectBlock(e, 'location_unconfirmed');
+    });
+
     it('order: after the decision and email_settled, before too_old', async () => {
       const decided = await seedEmailable();
       await setChecks(
