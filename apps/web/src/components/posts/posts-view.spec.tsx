@@ -1120,6 +1120,81 @@ describe('PostsView', () => {
       await waitFor(() => expect(undoRescueAction).toHaveBeenCalledWith('r1'));
     });
 
+    describe('Email by hand on a role the send fit holds back', () => {
+      const emailByHand = () =>
+        screen.queryByRole('button', { name: 'Email by hand' });
+      const open = (
+        over: Partial<PostDetails>,
+        more: Omit<Parameters<typeof renderView>[1], 'details'> = {},
+      ) =>
+        renderView(
+          { list: 'matches', job: 'q1' },
+          { selected: QUALIFIED, details: detailsOf(over), ...more },
+        );
+
+      it('shows for a role whose location is unconfirmed', () => {
+        open({ emailReason: 'location_unconfirmed' });
+        expect(emailByHand()).toBeTruthy();
+      });
+
+      it('shows for a settled role skipped for its lead technology', () => {
+        open(
+          { emailReason: 'email_settled' },
+          {
+            emailEnv: {
+              ...NO_EMAIL_ENV,
+              settled: [
+                {
+                  jobId: 'q1',
+                  status: 'skipped',
+                  maybeSent: false,
+                  reason: 'lead_stack_uncovered',
+                },
+              ],
+            },
+          },
+        );
+        expect(emailByHand()).toBeTruthy();
+      });
+
+      it('does not show for a role too old to email', () => {
+        open({ emailReason: 'too_old' });
+        expect(emailByHand()).toBeNull();
+      });
+
+      it('does not show for a role with a decision', () => {
+        open(
+          { emailReason: 'location_unconfirmed' },
+          {
+            selected: [
+              post({
+                jobId: 'q1',
+                title: 'Go engineer',
+                decisionStatus: 'applied',
+              }),
+            ],
+          },
+        );
+        expect(emailByHand()).toBeNull();
+      });
+
+      it('does not show while a hand email is pending', () => {
+        open(
+          { emailReason: 'location_unconfirmed' },
+          {
+            handEmail: {
+              id: 'send-1',
+              status: 'pending',
+              maybeSent: false,
+              reason: null,
+            },
+          },
+        );
+        expect(emailByHand()).toBeNull();
+        expect(screen.getByText('Emailing soon')).toBeTruthy();
+      });
+    });
+
     describe('the hand email of a rescued post', () => {
       const rescued = (
         handEmail: Parameters<typeof renderView>[1] extends infer O
