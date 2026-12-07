@@ -7,6 +7,17 @@ description: Use when starting, resuming or continuing an AI roadmap slice in 10
 
 The AI roadmap is a one-month track in which the owner learns the GenAI / LLM engineering stack by having Claude build it into 10xjobs. Each slice teaches as much as it ships: **Claude builds, the owner reviews and must understand all of it, and a slice is done only when the owner passes its interview check.**
 
+## Write briefly _(owner, 2026-12-07)_
+
+The owner has a reading disability and learns from what Claude writes. Every reply, in every stage:
+
+- Short and straight to the point. One idea at a time.
+- No preamble, no recap, no "what happens next" unless asked.
+- Short sentences, plain words, bullets over paragraphs.
+- A small example beats an explanation.
+- At most one check question at a time.
+- Don't pre-empt questions: the owner asks when something is unclear.
+
 ## 1. Find where the slice stands
 
 1. Find the roadmap. It may exist only on the branch `docs/ai-roadmap` until that merges: `git branch --list 'docs/ai-roadmap'`, `git log --oneline -3 docs/ai-roadmap`. Work on that branch, or on a branch made from it, until it's on `main`.
