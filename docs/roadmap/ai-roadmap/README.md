@@ -30,6 +30,8 @@ The stack was chosen from 1,053 GenAI / LLM Ops postings in the owner's job data
 
 Same as the phases: each slice is a short brief covering the goal, what exists, what's in and out of scope, what the owner learns, and the open questions. When a slice's turn comes, it gets its own brainstorm and spec in `docs/superpowers/specs/`, then a plan and PRs. Because the clock is short, a slice's brainstorm should be quick: the briefs already settle the stack.
 
+A slice's Status moves through `Brief`, `Concepts done`, `Spec written`, `Plan written`, `Building`, `Built, interview check pending` and `Done (interview check passed <date>)`, updated at the end of each stage; the `ai-roadmap-slice` skill (`.claude/skills/ai-roadmap-slice/`) starts or resumes a slice from it.
+
 Each brief also has a **Learning** section: the concepts to understand before reviewing the slice's code, a few checked sources (official docs, original papers, well-known posts), and interview-style questions.
 
 ## How the month works _(user, 2026-12-07)_
