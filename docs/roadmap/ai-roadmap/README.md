@@ -30,6 +30,18 @@ The stack was chosen from 1,053 GenAI / LLM Ops postings in the owner's job data
 
 Same as the phases: each slice is a short brief covering the goal, what exists, what's in and out of scope, what the owner learns, and the open questions. When a slice's turn comes, it gets its own brainstorm and spec in `docs/superpowers/specs/`, then a plan and PRs. Because the clock is short, a slice's brainstorm should be quick: the briefs already settle the stack.
 
+Each brief also has a **Learning** section: the concepts to understand before reviewing the slice's code, a few checked sources (official docs, original papers, well-known posts), and interview-style questions.
+
+## How the month works _(user, 2026-12-07)_
+
+- **Claude builds every slice; the owner reviews and understands all of it.** Nothing merges until the owner can explain the code in the PR.
+- **Each slice, in order:**
+  1. **Concepts first:** the owner reads the slice's Learning section; Claude explains the concepts on 10xjobs's own data and answers questions.
+  2. **Build:** brainstorm, spec, plan and PRs, as for any slice. Claude writes the code.
+  3. **Review:** the owner reads every PR, asks why for anything unclear, and runs it locally.
+  4. **Interview check:** the owner answers the slice's interview questions in their own words, in writing or out loud with Claude acting as interviewer. Claude points out gaps and wrong answers; a slice is done when every answer holds.
+- **The hour budgets in the table are the owner's time**: learning, review and the interview check, about 4 hours a day.
+
 ## Slices
 
 | #   | Slice                                                  | Week | Budget | Status |

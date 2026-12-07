@@ -34,6 +34,36 @@ Python is in 64% of the GenAI postings; it's the owner's main gap. Week 3 starts
 
 Modern Python tooling, FastAPI and Pydantic, Python in an Nx monorepo, cross-language queue contracts, and shipping a polyglot service.
 
+## Learning
+
+### Concepts
+
+- Python for a TypeScript engineer: modules and packages, virtual environments, type hints and a type checker, dataclasses vs Pydantic models, `async`/`await` and the event loop, exceptions, comprehensions.
+- Tooling: uv (projects, lockfiles, Python versions), ruff, pytest (fixtures, parametrize).
+- FastAPI: path operations, dependency injection, Pydantic request and response models, lifespan events, sync vs async endpoints.
+- Pydantic v2: validation, serialization, settings from the environment, strict mode.
+- Cross-language services: a queue contract both sides validate, idempotency, retries, poison messages, versioning the message schema.
+- Packaging a Python service in Docker: slim images, layer caching with uv, model weights outside the image.
+
+### Sources
+
+- [The Python tutorial](https://docs.python.org/3/tutorial/): chapters 3–9 are enough for this slice.
+- [uv docs](https://docs.astral.sh/uv/).
+- [FastAPI tutorial](https://fastapi.tiangolo.com/tutorial/).
+- [Pydantic docs](https://docs.pydantic.dev/latest/).
+- [pytest: getting started](https://docs.pytest.org/en/stable/getting-started.html).
+- [BullMQ for Python](https://docs.bullmq.io/python/introduction): for the queue question.
+
+### Interview questions
+
+1. How do Python's type hints differ from TypeScript's types at runtime, and where does Pydantic fit?
+2. When is an `async def` endpoint in FastAPI slower than a plain `def` one?
+3. How does FastAPI's dependency injection work? Show how you'd inject a database session or client.
+4. Two services in two languages share a queue. How do you keep their message contract from drifting?
+5. A message keeps failing. What happens to it in your design, and how do you replay it?
+6. Why run tailoring as a separate Python service instead of in the NestJS engine?
+7. How do you keep a Python image with ML dependencies small and fast to build?
+
 ## Open questions
 
 - Does the service consume BullMQ queues directly (BullMQ has a Python port), or use a plain Redis list or stream contract?
