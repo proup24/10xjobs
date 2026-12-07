@@ -89,6 +89,12 @@ Report what's new and how the pipeline is performing: volume and pass rates per 
 
 Jobs can already be marked applied, not for me or expired ([job decisions](../superpowers/specs/2026-11-16-job-decisions-design.md)).
 
+## AI roadmap
+
+A one-month track that builds the GenAI / LLM engineering stack into 10xjobs: local embeddings and semantic search, Langfuse tracing and evals, an MCP server, a LangGraph.js copilot, and a Python service for Phase 6's resume tailoring. Model calls stay on `claude -p`, with no new API spend.
+
+**Slices:** [ai-roadmap/](ai-roadmap/README.md)
+
 ## Platform
 
 Work no phase owns but every phase depends on: the database toolchain, CI and deploys. It runs alongside the phases, each slice briefed, brainstormed and specced on its own.
