@@ -11,6 +11,37 @@ export default class M extends Migration<Start, End> {
 
   override get operations() {
     return [
+      // The pgvector pack installs `vector` in public; Supabase keeps extensions in its own
+      // schema (advisor extension_in_public). Move it when that schema exists, and make sure this
+      // session still resolves the unqualified vector(384) type below (Supabase roles already
+      // have `extensions` in their search_path; this covers a session that does not).
+      rawSql({
+        id: 'extensions.vector_in_extensions_schema',
+        label: 'Move pgvector to the extensions schema',
+        operationClass: 'additive',
+        target: {
+          id: 'postgres',
+          details: { schema: 'public', objectType: 'dependency', name: 'vector' },
+        },
+        precheck: [],
+        execute: [
+          {
+            description: 'move the vector extension to extensions and keep it on the search_path',
+            sql: `DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions')
+     AND EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector' AND n.nspname <> 'extensions') THEN
+    ALTER EXTENSION vector SET SCHEMA extensions;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector' AND n.nspname = 'extensions')
+     AND NOT ('extensions' = ANY (current_schemas(false))) THEN
+    PERFORM set_config('search_path', current_setting('search_path') || ', extensions', false);
+  END IF;
+END $$;`,
+          },
+        ],
+        postcheck: [],
+      }),
       this.createTable({
         schema: 'public',
         table: 'job_embeddings',

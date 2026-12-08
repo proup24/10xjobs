@@ -1,5 +1,26 @@
 [
   {
+    "id": "extensions.vector_in_extensions_schema",
+    "label": "Move pgvector to the extensions schema",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "dependency",
+        "name": "vector"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "move the vector extension to extensions and keep it on the search_path",
+        "sql": "DO $$\nBEGIN\n  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions')\n     AND EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector' AND n.nspname <> 'extensions') THEN\n    ALTER EXTENSION vector SET SCHEMA extensions;\n  END IF;\n  IF EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector' AND n.nspname = 'extensions')\n     AND NOT ('extensions' = ANY (current_schemas(false))) THEN\n    PERFORM set_config('search_path', current_setting('search_path') || ', extensions', false);\n  END IF;\nEND $$;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
     "id": "table.job_embeddings",
     "label": "Create table \"job_embeddings\"",
     "summary": "Creates table \"job_embeddings\"",
