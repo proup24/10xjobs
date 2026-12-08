@@ -46,6 +46,16 @@ export abstract class EmbeddingsRepository {
     chunks: number[][],
     vector: number[],
   ): Promise<void>;
+  /**
+   * The stored chunk vectors (by chunk index; none once retention swept them) and job
+   * vector of (job, model); null with no job vector.
+   */
+  abstract loadJobVectors(
+    jobId: string,
+    model: ModelName,
+  ): Promise<{ chunks: number[][]; vector: number[] } | null>;
+  /** True when (job, model) has a relevance row. */
+  abstract hasRelevance(jobId: string, model: ModelName): Promise<boolean>;
   /** Marks the rows of (job, model) as current for `jobUpdatedAt` (same text). */
   abstract touchJob(
     jobId: string,
@@ -247,6 +257,37 @@ export class PrismaEmbeddingsRepository extends EmbeddingsRepository {
         );
       }
     });
+  }
+
+  async loadJobVectors(
+    jobId: string,
+    model: ModelName,
+  ): Promise<{ chunks: number[][]; vector: number[] } | null> {
+    const { raw } = this.db;
+    const rows = await this.db.query(
+      raw.sql`SELECT "chunkIndex", vector::text AS vector FROM job_embeddings
+        WHERE "jobId" = ${jobId}::uuid AND model = ${model}::text
+        ORDER BY "chunkIndex"`
+        .returnsRow({ chunkIndex: INT, vector: TEXT })
+        .build(),
+    );
+    const [first, ...chunks] = rows;
+    if (!first || first.chunkIndex !== -1) return null;
+    return {
+      chunks: chunks.map((r) => fromVector(r.vector)),
+      vector: fromVector(first.vector),
+    };
+  }
+
+  async hasRelevance(jobId: string, model: ModelName): Promise<boolean> {
+    const { raw } = this.db;
+    const [row] = await this.db.query(
+      raw.sql`SELECT EXISTS (SELECT 1 FROM job_relevance
+          WHERE "jobId" = ${jobId}::uuid AND model = ${model}::text) AS found`
+        .returnsRow({ found: BOOL })
+        .build(),
+    );
+    return row?.found === true;
   }
 
   async touchJob(

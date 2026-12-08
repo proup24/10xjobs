@@ -551,6 +551,39 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
       ).toEqual([p.id]);
     });
 
+    it('loads stored vectors and tells whether a job was scored', async () => {
+      const id = await scopedJob({ linkedIn: true });
+      expect(await repo.loadJobVectors(id, MODEL)).toBeNull();
+      expect(await repo.hasRelevance(id, MODEL)).toBe(false);
+      await repo.saveJob(
+        id,
+        MODEL,
+        t0,
+        'h',
+        [axes(1, 0), axes(0, 1)],
+        axes(1, 1),
+      );
+      const stored = await repo.loadJobVectors(id, MODEL);
+      expect(stored?.chunks.map((c) => [c[0], c[1]])).toEqual([
+        [1, 0],
+        [0, 1],
+      ]);
+      expect(stored?.vector[0]).toBeCloseTo(Math.SQRT1_2, 6);
+      await repo.saveRelevance(
+        id,
+        MODEL,
+        {
+          bestScore: null,
+          bestProfileId: null,
+          textScore: null,
+          historyScore: null,
+        },
+        t0,
+      );
+      expect(await repo.hasRelevance(id, MODEL)).toBe(true);
+      expect(await repo.hasRelevance(id, 'gte-small')).toBe(false);
+    });
+
     it('saves relevance, replacing the row of the same job and model', async () => {
       const id = await scopedJob({ linkedIn: true });
       await repo.saveRelevance(

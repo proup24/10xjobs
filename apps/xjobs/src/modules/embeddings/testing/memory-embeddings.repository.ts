@@ -74,6 +74,20 @@ export class MemoryEmbeddingsRepository extends EmbeddingsRepository {
     return Promise.resolve();
   }
 
+  loadJobVectors(
+    jobId: string,
+    model: ModelName,
+  ): Promise<{ chunks: number[][]; vector: number[] } | null> {
+    const row = this.jobRows.get(key(jobId, model));
+    return Promise.resolve(
+      row ? { chunks: row.chunks, vector: row.vector } : null,
+    );
+  }
+
+  hasRelevance(jobId: string, model: ModelName): Promise<boolean> {
+    return Promise.resolve(this.relevance.has(key(jobId, model)));
+  }
+
   touchJob(jobId: string, model: ModelName, jobUpdatedAt: Date): Promise<void> {
     this.touches.push({ jobId, model, jobUpdatedAt });
     const row = this.jobRows.get(key(jobId, model));

@@ -146,6 +146,33 @@ describe('EmbedService', () => {
     expect(repo.profileRows.get(`p1|${MODEL}`)?.matchVersion).toBe(2);
   });
 
+  it('scores a job left unscored by a failed run, from its stored vectors', async () => {
+    repo.profiles.push(PROFILE);
+    await service.refreshProfiles();
+    repo.jobs.set('j1', { ...LONG_JOB });
+    const save = repo.saveRelevance.bind(repo);
+    let fail = true;
+    repo.saveRelevance = (...args) => {
+      if (fail) {
+        fail = false;
+        return Promise.reject(new Error('connection reset'));
+      }
+      return save(...args);
+    };
+    await expect(service.embedJob('j1')).rejects.toThrow('connection reset');
+    expect(repo.relevance.size).toBe(0);
+    expect(embedder.passageCalls).toBe(1);
+
+    expect(await service.embedJob('j1')).toBe('unchanged');
+    expect(embedder.passageCalls).toBe(1);
+    expect(repo.relevance.get(`j1|${MODEL}`)?.relevance.bestProfileId).toBe(
+      'p1',
+    );
+    // Once scored, an unchanged job is only touched.
+    expect(await service.embedJob('j1')).toBe('unchanged');
+    expect(repo.touches).toHaveLength(2);
+  });
+
   it('delegates the retention sweep', async () => {
     const now = new Date('2026-12-08T00:00:00Z');
     expect(await service.sweepRetention(now)).toEqual({
