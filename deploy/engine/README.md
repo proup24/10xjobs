@@ -296,11 +296,12 @@ While the Gmail env is not set, the engine answers 503 and the Sending page show
 The `embed` container (AI slice 01, design: [job embeddings spec](../../docs/superpowers/specs/2026-12-08-job-embeddings-relevance-gate-design.md)) runs `WORKER_ROLE=embed`. It loads a local embedding model once at start (`EMBED_MODEL`, default `bge-small-en-v1.5`), with no API spend. It embeds each new or changed listing and post into pgvector and scores it against every published profile. Nothing reads the score yet: the gate is in shadow mode, and no job is skipped.
 
 1. The model is downloaded from Hugging Face on the first start, into the `models` volume (`EMBED_MODEL_CACHE_DIR=/models`). Later starts and deploys reuse it.
-2. Logs: `$C logs embed`. A good start logs `Embedding jobs with bge-small-en-v1.5; sweeping every 60s`. A model that fails to load stops the container before it reads the queue; it restarts by itself.
-3. The `worker` container sets `EMBED_IN_ALL=0`, so it never loads the model, but its ingest still queues every new job on the `embed` queue. Keep `embed` running: stopped, the queue grows with nothing reading it. A deploy that holds a stopped worker (section 8c) still starts `embed`.
-4. It sweeps every minute (new profile versions, then jobs with no current embedding) and deletes embeddings past the 30-day window once a day.
-5. Backfill the last 30 days once after the first deploy, from a laptop: `XJOBS_ALLOW_REMOTE_DB=1 pnpm --filter @xjobs/xjobs db:embed-backfill`, with the dev database in the env (`docs/shared-dev-database.md`). Then read the gate with `XJOBS_ALLOW_REMOTE_DB=1 pnpm --filter @xjobs/xjobs db:gate-report`.
-6. The image is Debian based (`node:24-bookworm-slim`), not Alpine: the ONNX runtime the model needs ships only glibc binaries.
+2. Like `api`, it gets neither Claude credential: its command unsets `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_API_KEY` before node starts.
+3. Logs: `$C logs embed`. A good start logs `Embedding jobs with bge-small-en-v1.5; sweeping every 60s`. A model that fails to load stops the container before it reads the queue; it restarts by itself.
+4. The `worker` container sets `EMBED_IN_ALL=0`, so it never loads the model, but its ingest still queues every new job on the `embed` queue. Keep `embed` running: stopped, the queue grows with nothing reading it. A deploy that holds a stopped worker (section 8c) still starts `embed`.
+5. It sweeps every minute (new profile versions, then jobs with no current embedding) and deletes embeddings past the 30-day window once a day.
+6. Backfill the last 30 days once after the first deploy, from a laptop: `XJOBS_ALLOW_REMOTE_DB=1 pnpm --filter @xjobs/xjobs db:embed-backfill`, with the dev database in the env (`docs/shared-dev-database.md`). Then read the gate with `XJOBS_ALLOW_REMOTE_DB=1 pnpm --filter @xjobs/xjobs db:gate-report`.
+7. The image is Debian based (`node:24-bookworm-slim`), not Alpine: the ONNX runtime the model needs ships only glibc binaries.
 
 ### Measurements
 

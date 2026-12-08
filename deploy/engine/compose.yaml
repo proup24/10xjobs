@@ -70,7 +70,9 @@ services:
   embed:
     image: ghcr.io/proup24/10xjobs-engine:${ENGINE_IMAGE_TAG:?}
     restart: unless-stopped
-    command: ["node", "worker.js"]
+    # The embed worker never runs the processor, so it needs no Claude credential.
+    # `.env` is shared with the worker, so drop both before node starts.
+    command: ["sh", "-c", "unset CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY; exec node worker.js"]
     env_file: .env
     environment:
       <<: *engine-env
