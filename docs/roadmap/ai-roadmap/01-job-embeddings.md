@@ -1,6 +1,6 @@
 # 01: Job embeddings
 
-Status: Brief (2026-12-07). Not brainstormed.
+Status: Concepts done (2026-12-08).
 
 ## Goal
 
