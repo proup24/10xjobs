@@ -57,13 +57,16 @@ export async function processIngestJob(
           channel !== Channel.LINKEDIN_POSTS
         )
           return;
-        // The embed worker embeds the jobs the processor reads, so the same test applies.
+        // A posts batch holds only post jobs: at the posts' lower priority.
         for (const jobId of jobIds) {
-          // A posts batch holds only post jobs: at the posts' lower priority.
           if (channel === Channel.LINKEDIN_POSTS)
             await deps.processQueue.enqueue(jobId, 'post');
           else await deps.processQueue.enqueue(jobId);
-          // The embed pipeline never blocks processing: a failed nudge is only logged.
+        }
+        // The embed worker embeds the jobs the processor reads, so the same test applies.
+        // After every process nudge, so a slow embed queue never delays processing; a
+        // failed nudge is only logged.
+        for (const jobId of jobIds) {
           try {
             await deps.embedQueue.enqueue(jobId);
           } catch {

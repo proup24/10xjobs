@@ -25,7 +25,9 @@ function deps() {
     },
     repo: { listStalePending: vi.fn(async () => []) },
     queue: { enqueue: vi.fn(async () => undefined) },
-    processQueue: { enqueue: vi.fn(async () => undefined) },
+    processQueue: {
+      enqueue: vi.fn(async (_id: string, _kind?: string) => undefined),
+    },
     embedQueue: { enqueue: vi.fn(async (_id: string) => undefined) },
     pending: () => onPending!,
   };
@@ -56,6 +58,23 @@ describe('processIngestJob onPending', () => {
     });
     expect(d.processQueue.enqueue.mock.calls).toEqual([['j1'], ['j2']]);
     expect(d.embedQueue.enqueue.mock.calls).toEqual([['j1'], ['j2']]);
+  });
+
+  it('nudges every job to the processor before any job to the embed queue', async () => {
+    const d = deps();
+    const order: string[] = [];
+    d.processQueue.enqueue.mockImplementation(async (id: string) => {
+      order.push(`process ${id}`);
+    });
+    d.embedQueue.enqueue.mockImplementation(async (id: string) => {
+      order.push(`embed ${id}`);
+    });
+    const onPending = await ingest(d);
+    await onPending({
+      channel: Channel.LINKEDIN_JOB_BOARD,
+      jobIds: ['j1', 'j2'],
+    });
+    expect(order).toEqual(['process j1', 'process j2', 'embed j1', 'embed j2']);
   });
 
   it('nudges the embed queue for a posts batch', async () => {

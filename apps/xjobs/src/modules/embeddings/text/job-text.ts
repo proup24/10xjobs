@@ -30,7 +30,8 @@ function withHeader(head: string, body: string): string {
 /**
  * The texts to embed for one job. `truncate` gives one string and leaves the cut to the
  * model. `chunk` splits the description on whitespace into windows that, with the header,
- * fit `chunkTokens`; consecutive windows share `overlapTokens` words.
+ * fit `chunkTokens`; consecutive windows share `overlapTokens` words, at most half a
+ * window.
  */
 export function chunkJob(
   job: JobTextInput,
@@ -57,7 +58,11 @@ export function chunkJob(
     }
     chunks.push(withHeader(head, words.slice(start, start + size).join(' ')));
     if (start + size >= words.length) return chunks;
-    start += Math.max(1, size - opts.overlapTokens);
+    // The overlap is at most half the window, so a long header still lets it advance.
+    start += Math.max(
+      1,
+      size - Math.min(opts.overlapTokens, Math.floor(size / 2)),
+    );
   }
 }
 

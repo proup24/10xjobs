@@ -27,6 +27,15 @@ describe('chunkJob', () => {
     expect(chunks.at(-1)).toContain('w999');
   });
 
+  it('still advances by half a window when the header leaves room for less than the overlap', () => {
+    // A 290-word header leaves 10 words a window: each step is 5 words, not 1.
+    const title = Array.from({ length: 287 }, (_, i) => `t${i}`).join(' ');
+    const chunks = chunkJob({ ...job, title }, words, opts);
+    expect(chunks.length).toBeLessThanOrEqual(200);
+    for (const c of chunks) expect(words(c)).toBeLessThanOrEqual(300);
+    expect(chunks.at(-1)).toContain('w999');
+  });
+
   it('returns the header alone without a description', () => {
     expect(chunkJob({ ...job, descriptionText: null }, words, opts)).toEqual([
       HEADER,

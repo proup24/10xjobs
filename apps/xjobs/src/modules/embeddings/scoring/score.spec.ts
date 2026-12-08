@@ -139,6 +139,23 @@ describe('wouldSkip', () => {
     ).toBe(false);
   });
 
+  it('is false when a score or a cutoff is NaN: a missing score means pass', () => {
+    const cutoffs = new Map([
+      ['a', 0.5],
+      ['b', 0.5],
+    ]);
+    expect(wouldSkip(profiles(0.3, NaN), cutoffs)).toBe(false);
+    expect(
+      wouldSkip(
+        profiles(0.3, 0.4),
+        new Map([
+          ['a', 0.5],
+          ['b', NaN],
+        ]),
+      ),
+    ).toBe(false);
+  });
+
   it('is false with no profiles or no cutoffs', () => {
     expect(wouldSkip(new Map(), new Map([['a', 0.5]]))).toBe(false);
     expect(wouldSkip(profiles(0.3, 0.4), new Map())).toBe(false);

@@ -74,7 +74,8 @@ export function wouldSkip(
   if (byProfile.size === 0 || cutoffs.size === 0) return false;
   for (const [profileId, score] of byProfile) {
     const cutoff = cutoffs.get(profileId) ?? null;
-    if (cutoff === null || score >= cutoff) return false;
+    // `!(score < cutoff)`, not `score >= cutoff`: a NaN score or cutoff passes.
+    if (cutoff === null || !(score < cutoff)) return false;
   }
   return true;
 }
