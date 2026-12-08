@@ -17,6 +17,11 @@ export abstract class RetentionRepository {
     c: RetentionCutoffs,
     limit: number,
   ): Promise<number>;
+  /** (channel, UTC day) folders of batches observed in [from, c.window); `from` null means no lower bound. */
+  abstract batchFileFolders(
+    c: RetentionCutoffs,
+    from: Date | null,
+  ): Promise<{ channel: string; day: string }[]>;
 }
 
 type Raw = DatabaseService['db']['raw'];
@@ -28,6 +33,9 @@ const HISTORY = [
   'normalizedVersions',
   'extractions',
   'attempts',
+  'orphanRawItems',
+  'batches',
+  'segmentRuns',
 ] as const;
 
 type HistoryStep = (typeof HISTORY)[number];
@@ -91,6 +99,36 @@ function candidateIds(
             SELECT 1 FROM job_facts f WHERE f."extractionId" = e.id)
           AND NOT EXISTS (
             SELECT 1 FROM job_fact_conflicts k WHERE k."extractionId" = e.id)
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'orphanRawItems':
+      // Cascade runs to versions, sightings and sources (all three keys onto
+      // raw_items are Cascade), so a raw item stays while a source reaches it
+      // directly or through one of its versions.
+      return raw.sql`SELECT r.id FROM raw_items r
+        WHERE r."lastSeenAt" < ${window}::timestamptz
+          AND NOT EXISTS (
+            SELECT 1 FROM normalized_job_sources s WHERE s."rawItemId" = r.id)
+          AND NOT EXISTS (
+            SELECT 1 FROM raw_item_versions v
+            JOIN normalized_versions n ON n."rawVersionId" = v.id
+            JOIN normalized_job_sources s ON s."normalizedVersionId" = n.id
+            WHERE v."rawItemId" = r.id)
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'batches':
+      // Sightings and versions' firstBatchId are Restrict keys.
+      return raw.sql`SELECT b.id FROM collection_batches b
+        WHERE b."observedAt" < ${window}::timestamptz
+          AND NOT EXISTS (
+            SELECT 1 FROM raw_item_sightings x WHERE x."batchId" = b.id)
+          AND NOT EXISTS (
+            SELECT 1 FROM raw_item_versions v WHERE v."firstBatchId" = b.id)
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'segmentRuns':
+      // collection_batches.segmentRunId is a Restrict key.
+      return raw.sql`SELECT u.id FROM search_segment_runs u
+        WHERE u."startedAt" < ${window}::timestamptz
+          AND NOT EXISTS (
+            SELECT 1 FROM collection_batches b WHERE b."segmentRunId" = u.id)
         LIMIT ${limit}::int4`.returnsRow({ id: UUID });
     case 'attempts':
       return raw.sql`SELECT a.id FROM processing_attempts a
@@ -230,6 +268,28 @@ export class PrismaRetentionRepository extends RetentionRepository {
     super();
   }
 
+  async batchFileFolders(
+    c: RetentionCutoffs,
+    from: Date | null,
+  ): Promise<{ channel: string; day: string }[]> {
+    const { raw } = this.database.db;
+    const rows = await this.database.db.query(
+      raw.sql`SELECT DISTINCT b.channel::text AS channel,
+          to_char(b."observedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
+        FROM collection_batches b
+        WHERE b."observedAt" < ${c.window.toISOString()}::timestamptz
+          AND (${from === null}::bool
+            OR b."observedAt" >= ${(from ?? c.window).toISOString()}::timestamptz)
+        ORDER BY channel, day`
+        .returnsRow({ channel: 'pg/text@1', day: 'pg/text@1' })
+        .build(),
+    );
+    return rows.map((r) => ({
+      channel: r.channel as string,
+      day: r.day as string,
+    }));
+  }
+
   async count(step: RetentionStep, c: RetentionCutoffs): Promise<number> {
     const { raw } = this.database.db;
     let rows;
@@ -260,6 +320,9 @@ export class PrismaRetentionRepository extends RetentionRepository {
       normalizedVersions: raw.sql`DELETE FROM normalized_versions WHERE id IN (${ids})`,
       extractions: raw.sql`DELETE FROM job_extractions WHERE id IN (${ids})`,
       attempts: raw.sql`DELETE FROM processing_attempts WHERE id IN (${ids})`,
+      orphanRawItems: raw.sql`DELETE FROM raw_items WHERE id IN (${ids})`,
+      batches: raw.sql`DELETE FROM collection_batches WHERE id IN (${ids})`,
+      segmentRuns: raw.sql`DELETE FROM search_segment_runs WHERE id IN (${ids})`,
     }[step];
     const result = await this.database.db.execute(
       statement.affectedCount().build(),

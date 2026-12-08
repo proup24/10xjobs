@@ -26,8 +26,10 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     await db.execute(db.raw.sql(statement).affectedCount().build());
   }
 
-  async function batch(observedAt: Date) {
-    const channel = Channel.LINKEDIN_JOB_BOARD;
+  async function batch(
+    observedAt: Date,
+    channel: string = Channel.LINKEDIN_JOB_BOARD,
+  ) {
     const run = await db.orm.public.SearchSegmentRun.create({
       channel,
       segmentKey: 'k',
@@ -58,13 +60,13 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     });
   }
 
-  async function rawItem() {
+  async function rawItem(lastSeenAt: Date = OLD) {
     return db.orm.public.RawItem.create({
       channel: Channel.LINKEDIN_JOB_BOARD,
       sourceKey: randomUUID(),
       kind: 'job',
       firstSeenAt: OLD,
-      lastSeenAt: OLD,
+      lastSeenAt,
       latestVersionId: null,
     });
   }
@@ -413,10 +415,87 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     expect(await repo.count('sightings', cutoffs)).toBe(1);
   });
 
-  it('the other steps are not implemented yet', async () => {
-    await expect(repo.count('orphanRawItems', cutoffs)).rejects.toThrow(
-      'not implemented',
+  it('orphanRawItems: deletes an old unsourced item with its versions and sightings', async () => {
+    const b = await batch(OLD);
+    const gone = await rawItem();
+    const v = await version(gone.id, b.id, OLD);
+    await db.orm.public.RawItemSighting.create({
+      batchId: b.id,
+      rawItemId: gone.id,
+      versionId: v.id,
+      queryId: null,
+      attribution: 'none',
+      rank: null,
+      observedAt: OLD,
+    } as never);
+    const sourced = await rawItem();
+    const sv = await version(sourced.id, b.id, OLD);
+    const nv = await normalized(sv.id, OLD);
+    await link((await job()).id, sourced.id, nv.id);
+    const recent = await rawItem(RECENT);
+    expect(await sweep('orphanRawItems')).toEqual({ counted: 1, deleted: 1 });
+    const left = (await db.orm.public.RawItem.all()).map((r) => r.id).sort();
+    expect(left).toEqual([sourced.id, recent.id].sort());
+    expect(await db.orm.public.RawItemVersion.all()).toHaveLength(1);
+    expect(await db.orm.public.RawItemSighting.all()).toHaveLength(0);
+  });
+
+  it('orphanRawItems: keeps an item whose version a source still reaches', async () => {
+    const b = await batch(OLD);
+    const other = await rawItem(RECENT);
+    const item = await rawItem();
+    const v = await version(item.id, b.id, OLD);
+    const nv = await normalized(v.id, OLD);
+    await link((await job()).id, other.id, nv.id);
+    expect(await sweep('orphanRawItems')).toEqual({ counted: 0, deleted: 0 });
+  });
+
+  it('batches and segmentRuns: delete an old unreferenced batch, then its run', async () => {
+    const old = await batch(OLD);
+    const recent = await batch(RECENT);
+    expect(await sweep('batches')).toEqual({ counted: 1, deleted: 1 });
+    expect(await sweep('segmentRuns')).toEqual({ counted: 1, deleted: 1 });
+    const runs = (await db.orm.public.SearchSegmentRun.all()).map((r) => r.id);
+    expect(runs).toEqual([recent.segmentRunId]);
+    expect(runs).not.toContain(old.segmentRunId);
+    expect(await db.orm.public.CollectionBatch.all()).toHaveLength(1);
+  });
+
+  it('batches: keeps an old batch a version or a sighting points at, and its run', async () => {
+    const byVersion = await batch(OLD);
+    const bySighting = await batch(OLD);
+    const holder = await rawItem(RECENT);
+    await version(holder.id, byVersion.id, RECENT);
+    await sighting(bySighting, OLD, null);
+    // The sighting's own version is first seen in its batch too.
+    expect(await sweep('batches')).toEqual({ counted: 0, deleted: 0 });
+    expect(await sweep('segmentRuns')).toEqual({ counted: 0, deleted: 0 });
+  });
+
+  it('batchFileFolders: distinct (channel, UTC day) in [from, window)', async () => {
+    const d = (iso: string) => new Date(iso);
+    await batch(d('2026-10-01T23:30:00Z'));
+    await batch(d('2026-10-01T01:00:00Z'));
+    await batch(d('2026-10-02T00:00:00Z'));
+    await batch(d('2026-10-02T05:00:00Z'), Channel.LINKEDIN_POSTS);
+    await batch(RECENT);
+    const all = await repo.batchFileFolders(cutoffs, null);
+    expect(all).toEqual(
+      [
+        { channel: Channel.LINKEDIN_JOB_BOARD, day: '2026-10-01' },
+        { channel: Channel.LINKEDIN_JOB_BOARD, day: '2026-10-02' },
+        { channel: Channel.LINKEDIN_POSTS, day: '2026-10-02' },
+      ].sort((a, b) =>
+        a.channel === b.channel
+          ? a.day.localeCompare(b.day)
+          : a.channel.localeCompare(b.channel),
+      ),
     );
+    const from = await repo.batchFileFolders(
+      cutoffs,
+      d('2026-10-02T00:00:00Z'),
+    );
+    expect(from.map((f) => f.day)).toEqual(['2026-10-02', '2026-10-02']);
   });
 
   const DAYS_AGO = (n: number) => new Date(now.getTime() - n * DAY);
