@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { z } from 'zod';
 import { Channel } from 'src/common/enums';
@@ -7,6 +8,9 @@ import {
   ingestConfig,
 } from 'src/modules/ingest';
 import { PROCESSOR_CHANNELS } from 'src/modules/processor';
+// The embed step's queue only, never the embeddings module: ingest must not
+// load the model's runtime.
+import type { EmbedQueue } from '../embed/queue.service';
 import type { ProcessQueue } from '../process/queue.service';
 import { INGEST_BATCH_JOB, type IngestQueue, SWEEP_JOB } from './queue.service';
 
@@ -15,12 +19,16 @@ const SWEEP_LIMIT = 100;
 
 const batchPayload = z.object({ batchId: z.string().min(1) });
 
+const logger = new Logger('IngestProcessor');
+
 export interface IngestJobDeps {
   ingest: Pick<BatchIngestService, 'ingestBatch'>;
   repo: Pick<RawStorageRepository, 'listStalePending'>;
   queue: Pick<IngestQueue, 'enqueue'>;
   /** Nudges the processor about jobs a batch left pending; its sweeper is the fallback. */
   processQueue: Pick<ProcessQueue, 'enqueue'>;
+  /** Nudges the embed worker about the same jobs; best effort, its sweep is the fallback. */
+  embedQueue: Pick<EmbedQueue, 'enqueue'>;
 }
 
 /** Runs one job of the `ingest` queue: a batch to ingest, or a sweep. */
@@ -49,11 +57,21 @@ export async function processIngestJob(
           channel !== Channel.LINKEDIN_POSTS
         )
           return;
-        // A posts batch holds only post jobs: at the posts' lower priority.
-        for (const jobId of jobIds)
+        // The embed worker embeds the jobs the processor reads, so the same test applies.
+        for (const jobId of jobIds) {
+          // A posts batch holds only post jobs: at the posts' lower priority.
           if (channel === Channel.LINKEDIN_POSTS)
             await deps.processQueue.enqueue(jobId, 'post');
           else await deps.processQueue.enqueue(jobId);
+          // The embed pipeline never blocks processing: a failed nudge is only logged.
+          try {
+            await deps.embedQueue.enqueue(jobId);
+          } catch {
+            logger.warn(
+              `Job ${jobId} was not enqueued to embed; the embed sweep covers it`,
+            );
+          }
+        }
       },
     });
   }

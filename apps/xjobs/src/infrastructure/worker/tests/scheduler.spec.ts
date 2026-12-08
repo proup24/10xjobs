@@ -10,8 +10,13 @@ import {
 } from 'src/infrastructure/jobs/steps/process';
 import { RATES_REFRESH_JOB } from 'src/infrastructure/jobs/steps/rates';
 import {
+  EMBED_RETENTION_JOB,
+  EMBED_SWEEP_JOB,
+} from 'src/infrastructure/jobs/steps/embed';
+import {
   syncAutoSilenceScheduler,
   syncCollectionScheduler,
+  syncEmbedSchedulers,
   syncEmailSweepScheduler,
   syncMatchSweepScheduler,
   syncWebhookSweepScheduler,
@@ -178,5 +183,40 @@ describe('syncAutoSilenceScheduler', () => {
       { pattern: '0 4 * * *', tz: 'UTC' },
       { name: 'auto-silence', opts: { attempts: 1 } },
     );
+  });
+});
+
+describe('syncEmbedSchedulers', () => {
+  const queue = () => ({
+    upsertJobScheduler: vi.fn(async () => undefined),
+    removeJobScheduler: vi.fn(async () => true),
+  });
+
+  it('sweeps every minute and applies retention daily', async () => {
+    const q = queue();
+    expect(await syncEmbedSchedulers(q as never, true)).toBe('scheduled');
+    expect(q.upsertJobScheduler.mock.calls).toEqual([
+      [
+        EMBED_SWEEP_JOB,
+        { every: 60_000 },
+        { name: EMBED_SWEEP_JOB, opts: { attempts: 1 } },
+      ],
+      [
+        EMBED_RETENTION_JOB,
+        { every: 86_400_000 },
+        { name: EMBED_RETENTION_JOB, opts: { attempts: 1 } },
+      ],
+    ]);
+    expect(q.removeJobScheduler).not.toHaveBeenCalled();
+  });
+
+  it('removes both schedulers when schedules are off', async () => {
+    const q = queue();
+    expect(await syncEmbedSchedulers(q as never, false)).toBe('removed');
+    expect(q.removeJobScheduler.mock.calls).toEqual([
+      [EMBED_SWEEP_JOB],
+      [EMBED_RETENTION_JOB],
+    ]);
+    expect(q.upsertJobScheduler).not.toHaveBeenCalled();
   });
 });

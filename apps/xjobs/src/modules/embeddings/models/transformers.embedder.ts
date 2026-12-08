@@ -1,4 +1,4 @@
-import { pipeline, type FeatureExtractionPipeline } from '@huggingface/transformers';
+import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 import type { Embedder } from '../embedder';
 import { EMBEDDING_MODELS, type EmbeddingModel, type ModelName } from './models';
 
@@ -14,6 +14,9 @@ export class TransformersEmbedder implements Embedder {
 
   static async load(model: ModelName, cacheDir?: string): Promise<TransformersEmbedder> {
     const spec = EMBEDDING_MODELS[model];
+    // Imported here, not at the top: importing this file (every worker role does)
+    // must not load the ONNX runtime; only the process that embeds loads it.
+    const { pipeline } = await import('@huggingface/transformers');
     const extractor = await pipeline('feature-extraction', spec.hfId, {
       dtype: 'q8',
       ...(cacheDir ? { cache_dir: cacheDir } : {}),

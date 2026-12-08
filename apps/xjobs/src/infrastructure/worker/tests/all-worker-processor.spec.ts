@@ -8,6 +8,8 @@ vi.hoisted(() => {
   process.env.APIFY_TOKEN ??= 'apify-token';
   process.env.CLAUDE_CODE_OAUTH_TOKEN ??= 'oauth';
   process.env.WORKER_ROLE = 'all';
+  // As the hosted worker: no embedding model in `all`.
+  process.env.EMBED_IN_ALL = '0';
   process.env.XJOBS_RUN_SCHEDULES = '1';
   delete process.env.WORKER_CHANNEL;
 });
@@ -91,6 +93,7 @@ afterEach(() => vi.restoreAllMocks());
 // Other worker specs may share this process's environment.
 afterAll(() => {
   delete process.env.WORKER_ROLE;
+  delete process.env.EMBED_IN_ALL;
 });
 
 async function build() {

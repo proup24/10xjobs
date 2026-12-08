@@ -6,6 +6,11 @@ import {
 } from '@xjobs/database/env';
 import { Channel, EnvironmentType, TRIAL_CHANNELS } from '../common/enums';
 import {
+  DEFAULT_MODEL,
+  EMBEDDING_MODELS,
+  type ModelName,
+} from '../modules/embeddings/models/models';
+import {
   hasClaudeCredential,
   NO_CLAUDE_CREDENTIAL,
 } from '../modules/processor/models/claude/startup';
@@ -260,16 +265,28 @@ const processorEnvironmentShape = {
 
 export const processorEnvironmentSchema = z.object(processorEnvironmentShape);
 
+/** The embed worker's model (AI slice 01). */
+const embedShape = {
+  EMBED_MODEL: z
+    .enum(Object.keys(EMBEDDING_MODELS) as [ModelName, ...ModelName[]])
+    .default(DEFAULT_MODEL),
+  /** Where the model is downloaded and cached; the library's default when unset. */
+  EMBED_MODEL_CACHE_DIR: z.string().min(1).optional(),
+  /** Whether `WORKER_ROLE=all` also runs the embed worker; the hosted `all` worker sets it false. */
+  EMBED_IN_ALL: booleanFlag.default(true),
+};
+
 /**
  * A worker process. `WORKER_ROLE=ingest` runs the ingest worker,
  * `WORKER_ROLE=processor` runs the processor (needs `CLAUDE_CODE_OAUTH_TOKEN`
  * or `ANTHROPIC_API_KEY`),
  * `WORKER_ROLE=match` runs the matcher,
  * `WORKER_ROLE=webhook` sends the webhook deliveries,
- * `WORKER_ROLE=email` sends the application emails, and
+ * `WORKER_ROLE=email` sends the application emails,
+ * `WORKER_ROLE=embed` embeds and scores jobs with a local model (`EMBED_MODEL`), and
  * `WORKER_ROLE=all` runs the infrastructure, ingest and every channel's
  * collection worker, the matcher, the webhook sender and the email sender in one process, plus the processor whenever
- * one of those credentials is set. Otherwise `WORKER_CHANNEL` unset runs the
+ * one of those credentials is set, and the embed worker unless `EMBED_IN_ALL` is false. Otherwise `WORKER_CHANNEL` unset runs the
  * infrastructure worker, and a channel runs that channel's collection job.
  * Collection needs an Apify token. An unknown role or
  * channel fails startup rather than falling back. Every worker needs Supabase
@@ -288,7 +305,15 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
     ...collectionBudgetShape,
     WORKER_CHANNEL: z.enum(Channel).optional(),
     WORKER_ROLE: z
-      .enum(['ingest', 'processor', 'match', 'webhook', 'email', 'all'])
+      .enum([
+        'ingest',
+        'processor',
+        'match',
+        'webhook',
+        'email',
+        'embed',
+        'all',
+      ])
       .optional(),
     /**
      * Registers the workers' cron and sweep schedulers. Set only on the hosted
@@ -296,6 +321,7 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
      */
     XJOBS_RUN_SCHEDULES: booleanFlag.default(false),
     ...processorEnvironmentShape,
+    ...embedShape,
     ...adminShape,
     ...searchPauseShape,
   })

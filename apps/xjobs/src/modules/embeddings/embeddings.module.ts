@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { WorkerProcessEnvironmentVariables } from 'src/config';
 import { DatabaseModule } from 'src/database';
 import type { Embedder } from './embedder';
-import { DEFAULT_MODEL } from './models/models';
 import { TransformersEmbedder } from './models/transformers.embedder';
 import {
   EmbeddingsRepository,
@@ -11,7 +12,8 @@ import { EMBEDDER, EmbedService } from './services/embed.service';
 
 /**
  * Local job and profile embeddings and the shadow relevance score (AI slice 01).
- * Importing it loads the model, so only the `embed` worker role imports it.
+ * Building it loads the model (`EMBED_MODEL`), so the embed worker loads it
+ * lazily, only in a process that embeds; no module imports it statically.
  */
 @Module({
   imports: [DatabaseModule],
@@ -20,10 +22,16 @@ import { EMBEDDER, EmbedService } from './services/embed.service';
     { provide: EmbeddingsRepository, useClass: PrismaEmbeddingsRepository },
     {
       provide: EMBEDDER,
-      useFactory: (): Promise<Embedder> =>
-        TransformersEmbedder.load(DEFAULT_MODEL),
+      inject: [ConfigService],
+      useFactory: (
+        config: ConfigService<WorkerProcessEnvironmentVariables, true>,
+      ): Promise<Embedder> =>
+        TransformersEmbedder.load(
+          config.get('EMBED_MODEL', { infer: true }),
+          config.get('EMBED_MODEL_CACHE_DIR', { infer: true }),
+        ),
     },
   ],
-  exports: [EmbedService, EmbeddingsRepository],
+  exports: [EmbedService, EmbeddingsRepository, EMBEDDER],
 })
 export class EmbeddingsModule {}

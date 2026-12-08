@@ -10,6 +10,7 @@ vi.hoisted(() => {
   delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
   delete process.env.ANTHROPIC_API_KEY;
   process.env.WORKER_ROLE = 'all';
+  process.env.EMBED_IN_ALL = '1';
   process.env.XJOBS_RUN_SCHEDULES = '1';
   delete process.env.WORKER_CHANNEL;
 });
@@ -77,6 +78,13 @@ vi.mock(
   }),
 );
 
+// The real model is never loaded: `load` hands back the fake embedder.
+const load = vi.hoisted(() => vi.fn());
+vi.mock('src/modules/embeddings/models/transformers.embedder', () => ({
+  TransformersEmbedder: { load },
+}));
+
+import { FakeEmbedder } from 'src/modules/embeddings/testing/fake.embedder';
 import { Logger } from '@nestjs/common';
 import { WorkerModule } from '../worker.module';
 import { WorkerService } from '../worker.service';
@@ -90,6 +98,7 @@ const allWorkers = [
   'rates',
   'webhook',
   'email',
+  'embed',
   'collect-linkedin-job-board',
   'collect-linkedin-posts',
   'collect-indeed',
@@ -103,6 +112,8 @@ const inactiveSchedulers = [
 
 beforeEach(() => {
   for (const list of Object.values(created)) list.length = 0;
+  load.mockReset();
+  load.mockImplementation(async () => new FakeEmbedder());
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -110,6 +121,7 @@ afterEach(() => vi.restoreAllMocks());
 // Other worker specs may share this process's environment.
 afterAll(() => {
   delete process.env.WORKER_ROLE;
+  delete process.env.EMBED_IN_ALL;
 });
 
 async function startAll() {
@@ -139,11 +151,15 @@ it('runs infrastructure, ingest and every active channel collection, and the mat
       'rates:refresh',
       'webhook:sweep',
       'email:sweep',
+      'embed:sweep',
+      'embed:retention',
       'collect-linkedin-job-board:collect',
       'collect-linkedin-posts:collect',
       'collect-indeed:collect',
     ]);
     expect(created.removedSchedulers).toEqual(inactiveSchedulers);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith('bge-small-en-v1.5', undefined);
     // Schedules on: one rates refresh at startup, under a fixed id.
     expect(created.added).toEqual([
       { queue: 'rates', name: 'refresh', jobId: 'refresh-on-start' },
@@ -174,6 +190,25 @@ it('skips a disabled channel and keeps running the others', async () => {
     ]);
   } finally {
     // Closing the module runs the shutdown hook.
+    await module.close();
+  }
+});
+
+it('keeps the other workers running when the embedding model fails to load', async () => {
+  const warn = vi
+    .spyOn(Logger.prototype, 'warn')
+    .mockImplementation(() => undefined);
+  load.mockRejectedValue(new Error('model download failed'));
+  const { module, service } = await startAll();
+  try {
+    expect(service.active).toBe(true);
+    expect(created.workers).toEqual(
+      allWorkers.filter((name) => name !== 'embed'),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('embed not started: model download failed'),
+    );
+  } finally {
     await module.close();
   }
 });
