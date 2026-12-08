@@ -1,3 +1,4 @@
+import pgvectorRuntimeDescriptor from '@prisma/orm-extension-pgvector/runtime';
 import supabaseRuntimeDescriptor from '@prisma/orm-extension-supabase/runtime';
 import postgres, { type PostgresClient } from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
@@ -23,7 +24,7 @@ export function createDatabaseClient(
   return postgres({
     contract,
     url: config.url,
-    extensions: [supabaseRuntimeDescriptor],
+    extensions: [supabaseRuntimeDescriptor, pgvectorRuntimeDescriptor],
     poolOptions: {
       connectionTimeoutMillis: config.connectionTimeoutMs,
       idleTimeoutMillis: config.idleTimeoutMs,

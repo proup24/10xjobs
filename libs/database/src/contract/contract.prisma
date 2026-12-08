@@ -589,6 +589,7 @@ model Profile {
   jobMatches         JobMatch[]
   webhookDeliveries  WebhookDelivery[]
   emailSends         EmailSend[]
+  embeddings         ProfileEmbedding[]
   +Timestamps
 
   @@check(expression: sql`"yearsOfExperience" BETWEEN 0 AND 60`, name: "profiles_years_range")
@@ -996,6 +997,8 @@ model NormalizedJob {
   attempts              ProcessingAttempt[]
   matches               JobMatch[]
   facts                 JobFacts?
+  embeddings            JobEmbedding[]
+  relevance             JobRelevance[]
   factConflicts         JobFactConflict[]
   views                 JobView[]
   decisions             JobDecision[]
@@ -1347,6 +1350,57 @@ model JobFacts {
   +Timestamps
 
   @@map("job_facts")
+  @@rls
+}
+
+// One embedding per job text chunk; chunkIndex -1 is the whole-job vector. Engine-only.
+// The HNSW index on chunkIndex = -1 vectors is added by hand in the migration.
+model JobEmbedding {
+  id           Uuid                 @id @onCreate(uuid(7))
+  jobId        Uuid
+  job          NormalizedJob        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  model        String
+  chunkIndex   Int
+  jobUpdatedAt TimestamptzJsDate(3)
+  textHash     String
+  vector       pgvector.Vector(length: 384)
+  createdAt    TimestamptzJsDate(3) @default(now())
+
+  @@unique([jobId, model, chunkIndex])
+  @@index([model, jobId])
+  @@map("job_embeddings")
+  @@rls
+}
+
+// One embedding of a published profile's match text per model. Engine-only.
+model ProfileEmbedding {
+  profileId    Uuid
+  profile      Profile              @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  model        String
+  matchVersion Int
+  textHash     String
+  vector       pgvector.Vector(length: 384)
+  createdAt    TimestamptzJsDate(3) @default(now())
+
+  @@id([profileId, model])
+  @@map("profile_embeddings")
+  @@rls
+}
+
+// The relevance scores of one job per model (shadow mode: nothing reads them to skip).
+// bestProfileId has no foreign key: a deleted profile must not block. Engine-only.
+model JobRelevance {
+  jobId          Uuid
+  job            NormalizedJob        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  model          String
+  bestScore      Float?
+  bestProfileId  Uuid?
+  textScore      Float?
+  historyScore   Float?
+  scoredAt       TimestamptzJsDate(3)
+
+  @@id([jobId, model])
+  @@map("job_relevance")
   @@rls
 }
 
