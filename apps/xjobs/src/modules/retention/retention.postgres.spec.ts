@@ -747,4 +747,31 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     expect(await deleteUnit([j.id], cutoffs)).toBe(0);
     expect(await jobIds()).toEqual([j.id]);
   });
+
+  it('sizes: the listed tables biggest first, then the batch file count', async () => {
+    await batch(OLD);
+    await batch(RECENT);
+    const rows = await repo.sizes();
+    const tables = rows.slice(0, -1);
+    expect(tables.map((t) => t.table).sort()).toEqual(
+      [
+        'collection_batches',
+        'job_extractions',
+        'job_matches',
+        'normalized_job_sources',
+        'normalized_jobs',
+        'normalized_versions',
+        'processing_attempts',
+        'raw_item_sightings',
+        'raw_item_versions',
+        'raw_items',
+        'search_segment_runs',
+      ].sort(),
+    );
+    const bytes = tables.map((t) => t.bytes);
+    expect(bytes).toEqual([...bytes].sort((a, b) => b - a));
+    expect(bytes.every((b) => b > 0)).toBe(true);
+    expect(tables.find((t) => t.table === 'collection_batches')?.rows).toBe(2);
+    expect(rows.at(-1)).toEqual({ table: 'batch files', rows: 2, bytes: 0 });
+  });
 });

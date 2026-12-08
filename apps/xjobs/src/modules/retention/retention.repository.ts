@@ -5,6 +5,7 @@ import type { RetentionCutoffs, RetentionStep } from './retention.types';
 const UUID = 'pg/uuid@1';
 const INT = 'pg/int4@1';
 const BOOL = 'pg/bool@1';
+const FLOAT = 'pg/float8@1';
 /** Postgres' int4 maximum: `LIMIT` with no practical limit, for `count`. */
 const ALL = 2_147_483_647;
 
@@ -22,6 +23,8 @@ export abstract class RetentionRepository {
     c: RetentionCutoffs,
     from: Date | null,
   ): Promise<{ channel: string; day: string }[]>;
+  /** Rows and total bytes of the tables the sweep touches, biggest first, then the batch file count (one row, `bytes` 0: storage lists no size). */
+  abstract sizes(): Promise<{ table: string; rows: number; bytes: number }[]>;
 }
 
 type Raw = DatabaseService['db']['raw'];
@@ -266,6 +269,72 @@ function deletionLevels(
 export class PrismaRetentionRepository extends RetentionRepository {
   constructor(private readonly database: DatabaseService) {
     super();
+  }
+
+  async sizes(): Promise<{ table: string; rows: number; bytes: number }[]> {
+    const { raw } = this.database.db;
+    // A fixed list of literal statements: no table name is ever a parameter.
+    const row = (table: string, statement: ReturnType<Raw['sql']>) =>
+      this.database.db
+        .query(statement.returnsRow({ rows: FLOAT, bytes: FLOAT }).build())
+        .then(([r]) => ({
+          table,
+          rows: Number(r?.rows ?? 0),
+          bytes: Number(r?.bytes ?? 0),
+        }));
+    const tables = await Promise.all([
+      row(
+        'raw_item_versions',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('raw_item_versions')::float8 AS bytes FROM raw_item_versions`,
+      ),
+      row(
+        'raw_item_sightings',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('raw_item_sightings')::float8 AS bytes FROM raw_item_sightings`,
+      ),
+      row(
+        'raw_items',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('raw_items')::float8 AS bytes FROM raw_items`,
+      ),
+      row(
+        'normalized_versions',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('normalized_versions')::float8 AS bytes FROM normalized_versions`,
+      ),
+      row(
+        'normalized_jobs',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('normalized_jobs')::float8 AS bytes FROM normalized_jobs`,
+      ),
+      row(
+        'normalized_job_sources',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('normalized_job_sources')::float8 AS bytes FROM normalized_job_sources`,
+      ),
+      row(
+        'job_extractions',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('job_extractions')::float8 AS bytes FROM job_extractions`,
+      ),
+      row(
+        'processing_attempts',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('processing_attempts')::float8 AS bytes FROM processing_attempts`,
+      ),
+      row(
+        'job_matches',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('job_matches')::float8 AS bytes FROM job_matches`,
+      ),
+      row(
+        'collection_batches',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('collection_batches')::float8 AS bytes FROM collection_batches`,
+      ),
+      row(
+        'search_segment_runs',
+        raw.sql`SELECT count(*)::float8 AS rows, pg_total_relation_size('search_segment_runs')::float8 AS bytes FROM search_segment_runs`,
+      ),
+    ]);
+    tables.sort((a, b) => b.bytes - a.bytes);
+    // One batch file per batch row; storage has no list call, so no size.
+    const batches = tables.find((t) => t.table === 'collection_batches');
+    return [
+      ...tables,
+      { table: 'batch files', rows: batches?.rows ?? 0, bytes: 0 },
+    ];
   }
 
   async batchFileFolders(
