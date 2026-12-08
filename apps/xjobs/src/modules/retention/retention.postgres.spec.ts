@@ -619,17 +619,33 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     expect(await jobIds()).toEqual([a.id, b.id].sort());
   });
 
-  it('units: a merge across units holds both, so no key fails', async () => {
-    const post = await job({ kind: 'post', lastSeenAt: OLD });
-    const role = await job({
+  it('units: a merge across units deletes the pointing unit, then its target', async () => {
+    const post = await fullJob({ kind: 'post', lastSeenAt: OLD });
+    await fullJob({ kind: 'post_role', parentJobId: post.id, lastSeenAt: OLD });
+    const role = await fullJob({
       kind: 'post_role',
       parentJobId: post.id,
       lastSeenAt: OLD,
     });
-    const target = await job({ lastSeenAt: OLD });
+    const target = await fullJob({ lastSeenAt: OLD });
     await mergeInto(role.id, target.id);
-    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
-    expect(await jobIds()).toHaveLength(3);
+    expect(await sweep('units')).toEqual({ counted: 3, deleted: 3 });
+    expect(await jobIds()).toEqual([target.id]);
+    expect(await sweep('units')).toEqual({ counted: 1, deleted: 1 });
+    expect(await jobIds()).toEqual([]);
+  });
+
+  it('units: a unit another unit points into is checked again and kept', async () => {
+    const pointer = await job({ lastSeenAt: OLD });
+    const target = await job({ lastSeenAt: OLD });
+    await mergeInto(pointer.id, target.id);
+    const deleteUnit = (
+      repo as unknown as {
+        deleteUnit(ids: string[], c: typeof cutoffs): Promise<number>;
+      }
+    ).deleteUnit.bind(repo);
+    expect(await deleteUnit([target.id], cutoffs)).toBe(0);
+    expect(await jobIds()).toEqual([pointer.id, target.id].sort());
   });
 
   it('units: an extraction another unit still reads holds its unit', async () => {

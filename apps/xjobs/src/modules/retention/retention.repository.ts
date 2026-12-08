@@ -117,9 +117,10 @@ const MAX_DEPTH = 64;
  *
  * Besides the spec's three holds (seen in the window, applied in the hold,
  * an email in the hold), a unit is held when deleting it could fail on a
- * Restrict key from a row outside it: a parent or merge key across two units
- * (both are held), or a match, facts or conflict row of another unit that
- * reads one of its extractions.
+ * Restrict key from a row outside it: a parent or merge key from a job of
+ * another unit, or a match, facts or conflict row of another unit that reads
+ * one of its extractions. Only the unit pointed at is held: the pointing unit
+ * goes first, and its target in a later sweep.
  */
 function deletableUnitJobs(raw: Raw, c: RetentionCutoffs) {
   const window = c.window.toISOString();
@@ -147,10 +148,14 @@ function deletableUnitJobs(raw: Raw, c: RetentionCutoffs) {
       SELECT m.root FROM member m JOIN email_sends s ON s."postJobId" = m.id
       WHERE s."createdAt" >= ${hold}::timestamptz
       UNION
-      SELECT unnest(ARRAY[m.root, t.root])
-      FROM normalized_jobs j
+      SELECT t.root FROM normalized_jobs j
       JOIN member m ON m.id = j.id
-      JOIN member t ON t.id = j."parentJobId" OR t.id = j."mergedIntoId"
+      JOIN member t ON t.id = j."parentJobId"
+      WHERE t.root <> m.root
+      UNION
+      SELECT t.root FROM normalized_jobs j
+      JOIN member m ON m.id = j.id
+      JOIN member t ON t.id = j."mergedIntoId"
       WHERE t.root <> m.root
       UNION
       SELECT m.root FROM job_extractions e
@@ -318,9 +323,7 @@ export class PrismaRetentionRepository extends RetentionRepository {
         tx.raw.sql`SELECT (
             EXISTS (SELECT 1 FROM normalized_jobs j
               WHERE j.id = ANY(${ids}::uuid[])
-                AND (j."lastSeenAt" >= ${window}::timestamptz
-                  OR j."parentJobId" <> ALL(${ids}::uuid[])
-                  OR j."mergedIntoId" <> ALL(${ids}::uuid[])))
+                AND j."lastSeenAt" >= ${window}::timestamptz)
             OR EXISTS (SELECT 1 FROM normalized_jobs k
               WHERE (k."parentJobId" = ANY(${ids}::uuid[])
                   OR k."mergedIntoId" = ANY(${ids}::uuid[]))
