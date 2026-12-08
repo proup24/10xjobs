@@ -4,11 +4,13 @@ Status: Concepts done (2026-12-08).
 
 ## Goal
 
-Every in-scope job has a vector embedding of its text, computed locally on the engine with no API spend, stored in pgvector and kept current as jobs arrive or change.
+Every in-scope job has a vector embedding of its text, computed locally on the engine with no API spend, stored in pgvector and kept current as jobs arrive or change. A relevance gate scores each new job against every published profile, in shadow mode, to show how many `claude -p` calls it could save before enrichment without losing a right job.
 
 ## Why now
 
 Semantic search (02), the copilot (05) and tailoring (07) all retrieve by meaning. Embeddings come first, and so does the measurement that decides whether a local model fits the Hetzner box at all.
+
+The owner's pain today is the Claude subscription limit _(owner, 2026-12-08)_: the prefilter skips only hybrid and onsite jobs in countries no profile wants, so every other job, however far from any profile, goes to `claude -p`. A gate on embeddings can skip the clearly wrong ones.
 
 ## What exists
 
@@ -20,13 +22,17 @@ Semantic search (02), the copilot (05) and tailoring (07) all retrieve by meanin
 
 - Enable `pgvector` in Supabase and add an engine-only embeddings table (RLS on, no policies) keyed by job and its normalized version, with the model name and dimensions recorded.
 - An embedding worker on the existing queue setup: embeds new and changed jobs, and a one-off backfill command for the existing ones.
-- transformers.js with a small open model (bge-small or e5-small class, 384 dimensions); pick it by a short comparison on the retrieval eval set that slice 02 starts.
+- transformers.js with a small open model (bge-small or e5-small class, 384 dimensions); pick it by a short comparison on the gate's shadow report (how well scores separate qualified from rejected jobs).
 - What text is embedded: title, company, facts and description, and whether the description is chunked. Measure, don't guess.
 - An HNSW index; a measurement of embed time per job, memory and index size on the Hetzner box.
+- **Relevance gate, shadow mode** _(owner, 2026-12-08)_, for the cloud and self-hosted alike: each published profile's target is embedded (again when it changes); each new job is scored against every profile before the processor, and keeps its best score and that profile. Nothing is skipped yet. A report sets the scores against `JobMatch` verdicts: the calls a cutoff would save, and the qualified jobs it would lose (the bar is none).
+- Proposed cutoff, per profile: the lowest score among that profile's qualified jobs, minus a margin; a profile with too few verdicts has no gate. A job would be skipped only below every profile's cutoff. Turning the gate on is a later step, once the report shows it safe.
+- The gate runs before enrichment, so its job text has no extracted facts: title, company, location and description only.
 
 ## Out of scope
 
-- Search itself and its UI (02).
+- Search itself and its UI (02), postponed there _(owner, 2026-12-08)_.
+- Skipping jobs for real: the gate stays in shadow mode in this slice.
 - Hosted embedding APIs.
 - Embedding users' resumes or profiles (07 decides).
 
@@ -44,6 +50,7 @@ Embedding models and their trade-offs (size, dimensions, max tokens, query vs do
 - Chunking: whole document vs chunks, chunk size and overlap, and what a long job description loses when it's truncated to 512 tokens.
 - Approximate nearest neighbour indexes: HNSW (graph layers, `m`, `ef_construction`, `ef_search`) vs IVFFlat (lists, probes); recall vs speed vs memory.
 - Keeping a derived index in sync: versioning vectors by model and text, re-embedding, backfills.
+- Similarity as a filter: thresholds, calibrating a cutoff on labelled verdicts, the cost of a false skip vs a wasted call, shadow mode before enforcing.
 
 ### Sources
 
@@ -63,6 +70,7 @@ Embedding models and their trade-offs (size, dimensions, max tokens, query vs do
 5. Your job descriptions average 900 tokens and your model takes 512. What are your options, and what does each cost?
 6. You switch embedding models in production. Walk through the migration without downtime or mixed results.
 7. Why did you run embeddings locally instead of calling an API? What would make you switch?
+8. You use embeddings to skip jobs before an LLM reads them. How do you set the cutoff, and how do you prove it never drops a right job?
 
 ## Open questions
 

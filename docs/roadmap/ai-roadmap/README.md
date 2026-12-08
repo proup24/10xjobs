@@ -89,6 +89,7 @@ The slices are built in order. 03 comes before 04 and 05 so the agent is traced 
 
 ## Decided _(my proposals, agreed in the brainstorm)_
 
+- **Slice 01 adds a relevance gate** _(owner, 2026-12-08)_: embeddings score new jobs against every published profile before `claude -p`, to save the subscription limit, cloud and self-hosted. Shadow mode first; search stays in slice 02. The owner reopened slice 01's choices for its brainstorm; any change is recorded here.
 - **Embeddings and reranking run locally and free**, because a hosted embedding API is spend. Quality is checked by slice 02's retrieval eval, not assumed.
 - **LangGraph's model calls go through `claude -p`**, returning JSON that the graph validates. The graph runs the tool loop itself instead of relying on a provider's native tool calling. This is more work than a ready-made chat model, but it's free and teaches how an agent loop works.
 - **Langfuse** is the one tracing and evals tool, shared by both languages.
