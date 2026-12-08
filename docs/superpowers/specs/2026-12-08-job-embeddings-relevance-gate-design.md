@@ -73,6 +73,16 @@ Also decided against: a hosted embedding API (spend, and every self-hoster would
 - `job_relevance` (engine-only): job id, model, best score, best profile id, the score per kind (from profile text, from qualified jobs), scored at. One row per job and model; the profile id is engine-only data.
 - A changed job version or a new model makes the rows stale; the worker replaces them. Old models' rows are deleted by a command once a new model is chosen.
 
+### Retention _(owner, 2026-12-08)_
+
+The embeddings tables must stay near one month of jobs, whatever the user base. A daily sweep on the `embed` worker:
+
+- **Chunk vectors:** deleted 30 days after the job was first seen (the report's window).
+- **Job vectors:** kept while the job is open and active, or while any profile's B uses it; deleted otherwise once older than 30 days.
+- **Closed, expired or merged jobs:** their chunk vectors go at once; the job vector stays only while a B uses it.
+- `job_relevance` rows follow their job vector. `profile_embeddings` rows of deleted or unpublished profiles go at once.
+- The report and the backfill never reach past 30 days, so nothing they need is swept. Size check: about 9 KB a job (5 chunks and the job vector), so 100k jobs would be about 900 MB without this sweep.
+
 ### Profile vectors (A and B) _(owner: both)_
 
 - **A, profile text:** built from the profile's `position`, seniorities and skills (ordered by importance, then mastery), embedded once, and again when `matchVersion` changes.
