@@ -7,6 +7,7 @@
  * work type, while cells are still keyed per level, so harvestapi-vs-trial
  * pairs from that date on are not comparable per level. The trials are off.
  */
+import { defaultSince } from './since';
 import type { DatabaseTransaction } from '@xjobs/database';
 import { channelJobsConfig } from 'src/infrastructure/jobs/steps/collect/config';
 import {
@@ -33,7 +34,10 @@ function stripLocation(searchString: string): string {
   return i === -1 ? searchString : searchString.slice(0, i);
 }
 
-/** The report's start; null when no `--since`/`--days` and no trial batch yet. */
+/**
+ * The report's start; null when no `--since`/`--days` and no trial batch yet.
+ * The default is clamped to the retention window (older sightings are gone).
+ */
 export async function resolveSince(
   tx: Tx,
   args: { since?: Date; days?: number },
@@ -48,7 +52,7 @@ export async function resolveSince(
       .returnsRow({ first: 'pg/timestamptz-date@1' })
       .build(),
   );
-  return (row?.first as Date | null) ?? null;
+  return defaultSince((row?.first as Date | null) ?? null, new Date());
 }
 
 export async function loadSightings(
