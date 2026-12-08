@@ -12,16 +12,22 @@ import {
   RATES_REFRESH_ON_START_JOB_ID,
   processRatesJob,
 } from 'src/infrastructure/jobs/steps/rates';
+import {
+  RETENTION_QUEUE,
+  processRetentionJob,
+} from 'src/infrastructure/jobs/steps/retention';
 import { WebhookQueue } from 'src/infrastructure/jobs/steps/webhook';
 import { EmailQueue } from 'src/infrastructure/jobs/steps/email';
 import { MatcherRepository, MatcherService } from 'src/modules/matcher';
 import { RatesService } from 'src/modules/rates';
+import { RETENTION, RetentionService } from 'src/modules/retention';
 import { ProfileSearchSync } from 'src/modules/users';
 import { WorkerRuntimeService } from './runtime.service';
 import {
   RUN_SCHEDULES,
   syncMatchSweepScheduler,
   syncRatesRefreshScheduler,
+  syncRetentionScheduler,
 } from './scheduler';
 
 const MATCH_CONCURRENCY = 4;
@@ -39,6 +45,7 @@ export class MatchWorkerService {
     private readonly webhookQueue: WebhookQueue,
     private readonly emailQueue: EmailQueue,
     private readonly rates: RatesService,
+    private readonly retention: RetentionService,
     @Inject(RUN_SCHEDULES) private readonly runSchedules: boolean,
   ) {}
 
@@ -90,6 +97,27 @@ export class MatchWorkerService {
         });
         this.logger.log(`Rates refresh: ${JSON.stringify(result)}`);
         return result;
+      },
+      1,
+      connection,
+    );
+    // The retention sweep rides here too; it stays unscheduled while RETENTION.enabled is false.
+    const retentionQueue = await this.runtime.createQueue(
+      RETENTION_QUEUE,
+      connection,
+    );
+    await syncRetentionScheduler(
+      retentionQueue,
+      this.runSchedules && RETENTION.enabled,
+    );
+    this.runtime.startWorker(
+      RETENTION_QUEUE,
+      async (bullJob) => {
+        const report = await processRetentionJob(bullJob, {
+          service: this.retention,
+        });
+        this.logger.log(`Retention sweep: ${JSON.stringify(report)}`);
+        return report;
       },
       1,
       connection,

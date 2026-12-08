@@ -71,5 +71,5 @@ export const channelIngestConfig: Record<Channel, ChannelIngestConfig> = {
   },
 };
 
-/** Collected and stored, not yet ingested: none today; a new channel can wait here until its ingest lands. */
+/** Collected and stored, not yet ingested: none today; a new channel can wait here until its ingest lands. Retention never deletes a pending batch or its file's folder, so a waiting backlog is kept. */
 export const INGEST_WAITING_CHANNELS: readonly Channel[] = [];

@@ -39,6 +39,8 @@ function setup(opts: {
     // The email queue.
     {} as never,
     rates as never,
+    // The retention service.
+    {} as never,
     opts.runSchedules,
   );
   return { service, events, rates };

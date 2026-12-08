@@ -922,7 +922,8 @@ model NormalizedJob {
   jobKey                String
   kind                  String
   status                String
-  // Set when the job lost its last source to another job; never deleted.
+  // Set when the job lost its last source to another job. A merged job is deleted
+  // with its unit (the job it merged into, and its post roles) by data retention.
   mergedIntoId          Uuid?
   mergedInto            NormalizedJob?        @relation(fields: [mergedIntoId], references: [id], onDelete: Restrict)
   // A post_role job points at the post it was read from; roleKey names the role within it.
