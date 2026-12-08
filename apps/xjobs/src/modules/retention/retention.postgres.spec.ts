@@ -1,0 +1,399 @@
+import { randomUUID } from 'node:crypto';
+import { Channel } from 'src/common/enums';
+import type { DatabaseService } from 'src/database';
+import { createDatabaseClient, type DatabaseClient } from '@xjobs/database';
+import { EXTRACTION_SCHEMA_VERSION } from '../processor/schema';
+import { fixtureDocument } from '../processor/schema/fixture.testing';
+import { PrismaRetentionRepository } from './retention.repository';
+import { retentionCutoffs, type RetentionStep } from './retention.types';
+
+/**
+ * Needs PROCESSOR_TEST_DATABASE_URL: a disposable `processor_test` database on
+ * 127.0.0.1, migrated to the current contract. Truncates its tables.
+ */
+const url = process.env.PROCESSOR_TEST_DATABASE_URL;
+const now = new Date('2026-12-08T00:00:00Z');
+const DAY = 86_400_000;
+const OLD = new Date(now.getTime() - 40 * DAY);
+const RECENT = new Date(now.getTime() - 5 * DAY);
+const cutoffs = retentionCutoffs(now);
+
+describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
+  let db: DatabaseClient;
+  let repo: PrismaRetentionRepository;
+
+  async function sql(statement: TemplateStringsArray): Promise<void> {
+    await db.execute(db.raw.sql(statement).affectedCount().build());
+  }
+
+  async function batch(observedAt: Date) {
+    const channel = Channel.LINKEDIN_JOB_BOARD;
+    const run = await db.orm.public.SearchSegmentRun.create({
+      channel,
+      segmentKey: 'k',
+      segmentHash: randomUUID(),
+      queryIds: [],
+      windowStart: observedAt,
+      windowEnd: new Date(observedAt.getTime() + 3_600_000),
+      startedAt: observedAt,
+      finishedAt: observedAt,
+      status: 'succeeded',
+      fetched: 0,
+      costMicroUsd: null,
+      capped: false,
+      truncatedQueryIds: [],
+      perQuery: {},
+      error: null,
+    });
+    return db.orm.public.CollectionBatch.create({
+      channel,
+      segmentRunId: run.id,
+      storageKey: `${channel}/x/${run.id}.json`,
+      formatVersion: 1,
+      observedAt,
+      itemCount: 1,
+      actor: 'a',
+      apifyRunId: null,
+      status: 'ingested',
+    });
+  }
+
+  async function rawItem() {
+    return db.orm.public.RawItem.create({
+      channel: Channel.LINKEDIN_JOB_BOARD,
+      sourceKey: randomUUID(),
+      kind: 'job',
+      firstSeenAt: OLD,
+      lastSeenAt: OLD,
+      latestVersionId: null,
+    });
+  }
+
+  async function version(rawItemId: string, batchId: string, lastSeenAt: Date) {
+    return db.orm.public.RawItemVersion.create({
+      rawItemId,
+      contentHash: randomUUID(),
+      payload: {},
+      firstBatchId: batchId,
+      firstSeenAt: lastSeenAt,
+      lastSeenAt,
+    });
+  }
+
+  let normalizerSeq = 0;
+  async function normalized(rawVersionId: string, createdAt: Date) {
+    const row = await db.orm.public.NormalizedVersion.create({
+      rawVersionId,
+      normalizerVersion: ++normalizerSeq,
+      status: 'valid',
+      reason: null,
+      record: {},
+      jobKey: randomUUID(),
+    });
+    await db.execute(
+      db.raw
+        .sql`UPDATE normalized_versions SET "createdAt" = ${createdAt.toISOString()}::timestamptz WHERE id = ${row.id}::uuid`
+        .affectedCount()
+        .build(),
+    );
+    return row;
+  }
+
+  async function job() {
+    return db.orm.public.NormalizedJob.create({
+      jobKey: randomUUID(),
+      kind: 'job',
+      status: 'active',
+      mergedIntoId: null,
+      title: 'Backend Engineer',
+      companyName: 'Acme',
+      location: 'Berlin, Germany',
+      contractType: null,
+      experienceLevel: null,
+      salaryText: null,
+      salaryMin: null,
+      salaryMax: null,
+      salaryCurrency: null,
+      salaryPeriod: null,
+      descriptionText: 'We build things.',
+      postingUrl: `https://example.com/${randomUUID()}`,
+      closed: false,
+      fieldSources: {},
+      firstSeenAt: OLD,
+      lastSeenAt: now,
+      processingStatus: 'processed',
+      processingReason: null,
+      processingRequestedAt: OLD,
+      processingError: null,
+      normalizerVersion: 1,
+    } as never);
+  }
+
+  async function link(jobId: string, rawItemId: string, nvId: string) {
+    await db.orm.public.NormalizedJobSource.create({
+      jobId,
+      rawItemId,
+      normalizedVersionId: nvId,
+      linkedAt: OLD,
+    });
+  }
+
+  async function extraction(jobId: string, createdAt: Date): Promise<string> {
+    const row = await db.orm.public.JobExtraction.create({
+      jobId,
+      inputHash: randomUUID(),
+      schemaVersion: EXTRACTION_SCHEMA_VERSION,
+      promptHash: 'p',
+      decisionModel: 'd',
+      extractionModel: 'e',
+      data: fixtureDocument() as never,
+      needsReview: false,
+      arrangement: null,
+      seniority: null,
+      roleKind: null,
+      contractType: null,
+      engagement: null,
+      isSoftwareEngineeringRole: null,
+      worldwide: false,
+      regionCodes: [],
+      countryCodes: [],
+      cityIds: [],
+      techTags: [],
+      mainStackTags: [],
+      requiredTags: [],
+      niceTags: [],
+      salaryMin: null,
+      salaryMax: null,
+      salaryCurrency: null,
+      salaryPeriod: null,
+      costUsd: '0',
+    });
+    await db.execute(
+      db.raw
+        .sql`UPDATE job_extractions SET "createdAt" = ${createdAt.toISOString()}::timestamptz WHERE id = ${row.id}::uuid`
+        .affectedCount()
+        .build(),
+    );
+    return row.id;
+  }
+
+  const idsOf = {
+    raw_item_versions: () => db.orm.public.RawItemVersion.all(),
+    normalized_versions: () => db.orm.public.NormalizedVersion.all(),
+    normalized_job_sources: () => db.orm.public.NormalizedJobSource.all(),
+    job_extractions: () => db.orm.public.JobExtraction.all(),
+    processing_attempts: () => db.orm.public.ProcessingAttempt.all(),
+  };
+  async function ids(table: keyof typeof idsOf): Promise<string[]> {
+    return (await idsOf[table]()).map((r: { id: string }) => r.id);
+  }
+
+  async function sweep(step: RetentionStep, limit = 500) {
+    const counted = await repo.count(step, cutoffs);
+    const deleted = await repo.deleteSome(step, cutoffs, limit);
+    return { counted, deleted };
+  }
+
+  beforeAll(async () => {
+    const target = new URL(url!);
+    if (
+      target.hostname !== '127.0.0.1' ||
+      target.pathname !== '/processor_test'
+    )
+      throw new Error('Use a disposable localhost processor_test database');
+    db = createDatabaseClient({
+      url: url!,
+      connectionTimeoutMs: 3000,
+      idleTimeoutMs: 1000,
+      slowQueryMs: 60000,
+      logQueries: false,
+    });
+    repo = new PrismaRetentionRepository({ db } as DatabaseService);
+  });
+  afterAll(async () => {
+    await db?.close();
+  });
+  beforeEach(async () => {
+    await sql`TRUNCATE job_matches, work_authorizations, job_fact_conflicts, job_facts, profile_skills, profiles, processing_attempts, job_extractions, normalized_job_sources, normalized_jobs, normalized_versions, raw_item_sightings, raw_item_versions, raw_items, collection_batches, search_segment_runs CASCADE`;
+  });
+
+  /** A sighting of its own raw item in `b`, observed at `at`. */
+  async function sighting(b: { id: string }, at: Date, rank: number | null) {
+    const item = await rawItem();
+    const v = await version(item.id, b.id, at);
+    await db.orm.public.RawItemSighting.create({
+      batchId: b.id,
+      rawItemId: item.id,
+      versionId: v.id,
+      queryId: null,
+      attribution: 'none',
+      rank,
+      observedAt: at,
+    } as never);
+    return item.id;
+  }
+
+  it('sightings: deletes old ones by their batch, keeps recent ones', async () => {
+    const oldBatch = await batch(OLD);
+    const recentBatch = await batch(RECENT);
+    await sighting(oldBatch, OLD, null);
+    await sighting(oldBatch, OLD, null);
+    const kept = await sighting(recentBatch, RECENT, null);
+    expect(await sweep('sightings')).toEqual({ counted: 2, deleted: 2 });
+    const left = await db.orm.public.RawItemSighting.all();
+    expect(left.map((x) => x.rawItemId)).toEqual([kept]);
+  });
+
+  it('rawVersions: deletes unreferenced old, keeps latest and source-reached', async () => {
+    const item = await rawItem();
+    const b = await batch(OLD);
+    const gone = await version(item.id, b.id, OLD);
+    const latest = await version(item.id, b.id, OLD);
+    const reached = await version(item.id, b.id, OLD);
+    const recent = await version(item.id, b.id, RECENT);
+    await db.orm.public.RawItem.where({ id: item.id }).updateAll({
+      latestVersionId: latest.id,
+    });
+    const nv = await normalized(reached.id, OLD);
+    await link((await job()).id, item.id, nv.id);
+    expect(await sweep('rawVersions')).toEqual({ counted: 1, deleted: 1 });
+    const left = await ids('raw_item_versions');
+    expect(left).not.toContain(gone.id);
+    expect(left.sort()).toEqual([latest.id, reached.id, recent.id].sort());
+    expect(await ids('normalized_job_sources')).toHaveLength(1);
+  });
+
+  it('normalizedVersions: deletes old unreferenced, keeps pointed-at and recent', async () => {
+    const item = await rawItem();
+    const b = await batch(OLD);
+    const v = await version(item.id, b.id, RECENT);
+    const gone = await normalized(v.id, OLD);
+    const pointed = await normalized(v.id, OLD);
+    const recent = await normalized(v.id, RECENT);
+    await link((await job()).id, item.id, pointed.id);
+    expect(await sweep('normalizedVersions')).toEqual({
+      counted: 1,
+      deleted: 1,
+    });
+    const left = await ids('normalized_versions');
+    expect(left).not.toContain(gone.id);
+    expect(left.sort()).toEqual([pointed.id, recent.id].sort());
+  });
+
+  it('extractions: keeps current, referenced and recent ones', async () => {
+    const j = await job();
+    const gone = await extraction(j.id, OLD);
+    const current = await extraction(j.id, OLD);
+    const matched = await extraction(j.id, OLD);
+    const factual = await extraction(j.id, OLD);
+    const conflicted = await extraction(j.id, OLD);
+    const recent = await extraction(j.id, RECENT);
+    await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+      currentExtractionId: current,
+    });
+    const userId = randomUUID();
+    await db.execute(
+      db.raw
+        .sql`INSERT INTO auth.users (id, aud, role, email) VALUES (${userId}::uuid, 'authenticated', 'authenticated', ${`${userId}@example.com`})`
+        .affectedCount()
+        .build(),
+    );
+    await db.execute(
+      db.raw
+        .sql`INSERT INTO users (id, "createdAt", "updatedAt") VALUES (${userId}::uuid, now(), now()) ON CONFLICT (id) DO NOTHING`
+        .affectedCount()
+        .build(),
+    );
+    const profile = await db.orm.public.Profile.create({
+      userId,
+      position: 'backend_engineer',
+      yearsOfExperience: 6,
+      timezoneCurrent: 60,
+      timezoneMin: -60,
+      timezoneMax: 180,
+      engagements: ['employee'],
+      seniorities: ['senior'],
+      noticePeriodDays: 30,
+      contractTypes: ['full_time'],
+      locations: {
+        remote: [{ kind: 'region', code: 'EMEA' }],
+        hybrid: [],
+        onsite: [],
+      },
+      languages: [{ lang: 'en', level: 'fluent' }],
+      salaryMin: null,
+      salaryCurrency: null,
+      salaryPeriod: null,
+      acceptsAnyCurrency: true,
+      acceptedCurrencies: [],
+      state: 'published',
+      publishedAt: now,
+    } as never);
+    await db.orm.public.JobMatch.create({
+      userId,
+      profileId: profile.id,
+      jobId: j.id,
+      extractionId: matched,
+      factsHash: 'h1',
+      matcherVersion: 1,
+      outcome: 'qualified',
+      unverified: false,
+      reviewRule: null,
+      reviewField: null,
+      stackScore: '0.5',
+      checks: [],
+      decidedAt: now,
+      profileVersion: profile.matchVersion,
+      eligibilityVersion: 0,
+    } as never);
+    await db.execute(
+      db.raw
+        .sql`INSERT INTO job_facts ("jobId", "extractionId", facts, "factsHash", "factsVersion", closed, "builtAt") VALUES (${j.id}::uuid, ${factual}::uuid, '{}'::jsonb, 'h', 1, false, now())`
+        .affectedCount()
+        .build(),
+    );
+    await db.execute(
+      db.raw
+        .sql`INSERT INTO job_fact_conflicts (id, "jobId", "extractionId", field, "listingValue", "descriptionValue", quote, winner) VALUES (gen_random_uuid(), ${j.id}::uuid, ${conflicted}::uuid, 'f', '1'::jsonb, '2'::jsonb, 'q', 'listing')`
+        .affectedCount()
+        .build(),
+    );
+    expect(await sweep('extractions')).toEqual({ counted: 1, deleted: 1 });
+    const left = await ids('job_extractions');
+    expect(left).not.toContain(gone);
+    expect(left.sort()).toEqual(
+      [current, matched, factual, conflicted, recent].sort(),
+    );
+  });
+
+  it('attempts: deletes old rows, eval or not, keeps recent ones', async () => {
+    const j = await job();
+    for (const [at, ev] of [
+      [OLD, false],
+      [OLD, true],
+      [RECENT, false],
+      [RECENT, true],
+    ] as const)
+      await db.execute(
+        db.raw
+          .sql`INSERT INTO processing_attempts (id, "jobId", step, outcome, model, "inputTokens", "cachedInputTokens", "outputTokens", "latencyMs", "costUsd", eval, "createdAt") VALUES (gen_random_uuid(), ${j.id}::uuid, 'decision', 'ok', 'm', 0, 0, 0, 0, 0, ${ev}::boolean, ${at.toISOString()}::timestamptz)`
+          .affectedCount()
+          .build(),
+      );
+    expect(await sweep('attempts')).toEqual({ counted: 2, deleted: 2 });
+    expect(await ids('processing_attempts')).toHaveLength(2);
+  });
+
+  it('deleteSome deletes at most the limit', async () => {
+    const oldBatch = await batch(OLD);
+    for (let i = 0; i < 3; i++) await sighting(oldBatch, OLD, null);
+    expect(await repo.deleteSome('sightings', cutoffs, 2)).toBe(2);
+    expect(await repo.count('sightings', cutoffs)).toBe(1);
+  });
+
+  it('the other steps are not implemented yet', async () => {
+    await expect(repo.count('units', cutoffs)).rejects.toThrow(
+      'not implemented',
+    );
+  });
+});
