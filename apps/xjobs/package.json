@@ -23,6 +23,8 @@
     "db:spellings": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/spellings.ts",
     "db:post-sample": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/post-sample.ts",
     "db:language-compare": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/language-compare.ts",
+    "db:embed-backfill": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/embed-backfill.ts",
+    "db:gate-report": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/gate-report.ts",
     "processor:golden-import": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/processor-golden-import.ts",
     "processor:post-golden-import": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/processor-post-golden-import.ts",
     "processor:golden-draft": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/processor-golden-draft.ts",

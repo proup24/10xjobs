@@ -1,5 +1,5 @@
 /** Dot product. Inputs are L2-normalized, so this is cosine similarity. */
-export function cosine(a: number[], b: number[]): number {
+export function cosine(a: ArrayLike<number>, b: ArrayLike<number>): number {
   let sum = 0;
   for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
   return sum;

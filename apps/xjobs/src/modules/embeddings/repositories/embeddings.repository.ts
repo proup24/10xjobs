@@ -109,7 +109,7 @@ const TIMESTAMP = 'pg/timestamptz-date@1';
 /** pgvector's text form, `[x,y,…]`. */
 const toVector = (v: number[]): string => `[${v.join(',')}]`;
 /** pgvector's text form is JSON. */
-const fromVector = (text: unknown): number[] =>
+export const fromVector = (text: unknown): number[] =>
   JSON.parse(text as string) as number[];
 /** A nullable number travels as text, `''` for null. */
 const nullableNumber = (n: number | null): string =>
@@ -119,7 +119,7 @@ const nullableNumber = (n: number | null): string =>
  * The job `j` may be embedded: an active listing or post the processor reads
  * (`processorScopeSql`). Never a `post_role`.
  */
-const EMBEDDABLE = (raw: Raw) =>
+export const EMBEDDABLE = (raw: Raw) =>
   raw.sql`j.kind IN ('job', 'post') AND j.status = 'active'
     AND ${processorScopeSql(raw, 'j')}`.returns(BOOL);
 
@@ -131,22 +131,34 @@ const OPEN_AT = (raw: Raw, now: Date) =>
   );
 
 /**
+ * A current verdict: match `m` of published profile `p`, `qualified` or `review`, at
+ * the profile's current `matchVersion` (older verdicts describe an old profile).
+ */
+export const CURRENT_VERDICT = `p.state = 'published' AND m.outcome IN ('qualified', 'review')
+  AND m."profileVersion" = p."matchVersion"`;
+
+/**
+ * Every history verdict, as rows (id, "profileId", "jobId", outcome, "decidedAt"):
+ * current verdicts on listings only (`kind = 'job'`). B is the latest of them.
+ */
+export const HISTORY_VERDICTS = `SELECT m.id, m."profileId", m."jobId", m.outcome, m."decidedAt"
+    FROM job_matches m
+    JOIN profiles p ON p.id = m."profileId"
+    JOIN normalized_jobs hj ON hj.id = m."jobId"
+    WHERE ${CURRENT_VERDICT} AND hj.kind = 'job'`;
+
+/**
  * Each published profile's history (B), as rows ("profileId", "jobId"): its
- * `qualified` and `review` matches at its current `matchVersion`, on listings
- * only, the latest `historyPerProfile` by `decidedAt`.
+ * `HISTORY_VERDICTS`, the latest `historyPerProfile` by `decidedAt`.
  */
 const HISTORY = `SELECT ranked."profileId", ranked."jobId" FROM (
-    SELECT m."profileId", m."jobId", row_number() OVER (
-        PARTITION BY m."profileId" ORDER BY m."decidedAt" DESC, m.id DESC) AS rank
-      FROM job_matches m
-      JOIN profiles p ON p.id = m."profileId"
-      JOIN normalized_jobs hj ON hj.id = m."jobId"
-      WHERE p.state = 'published' AND m.outcome IN ('qualified', 'review')
-        AND m."profileVersion" = p."matchVersion" AND hj.kind = 'job') ranked
+    SELECT v."profileId", v."jobId", row_number() OVER (
+        PARTITION BY v."profileId" ORDER BY v."decidedAt" DESC, v.id DESC) AS rank
+      FROM (${HISTORY_VERDICTS}) v) ranked
   WHERE ranked.rank <= ${EMBED_CONFIG.historyPerProfile}`;
 
 /** SQL text with no values; the raw tag splices only values, so fixed text goes in as its strings. */
-function fixedSql(raw: Raw, text: string) {
+export function fixedSql(raw: Raw, text: string) {
   const strings = Object.assign([text], { raw: [text] });
   return (raw.sql as (s: TemplateStringsArray) => ReturnType<Raw['sql']>)(
     strings,

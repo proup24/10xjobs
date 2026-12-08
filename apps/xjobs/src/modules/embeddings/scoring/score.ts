@@ -18,7 +18,7 @@ export interface Relevance {
  * cosine and its history score (`historyBest`, when it has one).
  */
 export function scoreJob(
-  chunks: number[][],
+  chunks: readonly ArrayLike<number>[],
   profiles: ProfileVector[],
   historyBest: Map<string, number>,
 ): { byProfile: Map<string, number>; relevance: Relevance } {

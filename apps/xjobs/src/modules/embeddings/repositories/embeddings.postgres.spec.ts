@@ -9,6 +9,7 @@ import type { SeedEnvironmentVariables } from 'src/config';
 import type { DatabaseService } from 'src/database';
 import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
+import { GateReportRepository } from '../report/report.repository';
 import { PrismaEmbeddingsRepository } from './embeddings.repository';
 
 /**
@@ -664,6 +665,86 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
         (await repo.historyBest(MODEL, axes(1, 0), randomUUID())).size,
       ).toBe(0);
     }, 60_000);
+  });
+
+  describe('the gate report loader', () => {
+    const now = new Date();
+    const since = new Date(now.getTime() - 30 * DAY);
+    const recent = new Date(now.getTime() - 2 * DAY);
+    const old = new Date(now.getTime() - 40 * DAY);
+
+    it('loads window jobs with vectors, every history verdict with earlier vectors, and post roles’ outcomes', async () => {
+      const report = new GateReportRepository({ db } as DatabaseService);
+      const p = await profile();
+      await repo.saveProfile(p.id, MODEL, p.matchVersion, 'h', axes(1, 0));
+      const earlier = await scopedJob({ firstSeenAt: old });
+      const listing = await scopedJob({ firstSeenAt: recent });
+      const rejected = await scopedJob({ firstSeenAt: recent });
+      const unembedded = await scopedJob({ firstSeenAt: recent });
+      const post = await scopedJob({ kind: 'post', firstSeenAt: recent });
+      const role = await scopedJob({ kind: 'post_role', parentJobId: post });
+      for (const id of [earlier, listing, rejected, post])
+        await storeVector(id, axes(1, 1));
+      await repo.saveJob(earlier, 'gte-small', now, 'h', [], axes(0, 1));
+      const decidedAt = new Date(now.getTime() - DAY);
+      await match(p, earlier, { decidedAt: old });
+      await match(p, listing, { outcome: 'review', decidedAt });
+      await match(p, rejected, { outcome: 'rejected', decidedAt });
+      await match(p, unembedded, {
+        decidedAt: new Date(decidedAt.getTime() + 1000),
+      });
+      await match(p, role, { decidedAt });
+
+      const input = await report.loadInput(MODEL, since);
+
+      expect(input.jobs.map((j) => [j.jobId, j.kind])).toEqual(
+        expect.arrayContaining([
+          [listing, 'job'],
+          [rejected, 'job'],
+          [post, 'post'],
+        ]),
+      );
+      expect(input.jobs).toHaveLength(3);
+      const loadedPost = input.jobs.find((j) => j.jobId === post)!;
+      expect(loadedPost.roleOutcomes).toEqual(['qualified']);
+      expect(loadedPost.chunks).toHaveLength(2);
+      expect(loadedPost.vector).toBeInstanceOf(Float32Array);
+      expect(loadedPost.vector[0]).toBeCloseTo(Math.SQRT1_2, 5);
+      expect(
+        input.jobs.find((j) => j.jobId === listing)!.roleOutcomes,
+      ).toBeUndefined();
+      // Listings only, qualified or review, oldest first.
+      expect(input.verdicts.map((v) => [v.jobId, v.outcome])).toEqual([
+        [earlier, 'qualified'],
+        [listing, 'review'],
+        [unembedded, 'qualified'],
+      ]);
+      // A history listing first seen before the window brings its own vectors (this model's).
+      expect(input.historyJobs.map((j) => j.jobId)).toEqual([earlier]);
+      expect(input.historyJobs[0]!.vector[0]).toBeCloseTo(Math.SQRT1_2, 5);
+      expect(input.profiles.map((x) => x.profileId)).toEqual([p.id]);
+    });
+
+    it('lists embeddable jobs in the window with no job vector for the model, oldest first', async () => {
+      const report = new GateReportRepository({ db } as DatabaseService);
+      const newer = await scopedJob({ linkedIn: true, firstSeenAt: recent });
+      const older = await scopedJob({
+        linkedIn: true,
+        closed: true,
+        firstSeenAt: new Date(now.getTime() - 3 * DAY),
+      });
+      const post = await scopedJob({ kind: 'post', firstSeenAt: recent });
+      const embedded = await scopedJob({ linkedIn: true, firstSeenAt: recent });
+      await storeVector(embedded, axes(1, 0));
+      await scopedJob({ linkedIn: true, firstSeenAt: old });
+      await scopedJob({ firstSeenAt: recent }); // out of the processor's scope
+      await scopedJob({ kind: 'post_role', parentJobId: post });
+
+      const ids = await report.listBackfill(MODEL, since);
+      expect(ids[0]).toBe(older);
+      expect([...ids].sort()).toEqual([older, newer, post].sort());
+      expect(await report.listBackfill('gte-small', since)).toContain(embedded);
+    });
   });
 
   describe('sweepRetention', () => {
