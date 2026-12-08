@@ -4,6 +4,7 @@ import type { RetentionCutoffs, RetentionStep } from './retention.types';
 
 const UUID = 'pg/uuid@1';
 const INT = 'pg/int4@1';
+const BOOL = 'pg/bool@1';
 /** Postgres' int4 maximum: `LIMIT` with no practical limit, for `count`. */
 const ALL = 2_147_483_647;
 
@@ -98,6 +99,126 @@ function candidateIds(
   }
 }
 
+/** A Postgres array literal of uuids (they come from the database). */
+function uuidArray(ids: readonly string[]): string {
+  return `{${ids.join(',')}}`;
+}
+
+/**
+ * A walk longer than this is a cycle (or data too odd to trust): its unit is
+ * held, so bad data can neither hang the sweep nor be deleted.
+ */
+const MAX_DEPTH = 64;
+
+/**
+ * Every job of a unit that isn't held, as `(id, root)`. A unit is the jobs
+ * whose walk up `parentJobId`, then `mergedIntoId`, ends at the same root.
+ * `count` and `deleteSome` both splice this, so they never disagree.
+ *
+ * Besides the spec's three holds (seen in the window, applied in the hold,
+ * an email in the hold), a unit is held when deleting it could fail on a
+ * Restrict key from a row outside it: a parent or merge key across two units
+ * (both are held), or a match, facts or conflict row of another unit that
+ * reads one of its extractions.
+ */
+function deletableUnitJobs(raw: Raw, c: RetentionCutoffs) {
+  const window = c.window.toISOString();
+  const hold = c.hold.toISOString();
+  return raw.sql`WITH RECURSIVE up(id, root, depth) AS (
+      SELECT j.id, j.id, 0 FROM normalized_jobs j
+      UNION ALL
+      SELECT up.id, COALESCE(j."parentJobId", j."mergedIntoId"), up.depth + 1
+      FROM up JOIN normalized_jobs j ON j.id = up.root
+      WHERE COALESCE(j."parentJobId", j."mergedIntoId") IS NOT NULL
+        AND up.depth < ${MAX_DEPTH}::int4),
+    member AS (
+      SELECT DISTINCT ON (id) id, root, depth FROM up ORDER BY id, depth DESC),
+    held(root) AS (
+      SELECT m.root FROM member m JOIN normalized_jobs j ON j.id = m.id
+      WHERE m.depth >= ${MAX_DEPTH}::int4
+        OR j."lastSeenAt" >= ${window}::timestamptz
+      UNION
+      SELECT m.root FROM member m JOIN job_decisions d ON d."jobId" = m.id
+      WHERE d.status = 'applied' AND d."decidedAt" >= ${hold}::timestamptz
+      UNION
+      SELECT m.root FROM member m JOIN email_sends s ON s."jobId" = m.id
+      WHERE s."createdAt" >= ${hold}::timestamptz
+      UNION
+      SELECT m.root FROM member m JOIN email_sends s ON s."postJobId" = m.id
+      WHERE s."createdAt" >= ${hold}::timestamptz
+      UNION
+      SELECT unnest(ARRAY[m.root, t.root])
+      FROM normalized_jobs j
+      JOIN member m ON m.id = j.id
+      JOIN member t ON t.id = j."parentJobId" OR t.id = j."mergedIntoId"
+      WHERE t.root <> m.root
+      UNION
+      SELECT m.root FROM job_extractions e
+      JOIN member m ON m.id = e."jobId"
+      JOIN job_matches x ON x."extractionId" = e.id
+      JOIN member xm ON xm.id = x."jobId"
+      WHERE xm.root <> m.root
+      UNION
+      SELECT m.root FROM job_extractions e
+      JOIN member m ON m.id = e."jobId"
+      JOIN job_facts x ON x."extractionId" = e.id
+      JOIN member xm ON xm.id = x."jobId"
+      WHERE xm.root <> m.root
+      UNION
+      SELECT m.root FROM job_extractions e
+      JOIN member m ON m.id = e."jobId"
+      JOIN job_fact_conflicts x ON x."extractionId" = e.id
+      JOIN member xm ON xm.id = x."jobId"
+      WHERE xm.root <> m.root)
+    SELECT m.id, m.root FROM member m
+    WHERE NOT EXISTS (SELECT 1 FROM held h WHERE h.root = m.root)`.returnsRow({
+    id: UUID,
+    root: UUID,
+  });
+}
+
+/**
+ * The order to delete a unit's jobs in: groups, each one `DELETE`, where no
+ * job references a job of its own or a later group. A job's level is one
+ * more than the highest level it points at (parent or merge target), so the
+ * highest level goes first. `null` on a cycle.
+ */
+function deletionLevels(
+  jobs: readonly {
+    id: string;
+    parentJobId: string | null;
+    mergedIntoId: string | null;
+  }[],
+): string[][] | null {
+  const byId = new Map(jobs.map((j) => [j.id, j]));
+  const level = new Map<string, number>();
+  const visiting = new Set<string>();
+  const levelOf = (id: string): number | null => {
+    const known = level.get(id);
+    if (known !== undefined) return known;
+    if (visiting.has(id)) return null;
+    visiting.add(id);
+    let l = 0;
+    const j = byId.get(id);
+    for (const target of [j?.parentJobId, j?.mergedIntoId]) {
+      if (!target || !byId.has(target)) continue;
+      const t = levelOf(target);
+      if (t === null) return null;
+      l = Math.max(l, t + 1);
+    }
+    visiting.delete(id);
+    level.set(id, l);
+    return l;
+  };
+  const groups: string[][] = [];
+  for (const j of jobs) {
+    const l = levelOf(j.id);
+    if (l === null) return null;
+    (groups[l] ??= []).push(j.id);
+  }
+  return groups.filter(Boolean).reverse();
+}
+
 @Injectable()
 export class PrismaRetentionRepository extends RetentionRepository {
   constructor(private readonly database: DatabaseService) {
@@ -105,10 +226,13 @@ export class PrismaRetentionRepository extends RetentionRepository {
   }
 
   async count(step: RetentionStep, c: RetentionCutoffs): Promise<number> {
-    if (!isHistory(step)) throw new Error('not implemented');
     const { raw } = this.database.db;
+    let rows;
+    if (step === 'units') rows = deletableUnitJobs(raw, c);
+    else if (isHistory(step)) rows = candidateIds(raw, step, c, ALL);
+    else throw new Error('not implemented');
     const [row] = await this.database.db.query(
-      raw.sql`SELECT count(*)::int4 AS n FROM (${candidateIds(raw, step, c, ALL)}) c`
+      raw.sql`SELECT count(*)::int4 AS n FROM (${rows}) c`
         .returnsRow({ n: INT })
         .build(),
     );
@@ -120,6 +244,7 @@ export class PrismaRetentionRepository extends RetentionRepository {
     c: RetentionCutoffs,
     limit: number,
   ): Promise<number> {
+    if (step === 'units') return this.deleteUnits(c, limit);
     if (!isHistory(step)) throw new Error('not implemented');
     const { raw } = this.database.db;
     const ids = candidateIds(raw, step, c, limit);
@@ -135,5 +260,140 @@ export class PrismaRetentionRepository extends RetentionRepository {
       statement.affectedCount().build(),
     );
     return result.affectedRows;
+  }
+
+  /** At most `limit` units, each in its own transaction. */
+  private async deleteUnits(
+    c: RetentionCutoffs,
+    limit: number,
+  ): Promise<number> {
+    const { raw } = this.database.db;
+    const rows = await this.database.db.query(
+      raw.sql`SELECT id, root FROM (
+          SELECT d.id, d.root, dense_rank() OVER (ORDER BY d.root) AS r
+          FROM (${deletableUnitJobs(raw, c)}) d) x
+        WHERE x.r <= ${limit}::int4`
+        .returnsRow({ id: UUID, root: UUID })
+        .build(),
+    );
+    const units = new Map<string, string[]>();
+    for (const row of rows) {
+      const root = row.root as string;
+      units.set(root, [...(units.get(root) ?? []), row.id as string]);
+    }
+    let deleted = 0;
+    for (const ids of units.values()) deleted += await this.deleteUnit(ids, c);
+    return deleted;
+  }
+
+  /**
+   * Deletes one unit, or nothing when it changed since it was picked. Its
+   * jobs and extractions are locked first (`FOR UPDATE` blocks the key
+   * checks of any new row pointing at them, and every update of a job), then
+   * the unit is checked again, so a job seen or applied to meanwhile stays.
+   */
+  private async deleteUnit(
+    unit: string[],
+    c: RetentionCutoffs,
+  ): Promise<number> {
+    // Raw SQL takes scalars only: the ids travel as an array literal.
+    const ids = uuidArray(unit);
+    const window = c.window.toISOString();
+    const hold = c.hold.toISOString();
+    return this.database.db.transaction(async (tx) => {
+      const run = (statement: ReturnType<Raw['sql']>) =>
+        tx.execute(statement.affectedCount().build());
+      const jobs = await tx.query(
+        tx.raw.sql`SELECT id, "parentJobId", "mergedIntoId" FROM normalized_jobs
+          WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`
+          .returnsRow({ id: UUID, parentJobId: UUID, mergedIntoId: UUID })
+          .build(),
+      );
+      if (jobs.length !== unit.length) return 0;
+      await run(
+        tx.raw.sql`SELECT id FROM job_extractions
+          WHERE "jobId" = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`,
+      );
+      const [check] = await tx.query(
+        tx.raw.sql`SELECT (
+            EXISTS (SELECT 1 FROM normalized_jobs j
+              WHERE j.id = ANY(${ids}::uuid[])
+                AND (j."lastSeenAt" >= ${window}::timestamptz
+                  OR j."parentJobId" <> ALL(${ids}::uuid[])
+                  OR j."mergedIntoId" <> ALL(${ids}::uuid[])))
+            OR EXISTS (SELECT 1 FROM normalized_jobs k
+              WHERE (k."parentJobId" = ANY(${ids}::uuid[])
+                  OR k."mergedIntoId" = ANY(${ids}::uuid[]))
+                AND k.id <> ALL(${ids}::uuid[]))
+            OR EXISTS (SELECT 1 FROM job_decisions d
+              WHERE d."jobId" = ANY(${ids}::uuid[]) AND d.status = 'applied'
+                AND d."decidedAt" >= ${hold}::timestamptz)
+            OR EXISTS (SELECT 1 FROM email_sends s
+              WHERE (s."jobId" = ANY(${ids}::uuid[])
+                  OR s."postJobId" = ANY(${ids}::uuid[]))
+                AND s."createdAt" >= ${hold}::timestamptz)
+            OR EXISTS (SELECT 1 FROM job_extractions e
+              JOIN job_matches x ON x."extractionId" = e.id
+              WHERE e."jobId" = ANY(${ids}::uuid[])
+                AND x."jobId" <> ALL(${ids}::uuid[]))
+            OR EXISTS (SELECT 1 FROM job_extractions e
+              JOIN job_facts x ON x."extractionId" = e.id
+              WHERE e."jobId" = ANY(${ids}::uuid[])
+                AND x."jobId" <> ALL(${ids}::uuid[]))
+            OR EXISTS (SELECT 1 FROM job_extractions e
+              JOIN job_fact_conflicts x ON x."extractionId" = e.id
+              WHERE e."jobId" = ANY(${ids}::uuid[])
+                AND x."jobId" <> ALL(${ids}::uuid[]))
+          ) AS held`
+          .returnsRow({ held: BOOL })
+          .build(),
+      );
+      if (check?.held !== false) return 0;
+      const levels = deletionLevels(
+        jobs.map((j) => ({
+          id: j.id as string,
+          parentJobId: (j.parentJobId as string | null) ?? null,
+          mergedIntoId: (j.mergedIntoId as string | null) ?? null,
+        })),
+      );
+      if (!levels) return 0;
+      // The Restrict keys onto the unit's extractions and jobs go first;
+      // every other key onto them cascades or sets null.
+      await run(
+        tx.raw
+          .sql`DELETE FROM processing_attempts WHERE "jobId" = ANY(${ids}::uuid[])`,
+      );
+      await run(
+        tx.raw.sql`DELETE FROM job_facts WHERE "jobId" = ANY(${ids}::uuid[])`,
+      );
+      await run(
+        tx.raw
+          .sql`DELETE FROM job_fact_conflicts WHERE "jobId" = ANY(${ids}::uuid[])`,
+      );
+      await run(
+        tx.raw.sql`DELETE FROM job_matches WHERE "jobId" = ANY(${ids}::uuid[])`,
+      );
+      await run(
+        tx.raw.sql`UPDATE normalized_jobs SET "currentExtractionId" = NULL
+          WHERE id = ANY(${ids}::uuid[]) AND "currentExtractionId" IS NOT NULL`,
+      );
+      await run(
+        tx.raw
+          .sql`DELETE FROM job_extractions WHERE "jobId" = ANY(${ids}::uuid[])`,
+      );
+      await run(
+        tx.raw
+          .sql`DELETE FROM normalized_job_sources WHERE "jobId" = ANY(${ids}::uuid[])`,
+      );
+      let deleted = 0;
+      for (const level of levels) {
+        const result = await run(
+          tx.raw
+            .sql`DELETE FROM normalized_jobs WHERE id = ANY(${uuidArray(level)}::uuid[])`,
+        );
+        deleted += result.affectedRows;
+      }
+      return deleted;
+    });
   }
 }

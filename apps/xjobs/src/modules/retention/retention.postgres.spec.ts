@@ -99,10 +99,17 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     return row;
   }
 
-  async function job() {
+  async function job(
+    over: {
+      kind?: 'job' | 'post' | 'post_role';
+      parentJobId?: string;
+      lastSeenAt?: Date;
+    } = {},
+  ) {
     return db.orm.public.NormalizedJob.create({
       jobKey: randomUUID(),
-      kind: 'job',
+      kind: over.kind ?? 'job',
+      parentJobId: over.parentJobId ?? null,
       status: 'active',
       mergedIntoId: null,
       title: 'Backend Engineer',
@@ -119,8 +126,8 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
       postingUrl: `https://example.com/${randomUUID()}`,
       closed: false,
       fieldSources: {},
-      firstSeenAt: OLD,
-      lastSeenAt: now,
+      firstSeenAt: new Date(now.getTime() - 400 * DAY),
+      lastSeenAt: over.lastSeenAt ?? now,
       processingStatus: 'processed',
       processingReason: null,
       processingRequestedAt: OLD,
@@ -175,6 +182,74 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
         .build(),
     );
     return row.id;
+  }
+
+  /** A user with a published profile. */
+  async function userWithProfile() {
+    const userId = randomUUID();
+    await db.execute(
+      db.raw
+        .sql`INSERT INTO auth.users (id, aud, role, email) VALUES (${userId}::uuid, 'authenticated', 'authenticated', ${`${userId}@example.com`})`
+        .affectedCount()
+        .build(),
+    );
+    await db.execute(
+      db.raw
+        .sql`INSERT INTO users (id, "createdAt", "updatedAt") VALUES (${userId}::uuid, now(), now()) ON CONFLICT (id) DO NOTHING`
+        .affectedCount()
+        .build(),
+    );
+    const profile = await db.orm.public.Profile.create({
+      userId,
+      position: 'backend_engineer',
+      yearsOfExperience: 6,
+      timezoneCurrent: 60,
+      timezoneMin: -60,
+      timezoneMax: 180,
+      engagements: ['employee'],
+      seniorities: ['senior'],
+      noticePeriodDays: 30,
+      contractTypes: ['full_time'],
+      locations: {
+        remote: [{ kind: 'region', code: 'EMEA' }],
+        hybrid: [],
+        onsite: [],
+      },
+      languages: [{ lang: 'en', level: 'fluent' }],
+      salaryMin: null,
+      salaryCurrency: null,
+      salaryPeriod: null,
+      acceptsAnyCurrency: true,
+      acceptedCurrencies: [],
+      state: 'published',
+      publishedAt: now,
+    } as never);
+    return { userId, profile };
+  }
+
+  async function match(
+    userId: string,
+    profile: { id: string; matchVersion: number },
+    jobId: string,
+    extractionId: string,
+  ) {
+    await db.orm.public.JobMatch.create({
+      userId,
+      profileId: profile.id,
+      jobId,
+      extractionId,
+      factsHash: 'h1',
+      matcherVersion: 1,
+      outcome: 'qualified',
+      unverified: false,
+      reviewRule: null,
+      reviewField: null,
+      stackScore: '0.5',
+      checks: [],
+      decidedAt: now,
+      profileVersion: profile.matchVersion,
+      eligibilityVersion: 0,
+    } as never);
   }
 
   const idsOf = {
@@ -291,61 +366,8 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
       currentExtractionId: current,
     });
-    const userId = randomUUID();
-    await db.execute(
-      db.raw
-        .sql`INSERT INTO auth.users (id, aud, role, email) VALUES (${userId}::uuid, 'authenticated', 'authenticated', ${`${userId}@example.com`})`
-        .affectedCount()
-        .build(),
-    );
-    await db.execute(
-      db.raw
-        .sql`INSERT INTO users (id, "createdAt", "updatedAt") VALUES (${userId}::uuid, now(), now()) ON CONFLICT (id) DO NOTHING`
-        .affectedCount()
-        .build(),
-    );
-    const profile = await db.orm.public.Profile.create({
-      userId,
-      position: 'backend_engineer',
-      yearsOfExperience: 6,
-      timezoneCurrent: 60,
-      timezoneMin: -60,
-      timezoneMax: 180,
-      engagements: ['employee'],
-      seniorities: ['senior'],
-      noticePeriodDays: 30,
-      contractTypes: ['full_time'],
-      locations: {
-        remote: [{ kind: 'region', code: 'EMEA' }],
-        hybrid: [],
-        onsite: [],
-      },
-      languages: [{ lang: 'en', level: 'fluent' }],
-      salaryMin: null,
-      salaryCurrency: null,
-      salaryPeriod: null,
-      acceptsAnyCurrency: true,
-      acceptedCurrencies: [],
-      state: 'published',
-      publishedAt: now,
-    } as never);
-    await db.orm.public.JobMatch.create({
-      userId,
-      profileId: profile.id,
-      jobId: j.id,
-      extractionId: matched,
-      factsHash: 'h1',
-      matcherVersion: 1,
-      outcome: 'qualified',
-      unverified: false,
-      reviewRule: null,
-      reviewField: null,
-      stackScore: '0.5',
-      checks: [],
-      decidedAt: now,
-      profileVersion: profile.matchVersion,
-      eligibilityVersion: 0,
-    } as never);
+    const { userId, profile } = await userWithProfile();
+    await match(userId, profile, j.id, matched);
     await db.execute(
       db.raw
         .sql`INSERT INTO job_facts ("jobId", "extractionId", facts, "factsHash", "factsVersion", closed, "builtAt") VALUES (${j.id}::uuid, ${factual}::uuid, '{}'::jsonb, 'h', 1, false, now())`
@@ -392,8 +414,242 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
   });
 
   it('the other steps are not implemented yet', async () => {
-    await expect(repo.count('units', cutoffs)).rejects.toThrow(
+    await expect(repo.count('orphanRawItems', cutoffs)).rejects.toThrow(
       'not implemented',
     );
+  });
+
+  const DAYS_AGO = (n: number) => new Date(now.getTime() - n * DAY);
+
+  async function exec(statement: ReturnType<DatabaseClient['raw']['sql']>) {
+    await db.execute(statement.affectedCount().build());
+  }
+
+  async function mergeInto(id: string, into: string) {
+    await exec(
+      db.raw
+        .sql`UPDATE normalized_jobs SET status = 'merged', "mergedIntoId" = ${into}::uuid WHERE id = ${id}::uuid`,
+    );
+  }
+
+  async function decide(
+    userId: string,
+    jobId: string,
+    status: 'applied' | 'dismissed',
+    at: Date,
+  ) {
+    await exec(
+      db.raw
+        .sql`INSERT INTO job_decisions ("userId", "jobId", status, "decidedAt") VALUES (${userId}::uuid, ${jobId}::uuid, ${status}::text, ${at.toISOString()}::timestamptz)`,
+    );
+  }
+
+  async function attempt(jobId: string, extractionId: string) {
+    await exec(
+      db.raw
+        .sql`INSERT INTO processing_attempts (id, "jobId", "extractionId", step, outcome, model, "inputTokens", "cachedInputTokens", "outputTokens", "latencyMs", "costUsd", eval, "createdAt") VALUES (gen_random_uuid(), ${jobId}::uuid, ${extractionId}::uuid, 'decision', 'ok', 'm', 0, 0, 0, 0, 0, false, now())`,
+    );
+  }
+
+  async function facts(jobId: string, extractionId: string) {
+    await exec(
+      db.raw
+        .sql`INSERT INTO job_facts ("jobId", "extractionId", facts, "factsHash", "factsVersion", closed, "builtAt") VALUES (${jobId}::uuid, ${extractionId}::uuid, '{}'::jsonb, 'h', 1, false, now())`,
+    );
+    await exec(
+      db.raw
+        .sql`INSERT INTO job_fact_conflicts (id, "jobId", "extractionId", field, "listingValue", "descriptionValue", quote, winner) VALUES (gen_random_uuid(), ${jobId}::uuid, ${extractionId}::uuid, 'f', '1'::jsonb, '2'::jsonb, 'q', 'listing')`,
+    );
+  }
+
+  /** A job with a current extraction, a source, facts and an attempt. */
+  async function fullJob(over: Parameters<typeof job>[0] = {}) {
+    const j = await job(over);
+    const e = await extraction(j.id, OLD);
+    await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+      currentExtractionId: e,
+    });
+    const item = await rawItem();
+    const v = await version(item.id, (await batch(OLD)).id, OLD);
+    await link(j.id, item.id, (await normalized(v.id, OLD)).id);
+    await facts(j.id, e);
+    await attempt(j.id, e);
+    return { id: j.id, extractionId: e };
+  }
+
+  async function jobIds(): Promise<string[]> {
+    return (await db.orm.public.NormalizedJob.all()).map((r) => r.id).sort();
+  }
+
+  const counts = {
+    job_matches: () => db.raw.sql`SELECT count(*)::int4 AS n FROM job_matches`,
+    job_decisions: () =>
+      db.raw.sql`SELECT count(*)::int4 AS n FROM job_decisions`,
+    job_facts: () => db.raw.sql`SELECT count(*)::int4 AS n FROM job_facts`,
+    job_fact_conflicts: () =>
+      db.raw.sql`SELECT count(*)::int4 AS n FROM job_fact_conflicts`,
+    job_extractions: () =>
+      db.raw.sql`SELECT count(*)::int4 AS n FROM job_extractions`,
+    processing_attempts: () =>
+      db.raw.sql`SELECT count(*)::int4 AS n FROM processing_attempts`,
+    normalized_job_sources: () =>
+      db.raw.sql`SELECT count(*)::int4 AS n FROM normalized_job_sources`,
+  };
+  async function rowCount(table: keyof typeof counts): Promise<number> {
+    const [row] = await db.query(
+      counts[table]().returnsRow({ n: 'pg/int4@1' }).build(),
+    );
+    return Number(row?.n ?? 0);
+  }
+
+  it('units: deletes an unseen job with everything that hangs off it', async () => {
+    const { userId, profile } = await userWithProfile();
+    const j = await fullJob({ lastSeenAt: OLD });
+    await match(userId, profile, j.id, j.extractionId);
+    await decide(userId, j.id, 'dismissed', DAYS_AGO(10));
+    expect(await sweep('units', 10)).toEqual({ counted: 1, deleted: 1 });
+    expect(await jobIds()).toEqual([]);
+    for (const table of [
+      'job_matches',
+      'job_decisions',
+      'job_facts',
+      'job_fact_conflicts',
+      'job_extractions',
+      'processing_attempts',
+      'normalized_job_sources',
+    ] as const)
+      expect(await rowCount(table)).toBe(0);
+  });
+
+  it('units: keeps a job seen in the window', async () => {
+    const j = await fullJob({ lastSeenAt: RECENT });
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toEqual([j.id]);
+  });
+
+  it('units: an applied decision holds for its 180 days', async () => {
+    const { userId } = await userWithProfile();
+    const held = await fullJob({ lastSeenAt: OLD });
+    const gone = await fullJob({ lastSeenAt: OLD });
+    await decide(userId, held.id, 'applied', DAYS_AGO(100));
+    await decide(userId, gone.id, 'applied', DAYS_AGO(200));
+    expect(await sweep('units')).toEqual({ counted: 1, deleted: 1 });
+    expect(await jobIds()).toEqual([held.id]);
+  });
+
+  it('units: an email on the post, failed or not, holds the post and its roles', async () => {
+    const { userId } = await userWithProfile();
+    const post = await job({ kind: 'post', lastSeenAt: OLD });
+    const r1 = await job({
+      kind: 'post_role',
+      parentJobId: post.id,
+      lastSeenAt: OLD,
+    });
+    const r2 = await job({
+      kind: 'post_role',
+      parentJobId: post.id,
+      lastSeenAt: OLD,
+    });
+    const other = await job({ lastSeenAt: RECENT });
+    await exec(
+      db.raw
+        .sql`INSERT INTO email_sends ("userId", "jobId", "postJobId", source, status, "toAddress", "toNormalized", "createdAt") VALUES (${userId}::uuid, ${other.id}::uuid, ${post.id}::uuid, 'auto', 'failed', 'a@b.c', 'a@b.c', ${DAYS_AGO(100).toISOString()}::timestamptz)`,
+    );
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toEqual([post.id, r1.id, r2.id, other.id].sort());
+  });
+
+  it('units: a role is kept while its post is seen', async () => {
+    const post = await job({ kind: 'post', lastSeenAt: RECENT });
+    const role = await fullJob({
+      kind: 'post_role',
+      parentJobId: post.id,
+      lastSeenAt: OLD,
+    });
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toEqual([post.id, role.id].sort());
+  });
+
+  /** A merged into B; B's role R merged into A's role RA. */
+  async function mergedGraph(seen: { r?: Date } = {}) {
+    const a = await fullJob({ kind: 'post', lastSeenAt: OLD });
+    const b = await fullJob({ kind: 'post', lastSeenAt: OLD });
+    const ra = await fullJob({
+      kind: 'post_role',
+      parentJobId: a.id,
+      lastSeenAt: OLD,
+    });
+    const r = await fullJob({
+      kind: 'post_role',
+      parentJobId: b.id,
+      lastSeenAt: seen.r ?? OLD,
+    });
+    await mergeInto(a.id, b.id);
+    await mergeInto(r.id, ra.id);
+    return [a.id, b.id, ra.id, r.id].sort();
+  }
+
+  it('units: one held member holds the whole merged graph', async () => {
+    const all = await mergedGraph({ r: RECENT });
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toEqual(all);
+  });
+
+  it('units: deletes the whole merged graph with no key error', async () => {
+    await mergedGraph();
+    expect(await sweep('units')).toEqual({ counted: 4, deleted: 4 });
+    expect(await jobIds()).toEqual([]);
+    expect(await rowCount('job_extractions')).toBe(0);
+  });
+
+  it('units: deleteSome deletes at most the limit of units', async () => {
+    await fullJob({ lastSeenAt: OLD });
+    await fullJob({ lastSeenAt: OLD });
+    expect(await repo.deleteSome('units', cutoffs, 1)).toBe(1);
+    expect(await repo.count('units', cutoffs)).toBe(1);
+    expect(await jobIds()).toHaveLength(1);
+  });
+
+  it('units: a merge cycle is held, not looped over', async () => {
+    const a = await job({ lastSeenAt: OLD });
+    const b = await job({ lastSeenAt: OLD });
+    await mergeInto(a.id, b.id);
+    await mergeInto(b.id, a.id);
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toEqual([a.id, b.id].sort());
+  });
+
+  it('units: a merge across units holds both, so no key fails', async () => {
+    const post = await job({ kind: 'post', lastSeenAt: OLD });
+    const role = await job({
+      kind: 'post_role',
+      parentJobId: post.id,
+      lastSeenAt: OLD,
+    });
+    const target = await job({ lastSeenAt: OLD });
+    await mergeInto(role.id, target.id);
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toHaveLength(3);
+  });
+
+  it('units: an extraction another unit still reads holds its unit', async () => {
+    const { userId, profile } = await userWithProfile();
+    const owner = await fullJob({ lastSeenAt: OLD });
+    const reader = await fullJob({ lastSeenAt: RECENT });
+    await match(userId, profile, reader.id, owner.extractionId);
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toEqual([owner.id, reader.id].sort());
+  });
+
+  it('units: a unit seen after it was picked is checked again and kept', async () => {
+    const j = await fullJob({ lastSeenAt: RECENT });
+    // As if picked while unseen: the transaction's own check keeps it.
+    const deleteUnit = (
+      repo as unknown as {
+        deleteUnit(ids: string[], c: typeof cutoffs): Promise<number>;
+      }
+    ).deleteUnit.bind(repo);
+    expect(await deleteUnit([j.id], cutoffs)).toBe(0);
+    expect(await jobIds()).toEqual([j.id]);
   });
 });
