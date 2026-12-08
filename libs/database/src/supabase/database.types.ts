@@ -1020,6 +1020,48 @@ export type Database = {
           },
         ];
       };
+      job_embeddings: {
+        Row: {
+          chunkIndex: number;
+          createdAt: string;
+          id: string;
+          jobId: string;
+          jobUpdatedAt: string;
+          model: string;
+          textHash: string;
+          vector: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          chunkIndex: number;
+          createdAt?: string;
+          id: string;
+          jobId: string;
+          jobUpdatedAt: string;
+          model: string;
+          textHash: string;
+          vector: string;
+        };
+        Update: {
+          chunkIndex?: number;
+          createdAt?: string;
+          id?: string;
+          jobId?: string;
+          jobUpdatedAt?: string;
+          model?: string;
+          textHash?: string;
+          vector?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'job_embeddings_jobId_fkey';
+            columns: ['jobId'];
+            isOneToOne: false;
+            referencedRelation: 'normalized_jobs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       job_extractions: {
         Row: {
           arrangement: string | null;
@@ -1365,6 +1407,45 @@ export type Database = {
             columns: ['userId'];
             isOneToOne: false;
             referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      job_relevance: {
+        Row: {
+          bestProfileId: string | null;
+          bestScore: number | null;
+          historyScore: number | null;
+          jobId: string;
+          model: string;
+          scoredAt: string;
+          textScore: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          bestProfileId?: string | null;
+          bestScore?: number | null;
+          historyScore?: number | null;
+          jobId: string;
+          model: string;
+          scoredAt: string;
+          textScore?: number | null;
+        };
+        Update: {
+          bestProfileId?: string | null;
+          bestScore?: number | null;
+          historyScore?: number | null;
+          jobId?: string;
+          model?: string;
+          scoredAt?: string;
+          textScore?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'job_relevance_jobId_fkey';
+            columns: ['jobId'];
+            isOneToOne: false;
+            referencedRelation: 'normalized_jobs';
             referencedColumns: ['id'];
           },
         ];
@@ -1958,6 +2039,42 @@ export type Database = {
             columns: ['jobId'];
             isOneToOne: false;
             referencedRelation: 'normalized_jobs';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      profile_embeddings: {
+        Row: {
+          createdAt: string;
+          matchVersion: number;
+          model: string;
+          profileId: string;
+          textHash: string;
+          vector: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          createdAt?: string;
+          matchVersion: number;
+          model: string;
+          profileId: string;
+          textHash: string;
+          vector: string;
+        };
+        Update: {
+          createdAt?: string;
+          matchVersion?: number;
+          model?: string;
+          profileId?: string;
+          textHash?: string;
+          vector?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'profile_embeddings_profileId_fkey';
+            columns: ['profileId'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
             referencedColumns: ['id'];
           },
         ];
