@@ -731,13 +731,14 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
       );
       expect(input.jobs).toHaveLength(3);
       const loadedPost = input.jobs.find((j) => j.jobId === post)!;
-      expect(loadedPost.roleOutcomes).toEqual(['qualified']);
+      expect(loadedPost.outcomes).toEqual(['qualified']);
       expect(loadedPost.chunks).toHaveLength(2);
       expect(loadedPost.vector).toBeInstanceOf(Float32Array);
       expect(loadedPost.vector[0]).toBeCloseTo(Math.SQRT1_2, 5);
-      expect(
-        input.jobs.find((j) => j.jobId === listing)!.roleOutcomes,
-      ).toBeUndefined();
+      const loaded = (id: string) => input.jobs.find((j) => j.jobId === id)!;
+      expect(loaded(listing).outcomes).toEqual(['review']);
+      expect(loaded(rejected).outcomes).toEqual(['rejected']);
+      expect(loaded(listing).prefilterSkipped).toBe(false);
       // Listings only, qualified or review, oldest first.
       expect(input.verdicts.map((v) => [v.jobId, v.outcome])).toEqual([
         [earlier, 'qualified'],
@@ -748,6 +749,46 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
       expect(input.historyJobs.map((j) => j.jobId)).toEqual([earlier]);
       expect(input.historyJobs[0]!.vector[0]).toBeCloseTo(Math.SQRT1_2, 5);
       expect(input.profiles.map((x) => x.profileId)).toEqual([p.id]);
+    });
+
+    it('counts as kept a verdict at an old profile version or by an unpublished profile, and flags prefilter skips', async () => {
+      const report = new GateReportRepository({ db } as DatabaseService);
+      const p = await profile();
+      const gone = await profile();
+      const closed = await scopedJob({ closed: true, firstSeenAt: recent });
+      const post = await scopedJob({ kind: 'post', firstSeenAt: recent });
+      const role = await scopedJob({ kind: 'post_role', parentJobId: post });
+      const skipped = await scopedJob({ firstSeenAt: recent });
+      for (const id of [closed, post, skipped])
+        await storeVector(id, axes(1, 0));
+      // Qualified at version n; the profile has moved on since and the job closed.
+      await match(p, closed);
+      await db.execute(
+        db.raw
+          .sql`UPDATE profiles SET "matchVersion" = "matchVersion" + 1 WHERE id = ${p.id}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      expect(await matchVersion(p.id)).toBe(p.matchVersion + 1);
+      await match(gone, role, { outcome: 'review' });
+      await unpublish(gone.id);
+      await db.execute(
+        db.raw
+          .sql`UPDATE normalized_jobs SET "processingStatus" = 'skipped' WHERE id = ${skipped}::uuid`
+          .affectedCount()
+          .build(),
+      );
+
+      const input = await report.loadInput(MODEL, since);
+
+      const loaded = (id: string) => input.jobs.find((j) => j.jobId === id)!;
+      expect(loaded(closed).outcomes).toEqual(['qualified']);
+      expect(loaded(post).outcomes).toEqual(['review']);
+      expect(loaded(skipped).outcomes).toEqual([]);
+      expect(loaded(skipped).prefilterSkipped).toBe(true);
+      expect(loaded(closed).prefilterSkipped).toBe(false);
+      // History (B) still takes current verdicts of published profiles only.
+      expect(input.verdicts).toEqual([]);
     });
 
     it('lists embeddable jobs in the window with no job vector for the model, oldest first', async () => {
@@ -768,6 +809,7 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
       const ids = await report.listBackfill(MODEL, since);
       expect(ids[0]).toBe(older);
       expect([...ids].sort()).toEqual([older, newer, post].sort());
+      expect(await report.countBackfill(MODEL, since)).toBe(3);
       expect(await report.listBackfill('gte-small', since)).toContain(embedded);
     });
   });

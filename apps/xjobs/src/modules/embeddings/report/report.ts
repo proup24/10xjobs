@@ -23,8 +23,14 @@ export interface ReportJob extends StoredVectors {
   jobId: string;
   kind: 'job' | 'post';
   firstSeenAt: Date;
-  /** A post's roles' outcomes, for any profile. */
-  roleOutcomes?: Outcome[];
+  /**
+   * Every matcher outcome on the listing (a post: on its roles), for any profile, at any
+   * profile version, published or not. A closed job keeps the verdicts of the version that
+   * judged it, and those still count toward lost.
+   */
+  outcomes: Outcome[];
+  /** The prefilter skipped it: no Claude call to save. */
+  prefilterSkipped: boolean;
 }
 
 /** A listing in some profile's history (B) that is not in `jobs`: first seen before the window. */
@@ -58,8 +64,10 @@ export interface KindCounts {
   scored: number;
   /** Jobs some profile had no cutoff for (or with no profile): never skipped. */
   noCutoff: number;
-  /** Jobs below every profile's cutoff: the Claude calls the gate would save. */
+  /** Jobs below every profile's cutoff. */
   wouldSkip: number;
+  /** Would-be skips the prefilter had not skipped: the Claude calls the gate would save. */
+  callsSaved: number;
   /** Would-be skips that a profile qualified or sent to review. */
   lost: number;
 }
@@ -89,6 +97,8 @@ export interface GateReport {
   total: KindCounts;
   lostJobs: LostJob[];
   profiles: ProfileGate[];
+  /** History verdicts whose job has no vector (never embedded, or swept): left out of every B. */
+  historyWithoutVector: number;
 }
 
 const KEPT: ReadonlySet<Outcome> = new Set(['qualified', 'review']);
@@ -97,6 +107,7 @@ const counts = (): KindCounts => ({
   scored: 0,
   noCutoff: 0,
   wouldSkip: 0,
+  callsSaved: 0,
   lost: 0,
 });
 
@@ -275,9 +286,6 @@ export function buildGateReport(
     };
   });
 
-  const kept = new Set(
-    input.verdicts.filter((v) => KEPT.has(v.outcome)).map((v) => v.jobId),
-  );
   const byKind = { job: counts(), post: counts() };
   const total = counts();
   const lostJobs: LostJob[] = [];
@@ -302,20 +310,20 @@ export function buildGateReport(
     const noCutoff =
       profiles.length === 0 || [...jobCutoffs.values()].some((c) => c === null);
     const skip = wouldSkip(byProfile, jobCutoffs);
-    const lost =
-      skip &&
-      (job.kind === 'job'
-        ? kept.has(job.jobId)
-        : (job.roleOutcomes ?? []).some((o) => KEPT.has(o)));
+    const lost = skip && job.outcomes.some((o) => KEPT.has(o));
 
     for (const c of [byKind[job.kind], total]) {
       c.scored += 1;
       if (noCutoff) c.noCutoff += 1;
       if (skip) c.wouldSkip += 1;
+      if (skip && !job.prefilterSkipped) c.callsSaved += 1;
       if (lost) c.lost += 1;
     }
     if (lost) lostJobs.push({ jobId: job.jobId, kind: job.kind, ...relevance });
   });
 
-  return { byKind, total, lostJobs, profiles: gates };
+  const historyWithoutVector = input.verdicts.filter(
+    (v) => KEPT.has(v.outcome) && !vectorsOf.has(v.jobId),
+  ).length;
+  return { byKind, total, lostJobs, profiles: gates, historyWithoutVector };
 }

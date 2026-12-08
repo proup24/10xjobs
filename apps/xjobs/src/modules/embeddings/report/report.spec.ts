@@ -1,4 +1,4 @@
-import { buildGateReport, type ReportInput } from './report';
+import { buildGateReport, type ReportInput, type ReportJob } from './report';
 
 const OPTS = { margin: 0.05, minHistory: 20, historyPerProfile: 200 };
 const HOUR = 3_600_000;
@@ -12,6 +12,21 @@ const at = (angle: number) =>
 
 /** Stored vectors of a job at `angle`: one chunk, the same job vector. */
 const vectors = (angle: number) => ({ chunks: [at(angle)], vector: at(angle) });
+
+/** A job first seen at T, at `angle`, that the matcher never kept and the prefilter passed. */
+const job = (
+  jobId: string,
+  angle: number,
+  over: Partial<ReportJob> = {},
+): ReportJob => ({
+  jobId,
+  kind: 'job',
+  firstSeenAt: T,
+  ...vectors(angle),
+  outcomes: [],
+  prefilterSkipped: false,
+  ...over,
+});
 
 /** 20 listings at angles 0, 0.01, … 0.19 in a profile's history, decided at `decidedAt`. */
 function history(
@@ -36,14 +51,7 @@ describe('buildGateReport', () => {
     const report = buildGateReport(
       {
         profiles: [{ profileId: 'p', vector: [1, 0] }],
-        jobs: [
-          {
-            jobId: 'far',
-            kind: 'job',
-            firstSeenAt: T,
-            ...vectors(Math.PI / 2),
-          },
-        ],
+        jobs: [job('far', Math.PI / 2, { outcomes: ['qualified'] })],
         historyJobs: h.historyJobs,
         verdicts: [
           ...h.verdicts,
@@ -61,6 +69,7 @@ describe('buildGateReport', () => {
       scored: 1,
       noCutoff: 0,
       wouldSkip: 1,
+      callsSaved: 1,
       lost: 1,
     });
     expect(report.lostJobs).toEqual([
@@ -79,14 +88,7 @@ describe('buildGateReport', () => {
     const report = buildGateReport(
       {
         profiles: [{ profileId: 'p', vector: [1, 0] }],
-        jobs: [
-          {
-            jobId: 'far',
-            kind: 'job',
-            firstSeenAt: T,
-            ...vectors(Math.PI / 2),
-          },
-        ],
+        jobs: [job('far', Math.PI / 2)],
         ...h,
       },
       OPTS,
@@ -95,6 +97,7 @@ describe('buildGateReport', () => {
       scored: 1,
       noCutoff: 1,
       wouldSkip: 0,
+      callsSaved: 0,
       lost: 0,
     });
     // As of now the profile has its 20 jobs and a cutoff.
@@ -110,14 +113,7 @@ describe('buildGateReport', () => {
     const report = buildGateReport(
       {
         profiles: [{ profileId: 'p', vector: [1, 0] }],
-        jobs: [
-          {
-            jobId: 'far',
-            kind: 'job',
-            firstSeenAt: T,
-            ...vectors(Math.PI / 2),
-          },
-        ],
+        jobs: [job('far', Math.PI / 2, { outcomes: ['qualified'] })],
         historyJobs: [
           ...h.historyJobs,
           { jobId: 'near', ...vectors(Math.PI / 2 - 0.01) },
@@ -158,20 +154,14 @@ describe('buildGateReport', () => {
       {
         profiles: [{ profileId: 'p', vector: [1, 0] }],
         jobs: [
-          {
-            jobId: 'post-kept',
+          job('post-kept', Math.PI / 2, {
             kind: 'post',
-            firstSeenAt: T,
-            ...vectors(Math.PI / 2),
-            roleOutcomes: ['rejected', 'qualified'],
-          },
-          {
-            jobId: 'post-rejected',
+            outcomes: ['rejected', 'qualified'],
+          }),
+          job('post-rejected', Math.PI / 2, {
             kind: 'post',
-            firstSeenAt: T,
-            ...vectors(Math.PI / 2),
-            roleOutcomes: ['rejected'],
-          },
+            outcomes: ['rejected'],
+          }),
         ],
         ...h,
       },
@@ -181,9 +171,71 @@ describe('buildGateReport', () => {
       scored: 2,
       noCutoff: 0,
       wouldSkip: 2,
+      callsSaved: 2,
       lost: 1,
     });
     expect(report.lostJobs.map((j) => j.jobId)).toEqual(['post-kept']);
     expect(report.profiles[0]!.wouldSkip).toBe(2);
+  });
+  it('counts a skipped listing as lost when its only kept outcome is not a history verdict', () => {
+    // A closed listing qualified at an old profile version: no current verdict, still lost.
+    const h = history(before(2));
+    const report = buildGateReport(
+      {
+        profiles: [{ profileId: 'p', vector: [1, 0] }],
+        jobs: [job('closed', Math.PI / 2, { outcomes: ['review'] })],
+        ...h,
+      },
+      OPTS,
+    );
+    expect(report.total.lost).toBe(1);
+    expect(report.lostJobs.map((j) => j.jobId)).toEqual(['closed']);
+  });
+
+  it('saves no call on a job the prefilter already skipped, though it would skip it', () => {
+    const h = history(before(2));
+    const report = buildGateReport(
+      {
+        profiles: [{ profileId: 'p', vector: [1, 0] }],
+        jobs: [
+          job('prefiltered', Math.PI / 2, { prefilterSkipped: true }),
+          job('sent', Math.PI / 2),
+        ],
+        ...h,
+      },
+      OPTS,
+    );
+    expect(report.total).toEqual({
+      scored: 2,
+      noCutoff: 0,
+      wouldSkip: 2,
+      callsSaved: 1,
+      lost: 0,
+    });
+    expect(report.profiles[0]!.wouldSkip).toBe(2);
+  });
+
+  it('counts the history verdicts whose job has no vector', () => {
+    const h = history(before(2));
+    const report = buildGateReport(
+      {
+        profiles: [{ profileId: 'p', vector: [1, 0] }],
+        jobs: [job('in-window', 0, { outcomes: ['qualified'] })],
+        historyJobs: h.historyJobs.slice(2),
+        verdicts: [
+          ...h.verdicts,
+          {
+            profileId: 'p',
+            jobId: 'in-window',
+            outcome: 'qualified',
+            decidedAt: after(1),
+          },
+        ],
+      },
+      OPTS,
+    );
+    // b0 and b1 lost their vectors; the window job has its own.
+    expect(report.historyWithoutVector).toBe(2);
+    expect(report.profiles[0]!.historySize).toBe(19);
   });
 });

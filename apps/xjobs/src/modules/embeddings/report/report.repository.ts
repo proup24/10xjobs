@@ -1,7 +1,6 @@
 import type { DatabaseService } from 'src/database';
 import type { ModelName } from '../models/models';
 import {
-  CURRENT_VERDICT,
   EMBEDDABLE,
   fixedSql,
   fromVector,
@@ -19,6 +18,7 @@ import type {
 const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 const INT = 'pg/int4@1';
+const BOOL = 'pg/bool@1';
 const TIMESTAMP = 'pg/timestamptz-date@1';
 
 /** Jobs whose vectors are read in one query. */
@@ -44,10 +44,7 @@ export class GateReportRepository {
     const { raw } = this.db;
     const rows = await this.db.query(
       raw.sql`SELECT j.id FROM normalized_jobs j
-        WHERE ${EMBEDDABLE(raw)} AND j."firstSeenAt" >= ${since.toISOString()}::timestamptz
-          AND NOT EXISTS (
-            SELECT 1 FROM job_embeddings e
-            WHERE e."jobId" = j.id AND e.model = ${model}::text AND e."chunkIndex" = -1)
+        WHERE ${this.toBackfill(model, since)}
         ORDER BY j."firstSeenAt", j.id`
         .returnsRow({ id: UUID })
         .build(),
@@ -55,34 +52,67 @@ export class GateReportRepository {
     return rows.map((r) => r.id as string);
   }
 
+  /** How many jobs `listBackfill` would list: window jobs the report cannot score. */
+  async countBackfill(model: ModelName, since: Date): Promise<number> {
+    const { raw } = this.db;
+    const [row] = await this.db.query(
+      raw.sql`SELECT count(*)::int AS n FROM normalized_jobs j
+        WHERE ${this.toBackfill(model, since)}`
+        .returnsRow({ n: INT })
+        .build(),
+    );
+    return row!.n as number;
+  }
+
+  /** `listBackfill`'s filter on the job `j`. */
+  private toBackfill(model: ModelName, since: Date) {
+    const { raw } = this.db;
+    return raw.sql`${EMBEDDABLE(raw)} AND j."firstSeenAt" >= ${since.toISOString()}::timestamptz
+      AND NOT EXISTS (
+        SELECT 1 FROM job_embeddings e
+        WHERE e."jobId" = j.id AND e.model = ${model}::text AND e."chunkIndex" = -1)`.returns(
+      BOOL,
+    );
+  }
+
   /**
    * The report's input for `model`: listings and posts first seen since `since` that
-   * have a job vector, oldest first; every history verdict (`HISTORY_VERDICTS`), with
+   * have a job vector, oldest first, each with every matcher outcome on it (a post: on
+   * its roles) at any profile version; every history verdict (`HISTORY_VERDICTS`), with
    * the vectors of history listings first seen earlier; published profiles' vectors.
    */
   async loadInput(model: ModelName, since: Date): Promise<ReportInput> {
     const { raw } = this.db;
     const sinceSql = since.toISOString();
     const jobRows = await this.db.query(
-      raw.sql`SELECT j.id, j.kind, j."firstSeenAt" FROM normalized_jobs j
+      raw.sql`SELECT j.id, j.kind, j."firstSeenAt",
+          j."processingStatus" IS NOT DISTINCT FROM 'skipped' AS "prefilterSkipped"
+        FROM normalized_jobs j
         WHERE j.kind IN ('job', 'post') AND j."firstSeenAt" >= ${sinceSql}::timestamptz
           AND EXISTS (
             SELECT 1 FROM job_embeddings e
             WHERE e."jobId" = j.id AND e.model = ${model}::text AND e."chunkIndex" = -1)
         ORDER BY j."firstSeenAt", j.id`
-        .returnsRow({ id: UUID, kind: TEXT, firstSeenAt: TIMESTAMP })
+        .returnsRow({
+          id: UUID,
+          kind: TEXT,
+          firstSeenAt: TIMESTAMP,
+          prefilterSkipped: BOOL,
+        })
         .build(),
     );
-    // Posts have no verdict of their own: their roles' current verdicts, for any profile.
-    const roleRows = await this.db.query(
-      raw.sql`SELECT hj."parentJobId" AS "postId", m.outcome
+    // Lost counts any verdict, not only B's: the matcher re-decides only open recent jobs,
+    // so a closed job keeps the verdicts of the profile version that judged it. Any profile
+    // state too. Posts have no verdict of their own: their roles' verdicts.
+    const outcomeRows = await this.db.query(
+      raw.sql`SELECT DISTINCT j.id AS "jobId", m.outcome
         FROM job_matches m
-        JOIN profiles p ON p.id = m."profileId"
-        JOIN normalized_jobs hj ON hj.id = m."jobId"
-        JOIN normalized_jobs j ON j.id = hj."parentJobId"
-        WHERE ${fixedSql(raw, CURRENT_VERDICT)} AND hj.kind = 'post_role'
-          AND j."firstSeenAt" >= ${sinceSql}::timestamptz`
-        .returnsRow({ postId: UUID, outcome: TEXT })
+        JOIN normalized_jobs mj ON mj.id = m."jobId"
+        JOIN normalized_jobs j ON j.id =
+          CASE WHEN mj.kind = 'post_role' THEN mj."parentJobId" ELSE mj.id END
+        WHERE j.kind IN ('job', 'post') AND j."firstSeenAt" >= ${sinceSql}::timestamptz
+        ORDER BY j.id, m.outcome`
+        .returnsRow({ jobId: UUID, outcome: TEXT })
         .build(),
     );
     const verdictRows = await this.db.query(
@@ -98,27 +128,22 @@ export class GateReportRepository {
         .build(),
     );
 
-    const roleOutcomes = new Map<string, Outcome[]>();
-    for (const r of roleRows) {
-      const id = r.postId as string;
-      roleOutcomes.set(id, [
-        ...(roleOutcomes.get(id) ?? []),
-        r.outcome as Outcome,
-      ]);
+    const outcomes = new Map<string, Outcome[]>();
+    for (const r of outcomeRows) {
+      const id = r.jobId as string;
+      outcomes.set(id, [...(outcomes.get(id) ?? []), r.outcome as Outcome]);
     }
     const jobIds = jobRows.map((r) => r.id as string);
     const vectors = await this.loadVectors(model, jobIds);
     const jobs: ReportJob[] = jobRows.map((r) => {
       const id = r.id as string;
-      const kind = r.kind as ReportJob['kind'];
       return {
         jobId: id,
-        kind,
+        kind: r.kind as ReportJob['kind'],
         firstSeenAt: r.firstSeenAt as Date,
         ...vectors.get(id)!,
-        ...(kind === 'post'
-          ? { roleOutcomes: roleOutcomes.get(id) ?? [] }
-          : {}),
+        outcomes: outcomes.get(id) ?? [],
+        prefilterSkipped: r.prefilterSkipped === true,
       };
     });
 

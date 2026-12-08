@@ -43,7 +43,9 @@ const kindRow = (kind: string, c: KindCounts) => ({
   kind,
   scored: c.scored,
   'no cutoff': c.noCutoff,
-  'would skip (calls saved)': c.wouldSkip,
+  'would skip': c.wouldSkip,
+  // The prefilter already skipped some: no Claude call to save on those.
+  'calls saved': c.callsSaved,
   lost: c.lost,
 });
 
@@ -69,9 +71,9 @@ async function main(): Promise<void> {
   let lost = 0;
   try {
     const since = new Date(Date.now() - args.days * 86_400_000);
-    const input = await new GateReportRepository({
-      db,
-    } as DatabaseService).loadInput(args.model, since);
+    const repository = new GateReportRepository({ db } as DatabaseService);
+    const input = await repository.loadInput(args.model, since);
+    const unembedded = await repository.countBackfill(args.model, since);
     const report = buildGateReport(input, {
       margin: args.margin,
       minHistory: EMBED_CONFIG.minHistory,
@@ -91,6 +93,12 @@ async function main(): Promise<void> {
         `vectors are not kept, so A is not as of T.`,
         `Loaded ${input.jobs.length} jobs, ${input.historyJobs.length} earlier history listings, ` +
           `${input.verdicts.length} history verdicts, ${input.profiles.length} published profiles.`,
+        `Not scored: ${unembedded} jobs first seen in the window have no job vector for ` +
+          `${args.model}` +
+          (unembedded > 0
+            ? ` (run db:embed-backfill -- --days ${args.days} --model ${args.model}).`
+            : '.'),
+        `History verdicts with no vector (left out of every B): ${report.historyWithoutVector}.`,
         `Vectors in memory: ${(bytes / MB).toFixed(1)} MB` +
           (vectorJobs > 0
             ? ` (about ${(((bytes / vectorJobs) * 10_000) / MB).toFixed(0)} MB per 10k jobs)`
