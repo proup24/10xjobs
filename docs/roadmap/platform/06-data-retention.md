@@ -1,6 +1,6 @@
 # 06: Data retention
 
-Status: Brief (2026-12-08). Not brainstormed.
+Status: Spec approved (2026-12-08): [spec](../../superpowers/specs/2026-12-08-data-retention-design.md). Plan next.
 
 ## Goal
 
