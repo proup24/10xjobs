@@ -9,6 +9,7 @@ import {
   PROCESS_SWEEP_JOB,
 } from 'src/infrastructure/jobs/steps/process';
 import { RATES_REFRESH_JOB } from 'src/infrastructure/jobs/steps/rates';
+import { RETENTION_SWEEP_JOB } from 'src/infrastructure/jobs/steps/retention';
 import {
   syncAutoSilenceScheduler,
   syncCollectionScheduler,
@@ -17,6 +18,7 @@ import {
   syncWebhookSweepScheduler,
   syncProcessSweepScheduler,
   syncRatesRefreshScheduler,
+  syncRetentionScheduler,
   syncSweepScheduler,
 } from '../scheduler';
 
@@ -139,6 +141,7 @@ it('removes every scheduler when schedules are off', async () => {
     [syncWebhookSweepScheduler, WEBHOOK_SWEEP_JOB],
     [syncEmailSweepScheduler, EMAIL_SWEEP_JOB],
     [syncRatesRefreshScheduler, RATES_REFRESH_JOB],
+    [syncRetentionScheduler, RETENTION_SWEEP_JOB],
     [syncAutoSilenceScheduler, AUTO_SILENCE_JOB],
   ] as const) {
     const q = {
@@ -163,6 +166,22 @@ describe('syncRatesRefreshScheduler', () => {
       { pattern: '0 3 * * *', tz: 'UTC' },
       { name: 'refresh', opts: { attempts: 1 } },
     );
+  });
+});
+
+describe('syncRetentionScheduler', () => {
+  it('schedules the sweep daily at 04:30 UTC', async () => {
+    const q = {
+      upsertJobScheduler: vi.fn(async () => undefined),
+      removeJobScheduler: vi.fn(async () => true),
+    };
+    expect(await syncRetentionScheduler(q as never, true)).toBe('scheduled');
+    expect(q.upsertJobScheduler).toHaveBeenCalledWith(
+      'sweep',
+      { pattern: '30 4 * * *', tz: 'UTC' },
+      { name: 'sweep', opts: { attempts: 1 } },
+    );
+    expect(q.removeJobScheduler).not.toHaveBeenCalled();
   });
 });
 

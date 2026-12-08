@@ -88,6 +88,7 @@ const allWorkers = [
   'ingest',
   'match',
   'rates',
+  'retention',
   'webhook',
   'email',
   'collect-linkedin-job-board',
@@ -95,6 +96,7 @@ const allWorkers = [
   'collect-indeed',
 ];
 const inactiveSchedulers = [
+  'retention:sweep',
   'collect-linkedin-job-board-cheap:collect',
   'collect-linkedin-job-board-bebity:collect',
   'collect-greenhouse:collect',
@@ -169,8 +171,9 @@ it('skips a disabled channel and keeps running the others', async () => {
       allWorkers.filter((name) => name !== 'collect-linkedin-job-board'),
     );
     expect(created.removedSchedulers).toEqual([
+      'retention:sweep',
       'collect-linkedin-job-board:collect',
-      ...inactiveSchedulers,
+      ...inactiveSchedulers.slice(1),
     ]);
   } finally {
     // Closing the module runs the shutdown hook.

@@ -1,3 +1,4 @@
+export { RETENTION } from './config/retention.config';
 export { RetentionModule } from './retention.module';
 export {
   RETENTION_CLOCK,

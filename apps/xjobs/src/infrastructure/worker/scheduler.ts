@@ -15,11 +15,13 @@ import {
   processSweepConfig,
 } from 'src/infrastructure/jobs/steps/process';
 import { RATES_REFRESH_JOB } from 'src/infrastructure/jobs/steps/rates';
+import { RETENTION_SWEEP_JOB } from 'src/infrastructure/jobs/steps/retention';
 import { WEBHOOK_SWEEP_JOB } from 'src/infrastructure/jobs/steps/webhook';
 import { EMAIL_SWEEP_JOB } from 'src/infrastructure/jobs/steps/email';
 import { EMAIL_CONFIG } from 'src/modules/email';
 import { ingestConfig } from 'src/modules/ingest';
 import { RATES_REFRESH } from 'src/modules/rates';
+import { RETENTION } from 'src/modules/retention';
 import { WEBHOOK_CONFIG } from 'src/modules/webhooks';
 
 type SchedulerQueue = Pick<Queue, 'upsertJobScheduler' | 'removeJobScheduler'>;
@@ -166,6 +168,23 @@ export async function syncAutoSilenceScheduler(
     AUTO_SILENCE_JOB,
     { pattern: autoSilenceConfig.pattern, tz: autoSilenceConfig.timezone },
     { name: AUTO_SILENCE_JOB, opts: { attempts: 1 } },
+  );
+  return 'scheduled';
+}
+
+/** Runs the data-retention sweep daily at 04:30 UTC; idempotent. */
+export async function syncRetentionScheduler(
+  queue: SchedulerQueue,
+  run: boolean,
+): Promise<'scheduled' | 'removed'> {
+  if (!run) {
+    await queue.removeJobScheduler(RETENTION_SWEEP_JOB);
+    return 'removed';
+  }
+  await queue.upsertJobScheduler(
+    RETENTION_SWEEP_JOB,
+    { pattern: RETENTION.schedule.pattern, tz: RETENTION.schedule.timezone },
+    { name: RETENTION_SWEEP_JOB, opts: { attempts: 1 } },
   );
   return 'scheduled';
 }

@@ -19,6 +19,7 @@ import { MatcherModule } from 'src/modules/matcher';
 import { PrefilterModule } from 'src/modules/prefilter';
 import { ProcessorModule } from 'src/modules/processor';
 import { RatesModule } from 'src/modules/rates';
+import { RetentionModule } from 'src/modules/retention';
 import { StorageModule } from 'src/modules/storage';
 import { ProfileSearchModule } from 'src/modules/users';
 import { WebhooksModule } from 'src/modules/webhooks';
@@ -55,6 +56,7 @@ import { WorkerService } from './worker.service';
     FactsModule,
     MatcherModule,
     RatesModule,
+    RetentionModule,
     StorageModule,
     WebhooksModule,
     EmailModule,
