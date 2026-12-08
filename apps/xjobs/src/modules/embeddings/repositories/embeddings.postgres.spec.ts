@@ -517,6 +517,31 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
       expect(await repo.listStale(MODEL, 1)).toEqual([older]);
     });
 
+    it('lists never-embedded jobs before stale ones, whatever their first-seen time', async () => {
+      const staleOlder = await scopedJob({
+        linkedIn: true,
+        firstSeenAt: new Date(Date.now() - 3 * DAY),
+      });
+      // Embedded before its last update: stale.
+      await repo.saveJob(
+        staleOlder,
+        MODEL,
+        new Date(Date.now() - 4 * DAY),
+        'h',
+        [axes(1, 0)],
+        axes(1, 0),
+      );
+      const neverEmbedded = await scopedJob({
+        linkedIn: true,
+        firstSeenAt: new Date(Date.now() - DAY),
+      });
+      expect(await repo.listStale(MODEL, 1)).toEqual([neverEmbedded]);
+      expect(await repo.listStale(MODEL, 10)).toEqual([
+        neverEmbedded,
+        staleOlder,
+      ]);
+    });
+
     it('embeds a profile again after its matchVersion moves, and loads published vectors only', async () => {
       const p = await profile();
       await unpublish((await profile()).id);

@@ -30,7 +30,7 @@ export abstract class EmbeddingsRepository {
   /**
    * Embeddable jobs (see `EMBEDDABLE`) that are open and first seen within the
    * window, with no job vector for `model` or one built before the job's last
-   * update; oldest `firstSeenAt` first.
+   * update. Never-embedded jobs first, then oldest `firstSeenAt` first.
    */
   abstract listStale(model: ModelName, limit: number): Promise<string[]>;
   /** The job's text; null when it is not embeddable. */
@@ -193,7 +193,10 @@ export class PrismaEmbeddingsRepository extends EmbeddingsRepository {
             SELECT 1 FROM job_embeddings e
             WHERE e."jobId" = j.id AND e.model = ${model}::text AND e."chunkIndex" = -1
               AND e."jobUpdatedAt" >= j."updatedAt")
-        ORDER BY j."firstSeenAt", j.id
+        ORDER BY NOT EXISTS (
+            SELECT 1 FROM job_embeddings e
+            WHERE e."jobId" = j.id AND e.model = ${model}::text AND e."chunkIndex" = -1) DESC,
+          j."firstSeenAt", j.id
         LIMIT ${String(limit)}::int`
         .returnsRow({ id: UUID })
         .build(),
