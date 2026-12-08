@@ -56,6 +56,7 @@ Also decided against: a hosted embedding API (spend, and every self-hoster would
 - A new worker role `embed` (`WORKER_ROLE=embed`, an `npx nx worker-embed xjobs` target, and an `embed` service in `deploy/engine/compose.yaml`). The hosted `worker` (role `all`) does not load the model; `worker-all` for local and self-hosted use includes it.
 - Model: transformers.js (`@huggingface/transformers`) running an ONNX model on the CPU, loaded once per process. **Start with `bge-small-en-v1.5`** (384 dimensions, 512 tokens). _(Claude's call.)_
 - A BullMQ `embed` queue. Ingest enqueues a job id when a listing or post is created or its normalized version changes. A sweeper catches anything missed (no embedding for the job's current version), the same way the processor's sweeper does.
+  - _Amended 2026-12-08 (builder ruling):_ the sweeper looks only at open jobs first seen within the last 30 days. Older or closed jobs are never re-embedded, so retention can't start a delete-and-re-embed loop, and the first sweep doesn't embed the whole history.
 - Embedded jobs: `NormalizedJob` with `kind IN ('job','post')`, `status = 'active'`, that the processor would read (its channels, `PROCESSOR_CHANNELS`): the gate can only save calls on those. Ashby- and Greenhouse-only listings never reach `claude -p` and are not embedded. Post roles (`post_role`) are not embedded. _(Claude's call.)_
 - Indeed listings go to Claude and are matched like LinkedIn listings (`hasLinkedInSourceSql` tests every `PROCESSOR_CHANNELS` channel, Indeed included), so they count like any listing. _(Corrected 2026-12-08: the builder check had read an old comment.)_
 
@@ -68,6 +69,7 @@ Also decided against: a hosted embedding API (spend, and every self-hoster would
 ### Storage
 
 - `CREATE EXTENSION vector` (in Supabase's `extensions` schema).
+  - _Amended 2026-12-08 (builder ruling):_ the Prisma pgvector pack creates the extension in `public`, so the app migration moves it into `extensions` when that schema exists (Supabase), and keeps `extensions` on the search path.
 - `job_embeddings` (engine-only): job id, the normalized version it was built from, model name, chunk index, text hash, `vector(384)`, created at. Unique on (job, model, chunk index). Chunk index `-1` holds the **job vector**: the normalized mean of the job's chunk vectors. An HNSW index with `vector_cosine_ops` over the job vectors only (partial index); distance is cosine (`<=>`).
 - `profile_embeddings` (engine-only): profile id, the profile's `matchVersion` it was built from, model name, text hash, `vector(384)`.
 - `job_relevance` (engine-only): job id, model, best score, best profile id, the score per kind (from profile text, from qualified jobs), scored at. One row per job and model; the profile id is engine-only data.
@@ -81,6 +83,12 @@ The embeddings tables must stay near one month of jobs, whatever the user base. 
 - **Job vectors:** kept while the job is open and active, or while any profile's B uses it; deleted otherwise once older than 30 days.
 - **Closed, expired or merged jobs:** their chunk vectors go at once; the job vector stays only while a B uses it.
 - `job_relevance` rows follow their job vector. `profile_embeddings` rows of deleted or unpublished profiles go at once.
+- _Amended 2026-12-08 (builder ruling), replacing the closed-jobs bullet above:_ the report scores every job first seen in the last 30 days, closed ones included, so the sweep follows the 30-day window, not the job's status:
+  - Nothing of a job first seen within the last 30 days is deleted, whatever its status.
+  - Past 30 days, its chunk vectors go.
+  - Past 30 days, its job vector and its `job_relevance` row go, unless the job is open and active or in some profile's B.
+  - `profile_embeddings` rows of deleted or unpublished profiles still go at once.
+  - Cost: closed jobs keep their rows for up to 30 days instead of losing their chunks at once.
 - The report and the backfill never reach past 30 days, so nothing they need is swept. Size check: about 9 KB a job (5 chunks and the job vector), so 100k jobs would be about 900 MB without this sweep.
 
 ### Profile vectors (A and B) _(owner: both)_

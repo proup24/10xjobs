@@ -4,10 +4,11 @@ One Hetzner server runs the engine against the `10xjobs-dev` database. Design: [
 
 ## 1. What runs here
 
-Docker Compose project `xjobs-engine`, five services (`compose.yaml`):
+Docker Compose project `xjobs-engine`, six services (`compose.yaml`):
 
 - `api`: the NestJS HTTP API on internal port 3000. Every route, health included, needs the `X-Engine-Key` header (`ENGINE_API_KEY`); the web app also sends a user token on user routes. The operator endpoints do not exist here (`XJOBS_OPERATOR_ENDPOINTS` is off, and the engine refuses it in production). The API container gets neither Claude credential (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`).
-- `worker`: one `worker-all` process (`WORKER_ROLE=all`). It is the only place schedules run (`XJOBS_RUN_SCHEDULES=1`).
+- `worker`: one `worker-all` process (`WORKER_ROLE=all`), without the embedding model (`EMBED_IN_ALL=0`). It runs every schedule except the embed queue's (`XJOBS_RUN_SCHEDULES=1`).
+- `embed`: the embed worker (`WORKER_ROLE=embed`, section 20). It embeds jobs with a local model and scores them, in shadow mode, and runs the embed queue's sweep and retention.
 - `redis`: BullMQ queues, with append-only persistence and no eviction.
 - `redis-cache`: a 128 MB LRU cache, nothing persisted.
 - `caddy`: HTTPS in front of `api`, with an automatic Let's Encrypt certificate for `ENGINE_HOSTNAME`.
@@ -16,7 +17,7 @@ CI deploys on merge to `main`: CI, then `Dev database`, then `Deploy engine` (`.
 
 Automatic deploys happen only when the `xjobs` Nx project changed since the commit of the last run whose `deploy` job succeeded, which the run name carries. A docs-only or web-only merge leaves the server untouched. A manual dispatch always deploys. The lookup reads the 50 most recent runs, so after 50 runs in a row with no engine deploy, the next run deploys anyway.
 
-Each deploy of a new image recreates `api` and `worker`, so the API is briefly down (a short outage). The worker restarts, unless it was stopped before the deploy (section 8c). If the new image is broken, the API stays down until a rollback (section 9) runs. A failed image pull leaves the running deploy and its files untouched.
+Each deploy of a new image recreates `api`, `worker` and `embed`, so the API is briefly down (a short outage). The worker restarts, unless it was stopped before the deploy (section 8c). If the new image is broken, the API stays down until a rollback (section 9) runs. A failed image pull leaves the running deploy and its files untouched.
 
 ## 2. Create the server
 
@@ -108,7 +109,7 @@ C="docker compose -p xjobs-engine --env-file image.env --env-file .env"
 
 Always use `$C`, for logs, ps and restart too. `ENGINE_IMAGE_TAG` (from `image.env`) and `ENGINE_HOSTNAME` (from `.env`) are required, so a bare `docker compose` fails.
 
-1. Logs: `$C logs -f worker` (or `api`, `caddy`, `redis`).
+1. Logs: `$C logs -f worker` (or `api`, `embed`, `caddy`, `redis`).
 2. Status: `$C ps`.
 3. Restart: `$C restart worker`. Stop and start: section 8c.
 4. Change a secret: edit `.env`, then `$C up -d`. This also starts a stopped worker; to keep it stopped, run `$C up -d api caddy` instead.
@@ -289,3 +290,28 @@ In Testing mode, Google expires refresh tokens after 7 days. Each connection the
 A user disconnects in the app. To revoke from Google's side, use `myaccount.google.com/permissions`. Once sending is live (part 2), the first send after that hits `invalid_grant` and the connection shows as revoked; until then the Sending page keeps showing Connected.
 
 While the Gmail env is not set, the engine answers 503 and the Sending page shows "The engine is unavailable". That is expected until setup is done.
+
+## 20. Embed worker
+
+The `embed` container (AI slice 01, design: [job embeddings spec](../../docs/superpowers/specs/2026-12-08-job-embeddings-relevance-gate-design.md)) runs `WORKER_ROLE=embed`. It loads a local embedding model once at start (`EMBED_MODEL`, default `bge-small-en-v1.5`), with no API spend. It embeds each new or changed listing and post into pgvector and scores it against every published profile. Nothing reads the score yet: the gate is in shadow mode, and no job is skipped.
+
+1. The model is downloaded from Hugging Face on the first start, into the `models` volume (`EMBED_MODEL_CACHE_DIR=/models`). Later starts and deploys reuse it.
+2. Logs: `$C logs embed`. A good start logs `Embedding jobs with bge-small-en-v1.5; sweeping every 60s`. A model that fails to load stops the container before it reads the queue; it restarts by itself.
+3. The `worker` container sets `EMBED_IN_ALL=0`, so it never loads the model, but its ingest still queues every new job on the `embed` queue. Keep `embed` running: stopped, the queue grows with nothing reading it. A deploy that holds a stopped worker (section 8c) still starts `embed`.
+4. It sweeps every minute (new profile versions, then jobs with no current embedding) and deletes embeddings past the 30-day window once a day.
+5. Backfill the last 30 days once after the first deploy, from a laptop: `XJOBS_ALLOW_REMOTE_DB=1 pnpm --filter @xjobs/xjobs db:embed-backfill`, with the dev database in the env (`docs/shared-dev-database.md`). Then read the gate with `XJOBS_ALLOW_REMOTE_DB=1 pnpm --filter @xjobs/xjobs db:gate-report`.
+6. The image is Debian based (`node:24-bookworm-slim`), not Alpine: the ONNX runtime the model needs ships only glibc binaries.
+
+### Measurements
+
+Fill the hosted rows after the first deploy. Memory: `docker stats --no-stream` (the `embed` row). Size: `select pg_size_pretty(pg_total_relation_size('job_embeddings'))` and `pg_size_pretty(pg_indexes_size('job_embeddings'))`. If memory leaves too little headroom on the 4 GB box, resize the box (allowed).
+
+| Measure                                    | Local (laptop)                          | Hosted (4 GB box)                 |
+| ------------------------------------------ | --------------------------------------- | --------------------------------- |
+| Model load time                            | ~4.0 s (first run, download included)   | to measure after the first deploy |
+| Resident memory after load                 | ~223 MB (vitest worker)                 | to measure after the first deploy |
+| Resident memory after 20 texts             | ~225 MB (vitest worker)                 | to measure after the first deploy |
+| `embed` container memory, idle after start | ~333 MiB (`docker stats`, Debian image) | to measure after the first deploy |
+| Embed time per job (median, p95)           | not measured                            | to measure after the first deploy |
+| Backfill jobs per minute                   | ~780 (invented jobs, test database)     | to measure after the first deploy |
+| `job_embeddings` size, with index          | not measured                            | to measure after the first deploy |

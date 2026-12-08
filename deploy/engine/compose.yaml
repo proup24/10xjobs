@@ -59,6 +59,28 @@ services:
       <<: *engine-env
       WORKER_ROLE: all
       XJOBS_RUN_SCHEDULES: "1"
+      # The model runs in `embed` below, not here. Keep `embed` running while
+      # this is 0: ingest still queues every new job for it.
+      EMBED_IN_ALL: "0"
+    depends_on: *engine-depends
+    logging: *logging
+
+  # Embeds and scores jobs with a local model (AI slice 01), in shadow mode:
+  # nothing reads the scores yet. Its own container, so its memory is separate.
+  embed:
+    image: ghcr.io/proup24/10xjobs-engine:${ENGINE_IMAGE_TAG:?}
+    restart: unless-stopped
+    command: ["node", "worker.js"]
+    env_file: .env
+    environment:
+      <<: *engine-env
+      WORKER_ROLE: embed
+      # The embed queue's sweep and daily retention.
+      XJOBS_RUN_SCHEDULES: "1"
+      # Downloaded on first start, then reused across deploys.
+      EMBED_MODEL_CACHE_DIR: /models
+    volumes:
+      - models:/models
     depends_on: *engine-depends
     logging: *logging
 
@@ -111,6 +133,7 @@ services:
 
 volumes:
   redis-data:
+  models:
   caddy-data:
   caddy-config:
 

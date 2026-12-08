@@ -1,6 +1,6 @@
 # 01: Job embeddings
 
-Status: Plan written ([plan](../../superpowers/plans/2026-12-08-job-embeddings-relevance-gate.md)).
+Status: Building (PR pending) ([plan](../../superpowers/plans/2026-12-08-job-embeddings-relevance-gate.md)).
 
 ## Goal
 

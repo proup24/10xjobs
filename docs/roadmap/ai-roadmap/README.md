@@ -46,17 +46,17 @@ Each brief also has a **Learning** section: the concepts to understand before re
 
 ## Slices
 
-| #   | Slice                                                  | Week | Budget | Status       |
-| --- | ------------------------------------------------------ | ---- | ------ | ------------ |
-| 01  | [Job embeddings](01-job-embeddings.md)                 | 1    | ~14 h  | Plan written |
-| 02  | [Semantic job search](02-semantic-job-search.md)       | 1    | ~14 h  | Brief        |
-| 03  | [Tracing and eval datasets](03-tracing-and-evals.md)   | 2    | ~8 h   | Brief        |
-| 04  | [10xjobs MCP server](04-mcp-server.md)                 | 2    | ~8 h   | Brief        |
-| 05  | [Job copilot agent](05-job-copilot.md)                 | 2    | ~14 h  | Brief        |
-| 06  | [Python service foundation](06-python-service.md)      | 3    | ~14 h  | Brief        |
-| 07  | [Resume tailoring graph](07-resume-tailoring-graph.md) | 3–4  | ~28 h  | Brief        |
-| 08  | [Tailoring evals and rollout](08-tailoring-evals.md)   | 4    | ~14 h  | Brief        |
-|     | Buffer                                                 |      | ~6 h   |              |
+| #   | Slice                                                  | Week | Budget | Status                |
+| --- | ------------------------------------------------------ | ---- | ------ | --------------------- |
+| 01  | [Job embeddings](01-job-embeddings.md)                 | 1    | ~14 h  | Building (PR pending) |
+| 02  | [Semantic job search](02-semantic-job-search.md)       | 1    | ~14 h  | Brief                 |
+| 03  | [Tracing and eval datasets](03-tracing-and-evals.md)   | 2    | ~8 h   | Brief                 |
+| 04  | [10xjobs MCP server](04-mcp-server.md)                 | 2    | ~8 h   | Brief                 |
+| 05  | [Job copilot agent](05-job-copilot.md)                 | 2    | ~14 h  | Brief                 |
+| 06  | [Python service foundation](06-python-service.md)      | 3    | ~14 h  | Brief                 |
+| 07  | [Resume tailoring graph](07-resume-tailoring-graph.md) | 3–4  | ~28 h  | Brief                 |
+| 08  | [Tailoring evals and rollout](08-tailoring-evals.md)   | 4    | ~14 h  | Brief                 |
+|     | Buffer                                                 |      | ~6 h   |                       |
 
 The slices are built in order. 03 comes before 04 and 05 so the agent is traced from its first run. 06 to 08 are Phase 6's resume tailoring (see [the roadmap](../README.md)); this track replaces that part of Phase 6, and form filling stays in Phase 6.
 
