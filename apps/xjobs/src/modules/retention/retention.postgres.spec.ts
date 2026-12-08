@@ -28,7 +28,7 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
 
   async function batch(
     observedAt: Date,
-    channel: string = Channel.LINKEDIN_JOB_BOARD,
+    channel: Channel = Channel.LINKEDIN_JOB_BOARD,
   ) {
     const run = await db.orm.public.SearchSegmentRun.create({
       channel,
