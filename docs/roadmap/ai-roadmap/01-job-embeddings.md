@@ -1,6 +1,6 @@
 # 01: Job embeddings
 
-Status: Spec written ([spec](../../superpowers/specs/2026-12-08-job-embeddings-relevance-gate-design.md)).
+Status: Plan written ([plan](../../superpowers/plans/2026-12-08-job-embeddings-relevance-gate.md)).
 
 ## Goal
 
