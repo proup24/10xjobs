@@ -39,7 +39,7 @@ This slice builds the embeddings and the gate **in shadow mode**: every job is s
 - No API spend: the model runs locally _(owner, 2026-12-08: local over a hosted embedding API)_. A bigger Hetzner box is allowed if the measurement asks for one.
 - Cloud (hundreds of profiles) and self-hosted (one profile) alike _(owner)_.
 - Multi-tenancy: new tables are engine-only (RLS on, no policies). Personal data stays out of git: no profile text or job text in fixtures from production.
-- The Prisma contract is the only schema source. The installed Prisma 8 RC shows no `vector` type: the extension, the vector columns and the HNSW index go in through `rawSql` migration steps (as `20261103T1416_profile_policies` does), and reads and writes of vectors use raw SQL. The builder checks first whether the contract can declare the column at all (an unsupported-type escape hatch) and uses it if so.
+- The Prisma contract is the only schema source. Prisma 8 has a pgvector extension pack, `@prisma/orm-extension-pgvector` (8.0.0-rc.21, the installed RC): registered in `libs/database/prisma.config.ts`, it lets the contract declare `pgvector.Vector(length: 384)`. The HNSW index goes in through a `rawSql` migration step if the contract can't declare it. Similarity queries use raw SQL.
 
 ## Approaches considered (where the embedding runs)
 
@@ -57,7 +57,7 @@ Also decided against: a hosted embedding API (spend, and every self-hoster would
 - Model: transformers.js (`@huggingface/transformers`) running an ONNX model on the CPU, loaded once per process. **Start with `bge-small-en-v1.5`** (384 dimensions, 512 tokens). _(Claude's call.)_
 - A BullMQ `embed` queue. Ingest enqueues a job id when a listing or post is created or its normalized version changes. A sweeper catches anything missed (no embedding for the job's current version), the same way the processor's sweeper does.
 - Embedded jobs: `NormalizedJob` with `kind IN ('job','post')`, `status = 'active'`, that the processor would read (its channels, `PROCESSOR_CHANNELS`): the gate can only save calls on those. Ashby- and Greenhouse-only listings never reach `claude -p` and are not embedded. Post roles (`post_role`) are not embedded. _(Claude's call.)_
-- Indeed listings go to Claude but are never matched (`matchable()` needs a LinkedIn source), so no lost job can be measured on them: they are embedded and scored, but reported in their own unverified section and never counted in the headline savings. _(Claude's call.)_
+- Indeed listings go to Claude and are matched like LinkedIn listings (`hasLinkedInSourceSql` tests every `PROCESSOR_CHANNELS` channel, Indeed included), so they count like any listing. _(Corrected 2026-12-08: the builder check had read an old comment.)_
 
 ### What text is embedded
 
@@ -89,7 +89,7 @@ The embeddings tables must stay near one month of jobs, whatever the user base. 
 - **B, qualified jobs:** the profile's `JobMatch` rows with outcome `qualified` or `review` and `profileVersion` equal to the profile's current `matchVersion` (older verdicts describe an old profile), the most recent 200 by `decidedAt`. Their job embeddings are already stored; nothing new is embedded.
 - A job's score for a profile = the higher of: its similarity to the profile text (the job's best chunk against the profile vector), and its similarity to the nearest of the profile's B jobs (**job vector against job vector**, never chunk against chunk, so shared boilerplate such as benefits or equal-opportunity text can't pair unrelated jobs). _(Claude's call.)_
 - B holds listings only. A qualified post role has no vector of its own and its parent post mixes several roles, so it is left out of B. _(Claude's call.)_
-- Scale: B is answered with one HNSW query over the job embeddings of the union of all profiles' B jobs (shared jobs counted once), then a lookup of which profiles those jobs belong to. A is a brute-force comparison against every profile vector (under 1 ms for hundreds). _(Claude's call.)_
+- Scale: B is answered with one exact query: the job's vector against the job vectors of every profile's B (at most 200 per profile), grouped by profile, keeping each profile's best. Exact, not the HNSW index, because a filtered approximate search can come back short; at 200 per profile this is a few milliseconds even for hundreds of profiles. The HNSW index stays for slice 02's search. A is a brute-force comparison against every profile vector (under 1 ms for hundreds). _(Claude's call.)_
 
 ### Relevance score
 
@@ -115,7 +115,7 @@ A read-only command, `pnpm --filter @xjobs/xjobs db:gate-report -- [--days <n>] 
 
 ### Model comparison
 
-- The report runs for `bge-small-en-v1.5` (chunked), the same model truncated to 512 tokens, `e5-small-v2` (with its `query:` / `passage:` prefixes), and one long-context small model available in ONNX (for example `jina-embeddings-v2-small-en`). The pick is the model with the most calls saved at zero lost jobs. The comparison runs on the backfilled history with each model's rows stored side by side (the model name is part of every key).
+- The report runs for `bge-small-en-v1.5` (chunked), the same model truncated to 512 tokens, `e5-small-v2` (with its `query:` / `passage:` prefixes), and `gte-small` (mean pooling). All four are 384 dimensions, so they share the `vector(384)` column; a long-context model (512 or 768 dimensions) would need its own column and is left out. _(Claude's call, 2026-12-08.)_. The pick is the model with the most calls saved at zero lost jobs. The comparison runs on the backfilled history with each model's rows stored side by side (the model name is part of every key).
 
 ### Backfill
 
