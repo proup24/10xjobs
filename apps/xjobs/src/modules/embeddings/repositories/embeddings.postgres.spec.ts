@@ -637,15 +637,20 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
     const now = new Date();
     const old = new Date(now.getTime() - 31 * DAY);
 
-    it('sweeps old chunks, unused closed job vectors and unpublished profiles', async () => {
+    it('keeps everything of a job first seen within 30 days, then keeps only job vectors in use', async () => {
       const p = await profile();
       const draft = await profile();
-      const inB = await scopedJob({ firstSeenAt: old });
+      const recent = new Date(now.getTime() - 5 * DAY);
+      const closedRecent = await scopedJob({
+        closed: true,
+        firstSeenAt: recent,
+      });
+      const closedOld = await scopedJob({ closed: true, firstSeenAt: old });
+      const closedOldInB = await scopedJob({ closed: true, firstSeenAt: old });
       const openOld = await scopedJob({ firstSeenAt: old });
-      const closed = await scopedJob({ closed: true });
-      const closedInB = await scopedJob({ closed: true });
-      const fresh = await scopedJob();
-      for (const id of [inB, openOld, closed, closedInB, fresh]) {
+      const openOldInB = await scopedJob({ firstSeenAt: old });
+      const jobs = [closedRecent, closedOld, closedOldInB, openOld, openOldInB];
+      for (const id of jobs) {
         await storeVector(id, axes(1, 0));
         await repo.saveRelevance(
           id,
@@ -659,8 +664,8 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
           now,
         );
       }
-      await match(p, inB);
-      await match(p, closedInB);
+      await match(p, closedOldInB);
+      await match(p, openOldInB);
       await repo.saveProfile(p.id, MODEL, p.matchVersion, 'h', axes(1, 0));
       await repo.saveProfile(
         draft.id,
@@ -676,14 +681,16 @@ describe.skipIf(!url)('job embeddings in PostgreSQL', () => {
         jobs: 1,
         profiles: 1,
       });
-      expect(await chunkIndexes(inB)).toEqual([-1]);
+      // Within the window: every row stays, closed or not.
+      expect(await chunkIndexes(closedRecent)).toEqual([-1, 0, 1]);
+      // Past it: chunks go; the job vector stays while open or in a B.
+      expect(await chunkIndexes(closedOld)).toEqual([]);
+      expect(await chunkIndexes(closedOldInB)).toEqual([-1]);
       expect(await chunkIndexes(openOld)).toEqual([-1]);
-      expect(await chunkIndexes(closed)).toEqual([]);
-      expect(await chunkIndexes(closedInB)).toEqual([-1]);
-      expect(await chunkIndexes(fresh)).toEqual([-1, 0, 1]);
+      expect(await chunkIndexes(openOldInB)).toEqual([-1]);
       const relevance = await db.orm.public.JobRelevance.all();
       expect(relevance.map((r) => r.jobId).sort()).toEqual(
-        [inB, openOld, closedInB, fresh].sort(),
+        [closedRecent, closedOldInB, openOld, openOldInB].sort(),
       );
       const profiles = await db.orm.public.ProfileEmbedding.all();
       expect(profiles.map((r) => r.profileId)).toEqual([p.id]);

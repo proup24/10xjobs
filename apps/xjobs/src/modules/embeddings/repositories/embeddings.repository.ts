@@ -78,7 +78,11 @@ export abstract class EmbeddingsRepository {
     r: Relevance,
     at: Date,
   ): Promise<void>;
-  /** The spec's retention rules, as of `now`. */
+  /**
+   * Retention as of `now`. A job first seen within `windowDays` keeps every row. Past
+   * that its chunk vectors go, and its job vector (with its relevance row) goes unless
+   * the job is open or in a published profile's B. Unpublished profiles' vectors go.
+   */
   abstract sweepRetention(now: Date): Promise<RetentionSweep>;
 }
 
@@ -376,19 +380,20 @@ export class PrismaEmbeddingsRepository extends EmbeddingsRepository {
     ).toISOString();
     return this.db.transaction(async (tx) => {
       const { raw } = tx;
-      // Chunk vectors: 30 days after first seen, or at once when the job is no longer open.
+      // Nothing of a job first seen within the window goes: the report and the backfill read it.
+      // Chunk vectors: 30 days after first seen, whatever the job's status.
       const { affectedRows: chunks } = await tx.execute(
         raw.sql`DELETE FROM job_embeddings e USING normalized_jobs j
           WHERE j.id = e."jobId" AND e."chunkIndex" >= 0
-            AND (j."firstSeenAt" < ${cutoff}::timestamptz OR NOT ${OPEN_AT(raw, now)})`
+            AND j."firstSeenAt" < ${cutoff}::timestamptz`
           .affectedCount()
           .build(),
       );
-      // Job vectors: kept while the job is open or a B uses it.
+      // Job vectors past the window: kept while the job is open or a B uses it.
       const { affectedRows: jobs } = await tx.execute(
         raw.sql`DELETE FROM job_embeddings e USING normalized_jobs j
           WHERE j.id = e."jobId" AND e."chunkIndex" = -1
-            AND NOT ${OPEN_AT(raw, now)} AND NOT ${IN_HISTORY(raw)}`
+            AND j."firstSeenAt" < ${cutoff}::timestamptz AND NOT ${OPEN_AT(raw, now)} AND NOT ${IN_HISTORY(raw)}`
           .affectedCount()
           .build(),
       );
