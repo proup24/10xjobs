@@ -7,6 +7,9 @@ allowBuilds:
   '@scarf/scarf': false
   esbuild: false
   nx: false
+  onnxruntime-node: false
+  protobufjs: false
+  sharp: false
   unrs-resolver: false
   workerd: false
 permissions:
