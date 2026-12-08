@@ -45,13 +45,17 @@ function mb(bytes: number): string {
   return `${(bytes / 1_048_576).toFixed(1)} MB`;
 }
 
-function formatReport(report: RetentionReport): string[] {
+export function formatReport(report: RetentionReport): string[] {
   const verb = report.dryRun ? 'would delete' : 'deleted';
   const lines = report.steps.map(
     (s) =>
       `${s.step.padEnd(20)} ${verb} ${String(s.deleted).padStart(8)}  ${s.ms} ms`,
   );
-  if (report.dryRun) lines.push('dry run: nothing was deleted');
+  if (report.dryRun)
+    lines.push(
+      'dry run: nothing was deleted',
+      'dry run: a low count: orphanRawItems, batches and segmentRuns also take what units frees, and the versions it frees go the next day',
+    );
   else if (report.budgetHit) lines.push('budget hit: the sweep stopped early');
   else lines.push('done: every step ran to the end');
   return lines;
@@ -88,7 +92,7 @@ async function main(): Promise<void> {
       for (const r of await repository.sizes())
         logger.log(
           r.table === 'batch files'
-            ? `${r.table.padEnd(24)} ${String(r.rows).padStart(10)} files (no size: storage has no list call)`
+            ? `${r.table.padEnd(24)} ${String(r.rows).padStart(10)} files ${mb(r.bytes)}`
             : `${r.table.padEnd(24)} ${String(r.rows).padStart(10)} rows  ${mb(r.bytes)}`,
         );
       return;

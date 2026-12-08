@@ -1,4 +1,4 @@
-import { parseRetentionArgs } from './retention';
+import { formatReport, parseRetentionArgs } from './retention';
 
 describe('parseRetentionArgs', () => {
   it('defaults to neither flag', () => {
@@ -25,5 +25,17 @@ describe('parseRetentionArgs', () => {
 
   it('refuses an unknown argument', () => {
     expect(() => parseRetentionArgs(['--x'])).toThrow('Unknown argument --x');
+  });
+});
+
+describe('formatReport', () => {
+  it('says a dry run undercounts what units frees', () => {
+    const lines = formatReport({
+      dryRun: true,
+      budgetHit: false,
+      steps: [{ step: 'batchFolders', deleted: 3, ms: 1 }],
+    });
+    expect(lines[0]).toMatch(/^batchFolders\s+would delete\s+3/);
+    expect(lines.at(-1)).toContain('also take what units frees');
   });
 });

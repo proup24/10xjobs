@@ -5,7 +5,7 @@ import { RETENTION } from './config/retention.config';
 import { RetentionRepository } from './retention.repository';
 import { retentionCutoffs, type RetentionStep } from './retention.types';
 
-/** The sweep's database steps, in order; the batch files go between `units` and `orphanRawItems`. */
+/** The sweep's database steps, in order; the batch folders go between `units` and `orphanRawItems`. */
 export const RETENTION_ORDER: RetentionStep[] = [
   'sightings',
   'rawVersions',
@@ -22,7 +22,8 @@ export const RETENTION_ORDER: RetentionStep[] = [
 export const RETENTION_CLOCK = Symbol('RETENTION_CLOCK');
 
 export interface RetentionStepReport {
-  step: RetentionStep | 'batchFiles';
+  step: RetentionStep | 'batchFolders';
+  /** Rows (for `units`: jobs); for `batchFolders`, (channel, day) folders swept, empty ones included. */
   deleted: number;
   ms: number;
 }
@@ -95,7 +96,7 @@ export class RetentionService {
       });
 
     const files = () =>
-      timed('batchFiles', async () => {
+      timed('batchFolders', async () => {
         const from =
           o.fileCatchUpDays === null
             ? null

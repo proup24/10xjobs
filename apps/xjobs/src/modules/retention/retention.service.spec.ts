@@ -45,7 +45,7 @@ describe('RetentionService', () => {
       'extractions',
       'attempts',
       'units',
-      'batchFiles',
+      'batchFolders',
       'orphanRawItems',
       'batches',
       'segmentRuns',
@@ -112,7 +112,9 @@ describe('RetentionService', () => {
     expect(repo.count.mock.calls.map((c) => c[0])).toEqual(RETENTION_ORDER);
     expect(report.dryRun).toBe(true);
     expect(report.budgetHit).toBe(false);
-    expect(report.steps.find((s) => s.step === 'batchFiles')?.deleted).toBe(2);
+    expect(report.steps.find((s) => s.step === 'batchFolders')?.deleted).toBe(
+      2,
+    );
     expect(report.steps.find((s) => s.step === 'sightings')?.deleted).toBe(3);
   });
 
@@ -139,7 +141,9 @@ describe('RetentionService', () => {
       'collection-batches',
       'linkedin-job-board/2026-10-20',
     );
-    expect(report.steps.find((s) => s.step === 'batchFiles')?.deleted).toBe(1);
+    expect(report.steps.find((s) => s.step === 'batchFolders')?.deleted).toBe(
+      1,
+    );
   });
 
   it('lets a step error propagate', async () => {
