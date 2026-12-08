@@ -1,7 +1,7 @@
 # Platform
 
 Date: 2026-11-24
-Status: slices 01, 02 and 03 built, 04 built (PRs open), 05 built (PR open)
+Status: slices 01, 02 and 03 built, 04 built (PRs open), 05 built (PR open), 06 planned
 
 ## Intent
 
@@ -20,3 +20,4 @@ Same as the phases: each slice is a short brief covering the goal, what exists, 
 | 03  | [CI runs only what a change affects](03-ci-runs-only-what-changed.md)      | Built (PR #146), merged 2026-11-26                                                                                    |
 | 04  | [Channel switches](04-channel-switches.md)                                 | Built (PRs #178 and the board switch, open), rollout checks pending                                                   |
 | 05  | [Dollar budgets only](05-dollar-budgets-only.md)                           | Built (PR open), 2026-12-04                                                                                           |
+| 06  | [Data retention](06-data-retention.md)                                     | Plan written ([plan](../../superpowers/plans/2026-12-08-data-retention.md))                                           |
