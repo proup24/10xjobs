@@ -1,6 +1,6 @@
 # 06: Data retention
 
-Status: Spec approved (2026-12-08): [spec](../../superpowers/specs/2026-12-08-data-retention-design.md). Plan next.
+Status: Plan written (2026-12-08): [spec](../../superpowers/specs/2026-12-08-data-retention-design.md), [plan](../../superpowers/plans/2026-12-08-data-retention.md).
 
 ## Goal
 
