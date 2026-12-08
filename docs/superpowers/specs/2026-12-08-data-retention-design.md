@@ -85,6 +85,7 @@ A `raw_items` row no source points at (an invalid listing, a skipped post) is de
 ### Collection runs and batch files
 
 - The batch file in storage (`collection_batches.storageKey`) is deleted 30 days after `observedAt`. Only re-ingest reads it.
+- _(Review fix, 2026-12-08.)_ Files go by whole (channel, UTC day) folder, only for days before the cutoff's own UTC day, and a batch row goes with its folder (same day bound). A `pending` batch (never ingested) is never deleted, nor its folder: it is the backlog of a channel waiting for its ingest, or of an ingest outage.
 - A `collection_batches` row is deleted once it's older than 30 days and no sighting or version points at it (`firstBatchId` is `Restrict`). Then its `search_segment_runs` row goes the same way.
 - A batch row that a kept version still points at stays, with its file gone. Those rows are small. _(Builder's call: if they pile up, a later change can make `firstBatchId` nullable with `SetNull`.)_
 

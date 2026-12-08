@@ -1,7 +1,7 @@
 # Platform
 
 Date: 2026-11-24
-Status: slices 01, 02 and 03 built, 04 built (PRs open), 05 built (PR open), 06 planned
+Status: slices 01, 02 and 03 built, 04 built (PRs open), 05 built (PR open), 06 built (PR open)
 
 ## Intent
 
