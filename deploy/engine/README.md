@@ -155,6 +155,19 @@ Warning: every `$C up -d` and `$C up -d worker` in this runbook (sections 5, 5a,
 
 Removing the worker container (`$C down`, `$C rm worker`) counts as no container, so the next deploy starts it.
 
+## 8d. Data retention
+
+A daily sweep (queue `retention`, job `sweep`, on the match worker, 04:30 UTC) deletes what no longer matters: jobs unseen for 30 days as a unit (the job, its merged jobs and its post roles; a unit stays when any member was seen in the last 30 days, applied to in the last 180 days, or has an email sent in the last 180 days), history older than 30 days of the jobs that stay, and batch files older than 30 days. It runs only when `XJOBS_RUN_SCHEDULES=1` and `RETENTION.enabled` is `true` in `apps/xjobs/src/modules/retention/config/retention.config.ts` (off until the first cloud run); otherwise the worker removes the schedule. A sweep stops after 10 minutes and catches batch files up 14 days back; the rest waits for the next day.
+
+Each sweep logs one line: `$C logs worker | grep "Retention sweep"` shows `Retention sweep: {json}` with `dryRun`, `steps` (`step`, `deleted`, `ms`) and `budgetHit`. `budgetHit: true` on several days in a row means the sweep falls behind: run it by hand.
+
+Rollout, from a checkout with the cloud database in `.env` (every command needs `XJOBS_ALLOW_REMOTE_DB=1` there):
+
+1. `pnpm --filter @xjobs/xjobs db:retention -- --sizes`: row counts and table sizes, biggest first.
+2. `pnpm --filter @xjobs/xjobs db:retention -- --dry-run`: what each step would delete now. Read it.
+3. `pnpm --filter @xjobs/xjobs db:retention`: one real sweep with no time limit and no file catch-up bound. It also needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, for the batch files.
+4. Set `enabled: true` in a small PR, deploy, and check the next morning's log line.
+
 ## 9. Roll back
 
 1. Pick a merge SHA: `git log main`. It must be the full 40-character SHA.

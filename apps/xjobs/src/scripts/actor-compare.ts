@@ -9,8 +9,9 @@
  *
  * Credit is by `collection_batches.actor`, not channel (a run with no batch by
  * its channel's actor). `--since` defaults to
- * the first batch of a trial actor; with none yet, it says so and stops. Only
- * SELECTs, inside a READ ONLY transaction.
+ * the later of the first batch of a trial actor and the start of the retention
+ * window (sightings older than 30 days are deleted); with no trial batch yet,
+ * it says so and stops. Only SELECTs, inside a READ ONLY transaction.
  */
 import { Logger } from '@nestjs/common';
 import {

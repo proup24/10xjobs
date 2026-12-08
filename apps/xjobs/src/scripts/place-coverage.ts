@@ -14,6 +14,9 @@
  * type (one search per group, levels merged), so the seniority table credits
  * that run's cost to one of its levels arbitrarily: read per-level cost for
  * harvestapi as noise from that date on.
+ *
+ * Sightings older than 30 days are deleted (data retention), so `--days`
+ * beyond 30 reads only what is left.
  */
 import { Logger } from '@nestjs/common';
 import { parseArgs } from 'node:util';

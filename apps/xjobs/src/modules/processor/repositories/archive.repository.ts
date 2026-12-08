@@ -18,6 +18,8 @@ export interface ArchiveResult {
 /**
  * Jobs linked to at least one sighted raw item, none of whose sightings is in
  * a batch of another actor, and not archived yet. Spliced in as `id IN (…)`.
+ * Sightings older than 30 days are deleted (data retention), so "seen only by
+ * this actor" is judged on the last 30 days.
  */
 function archivableIds(raw: Raw, actor: string) {
   return raw.sql`SELECT j.id FROM normalized_jobs j

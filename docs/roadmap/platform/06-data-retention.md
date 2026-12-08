@@ -1,6 +1,6 @@
 # 06: Data retention
 
-Status: Plan written (2026-12-08): [spec](../../superpowers/specs/2026-12-08-data-retention-design.md), [plan](../../superpowers/plans/2026-12-08-data-retention.md).
+Status: Built (PR open), 2026-12-08: [spec](../../superpowers/specs/2026-12-08-data-retention-design.md), [plan](../../superpowers/plans/2026-12-08-data-retention.md).
 
 ## Goal
 

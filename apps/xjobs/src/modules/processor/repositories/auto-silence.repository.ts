@@ -61,6 +61,8 @@ const AUTHOR_OF = (field: 'key' | 'name') =>
  * One row per (post job, author) for every active post job that still has its
  * sources. An archived post job keeps none (`postSources` is cleared when its
  * last source becomes a Prepare drop), so it is never attributed to anyone.
+ * Post jobs unseen for 30 days are deleted (data retention), so an author's
+ * count and span cover only the jobs still kept.
  */
 const AUTHORED = `SELECT DISTINCT ON (j.id, key) j.id, j."firstSeenAt", j."currentExtractionId",
     ${AUTHOR_OF('key')} AS key, ${AUTHOR_OF('name')} AS name
