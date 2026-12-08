@@ -1,7 +1,7 @@
 # Job embeddings and a relevance gate (AI roadmap slice 01)
 
 Date: 2026-12-08
-Status: draft, awaiting the owner's approval
+Status: approved by the owner (2026-12-08)
 Brief: [01: Job embeddings](../../roadmap/ai-roadmap/01-job-embeddings.md)
 
 ## Intent
