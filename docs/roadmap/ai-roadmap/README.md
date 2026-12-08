@@ -48,7 +48,7 @@ Each brief also has a **Learning** section: the concepts to understand before re
 
 | #   | Slice                                                  | Week | Budget | Status |
 | --- | ------------------------------------------------------ | ---- | ------ | ------ |
-| 01  | [Job embeddings](01-job-embeddings.md)                 | 1    | ~14 h  | Concepts done |
+| 01  | [Job embeddings](01-job-embeddings.md)                 | 1    | ~14 h  | Spec written  |
 | 02  | [Semantic job search](02-semantic-job-search.md)       | 1    | ~14 h  | Brief  |
 | 03  | [Tracing and eval datasets](03-tracing-and-evals.md)   | 2    | ~8 h   | Brief  |
 | 04  | [10xjobs MCP server](04-mcp-server.md)                 | 2    | ~8 h   | Brief  |

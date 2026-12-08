@@ -1,6 +1,6 @@
 # 01: Job embeddings
 
-Status: Concepts done (2026-12-08).
+Status: Spec written ([spec](../../superpowers/specs/2026-12-08-job-embeddings-relevance-gate-design.md)).
 
 ## Goal
 
