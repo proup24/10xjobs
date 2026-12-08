@@ -65,7 +65,7 @@ To add business work, define a dedicated queue and producer, validate its payloa
 
 The `embed` queue feeds the embed worker (`WORKER_ROLE=embed`, `npx nx worker-embed xjobs`; AI slice 01). It holds three jobs:
 
-- `embed-job` (`{ jobId }`): embed one listing or post and score it against every published profile. Ingest adds one when a listing or post is created or changes. The BullMQ job id is the job id, so a job is never queued twice at once. The nudge is best effort: a failed enqueue is only logged and never stops ingest.
+- `embed-job` (`{ jobId }`): embed one listing or post and score it against every published profile. Ingest adds one for each listing or post a batch leaves pending for the processor, after that batch's process nudges; a text change on a job that is not left pending is caught by the sweep. The BullMQ job id is the job id, so a job is never queued twice at once. The nudge is best effort: a failed enqueue is only logged and never stops ingest.
 - `sweep`, every minute: embed new profile versions, then queue up to 200 open jobs first seen in the last 30 days that have no current embedding. It catches every nudge that was lost.
 - `retention`, once a day: delete embeddings past the 30-day window.
 
