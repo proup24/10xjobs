@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FakeEmbedder } from './fake.embedder';
 
-const dot = (a: number[], b: number[]) => a.reduce((s, x, i) => s + x * b[i], 0);
+const dot = (a: number[], b: number[]) =>
+  a.reduce((s, x, i) => s + x * b[i], 0);
 
 describe('FakeEmbedder', () => {
   const fake = new FakeEmbedder();

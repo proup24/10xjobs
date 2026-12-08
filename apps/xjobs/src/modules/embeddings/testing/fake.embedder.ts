@@ -4,7 +4,8 @@ import type { ModelName } from '../models/models';
 
 const DIMS = 384;
 
-const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+const words = (text: string) =>
+  text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** Tests only: texts that share words get vectors that point the same way. */
 export class FakeEmbedder implements Embedder {

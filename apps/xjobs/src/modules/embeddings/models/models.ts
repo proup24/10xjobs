@@ -17,7 +17,8 @@ export interface EmbeddingModel {
   mode: 'chunk' | 'truncate';
 }
 
-const BGE_QUERY_PREFIX = 'Represent this sentence for searching relevant passages: ';
+const BGE_QUERY_PREFIX =
+  'Represent this sentence for searching relevant passages: ';
 
 export const EMBEDDING_MODELS: Record<ModelName, EmbeddingModel> = {
   'bge-small-en-v1.5': {
