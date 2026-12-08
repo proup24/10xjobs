@@ -16,15 +16,15 @@ The database and object storage stay about the size of the jobs that still matte
 
 Tables that grow without limit (from the Prisma contract, `libs/database/src/contract/contract.prisma`):
 
-| Table                                       | What piles up                                  | Who still reads it                                                                                          |
-| ------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `raw_item_versions` (`payload` JSONB)       | Every distinct scraped copy of every job       | `db:renormalize` rebuilds normalized jobs from them                                                         |
-| `raw_item_sightings`                        | One row per job per batch it was seen in       | `db:actor-compare`, `db:place-coverage`, yield reports                                                      |
-| `collection_batches` (+ `storageKey` files) | One row and one stored file per collection run | Sightings and versions point at them (`onDelete: Restrict`); cost reports                                   |
-| `search_segment_runs`                       | One row per search run                         | Batches point at them (`Restrict`); budgets and reports                                                     |
-| `processing_attempts`                       | One row per `claude -p` call                   | `db:analyze`; the post daily cap counts them (platform 05 may remove it)                                    |
-| `job_extractions` (not current)             | Earlier extractions of each job                | `job_matches` point at them (`Restrict`); reuse by input hash saves repeat calls                            |
-| `normalized_versions` (old versions)        | Rows from earlier `NORMALIZER_VERSION`s        | Nothing once no job uses them                                                                               |
+| Table                                       | What piles up                                  | Who still reads it                                                                                           |
+| ------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `raw_item_versions` (`payload` JSONB)       | Every distinct scraped copy of every job       | `db:renormalize` rebuilds normalized jobs from them                                                          |
+| `raw_item_sightings`                        | One row per job per batch it was seen in       | `db:actor-compare`, `db:place-coverage`, yield reports                                                       |
+| `collection_batches` (+ `storageKey` files) | One row and one stored file per collection run | Sightings and versions point at them (`onDelete: Restrict`); cost reports                                    |
+| `search_segment_runs`                       | One row per search run                         | Batches point at them (`Restrict`); budgets and reports                                                      |
+| `processing_attempts`                       | One row per `claude -p` call                   | `db:analyze`; the post daily cap counts them (platform 05 may remove it)                                     |
+| `job_extractions` (not current)             | Earlier extractions of each job                | `job_matches` point at them (`Restrict`); reuse by input hash saves repeat calls                             |
+| `normalized_versions` (old versions)        | Rows from earlier `NORMALIZER_VERSION`s        | Nothing once no job uses them                                                                                |
 | `normalized_jobs` (closed, expired, merged) | Jobs nobody can apply to any more              | Users' matches, decisions and views point at them; `mergedIntoId` and `parentJobId` use `onDelete: Restrict` |
 
 The archive command (`db:archive-actor`) and `archive.repository.ts` already move jobs out of the way, but delete nothing.
