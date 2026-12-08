@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database';
+import { ingestConfig } from '../ingest/config';
+import { inRetriedTransaction } from '../ingest/repositories/raw.repository';
 import type { RetentionCutoffs, RetentionStep } from './retention.types';
 
 const UUID = 'pg/uuid@1';
 const INT = 'pg/int4@1';
 const BOOL = 'pg/bool@1';
 const FLOAT = 'pg/float8@1';
+const TIMESTAMPTZ = 'pg/timestamptz-date@1';
 /** Postgres' int4 maximum: `LIMIT` with no practical limit, for `count`. */
 const ALL = 2_147_483_647;
 
@@ -18,12 +21,12 @@ export abstract class RetentionRepository {
     c: RetentionCutoffs,
     limit: number,
   ): Promise<number>;
-  /** (channel, UTC day) folders of batches observed in [from, c.window); `from` null means no lower bound. */
+  /** (channel, UTC day) folders of batches observed from `from`'s UTC day up to, not including, `c.window`'s UTC day, leaving out any folder that still holds a pending batch; `from` null means no lower bound. */
   abstract batchFileFolders(
     c: RetentionCutoffs,
     from: Date | null,
   ): Promise<{ channel: string; day: string }[]>;
-  /** Rows and total bytes of the tables the sweep touches, biggest first, then the batch file count (one row, `bytes` 0: storage lists no size). */
+  /** Rows and total bytes of the tables the sweep touches, biggest first, then the batch files' count and bytes from `storage.objects` (no such row when the table is missing). */
   abstract sizes(): Promise<{ table: string; rows: number; bytes: number }[]>;
 }
 
@@ -48,51 +51,41 @@ function isHistory(step: RetentionStep): step is HistoryStep {
 }
 
 /**
- * The ids a history step deletes, at most `limit` . `count` and
- * `deleteSome` both splice this, so they never disagree. Every WHERE also
- * leaves out the rows a Restrict key (or a Cascade that would take a kept
- * source) still reaches, so a step never fails on a foreign key.
+ * The rows a history step deletes, on the table's own alias. `count` and
+ * `deleteSome` both splice this: the ids are picked with it, and the
+ * `DELETE` checks it again on each target row, because a row ingest updates
+ * meanwhile is re-checked only against the outer `WHERE` (READ COMMITTED).
+ * Every one also leaves out the rows a Restrict key (or a Cascade that would
+ * take a kept source) still reaches, so a step never fails on a foreign key.
  */
-function candidateIds(
-  raw: Raw,
-  step: HistoryStep,
-  c: RetentionCutoffs,
-  limit: number,
-) {
+function historyWhere(raw: Raw, step: HistoryStep, c: RetentionCutoffs) {
   const window = c.window.toISOString();
   switch (step) {
     case 'sightings':
       // Through the batch, so the (batchId, …) unique index is used.
-      return raw.sql`SELECT x.id FROM raw_item_sightings x
-        WHERE x."batchId" IN (
+      return raw.sql`x."batchId" IN (
           SELECT b.id FROM collection_batches b
-          WHERE b."observedAt" < ${window}::timestamptz)
-        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+          WHERE b."observedAt" < ${window}::timestamptz)`.returns(BOOL);
     case 'rawVersions':
       // Cascade runs to normalized_versions and on to their sources, so a
       // version a source reaches stays.
-      return raw.sql`SELECT v.id FROM raw_item_versions v
-        WHERE v."lastSeenAt" < ${window}::timestamptz
+      return raw.sql`v."lastSeenAt" < ${window}::timestamptz
           AND NOT EXISTS (
             SELECT 1 FROM raw_items r WHERE r."latestVersionId" = v.id)
           AND NOT EXISTS (
             SELECT 1 FROM normalized_versions n
             JOIN normalized_job_sources s ON s."normalizedVersionId" = n.id
-            WHERE n."rawVersionId" = v.id)
-        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+            WHERE n."rawVersionId" = v.id)`.returns(BOOL);
     case 'normalizedVersions':
-      return raw.sql`SELECT n.id FROM normalized_versions n
-        WHERE n."createdAt" < ${window}::timestamptz
+      return raw.sql`n."createdAt" < ${window}::timestamptz
           AND NOT EXISTS (
             SELECT 1 FROM normalized_job_sources s
-            WHERE s."normalizedVersionId" = n.id)
-        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+            WHERE s."normalizedVersionId" = n.id)`.returns(BOOL);
     case 'extractions':
       // job_matches, job_facts and job_fact_conflicts are Restrict keys;
       // the others (currentExtractionId, attempts, fact reports) SET NULL,
       // but the current extraction is kept all the same.
-      return raw.sql`SELECT e.id FROM job_extractions e
-        WHERE e."createdAt" < ${window}::timestamptz
+      return raw.sql`e."createdAt" < ${window}::timestamptz
           AND NOT EXISTS (
             SELECT 1 FROM normalized_jobs j
             WHERE j."currentExtractionId" = e.id)
@@ -101,42 +94,131 @@ function candidateIds(
           AND NOT EXISTS (
             SELECT 1 FROM job_facts f WHERE f."extractionId" = e.id)
           AND NOT EXISTS (
-            SELECT 1 FROM job_fact_conflicts k WHERE k."extractionId" = e.id)
-        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+            SELECT 1 FROM job_fact_conflicts k WHERE k."extractionId" = e.id)`.returns(
+        BOOL,
+      );
     case 'orphanRawItems':
       // Cascade runs to versions, sightings and sources (all three keys onto
       // raw_items are Cascade), so a raw item stays while a source reaches it
       // directly or through one of its versions.
-      return raw.sql`SELECT r.id FROM raw_items r
-        WHERE r."lastSeenAt" < ${window}::timestamptz
+      return raw.sql`r."lastSeenAt" < ${window}::timestamptz
           AND NOT EXISTS (
             SELECT 1 FROM normalized_job_sources s WHERE s."rawItemId" = r.id)
           AND NOT EXISTS (
             SELECT 1 FROM raw_item_versions v
             JOIN normalized_versions n ON n."rawVersionId" = v.id
             JOIN normalized_job_sources s ON s."normalizedVersionId" = n.id
-            WHERE v."rawItemId" = r.id)
-        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+            WHERE v."rawItemId" = r.id)`.returns(BOOL);
     case 'batches':
-      // Sightings and versions' firstBatchId are Restrict keys.
-      return raw.sql`SELECT b.id FROM collection_batches b
-        WHERE b."observedAt" < ${window}::timestamptz
+      // Sightings and versions' firstBatchId are Restrict keys. A pending
+      // batch was never ingested: it stays, whatever its age. A row goes
+      // with its file's folder, so only days before the cutoff's UTC day.
+      return raw.sql`b."observedAt" < ${beforeCutoffDay(raw, c)}
+          AND b.status <> 'pending'
           AND NOT EXISTS (
             SELECT 1 FROM raw_item_sightings x WHERE x."batchId" = b.id)
           AND NOT EXISTS (
-            SELECT 1 FROM raw_item_versions v WHERE v."firstBatchId" = b.id)
-        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+            SELECT 1 FROM raw_item_versions v WHERE v."firstBatchId" = b.id)`.returns(
+        BOOL,
+      );
     case 'segmentRuns':
       // collection_batches.segmentRunId is a Restrict key.
-      return raw.sql`SELECT u.id FROM search_segment_runs u
-        WHERE u."startedAt" < ${window}::timestamptz
+      return raw.sql`u."startedAt" < ${window}::timestamptz
           AND NOT EXISTS (
-            SELECT 1 FROM collection_batches b WHERE b."segmentRunId" = u.id)
+            SELECT 1 FROM collection_batches b WHERE b."segmentRunId" = u.id)`.returns(
+        BOOL,
+      );
+    case 'attempts':
+      return raw.sql`a."createdAt" < ${window}::timestamptz`.returns(BOOL);
+  }
+}
+
+/** The start of `at`'s UTC day, as a timestamptz expression. */
+function utcDayStart(raw: Raw, at: Date) {
+  return raw.sql`(date_trunc('day', ${at.toISOString()}::timestamptz AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')`.returns(
+    TIMESTAMPTZ,
+  );
+}
+
+/** Batches and their folders go only for days before the cutoff's UTC day. */
+function beforeCutoffDay(raw: Raw, c: RetentionCutoffs) {
+  return utcDayStart(raw, c.window);
+}
+
+/** The ids a history step deletes, at most `limit`. */
+function candidateIds(
+  raw: Raw,
+  step: HistoryStep,
+  c: RetentionCutoffs,
+  limit: number,
+) {
+  const where = historyWhere(raw, step, c);
+  // One literal statement per table: a table name can't be a parameter.
+  switch (step) {
+    case 'sightings':
+      return raw.sql`SELECT x.id FROM raw_item_sightings x WHERE ${where}
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'rawVersions':
+      return raw.sql`SELECT v.id FROM raw_item_versions v WHERE ${where}
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'normalizedVersions':
+      return raw.sql`SELECT n.id FROM normalized_versions n WHERE ${where}
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'extractions':
+      return raw.sql`SELECT e.id FROM job_extractions e WHERE ${where}
         LIMIT ${limit}::int4`.returnsRow({ id: UUID });
     case 'attempts':
-      return raw.sql`SELECT a.id FROM processing_attempts a
-        WHERE a."createdAt" < ${window}::timestamptz
+      return raw.sql`SELECT a.id FROM processing_attempts a WHERE ${where}
         LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'orphanRawItems':
+      return raw.sql`SELECT r.id FROM raw_items r WHERE ${where}
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'batches':
+      return raw.sql`SELECT b.id FROM collection_batches b WHERE ${where}
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+    case 'segmentRuns':
+      return raw.sql`SELECT u.id FROM search_segment_runs u WHERE ${where}
+        LIMIT ${limit}::int4`.returnsRow({ id: UUID });
+  }
+}
+
+/**
+ * Deletes at most `limit` rows of a history step: the picked ids, each still
+ * matching `historyWhere` when its row is locked.
+ */
+function deleteHistory(
+  raw: Raw,
+  step: HistoryStep,
+  c: RetentionCutoffs,
+  limit: number,
+) {
+  const ids = candidateIds(raw, step, c, limit);
+  const where = historyWhere(raw, step, c);
+  switch (step) {
+    case 'sightings':
+      return raw.sql`DELETE FROM raw_item_sightings x
+        WHERE x.id IN (${ids}) AND ${where}`;
+    case 'rawVersions':
+      return raw.sql`DELETE FROM raw_item_versions v
+        WHERE v.id IN (${ids}) AND ${where}`;
+    case 'normalizedVersions':
+      return raw.sql`DELETE FROM normalized_versions n
+        WHERE n.id IN (${ids}) AND ${where}`;
+    case 'extractions':
+      return raw.sql`DELETE FROM job_extractions e
+        WHERE e.id IN (${ids}) AND ${where}`;
+    case 'attempts':
+      return raw.sql`DELETE FROM processing_attempts a
+        WHERE a.id IN (${ids}) AND ${where}`;
+    case 'orphanRawItems':
+      return raw.sql`DELETE FROM raw_items r
+        WHERE r.id IN (${ids}) AND ${where}`;
+    case 'batches':
+      return raw.sql`DELETE FROM collection_batches b
+        WHERE b.id IN (${ids}) AND ${where}`;
+    case 'segmentRuns':
+      return raw.sql`DELETE FROM search_segment_runs u
+        WHERE u.id IN (${ids}) AND ${where}`;
   }
 }
 
@@ -329,12 +411,21 @@ export class PrismaRetentionRepository extends RetentionRepository {
       ),
     ]);
     tables.sort((a, b) => b.bytes - a.bytes);
-    // One batch file per batch row; storage has no list call, so no size.
-    const batches = tables.find((t) => t.table === 'collection_batches');
-    return [
-      ...tables,
-      { table: 'batch files', rows: batches?.rows ?? 0, bytes: 0 },
-    ];
+    // The batch files, from storage's own table (read-only). A database
+    // with no storage schema has no file line.
+    const [storage] = await this.database.db.query(
+      raw.sql`SELECT to_regclass('storage.objects') IS NOT NULL AS present`
+        .returnsRow({ present: BOOL })
+        .build(),
+    );
+    if (storage?.present !== true) return tables;
+    const files = await row(
+      'batch files',
+      raw.sql`SELECT count(*)::float8 AS rows,
+          coalesce(sum((o.metadata->>'size')::bigint), 0)::float8 AS bytes
+        FROM storage.objects o WHERE o.bucket_id = ${ingestConfig.bucket}`,
+    );
+    return [...tables, files];
   }
 
   async batchFileFolders(
@@ -342,13 +433,17 @@ export class PrismaRetentionRepository extends RetentionRepository {
     from: Date | null,
   ): Promise<{ channel: string; day: string }[]> {
     const { raw } = this.database.db;
+    // Whole UTC days before the cutoff's own day, as the batches step; a
+    // folder that still holds a pending batch stays until it is ingested.
     const rows = await this.database.db.query(
-      raw.sql`SELECT DISTINCT b.channel::text AS channel,
+      raw.sql`SELECT b.channel::text AS channel,
           to_char(b."observedAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
         FROM collection_batches b
-        WHERE b."observedAt" < ${c.window.toISOString()}::timestamptz
+        WHERE b."observedAt" < ${beforeCutoffDay(raw, c)}
           AND (${from === null}::bool
-            OR b."observedAt" >= ${(from ?? c.window).toISOString()}::timestamptz)
+            OR b."observedAt" >= ${utcDayStart(raw, from ?? c.window)})
+        GROUP BY 1, 2
+        HAVING bool_and(b.status <> 'pending')
         ORDER BY channel, day`
         .returnsRow({ channel: 'pg/text@1', day: 'pg/text@1' })
         .build(),
@@ -381,18 +476,7 @@ export class PrismaRetentionRepository extends RetentionRepository {
     if (step === 'units') return this.deleteUnits(c, limit);
     if (!isHistory(step)) throw new Error('not implemented');
     const { raw } = this.database.db;
-    const ids = candidateIds(raw, step, c, limit);
-    // One literal statement per table: a table name can't be a parameter.
-    const statement = {
-      sightings: raw.sql`DELETE FROM raw_item_sightings WHERE id IN (${ids})`,
-      rawVersions: raw.sql`DELETE FROM raw_item_versions WHERE id IN (${ids})`,
-      normalizedVersions: raw.sql`DELETE FROM normalized_versions WHERE id IN (${ids})`,
-      extractions: raw.sql`DELETE FROM job_extractions WHERE id IN (${ids})`,
-      attempts: raw.sql`DELETE FROM processing_attempts WHERE id IN (${ids})`,
-      orphanRawItems: raw.sql`DELETE FROM raw_items WHERE id IN (${ids})`,
-      batches: raw.sql`DELETE FROM collection_batches WHERE id IN (${ids})`,
-      segmentRuns: raw.sql`DELETE FROM search_segment_runs WHERE id IN (${ids})`,
-    }[step];
+    const statement = deleteHistory(raw, step, c, limit);
     const result = await this.database.db.execute(
       statement.affectedCount().build(),
     );
@@ -437,7 +521,9 @@ export class PrismaRetentionRepository extends RetentionRepository {
     const ids = uuidArray(unit);
     const window = c.window.toISOString();
     const hold = c.hold.toISOString();
-    return this.database.db.transaction(async (tx) => {
+    // A deadlock or serialization failure re-runs the unit from the start;
+    // after the last retry the error stops the step.
+    return inRetriedTransaction(this.database, async (tx) => {
       const run = (statement: ReturnType<Raw['sql']>) =>
         tx.execute(statement.affectedCount().build());
       const jobs = await tx.query(

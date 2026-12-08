@@ -29,6 +29,7 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
   async function batch(
     observedAt: Date,
     channel: Channel = Channel.LINKEDIN_JOB_BOARD,
+    status: 'pending' | 'ingested' | 'failed' = 'ingested',
   ) {
     const run = await db.orm.public.SearchSegmentRun.create({
       channel,
@@ -56,7 +57,7 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
       itemCount: 1,
       actor: 'a',
       apifyRunId: null,
-      status: 'ingested',
+      status,
     });
   }
 
@@ -498,6 +499,102 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     expect(from.map((f) => f.day)).toEqual(['2026-10-02', '2026-10-02']);
   });
 
+  it('batches: keeps a pending batch, however old, and its run', async () => {
+    const pending = await batch(OLD, Channel.LINKEDIN_JOB_BOARD, 'pending');
+    await batch(OLD, Channel.LINKEDIN_JOB_BOARD, 'failed');
+    expect(await sweep('batches')).toEqual({ counted: 1, deleted: 1 });
+    expect(await sweep('segmentRuns')).toEqual({ counted: 1, deleted: 1 });
+    const left = await db.orm.public.CollectionBatch.all();
+    expect(left.map((b) => b.id)).toEqual([pending.id]);
+  });
+
+  it('batchFileFolders: leaves out a folder that still holds a pending batch', async () => {
+    const d = (iso: string) => new Date(iso);
+    await batch(d('2026-10-01T01:00:00Z'));
+    await batch(
+      d('2026-10-01T09:00:00Z'),
+      Channel.LINKEDIN_JOB_BOARD,
+      'pending',
+    );
+    await batch(d('2026-10-02T01:00:00Z'));
+    await batch(d('2026-10-01T01:00:00Z'), Channel.LINKEDIN_POSTS, 'pending');
+    expect(await repo.batchFileFolders(cutoffs, null)).toEqual([
+      { channel: Channel.LINKEDIN_JOB_BOARD, day: '2026-10-02' },
+    ]);
+  });
+
+  it("batchFileFolders and batches: nothing from the cutoff's own UTC day", async () => {
+    const d = (iso: string) => new Date(iso);
+    // The sweep runs at 04:30 UTC, so its cutoff falls inside a day.
+    const c = { window: d('2026-11-08T04:30:00Z'), hold: cutoffs.hold };
+    const before = await batch(d('2026-11-07T23:00:00Z'));
+    await batch(d('2026-11-08T01:00:00Z'));
+    await batch(d('2026-11-08T06:00:00Z'));
+    await batch(RECENT);
+    expect(await repo.batchFileFolders(c, null)).toEqual([
+      { channel: Channel.LINKEDIN_JOB_BOARD, day: '2026-11-07' },
+    ]);
+    // `from` is taken from the start of its UTC day.
+    expect(await repo.batchFileFolders(c, d('2026-11-07T23:30:00Z'))).toEqual([
+      { channel: Channel.LINKEDIN_JOB_BOARD, day: '2026-11-07' },
+    ]);
+    // A batch row goes with its folder: none of the cutoff's day yet.
+    expect(await repo.count('batches', c)).toBe(1);
+    expect(await repo.deleteSome('batches', c, 500)).toBe(1);
+    const left = (await db.orm.public.CollectionBatch.all()).map((b) => b.id);
+    expect(left).toHaveLength(3);
+    expect(left).not.toContain(before.id);
+  });
+
+  /**
+   * Runs `work` while another transaction holds `lock`'s row update, and
+   * commits that update before `work` can finish: as ingest seeing a row
+   * again while the sweep deletes it.
+   */
+  async function whileUpdated(
+    lock: (tx: DatabaseClient) => ReturnType<DatabaseClient['raw']['sql']>,
+    work: () => Promise<number>,
+  ): Promise<number> {
+    let pending: Promise<number> | undefined;
+    await db.transaction(async (tx) => {
+      const t = tx as unknown as DatabaseClient;
+      await t.execute(lock(t).affectedCount().build());
+      pending = work();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    if (!pending) throw new Error('work did not start');
+    return pending;
+  }
+
+  it('rawVersions: a version seen again while it is deleted stays', async () => {
+    const item = await rawItem();
+    const v = await version(item.id, (await batch(OLD)).id, OLD);
+    expect(await repo.count('rawVersions', cutoffs)).toBe(1);
+    const deleted = await whileUpdated(
+      (tx) =>
+        tx.raw
+          .sql`UPDATE raw_item_versions SET "lastSeenAt" = ${now.toISOString()}::timestamptz WHERE id = ${v.id}::uuid`,
+      () => repo.deleteSome('rawVersions', cutoffs, 500),
+    );
+    expect(deleted).toBe(0);
+    expect(await ids('raw_item_versions')).toEqual([v.id]);
+  });
+
+  it('orphanRawItems: an item seen again while it is deleted stays', async () => {
+    const item = await rawItem();
+    expect(await repo.count('orphanRawItems', cutoffs)).toBe(1);
+    const deleted = await whileUpdated(
+      (tx) =>
+        tx.raw
+          .sql`UPDATE raw_items SET "lastSeenAt" = ${now.toISOString()}::timestamptz WHERE id = ${item.id}::uuid`,
+      () => repo.deleteSome('orphanRawItems', cutoffs, 500),
+    );
+    expect(deleted).toBe(0);
+    expect((await db.orm.public.RawItem.all()).map((r) => r.id)).toEqual([
+      item.id,
+    ]);
+  });
+
   const DAYS_AGO = (n: number) => new Date(now.getTime() - n * DAY);
 
   async function exec(statement: ReturnType<DatabaseClient['raw']['sql']>) {
@@ -736,6 +833,58 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     expect(await jobIds()).toEqual([owner.id, reader.id].sort());
   });
 
+  it('units: an applied decision on a role holds its post and every role', async () => {
+    const { userId } = await userWithProfile();
+    const post = await job({ kind: 'post', lastSeenAt: OLD });
+    const applied = await fullJob({
+      kind: 'post_role',
+      parentJobId: post.id,
+      lastSeenAt: OLD,
+    });
+    const sibling = await fullJob({
+      kind: 'post_role',
+      parentJobId: post.id,
+      lastSeenAt: OLD,
+    });
+    await decide(userId, applied.id, 'applied', DAYS_AGO(100));
+    expect(await sweep('units')).toEqual({ counted: 0, deleted: 0 });
+    expect(await jobIds()).toEqual([post.id, applied.id, sibling.id].sort());
+  });
+
+  /** A repository whose first `failures` transactions fail as `sqlState`. */
+  function failingRepo(failures: number, sqlState = '40P01') {
+    let left = failures;
+    const flaky = new Proxy(db, {
+      get(target, key, receiver) {
+        if (key === 'transaction')
+          return (fn: Parameters<DatabaseClient['transaction']>[0]) => {
+            if (left-- > 0)
+              return Promise.reject(
+                Object.assign(new Error('deadlock detected'), { sqlState }),
+              );
+            return target.transaction(fn);
+          };
+        const value: unknown = Reflect.get(target, key, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    return new PrismaRetentionRepository({ db: flaky } as DatabaseService);
+  }
+
+  it('units: a deadlocked unit is retried', async () => {
+    await fullJob({ lastSeenAt: OLD });
+    expect(await failingRepo(2).deleteSome('units', cutoffs, 10)).toBe(1);
+    expect(await jobIds()).toEqual([]);
+  });
+
+  it('units: a unit that keeps failing stops the step after the retries', async () => {
+    const j = await fullJob({ lastSeenAt: OLD });
+    await expect(
+      failingRepo(Infinity).deleteSome('units', cutoffs, 10),
+    ).rejects.toThrow('deadlock detected');
+    expect(await jobIds()).toEqual([j.id]);
+  });
+
   it('units: a unit seen after it was picked is checked again and kept', async () => {
     const j = await fullJob({ lastSeenAt: RECENT });
     // As if picked while unseen: the transaction's own check keeps it.
@@ -772,6 +921,44 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
     expect(bytes).toEqual([...bytes].sort((a, b) => b - a));
     expect(bytes.every((b) => b > 0)).toBe(true);
     expect(tables.find((t) => t.table === 'collection_batches')?.rows).toBe(2);
-    expect(rows.at(-1)).toEqual({ table: 'batch files', rows: 2, bytes: 0 });
+    expect(rows.at(-1)).toEqual({ table: 'batch files', rows: 0, bytes: 0 });
+  });
+
+  it('sizes: the batch files are counted and sized from storage', async () => {
+    await exec(
+      db.raw
+        .sql`INSERT INTO storage.buckets (id, name) VALUES ('collection-batches', 'collection-batches') ON CONFLICT (id) DO NOTHING`,
+    );
+    try {
+      for (const size of [100, 250])
+        await exec(
+          db.raw
+            .sql`INSERT INTO storage.objects (bucket_id, name, metadata) VALUES ('collection-batches', ${`retention-spec/${randomUUID()}.json`}, ${JSON.stringify({ size })}::jsonb)`,
+        );
+      await batch(OLD);
+      const rows = await repo.sizes();
+      expect(rows.at(-1)).toEqual({
+        table: 'batch files',
+        rows: 2,
+        bytes: 350,
+      });
+    } finally {
+      // Storage refuses a direct delete unless the session allows it.
+      await db.transaction(async (tx) => {
+        const t = tx as unknown as DatabaseClient;
+        await t.query(
+          t.raw
+            .sql`SELECT set_config('storage.allow_delete_query', 'true', true) AS ok`
+            .returnsRow({ ok: 'pg/text@1' })
+            .build(),
+        );
+        await t.execute(
+          t.raw
+            .sql`DELETE FROM storage.objects WHERE bucket_id = 'collection-batches' AND name LIKE 'retention-spec/%'`
+            .affectedCount()
+            .build(),
+        );
+      });
+    }
   });
 });
