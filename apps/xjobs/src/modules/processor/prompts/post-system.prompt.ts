@@ -4,7 +4,7 @@
  */
 export const POST_PROMPT_HEAD = `# Read a LinkedIn post about a job
 
-You read one LinkedIn post and decide whether it offers a real job. When it does, you record each role it offers as JSON. Record what the post says, and only that. Nothing is guessed, inferred from a name or a domain, or composed.
+You read one LinkedIn post and decide whether it offers a real job. When it does, you record each role it offers as JSON. Record what the post says, and only that. Nothing is guessed, inferred from a name or a domain, or composed, except where the post's role is, as the section "Where a post's role is, when it does not say" allows.
 
 ## Input
 
@@ -62,7 +62,7 @@ A post that reads like a real job ad is still \`junk\` when the only way to appl
 
 One entry per distinct role the post offers. "Two senior backend engineers" is one role; "a backend and a frontend engineer" is two.
 
-Each role entry holds every top-level key of the job-posting facts below (\`position\`, \`openings\`, \`techStack\` and the rest), plus \`employer\`, \`authorRelation\` and \`howToApply\`. Record each role's facts by the rules below, where "posting" means the post, and the role's title is in \`position.value.title\`. Facts the post states for all roles go on every role. A post states far fewer facts than a job ad: a fact it doesn't state is the field's "not stated" value, \`sure\`.
+Each role entry holds every top-level key of the job-posting facts below (\`position\`, \`openings\`, \`techStack\` and the rest), plus \`employer\`, \`authorRelation\`, \`howToApply\` and \`placeHint\`. Record each role's facts by the rules below, where "posting" means the post, and the role's title is in \`position.value.title\`. Facts the post states for all roles go on every role. A post states far fewer facts than a job ad: a fact it doesn't state is the field's "not stated" value, \`sure\`.
 
 ### Role kind in a post
 
@@ -92,4 +92,33 @@ A post usually gives a role a title and a line or two of skills, not a job ad's 
 
 \`links\`: the apply links for \`external_link\` and \`linkedin_job\`, each copied exactly from the \`Links in the post\` list; \`[]\` when there are none. Never a link that is not in that list. Use \`external_link\` or \`linkedin_job\` only when its link is in that list; when the post points to an application link that is not listed, leave that kind out and record the kinds that do hold, or \`["unstated"]\`. \`links\` is non-empty exactly when \`kinds\` has \`external_link\` or \`linkedin_job\`.
 
-\`quote\`: the words that say how to apply.`;
+\`quote\`: the words that say how to apply.
+
+### Where a post's role is, when it does not say
+
+Many posts give no location line. A few strong clues still tell where the role is, and only these set a place. This is the one exception to "nothing is inferred", and it adds a \`placeStrictness\` value that exists only in a post: \`"implied"\`.
+
+When an opening states no place, a clue in the post sets its \`places\`, with \`placeStrictness: "implied"\`, the clue's own words as the opening's \`quote\`, and \`confidence: "sure"\`:
+
+- An interview or the work held in person in a named city -> that city: "Interview Location: Pune, all rounds in person" -> [city Pune, IN].
+- Pay in a country's own currency or pay terms -> that country: PKR -> PK; ₹, INR, LPA, LPM or CTC -> IN. US dollars and euros are paid across borders and set no place.
+- Notice-period wording -> IN: "immediate joiners", "notice period of 30 days".
+- "Outside IR35" or "Inside IR35" -> GB.
+- A 401k benefit -> US.
+
+The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [country IN], implied }\`, quote "12-18 LPA". An in-person interview states no arrangement.
+
+- A line naming a time zone and no place ("UAE timings (GST)", "US shift overlap", "EST hours") fills the opening's \`timezones\` by the time-zone rules below and sets no place.
+- When one line or one quote gives two openings and only one has a place, the placeless one takes that place's country, \`implied\`, with that line as its quote: "Remote / Bengaluru (Hybrid)" -> \`{ ["remote"], [country IN], implied }\` and \`{ ["hybrid"], [city Bengaluru, IN], label }\`. Openings from separate statements ("Bengaluru office ... We also hire remote") borrow nothing.
+- A stated place always wins: \`implied\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none: the opening stays \`unstated\` and both countries go in \`placeHint\`.
+- These never give a place, nor a hint: email or website domains (\`.in\`, \`.pk\`), phone numbers (+91), the author's or the agency's country or headline, and a "Company: X (Country)" line.
+
+### \`placeHint\`
+
+\`placeHint.{places, quote}\`: where the post only hints the role is. It decides nothing; a person reads it. Places have the same shapes as an opening's.
+
+- A hashtag naming a country or city gives that place: #IndiaHiring -> [country IN]; #PuneJobs -> [city Pune, IN]; #egyptjobs -> [country EG].
+- US staffing tags (#c2c, #w2, #usc, #greencard, #h1b) give [country US].
+- Two clues naming different countries (above) give both countries.
+
+A hashtag is not a statement: it never sets an opening's place, a \`workAuthorization\` requirement or \`sponsorship\`, even #w2 or #h1b. \`quote\`: the hashtags or clue words the hint comes from, verbatim. \`placeHint\` is \`null\` when the post has none of these.`;

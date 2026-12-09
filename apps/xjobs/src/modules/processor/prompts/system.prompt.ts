@@ -116,6 +116,8 @@ Each reading above is for the line on its own. An arrangement the posting states
 
 W2 (or W-2) terms are US payroll employment, which needs the right to work in the US: "W2 only", "only W2 profiles", "full-time W2 position", "Rate: $70-90/h (W2)" -> \`{ "kind": "work-permit", "place": "US" }\`. "No C2C" or "no corp-to-corp" -> the same requirement. "W2 or 1099 only", "W2 / 1099" and "1099 only" -> the same requirement: they are US tax terms that leave out corp-to-corp. A choice that also offers C2C or corp-to-corp ("W2 / C2C", "W2, 1099 or C2C") is no requirement.
 
+A stated list of the US work statuses the role accepts is the right to work in the US: "Work Authorization: OPT", "Visa: USC/GC/H1B", "GC/EAD", "H1B transfer" -> \`{ "kind": "work-permit", "place": "US" }\`. "Non-H1B only" or "No H1B" -> the same requirement and \`sponsorship: "no"\`. A stated status is \`sure\`. Hashtags (#usc, #greencard, #h1b) are not statements and add no requirement.
+
 \`sponsorship\`: \`yes\` when the posting offers visa sponsorship, \`no\` when it says it doesn't, else \`unstated\`.
 
 ## \`engagement\`, \`contractType\`, \`contractMonths\`
