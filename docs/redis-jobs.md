@@ -61,6 +61,16 @@ Jobs default to three attempts, exponential backoff starting at one second, comp
 
 To add business work, define a dedicated queue and producer, validate its payload (including the owning `userId` and `profileId`), and register its worker only in `WorkerModule`. Handlers must be idempotent because retries and stalled-job recovery can execute a job again. Use BullMQ's `prefix` option, not ioredis `keyPrefix`.
 
+## Embed queue
+
+The `embed` queue feeds the embed worker (`WORKER_ROLE=embed`, `npx nx worker-embed xjobs`; AI slice 01). It holds three jobs:
+
+- `embed-job` (`{ jobId }`): embed one listing or post and score it against every published profile. Ingest adds one for each listing or post a batch leaves pending for the processor, after that batch's process nudges; a text change on a job that is not left pending is caught by the sweep. The BullMQ job id is the job id, so a job is never queued twice at once. The nudge is best effort: a failed enqueue is only logged and never stops ingest.
+- `sweep`, every minute: embed new profile versions, then queue up to 200 open jobs first seen in the last 30 days that have no current embedding. It catches every nudge that was lost.
+- `retention`, once a day: delete embeddings past the 30-day window.
+
+The sweep and retention are registered only with `XJOBS_RUN_SCHEDULES=1`. The worker takes one job at a time, since the model runs on the CPU. The model loads once, when the worker starts; only the `embed` role (and `all`, unless `EMBED_IN_ALL=0`) loads it. Something must consume this queue wherever ingest runs: with `EMBED_IN_ALL=0`, run an `embed` worker too, or the queue fills with nothing reading it.
+
 ## Docker worker
 
 Prepare runtime artifacts, then launch using the optional worker override:

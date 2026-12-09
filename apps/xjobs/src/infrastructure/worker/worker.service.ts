@@ -13,6 +13,7 @@ import {
   NO_CLAUDE_CREDENTIAL,
 } from 'src/modules/processor';
 import { CollectionWorkerService } from './collection.service';
+import { EmbedWorkerService } from './embed.service';
 import { InfrastructureWorkerService } from './infrastructure.service';
 import { IngestWorkerService } from './ingest.service';
 import { MatchWorkerService } from './match.service';
@@ -32,9 +33,12 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
     | 'match'
     | 'webhook'
     | 'email'
+    | 'embed'
     | 'all';
   /** In `all`, the processor runs whenever a Claude credential is set. */
   private readonly hasCredential: boolean;
+  /** In `all`, the embed worker runs unless EMBED_IN_ALL is false (the hosted worker). */
+  private readonly embedInAll: boolean;
   /** False once the channel turned out to be disabled; the process should exit. */
   active = true;
 
@@ -47,10 +51,12 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
     private readonly match: MatchWorkerService,
     private readonly webhook: WebhookWorkerService,
     private readonly email: EmailWorkerService,
+    private readonly embed: EmbedWorkerService,
     private readonly infrastructure: InfrastructureWorkerService,
   ) {
     this.role = config.get('WORKER_ROLE', { infer: true });
     this.channel = config.get('WORKER_CHANNEL', { infer: true });
+    this.embedInAll = config.get('EMBED_IN_ALL', { infer: true });
     this.hasCredential = hasClaudeCredential({
       CLAUDE_CODE_OAUTH_TOKEN: config.get('CLAUDE_CODE_OAUTH_TOKEN', {
         infer: true,
@@ -76,6 +82,7 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
     else if (this.role === 'match') await this.match.start(connection);
     else if (this.role === 'webhook') await this.webhook.start(connection);
     else if (this.role === 'email') await this.email.start(connection);
+    else if (this.role === 'embed') await this.embed.start(connection);
     else if (this.channel)
       this.active = await this.collection.start(this.channel, connection);
     else this.infrastructure.start(connection);
@@ -94,6 +101,8 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
    * processor runs when a Claude credential is set (the subscription's limits
    * and the weekly reserve bound it); the matcher, the webhook sender and the email sender need
    * none and always run (the email sender sends nothing while its kill switch is off).
+   * The embed worker runs unless EMBED_IN_ALL is false; a model that fails to load
+   * is logged and the others run on, since embedding never blocks processing.
    */
   private async startAll(connection: Redis): Promise<void> {
     this.infrastructure.start(connection);
@@ -102,8 +111,19 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
     await this.match.start(connection);
     await this.webhook.start(connection);
     await this.email.start(connection);
+    if (this.embedInAll) await this.startEmbedInAll(connection);
     for (const channel of Object.values(Channel))
       await this.collection.start(channel, connection);
+  }
+
+  private async startEmbedInAll(connection: Redis): Promise<void> {
+    try {
+      await this.embed.start(connection);
+    } catch (error) {
+      this.logger.warn(
+        `embed not started: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /**

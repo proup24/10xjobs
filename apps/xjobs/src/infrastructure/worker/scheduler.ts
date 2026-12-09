@@ -3,6 +3,11 @@ import {
   COLLECT_JOB,
   type ChannelJobConfig,
 } from 'src/infrastructure/jobs/steps/collect';
+import {
+  EMBED_CONFIG,
+  EMBED_RETENTION_JOB,
+  EMBED_SWEEP_JOB,
+} from 'src/infrastructure/jobs/steps/embed';
 import { SWEEP_JOB } from 'src/infrastructure/jobs/steps/ingest/queue.service';
 import {
   MATCH_SWEEP,
@@ -166,6 +171,29 @@ export async function syncAutoSilenceScheduler(
     AUTO_SILENCE_JOB,
     { pattern: autoSilenceConfig.pattern, tz: autoSilenceConfig.timezone },
     { name: AUTO_SILENCE_JOB, opts: { attempts: 1 } },
+  );
+  return 'scheduled';
+}
+
+/** Sweeps stale embeddings every minute and applies retention daily; idempotent. */
+export async function syncEmbedSchedulers(
+  queue: SchedulerQueue,
+  run: boolean,
+): Promise<'scheduled' | 'removed'> {
+  if (!run) {
+    await queue.removeJobScheduler(EMBED_SWEEP_JOB);
+    await queue.removeJobScheduler(EMBED_RETENTION_JOB);
+    return 'removed';
+  }
+  await queue.upsertJobScheduler(
+    EMBED_SWEEP_JOB,
+    { every: EMBED_CONFIG.sweepEveryMs },
+    { name: EMBED_SWEEP_JOB, opts: { attempts: 1 } },
+  );
+  await queue.upsertJobScheduler(
+    EMBED_RETENTION_JOB,
+    { every: EMBED_CONFIG.retentionEveryMs },
+    { name: EMBED_RETENTION_JOB, opts: { attempts: 1 } },
   );
   return 'scheduled';
 }

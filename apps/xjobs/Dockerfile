@@ -5,7 +5,16 @@
 #
 # Run the container with `nx docker:run @xjobs/xjobs -p 3000:3000`.
 #
-FROM docker.io/node:24-alpine
+# Debian, not Alpine: the embed worker's ONNX runtime (onnxruntime-node, under
+# @huggingface/transformers) ships glibc binaries only, and Alpine is musl.
+FROM docker.io/node:24-bookworm-slim
+
+# Alpine had both; slim has neither. The api healthcheck in
+# deploy/engine/compose.yaml uses wget, and ca-certificates keeps the system CA
+# bundle that tools other than Node (such as Claude Code) may read.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates wget \
+  && rm -rf /var/lib/apt/lists/*
 
 ENV HOST=0.0.0.0
 ENV PORT=3000

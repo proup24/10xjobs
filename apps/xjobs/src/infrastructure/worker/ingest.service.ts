@@ -6,6 +6,7 @@ import {
   ingestWorkerConfig,
   processIngestJob,
 } from 'src/infrastructure/jobs/steps/ingest';
+import { EmbedQueue } from 'src/infrastructure/jobs/steps/embed';
 import { ProcessQueue } from 'src/infrastructure/jobs/steps/process';
 import {
   BatchIngestService,
@@ -27,6 +28,7 @@ export class IngestWorkerService {
     private readonly rawStorage: RawStorageRepository,
     private readonly ingestQueue: IngestQueue,
     private readonly processQueue: ProcessQueue,
+    private readonly embedQueue: EmbedQueue,
     @Inject(RUN_SCHEDULES) private readonly runSchedules: boolean,
   ) {}
 
@@ -42,6 +44,7 @@ export class IngestWorkerService {
           repo: this.rawStorage,
           queue: this.ingestQueue,
           processQueue: this.processQueue,
+          embedQueue: this.embedQueue,
         }),
       ingestWorkerConfig.concurrency,
       connection,

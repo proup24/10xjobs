@@ -1,0 +1,704 @@
+[
+  {
+    "id": "extensions.vector_in_extensions_schema",
+    "label": "Move pgvector to the extensions schema",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "dependency",
+        "name": "vector"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "move the vector extension to extensions and keep it on the search_path",
+        "sql": "DO $$\nBEGIN\n  IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'extensions')\n     AND EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector' AND n.nspname <> 'extensions') THEN\n    ALTER EXTENSION vector SET SCHEMA extensions;\n  END IF;\n  IF EXISTS (SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector' AND n.nspname = 'extensions')\n     AND NOT ('extensions' = ANY (current_schemas(false))) THEN\n    PERFORM set_config('search_path', current_setting('search_path') || ', extensions', false);\n  END IF;\nEND $$;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.job_embeddings",
+    "label": "Create table \"job_embeddings\"",
+    "summary": "Creates table \"job_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "job_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"job_embeddings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"job_embeddings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"job_embeddings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"job_embeddings\"",
+        "sql": "CREATE TABLE \"public\".\"job_embeddings\" (\n  \"chunkIndex\" int4 NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"jobId\" uuid NOT NULL,\n  \"jobUpdatedAt\" timestamptz(3) NOT NULL,\n  \"model\" text NOT NULL,\n  \"textHash\" text NOT NULL,\n  \"vector\" vector(384) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"job_embeddings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"job_embeddings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"job_embeddings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.job_relevance",
+    "label": "Create table \"job_relevance\"",
+    "summary": "Creates table \"job_relevance\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "job_relevance"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"job_relevance\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"job_relevance\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"job_relevance\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"job_relevance\"",
+        "sql": "CREATE TABLE \"public\".\"job_relevance\" (\n  \"bestProfileId\" uuid,\n  \"bestScore\" float8,\n  \"historyScore\" float8,\n  \"jobId\" uuid NOT NULL,\n  \"model\" text NOT NULL,\n  \"scoredAt\" timestamptz(3) NOT NULL,\n  \"textScore\" float8,\n  PRIMARY KEY (\"jobId\", \"model\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"job_relevance\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"job_relevance\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"job_relevance\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.profile_embeddings",
+    "label": "Create table \"profile_embeddings\"",
+    "summary": "Creates table \"profile_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profile_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"profile_embeddings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"profile_embeddings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"profile_embeddings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"profile_embeddings\"",
+        "sql": "CREATE TABLE \"public\".\"profile_embeddings\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"matchVersion\" int4 NOT NULL,\n  \"model\" text NOT NULL,\n  \"profileId\" uuid NOT NULL,\n  \"textHash\" text NOT NULL,\n  \"vector\" vector(384) NOT NULL,\n  PRIMARY KEY (\"profileId\", \"model\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"profile_embeddings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"profile_embeddings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"profile_embeddings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.job_embeddings.job_embeddings_jobId_model_chunkIndex_key",
+    "label": "Add unique constraint on \"job_embeddings\" (jobId, model, chunkIndex)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "job_embeddings_jobId_model_chunkIndex_key",
+        "table": "job_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_embeddings_jobId_model_chunkIndex_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_embeddings_jobId_model_chunkIndex_key",
+          "public",
+          "\"public\".\"job_embeddings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_embeddings_jobId_model_chunkIndex_key\" on \"job_embeddings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"job_embeddings_jobId_model_chunkIndex_key\"",
+        "sql": "ALTER TABLE \"public\".\"job_embeddings\" ADD CONSTRAINT \"job_embeddings_jobId_model_chunkIndex_key\" UNIQUE (\"jobId\", \"model\", \"chunkIndex\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"job_embeddings_jobId_model_chunkIndex_key\" exists on (jobId, model, chunkIndex)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "job_embeddings_jobId_model_chunkIndex_key",
+          "public",
+          "\"public\".\"job_embeddings\"",
+          "u",
+          "[\"jobId\",\"model\",\"chunkIndex\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.job_embeddings.job_embeddings_jobId_idx_623c8f77",
+    "label": "Create index \"job_embeddings_jobId_idx_623c8f77\" on \"job_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "job_embeddings_jobId_idx_623c8f77",
+        "table": "job_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"job_embeddings_jobId_idx_623c8f77\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"job_embeddings_jobId_idx_623c8f77\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"job_embeddings_jobId_idx_623c8f77\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"job_embeddings_jobId_idx_623c8f77\"",
+        "sql": "CREATE INDEX \"job_embeddings_jobId_idx_623c8f77\" ON \"public\".\"job_embeddings\" (\"jobId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"job_embeddings_jobId_idx_623c8f77\" exists on \"job_embeddings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"job_embeddings_jobId_idx_623c8f77\"",
+          "i",
+          "I",
+          "\"public\".\"job_embeddings\"",
+          "btree",
+          "[\"jobId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.job_embeddings.job_embeddings_model_jobId_idx_849b8a1d",
+    "label": "Create index \"job_embeddings_model_jobId_idx_849b8a1d\" on \"job_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "job_embeddings_model_jobId_idx_849b8a1d",
+        "table": "job_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"job_embeddings_model_jobId_idx_849b8a1d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"job_embeddings_model_jobId_idx_849b8a1d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"job_embeddings_model_jobId_idx_849b8a1d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"job_embeddings_model_jobId_idx_849b8a1d\"",
+        "sql": "CREATE INDEX \"job_embeddings_model_jobId_idx_849b8a1d\" ON \"public\".\"job_embeddings\" (\"model\", \"jobId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"job_embeddings_model_jobId_idx_849b8a1d\" exists on \"job_embeddings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"job_embeddings_model_jobId_idx_849b8a1d\"",
+          "i",
+          "I",
+          "\"public\".\"job_embeddings\"",
+          "btree",
+          "[\"model\",\"jobId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.job_relevance.job_relevance_jobId_idx_623c8f77",
+    "label": "Create index \"job_relevance_jobId_idx_623c8f77\" on \"job_relevance\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "job_relevance_jobId_idx_623c8f77",
+        "table": "job_relevance"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"job_relevance_jobId_idx_623c8f77\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"job_relevance_jobId_idx_623c8f77\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"job_relevance_jobId_idx_623c8f77\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"job_relevance_jobId_idx_623c8f77\"",
+        "sql": "CREATE INDEX \"job_relevance_jobId_idx_623c8f77\" ON \"public\".\"job_relevance\" (\"jobId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"job_relevance_jobId_idx_623c8f77\" exists on \"job_relevance\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"job_relevance_jobId_idx_623c8f77\"",
+          "i",
+          "I",
+          "\"public\".\"job_relevance\"",
+          "btree",
+          "[\"jobId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.profile_embeddings.profile_embeddings_profileId_idx_d9cdfcaf",
+    "label": "Create index \"profile_embeddings_profileId_idx_d9cdfcaf\" on \"profile_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "profile_embeddings_profileId_idx_d9cdfcaf",
+        "table": "profile_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"profile_embeddings_profileId_idx_d9cdfcaf\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"profile_embeddings_profileId_idx_d9cdfcaf\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"profile_embeddings_profileId_idx_d9cdfcaf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"profile_embeddings_profileId_idx_d9cdfcaf\"",
+        "sql": "CREATE INDEX \"profile_embeddings_profileId_idx_d9cdfcaf\" ON \"public\".\"profile_embeddings\" (\"profileId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"profile_embeddings_profileId_idx_d9cdfcaf\" exists on \"profile_embeddings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"profile_embeddings_profileId_idx_d9cdfcaf\"",
+          "i",
+          "I",
+          "\"public\".\"profile_embeddings\"",
+          "btree",
+          "[\"profileId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.job_embeddings.job_embeddings_jobId_fkey",
+    "label": "Add foreign key \"job_embeddings_jobId_fkey\" on \"job_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "job_embeddings_jobId_fkey",
+        "table": "job_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"job_embeddings_jobId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_embeddings_jobId_fkey",
+          "public",
+          "\"public\".\"job_embeddings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"job_embeddings_jobId_fkey\" on \"job_embeddings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"job_embeddings_jobId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"job_embeddings\"\nADD CONSTRAINT \"job_embeddings_jobId_fkey\"\nFOREIGN KEY (\"jobId\")\nREFERENCES \"public\".\"normalized_jobs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"job_embeddings_jobId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "job_embeddings_jobId_fkey",
+          "public",
+          "\"public\".\"job_embeddings\"",
+          "f",
+          "[\"jobId\"]",
+          "\"public\".\"normalized_jobs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.job_relevance.job_relevance_jobId_fkey",
+    "label": "Add foreign key \"job_relevance_jobId_fkey\" on \"job_relevance\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "job_relevance_jobId_fkey",
+        "table": "job_relevance"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"job_relevance_jobId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_relevance_jobId_fkey",
+          "public",
+          "\"public\".\"job_relevance\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"job_relevance_jobId_fkey\" on \"job_relevance\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"job_relevance_jobId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"job_relevance\"\nADD CONSTRAINT \"job_relevance_jobId_fkey\"\nFOREIGN KEY (\"jobId\")\nREFERENCES \"public\".\"normalized_jobs\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"job_relevance_jobId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "job_relevance_jobId_fkey",
+          "public",
+          "\"public\".\"job_relevance\"",
+          "f",
+          "[\"jobId\"]",
+          "\"public\".\"normalized_jobs\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.profile_embeddings.profile_embeddings_profileId_fkey",
+    "label": "Add foreign key \"profile_embeddings_profileId_fkey\" on \"profile_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "profile_embeddings_profileId_fkey",
+        "table": "profile_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"profile_embeddings_profileId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_embeddings_profileId_fkey",
+          "public",
+          "\"public\".\"profile_embeddings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"profile_embeddings_profileId_fkey\" on \"profile_embeddings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"profile_embeddings_profileId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"profile_embeddings\"\nADD CONSTRAINT \"profile_embeddings_profileId_fkey\"\nFOREIGN KEY (\"profileId\")\nREFERENCES \"public\".\"profiles\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"profile_embeddings_profileId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "profile_embeddings_profileId_fkey",
+          "public",
+          "\"public\".\"profile_embeddings\"",
+          "f",
+          "[\"profileId\"]",
+          "\"public\".\"profiles\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.job_embeddings",
+    "label": "Enable row-level security on \"job_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "job_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"job_embeddings\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_embeddings"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"job_embeddings\"",
+        "sql": "ALTER TABLE \"public\".\"job_embeddings\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"job_embeddings\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "job_embeddings"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.job_relevance",
+    "label": "Enable row-level security on \"job_relevance\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "job_relevance"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"job_relevance\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_relevance"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"job_relevance\"",
+        "sql": "ALTER TABLE \"public\".\"job_relevance\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"job_relevance\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "job_relevance"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.profile_embeddings",
+    "label": "Enable row-level security on \"profile_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "profile_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"profile_embeddings\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profile_embeddings"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"profile_embeddings\"",
+        "sql": "ALTER TABLE \"public\".\"profile_embeddings\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"profile_embeddings\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "profile_embeddings"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "indexes.job_embeddings_vector_hnsw",
+    "label": "HNSW cosine index on the whole-job vectors",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "job_embeddings_vector_hnsw"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create the partial HNSW index with the vector_cosine_ops opclass",
+        "sql": "DO $$\nDECLARE ext_schema text;\nBEGIN\n  SELECT n.nspname INTO ext_schema FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'vector';\n  IF ext_schema IS NULL THEN RAISE EXCEPTION 'pgvector is not installed'; END IF;\n  EXECUTE format('CREATE INDEX job_embeddings_vector_hnsw ON public.job_embeddings USING hnsw (vector %I.vector_cosine_ops) WHERE \"chunkIndex\" = -1', ext_schema);\nEND $$;"
+      }
+    ],
+    "postcheck": []
+  }
+]

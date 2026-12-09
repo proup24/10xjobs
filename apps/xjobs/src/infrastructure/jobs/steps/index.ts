@@ -4,3 +4,4 @@ export * from './process';
 export * from './match';
 export * from './webhook';
 export * from './email';
+export * from './embed';

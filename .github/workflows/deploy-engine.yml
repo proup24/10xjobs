@@ -407,7 +407,10 @@ jobs:
               ;;
             hold)
               # Never a bare `up -d`: it would start the stopped worker.
-              $C up -d --remove-orphans api redis redis-cache caddy
+              # `embed` only reads the queue the worker feeds, so it is started
+              # too. A rollback's older compose file may not have it.
+              embed="$($C config --services | grep -x embed || true)"
+              $C up -d --remove-orphans api $embed redis redis-cache caddy
               $C up --no-start worker
               echo "::notice::Worker was stopped before this deploy; left stopped on $1. Start it with \$C start worker"
               ;;

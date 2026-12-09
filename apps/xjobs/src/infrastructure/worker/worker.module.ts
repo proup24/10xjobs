@@ -8,6 +8,7 @@ import { EnvironmentType } from 'src/common/enums';
 import { DatabaseModule } from 'src/database';
 import { EmailModule } from 'src/modules/email';
 import { JobsModule } from 'src/infrastructure/jobs/jobs.module';
+import { EmbedQueue } from 'src/infrastructure/jobs/steps/embed';
 import { MatchQueue } from 'src/infrastructure/jobs/steps/match';
 import { ProcessQueue } from 'src/infrastructure/jobs/steps/process';
 import { WebhookQueue } from 'src/infrastructure/jobs/steps/webhook';
@@ -23,6 +24,7 @@ import { StorageModule } from 'src/modules/storage';
 import { ProfileSearchModule } from 'src/modules/users';
 import { WebhooksModule } from 'src/modules/webhooks';
 import { CollectionWorkerService } from './collection.service';
+import { EmbedWorkerService } from './embed.service';
 import { InfrastructureWorkerService } from './infrastructure.service';
 import { IngestWorkerService } from './ingest.service';
 import { MatchWorkerService } from './match.service';
@@ -36,6 +38,8 @@ import { WorkerService } from './worker.service';
 /**
  * The worker process: consumes the jobs the jobs module declares. One process
  * runs the infrastructure queue, one channel's collection job, or ingest.
+ * The embeddings module is not imported: the embed worker loads it lazily, so
+ * only a process that embeds loads the model.
  */
 @Module({
   imports: [
@@ -88,6 +92,8 @@ import { WorkerService } from './worker.service';
     WebhookWorkerService,
     EmailQueue,
     EmailWorkerService,
+    EmbedQueue,
+    EmbedWorkerService,
     InfrastructureWorkerService,
   ],
 })

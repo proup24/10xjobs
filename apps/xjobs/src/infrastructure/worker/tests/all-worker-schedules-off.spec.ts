@@ -10,6 +10,8 @@ vi.hoisted(() => {
   delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
   delete process.env.ANTHROPIC_API_KEY;
   process.env.WORKER_ROLE = 'all';
+  // As the hosted worker: no embedding model in `all`.
+  process.env.EMBED_IN_ALL = '0';
   delete process.env.XJOBS_RUN_SCHEDULES;
   delete process.env.WORKER_CHANNEL;
 });
@@ -85,6 +87,7 @@ afterEach(() => vi.restoreAllMocks());
 // Other worker specs may share this process's environment.
 afterAll(() => {
   delete process.env.WORKER_ROLE;
+  delete process.env.EMBED_IN_ALL;
 });
 
 async function startAll() {

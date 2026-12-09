@@ -96,6 +96,10 @@
       "model": "JobDecision",
       "namespace": "public"
     },
+    "job_embeddings": {
+      "model": "JobEmbedding",
+      "namespace": "public"
+    },
     "job_extractions": {
       "model": "JobExtraction",
       "namespace": "public"
@@ -110,6 +114,10 @@
     },
     "job_matches": {
       "model": "JobMatch",
+      "namespace": "public"
+    },
+    "job_relevance": {
+      "model": "JobRelevance",
       "namespace": "public"
     },
     "job_views": {
@@ -146,6 +154,10 @@
     },
     "processing_attempts": {
       "model": "ProcessingAttempt",
+      "namespace": "public"
+    },
+    "profile_embeddings": {
+      "model": "ProfileEmbedding",
       "namespace": "public"
     },
     "profile_query_search_builders": {
@@ -3428,6 +3440,123 @@
               "table": "job_decisions"
             }
           },
+          "JobEmbedding": {
+            "fields": {
+              "chunkIndex": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "jobId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "jobUpdatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "model": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "textHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "vector": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/vector@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 384
+                  }
+                }
+              }
+            },
+            "relations": {
+              "job": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "jobId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "NormalizedJob",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "chunkIndex": {
+                  "column": "chunkIndex"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "jobId": {
+                  "column": "jobId"
+                },
+                "jobUpdatedAt": {
+                  "column": "jobUpdatedAt"
+                },
+                "model": {
+                  "column": "model"
+                },
+                "textHash": {
+                  "column": "textHash"
+                },
+                "vector": {
+                  "column": "vector"
+                }
+              },
+              "namespaceId": "public",
+              "table": "job_embeddings"
+            }
+          },
           "JobExtraction": {
             "fields": {
               "arrangement": {
@@ -4576,6 +4705,107 @@
               "table": "job_matches"
             }
           },
+          "JobRelevance": {
+            "fields": {
+              "bestProfileId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "bestScore": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "historyScore": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "jobId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "model": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "scoredAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "textScore": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "job": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "jobId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "NormalizedJob",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "bestProfileId": {
+                  "column": "bestProfileId"
+                },
+                "bestScore": {
+                  "column": "bestScore"
+                },
+                "historyScore": {
+                  "column": "historyScore"
+                },
+                "jobId": {
+                  "column": "jobId"
+                },
+                "model": {
+                  "column": "model"
+                },
+                "scoredAt": {
+                  "column": "scoredAt"
+                },
+                "textScore": {
+                  "column": "textScore"
+                }
+              },
+              "namespaceId": "public",
+              "table": "job_relevance"
+            }
+          },
           "JobView": {
             "fields": {
               "id": {
@@ -5539,6 +5769,21 @@
                   "namespace": "public"
                 }
               },
+              "embeddings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "jobId"
+                  ]
+                },
+                "to": {
+                  "model": "JobEmbedding",
+                  "namespace": "public"
+                }
+              },
               "extractions": {
                 "cardinality": "1:N",
                 "on": {
@@ -5674,6 +5919,21 @@
                 },
                 "to": {
                   "model": "PostRescue",
+                  "namespace": "public"
+                }
+              },
+              "relevance": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "jobId"
+                  ]
+                },
+                "to": {
+                  "model": "JobRelevance",
                   "namespace": "public"
                 }
               },
@@ -6821,6 +7081,21 @@
                   "namespace": "public"
                 }
               },
+              "embeddings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "profileId"
+                  ]
+                },
+                "to": {
+                  "model": "ProfileEmbedding",
+                  "namespace": "public"
+                }
+              },
               "jobMatches": {
                 "cardinality": "1:N",
                 "on": {
@@ -6988,6 +7263,100 @@
               },
               "namespaceId": "public",
               "table": "profiles"
+            }
+          },
+          "ProfileEmbedding": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "matchVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "model": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "profileId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "textHash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "vector": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/vector@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 384
+                  }
+                }
+              }
+            },
+            "relations": {
+              "profile": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "profileId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Profile",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "matchVersion": {
+                  "column": "matchVersion"
+                },
+                "model": {
+                  "column": "model"
+                },
+                "profileId": {
+                  "column": "profileId"
+                },
+                "textHash": {
+                  "column": "textHash"
+                },
+                "vector": {
+                  "column": "vector"
+                }
+              },
+              "namespaceId": "public",
+              "table": "profile_embeddings"
             }
           },
           "ProfileQuerySearchBuilder": {
@@ -10849,6 +11218,11 @@
               "namespaceId": "public",
               "tableName": "job_decisions"
             },
+            "job_embeddings": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "job_embeddings"
+            },
             "job_extractions": {
               "kind": "rls",
               "namespaceId": "public",
@@ -10868,6 +11242,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "job_matches"
+            },
+            "job_relevance": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "job_relevance"
             },
             "job_views": {
               "kind": "rls",
@@ -10913,6 +11292,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "processing_attempts"
+            },
+            "profile_embeddings": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "profile_embeddings"
             },
             "profile_query_search_builders": {
               "kind": "rls",
@@ -13716,6 +14100,118 @@
                 }
               ]
             },
+            "job_embeddings": {
+              "columns": {
+                "chunkIndex": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "jobId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "jobUpdatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "model": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "textHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "vector": {
+                  "codecId": "pg/vector@1",
+                  "dataType": "pgvector/vector",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 384
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "job_embeddings_jobId_idx_623c8f77"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "jobId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "job_embeddings"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "normalized_jobs"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "jobId"
+                  ],
+                  "name": "job_embeddings_jobId_idx_623c8f77",
+                  "prefix": "job_embeddings_jobId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "model",
+                    "jobId"
+                  ],
+                  "name": "job_embeddings_model_jobId_idx_849b8a1d",
+                  "prefix": "job_embeddings_model_jobId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "jobId",
+                    "model",
+                    "chunkIndex"
+                  ]
+                }
+              ]
+            },
             "job_extractions": {
               "checks": [
                 {
@@ -14765,6 +15261,87 @@
                   ]
                 }
               ]
+            },
+            "job_relevance": {
+              "columns": {
+                "bestProfileId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "bestScore": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "nullable": true
+                },
+                "historyScore": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "nullable": true
+                },
+                "jobId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "model": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "scoredAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "textScore": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "job_relevance_jobId_idx_623c8f77"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "jobId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "job_relevance"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "normalized_jobs"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "jobId"
+                  ],
+                  "name": "job_relevance_jobId_idx_623c8f77",
+                  "prefix": "job_relevance_jobId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "jobId",
+                  "model"
+                ]
+              },
+              "uniques": []
             },
             "job_views": {
               "columns": {
@@ -16334,6 +16911,89 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "profile_embeddings": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "matchVersion": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "model": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "profileId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "textHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "vector": {
+                  "codecId": "pg/vector@1",
+                  "dataType": "pgvector/vector",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 384
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "profile_embeddings_profileId_idx_d9cdfcaf"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "profileId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "profile_embeddings"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "profiles"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "profileId"
+                  ],
+                  "name": "profile_embeddings_profileId_idx_d9cdfcaf",
+                  "prefix": "profile_embeddings_profileId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "profileId",
+                  "model"
                 ]
               },
               "uniques": []
@@ -19434,10 +20094,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b4f7a7477b8ca2cc6e33a58b9323ffc894b6490417b22737c1b2a56ba60fd338"
+    "storageHash": "e89374584671c9ea6bf4793cd9bb302080eba9925a18ad05ae3ebb34b0688574"
   },
   "execution": {
-    "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",
+    "executionHash": "d13116e77deba827aa0ddca630e99986df0024898e09699cc9ac34aae2944ddb",
     "mutations": {
       "defaults": [
         {
@@ -19708,6 +20368,17 @@
           "ref": {
             "entry": "job_decisions",
             "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "job_embeddings",
+            "field": "id",
             "namespace": "public"
           }
         },
@@ -20212,6 +20883,7 @@
       "lateral": true,
       "limit": true,
       "orderBy": true,
+      "pgvector.cosine": true,
       "returning": true
     },
     "sql": {
@@ -20231,6 +20903,46 @@
     }
   },
   "extensions": {
+    "pgvector": {
+      "capabilities": {
+        "postgres": {
+          "pgvector.cosine": true
+        }
+      },
+      "familyId": "sql",
+      "id": "pgvector",
+      "kind": "extension",
+      "targetId": "postgres",
+      "types": {
+        "codecTypes": {
+          "import": {
+            "alias": "PgVectorTypes",
+            "named": "CodecTypes",
+            "package": "@internal/extension-pgvector/codec-types"
+          },
+          "parameterizedOutputTypes": {
+            "alias": "PgVectorParameterizedOutputTypes",
+            "named": "ParameterizedOutputTypesForTypeParams",
+            "package": "@internal/extension-pgvector/codec-types"
+          }
+        },
+        "operationTypes": {
+          "import": {
+            "alias": "PgVectorOperationTypes",
+            "named": "OperationTypes",
+            "package": "@internal/extension-pgvector/operation-types"
+          }
+        },
+        "queryOperationTypes": {
+          "import": {
+            "alias": "PgVectorQueryOperationTypes",
+            "named": "QueryOperationTypes",
+            "package": "@internal/extension-pgvector/operation-types"
+          }
+        }
+      },
+      "version": "0.0.1"
+    },
     "supabase": {
       "familyId": "sql",
       "id": "supabase",

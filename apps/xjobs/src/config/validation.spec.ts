@@ -326,6 +326,42 @@ describe('worker process configuration', () => {
     ).toMatchObject({ WORKER_ROLE: 'email' });
   });
 
+  it('runs the embed worker with the default model and embeds under all by default', () => {
+    expect(
+      validateWorkerProcessEnvironment({ ...worker, WORKER_ROLE: 'embed' }),
+    ).toMatchObject({
+      WORKER_ROLE: 'embed',
+      EMBED_MODEL: 'bge-small-en-v1.5',
+      EMBED_IN_ALL: true,
+    });
+  });
+
+  it('reads the embed model, its cache dir and EMBED_IN_ALL', () => {
+    expect(
+      validateWorkerProcessEnvironment({
+        ...worker,
+        WORKER_ROLE: 'embed',
+        EMBED_MODEL: 'e5-small-v2',
+        EMBED_MODEL_CACHE_DIR: '/models',
+        EMBED_IN_ALL: 'false',
+      }),
+    ).toMatchObject({
+      EMBED_MODEL: 'e5-small-v2',
+      EMBED_MODEL_CACHE_DIR: '/models',
+      EMBED_IN_ALL: false,
+    });
+  });
+
+  it('refuses an unknown embed model', () => {
+    expect(() =>
+      validateWorkerProcessEnvironment({
+        ...worker,
+        WORKER_ROLE: 'embed',
+        EMBED_MODEL: 'ada-002',
+      }),
+    ).toThrow(/EMBED_MODEL/);
+  });
+
   it('refuses an unknown worker role', () => {
     expect(() =>
       validateWorkerProcessEnvironment({ ...worker, WORKER_ROLE: 'other' }),
