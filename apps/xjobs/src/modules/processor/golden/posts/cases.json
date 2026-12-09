@@ -8838,5 +8838,64 @@
       }
     ],
     "note": "location inference (drafted, unreviewed): \"Remote / Bengaluru (Hybrid)\": the placeless remote opening borrows IN (implied) from the same line; hybrid Bengaluru is label. Doubt: BengaluruJobs as placeHint. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
+  },
+  {
+    "rawItemId": "01a255fb-08d6-729d-95e3-7ff12ed3c7f6",
+    "sources": [
+      {
+        "id": "7536063656292376576",
+        "url": "https://www.linkedin.com/posts/prafulla-waghmare-b17bb83b1_hiring-aijobs-machinelearning-activity-7536063656292376576-25W1",
+        "author": {
+          "key": "profile:prafulla-waghmare-b17bb83b1",
+          "name": "Prafulla Waghmare",
+          "profileUrl": "https://www.linkedin.com/in/prafulla-waghmare-b17bb83b1?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAGS8S0MBjvuUMVb54QEYDJYJcesmIs60X1o",
+          "headline": "Technical Recruiter",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | SENIOR AI RESEARCH ENGINEER / PRINCIPAL APPLIED SCIENTIST\nAre you passionate about cutting-edge AI research, Machine Learning and Deep Learning? Here is an exciting opportunity to work on advanced AI technologies and build scalable, production-ready AI solutions!\nJob Details:\nRole: Senior AI Research Engineer / Principal Applied Scientist\nExperience: 10+ Years\nLocation: Remote (India)\nWork Mode: Permanent Remote\nBudget: Up to ₹35 LPA\nJoining: Immediate\nOpen Positions: 1\nKey Responsibilities:\nConduct advanced AI/ML research and develop innovative ML/DL models.\nDesign, develop, train and optimize advanced machine learning architectures.\nWork on Computer Vision, Multimodal AI and Natural Language Processing (NLP).\nDevelop and implement research models using Python, PyTorch and TensorFlow.\nConvert research prototypes into scalable, production-ready AI solutions.\nOptimize model performance, accuracy, scalability and efficiency.\nCollaborate with research and engineering teams.\nContribute to research publications, patents and technical innovations.\nRequired Skills:\n10+ years of experience in AI/ML, Machine Learning, Deep Learning or Applied AI.\nStrong hands-on expertise in Python programming.\nExcellent experience with PyTorch and/or TensorFlow.\nStrong understanding of advanced ML/DL architectures and algorithms.\nResearch and model development experience in one or more of:\nComputer Vision\nMultimodal AI\nNatural Language Processing (NLP)\nProven experience translating research concepts into production applications.\nGood to Have:\nResearch publications in reputed AI/ML conferences or journals.\nPatents or significant contributions to AI innovations.\nExperience with reputed AI research labs or advanced R&D teams.\nStrong software engineering and problem-solving skills.\nPreference: Candidates with strong AI/ML research backgrounds, hands-on model development and research publications will be highly preferred.\nInterested candidates: Share your updated resume at:\nhr@xtagservices.com\nPlease mention AI Research Engineer in the subject line.\nReferrals are welcome! Tag or share with relevant AI/ML professionals.\nHiring AIJobs MachineLearning DeepLearning AIResearch AppliedAI PrincipalAppliedScientist Python PyTorch TensorFlow ComputerVision MultimodalAI NLP RemoteJobs TechHiring IndiaJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-08T13:46:28.952Z",
+        "original": null,
+        "links": {
+          "emails": ["hr@xtagservices.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior AI Research Engineer / Principal Applied Scientist",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "hr@xtagservices.com",
+        "facts": {
+          "roleKind": "ml_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "label"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): a stated place wins over pay and notice clues. \"Location: Remote (India)\" is a stated place, so the opening is IN as label, never implied, even with \"Up to ₹35 LPA\" and \"Joining: Immediate\". placeHint left unlabelled (the IndiaJobs tag would give a hint of IN). (post job 01a255fb-0a90-753f-b106-0e11fa189c72)"
   }
 ]

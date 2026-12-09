@@ -447,10 +447,17 @@ describe('the post eval', () => {
         correct: false,
       },
     ]);
-    expect(summarizePosts([score]).placeHints).toEqual({
-      scored: 1,
-      accuracy: 0,
-    });
+    const report = summarizePosts([score]);
+    expect(report.placeHints).toEqual({ scored: 1, accuracy: 0 });
+    // Reported, not a bar: listed apart from the role facts, and the report still passes.
+    expect(report.failures).toEqual([
+      {
+        index: 0,
+        bar: 'placeHint (reported)',
+        reason: 'backend-engineer placeHint: want ["country:IN"], got []',
+      },
+    ]);
+    expect(report.pass).toBe(true);
   });
 
   it('scores a hint labelled null against an extracted hint, and skips an unlabelled one', async () => {

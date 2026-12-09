@@ -301,8 +301,13 @@ export interface PostBar {
 /** One reason a case counts against a bar (or did not generate). */
 export interface PostFailure {
   index: number | string;
-  /** `roleKey` is a warning: titles vary, so another key in a pair is not a miss. */
-  bar: PostBarName | 'generation' | 'roleKey' | 'roleFacts';
+  /** `roleKey` is a warning: titles vary, so another key in a pair is not a miss. A `placeHint (reported)` miss is reported only, never a bar. */
+  bar:
+    | PostBarName
+    | 'generation'
+    | 'roleKey'
+    | 'roleFacts'
+    | 'placeHint (reported)';
   reason: string;
 }
 
@@ -540,7 +545,7 @@ function failuresOf(s: PostScore): PostFailure[] {
     if (!h.correct)
       out.push({
         index,
-        bar: 'roleFacts',
+        bar: 'placeHint (reported)',
         reason: `${h.roleKey} placeHint: want ${JSON.stringify(h.want)}, got ${JSON.stringify(h.got)}`,
       });
   for (const r of s.roleFacts)

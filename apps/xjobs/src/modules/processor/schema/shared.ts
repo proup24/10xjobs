@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { confidenceSchema } from './fact';
 
+/**
+ * Every strictness a stored extraction may hold. The stored schemas accept
+ * `implied` on any document; only the listing model output
+ * (`LISTING_PLACE_STRICTNESS`) keeps listings from emitting it.
+ */
 export const PLACE_STRICTNESS = [
   'limit',
   'label',
