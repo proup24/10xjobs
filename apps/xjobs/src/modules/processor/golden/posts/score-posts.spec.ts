@@ -66,6 +66,7 @@ function role(title: string, email: string | null): Role {
     },
     employer: { name: 'Acme', quote: 'Acme is hiring' },
     authorRelation: 'employer',
+    placeHint: null,
     howToApply: email
       ? {
           kinds: ['email'],

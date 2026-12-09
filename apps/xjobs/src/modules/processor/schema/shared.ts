@@ -5,6 +5,15 @@ export const PLACE_STRICTNESS = [
   'limit',
   'label',
   'mention',
+  'implied',
+  'unstated',
+] as const;
+
+/** What a listing's model output may say: only posts can imply a place. */
+export const LISTING_PLACE_STRICTNESS = [
+  'limit',
+  'label',
+  'mention',
   'unstated',
 ] as const;
 

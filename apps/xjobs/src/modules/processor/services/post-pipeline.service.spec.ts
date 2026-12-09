@@ -57,6 +57,7 @@ function output(
         ...base,
         employer: { name: 'Acme', quote: 'Acme is hiring' },
         authorRelation: 'employer',
+        placeHint: null,
         howToApply: {
           kinds: ['email'],
           email,
