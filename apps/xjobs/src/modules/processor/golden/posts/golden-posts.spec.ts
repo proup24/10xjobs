@@ -62,4 +62,48 @@ describe('the post golden set', () => {
         expect(() => postDetailSchema.parse(s)).not.toThrow();
     }
   });
+
+  it('has every label reviewed', () => {
+    cases.forEach((c, i) => {
+      expect(c.verdict.reviewed, `case ${i}`).toBe(true);
+      for (const r of c.roles) expect(r.reviewed, `case ${i}`).toBe(true);
+    });
+  });
+
+  it('labels no place hint', () => {
+    for (const c of cases)
+      for (const r of c.roles) expect(r).not.toHaveProperty('placeHint');
+  });
+
+  it('stores no case email that starts with a mark', () => {
+    for (const c of cases)
+      for (const s of c.sources)
+        for (const e of s.links.emails) expect(e).toMatch(/^[a-z0-9_]/i);
+  });
+
+  it('holds the owner rulings of 12-09 on cases 150-165', () => {
+    for (let i = 150; i <= 165; i++) {
+      expect(cases[i].verdict.reviewedBy).toBe('owner');
+      for (const r of cases[i].roles) expect(r.reviewedBy).toBe('owner');
+      expect(cases[i].note).not.toContain('unreviewed');
+    }
+    expect(cases[151].roles[0].facts.openings).toEqual([
+      { arrangements: ['remote'], places: [], placeStrictness: 'unstated' },
+    ]);
+    expect(cases[151].roles[0].contactEmail).toBe(
+      'nagurbi@timecodeglobal.com',
+    );
+    expect(
+      cases[153].roles.find((r) => r.title.startsWith('Senior AI & MLOps'))
+        ?.facts.roleKind,
+    ).toBe('ai_engineer');
+    for (const r of cases[155].roles) expect(r).not.toHaveProperty('employer');
+    expect(cases[158].verdict).toMatchObject({
+      value: 'junk',
+      reason: 'funnel',
+    });
+    expect(cases[158].roles).toEqual([]);
+    for (const o of cases[164].roles[0].facts.openings ?? [])
+      expect(o.timezones).toEqual([{ fromUtc: -8, toUtc: -5 }]);
+  });
 });
