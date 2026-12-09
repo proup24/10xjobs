@@ -219,7 +219,7 @@ describe('LinkedIn job board segment', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('runs members with different experience levels as one search for both', async () => {
+  it('runs members with different experience levels as one search with no level', async () => {
     const { run, provider } = actor(() => [item(1)]);
     await board_(provider).collect(
       segment(Channel.LINKEDIN_JOB_BOARD, [
@@ -236,9 +236,10 @@ describe('LinkedIn job board segment', () => {
       ]),
     );
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0][1]).toMatchObject({
-      experienceLevel: ['mid-senior', 'director'],
-    });
+    const input = run.mock.calls[0][1];
+    expect(input).toMatchObject({ postedLimit: '24h' });
+    expect(input).not.toHaveProperty('experienceLevel');
+    expect(input).not.toHaveProperty('sortBy');
   });
 
   it('sends no level when a member has none', async () => {

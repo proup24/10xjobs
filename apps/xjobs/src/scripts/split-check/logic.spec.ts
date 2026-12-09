@@ -1,3 +1,4 @@
+import { toHarvestJobSearchInput } from 'src/modules/collectors/providers/mappers/linkedin-job-board.mapper';
 import { linkedinKeyword } from 'src/modules/queries/channels/linkedin_keyword';
 import {
   RUN_CAP_USD,
@@ -99,7 +100,7 @@ describe('halfKeywords', () => {
 });
 
 describe('searchParams', () => {
-  it('searches the union of the members levels, as the collector does', () => {
+  it('searches the first member place and work type, with no level', () => {
     const at = (id: string, experienceLevel?: string) => ({
       id,
       hash: id,
@@ -111,16 +112,11 @@ describe('searchParams', () => {
         ...(experienceLevel === undefined ? {} : { experienceLevel }),
       },
     });
-    expect(
-      searchParams(group('k', 5, [at('a', '4'), at('b', '3')])),
-    ).toMatchObject({
-      location: 'Germany',
-      workType: '2',
-      experienceLevel: '3,4',
-    });
-    expect(
-      searchParams(group('k', 5, [at('a', '4'), at('b')])).experienceLevel,
-    ).toBeUndefined();
+    const params = searchParams(group('k', 5, [at('a', '4'), at('b', '3')]));
+    expect(params).toMatchObject({ location: 'Germany', workType: '2' });
+    expect(toHarvestJobSearchInput('x', params, 1)).not.toHaveProperty(
+      'experienceLevel',
+    );
   });
 });
 

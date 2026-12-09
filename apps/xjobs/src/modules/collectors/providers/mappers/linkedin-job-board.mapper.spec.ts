@@ -3,26 +3,22 @@ import {
   harvestGroupKey,
   linkedinBoardKeyword,
   linkedinGroupKey,
-  mergedExperienceLevel,
   mergedLinkedinKeyword,
   toHarvestJobSearchInput,
 } from './linkedin-job-board.mapper';
 
 describe('toHarvestJobSearchInput', () => {
-  it('maps a builder to the actor input', () => {
-    expect(
-      toHarvestJobSearchInput(
-        'backend golang',
-        { location: 'Germany', experienceLevel: '4,5', workType: '2' },
-        1000,
-      ),
-    ).toEqual({
-      jobTitles: ['backend golang'],
-      geoIds: ['101282230'],
-      experienceLevel: ['mid-senior', 'director'],
+  it('asks the new search for the past 24 hours, with no level and no sort', () => {
+    const input = toHarvestJobSearchInput(
+      'engineer',
+      { geoId: '100506914', experienceLevel: '3,4', workType: '2' },
+      1000,
+    );
+    expect(input).toEqual({
+      jobTitles: ['engineer'],
+      geoIds: ['100506914'],
       workplaceType: ['remote'],
-      postedLimit: '1h',
-      sortBy: 'date',
+      postedLimit: '24h',
       maxItems: 1000,
     });
   });
@@ -58,18 +54,7 @@ describe('toHarvestJobSearchInput', () => {
     );
   });
 
-  it('drops an inherited property name used as a code', () => {
-    expect(
-      toHarvestJobSearchInput('x', { experienceLevel: 'constructor,4' }, 1)
-        .experienceLevel,
-    ).toEqual(['mid-senior']);
-  });
-
-  it('maps the filter codes and drops unknown ones', () => {
-    expect(
-      toHarvestJobSearchInput('x', { experienceLevel: '1,9' }, 1)
-        .experienceLevel,
-    ).toEqual(['internship']);
+  it('maps the work type codes', () => {
     expect(
       toHarvestJobSearchInput('x', { workType: '1' }, 1).workplaceType,
     ).toEqual(['office']);
@@ -142,28 +127,6 @@ describe('harvestGroupKey', () => {
       harvestGroupKey({ location: 'Germany', experienceLevel: '5' }),
     );
     expect(a).not.toBe(harvestGroupKey({ location: 'Germany', workType: '3' }));
-  });
-});
-
-describe('mergedExperienceLevel', () => {
-  const q = (experienceLevel?: string) => ({
-    params: experienceLevel === undefined ? {} : { experienceLevel },
-  });
-  it('is the sorted, deduplicated union of the members codes', () => {
-    expect(mergedExperienceLevel([q('5'), q('3'), q('4'), q('4')])).toBe(
-      '3,4,5',
-    );
-    expect(mergedExperienceLevel([q('4,5'), q('2')])).toBe('2,4,5');
-  });
-  it('is undefined when any member has no level', () => {
-    expect(mergedExperienceLevel([q('4'), q()])).toBeUndefined();
-    expect(mergedExperienceLevel([q('4'), q('')])).toBeUndefined();
-    // A level that maps to no known code searches every level, like no level.
-    expect(mergedExperienceLevel([q('4'), q(',')])).toBeUndefined();
-    expect(mergedExperienceLevel([q('4'), q('9')])).toBeUndefined();
-  });
-  it('is undefined for no members', () => {
-    expect(mergedExperienceLevel([])).toBeUndefined();
   });
 });
 

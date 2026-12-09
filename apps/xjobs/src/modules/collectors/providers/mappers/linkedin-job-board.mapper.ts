@@ -17,10 +17,8 @@ import {
 export interface HarvestJobSearchInput {
   jobTitles: string[];
   geoIds: string[];
-  experienceLevel?: string[];
   workplaceType?: string[];
-  postedLimit: '1h';
-  sortBy: 'date';
+  postedLimit: '24h';
   maxItems: number;
 }
 
@@ -72,21 +70,22 @@ function mapCodes(value: unknown, names: Record<string, string>): string[] {
   return [...new Set(mapped)];
 }
 
-/** The actor input for one search; `maxItems` is its row limit. */
+/**
+ * The actor input for one search on LinkedIn's new search; `maxItems` is its
+ * row limit. The new search has no level filter and no sort, so
+ * `params.experienceLevel` is ignored.
+ */
 export function toHarvestJobSearchInput(
   keyword: string,
   params: Record<string, unknown>,
   maxItems: number,
 ): HarvestJobSearchInput {
-  const experienceLevel = mapCodes(params.experienceLevel, EXPERIENCE);
   const workplaceType = mapCodes(params.workType, WORKPLACE);
   return {
     jobTitles: [keyword],
     geoIds: [linkedinGeoId(params)],
-    ...(experienceLevel.length ? { experienceLevel } : {}),
     ...(workplaceType.length ? { workplaceType } : {}),
-    postedLimit: '1h',
-    sortBy: 'date',
+    postedLimit: '24h',
     maxItems,
   };
 }
@@ -121,34 +120,6 @@ function groupKey(params: Record<string, unknown>, withLevel: boolean): string {
     ...(experienceLevel.length ? { experienceLevel } : {}),
     ...(workplaceType.length ? { workplaceType } : {}),
   });
-}
-
-/**
- * The union of the members' known `f_E` codes, sorted and comma-joined, for a
- * search that spans the levels of a merged group (harvestapi drops the level
- * from its group key; see `harvestGroupKey`). Undefined when there are no
- * members or any member has no level, since that member searches every level.
- * A member whose codes are all unknown (`','`, `'9'`) has no level: the actor
- * input drops unknown codes (`mapCodes`), so it searches every level too.
- */
-export function mergedExperienceLevel(
-  queries: readonly { params: Record<string, unknown> }[],
-): string | undefined {
-  if (!queries.length) return undefined;
-  const codes = new Set<string>();
-  for (const { params } of queries) {
-    const level = params.experienceLevel;
-    const known =
-      typeof level === 'string'
-        ? level
-            .split(',')
-            .map((code) => code.trim())
-            .filter((code) => Object.hasOwn(EXPERIENCE, code))
-        : [];
-    if (known.length === 0) return undefined;
-    for (const code of known) codes.add(code);
-  }
-  return [...codes].sort().join(',');
 }
 
 function stringList(value: unknown): string[] {
