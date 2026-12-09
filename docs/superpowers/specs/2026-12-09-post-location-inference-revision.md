@@ -50,5 +50,5 @@ Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (countr
 
 ## Operations (agreed, not code)
 
-- After #234 deploys: reprocess the post roles whose implied quote is notice-period wording or "CTC" alone (24 found mid-reprocess on 12-09).
+- Done 12-09: after #234 deployed, the 24 posts whose implied quote was notice-period wording were reprocessed on dev (none quoted "CTC" alone). Recheck once the first reprocess (270 posts) finishes, since posts processed before the #234 deploy may still carry the clue.
 - After the review: apply the rulings to `cases.json`, then (owner's yes) the full post eval, then the owner sets the printed key on the hosted engine.
