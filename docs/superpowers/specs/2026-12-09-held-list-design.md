@@ -25,7 +25,7 @@ A related gap came up during the brainstorm. A role whose post the system read a
 
 ## Anti-goals
 
-- A role that needs the owner hidden in a list that reads "nothing to do here". That is why Review stays whole and Held counts "need you".
+- A role that needs the owner hidden in a list that reads "nothing to do here". That is why Review stays whole and every Held row shows its reason line.
 - An unsure post emailed without the owner's say-so.
 - A posts page that loads noticeably slower.
 
@@ -67,7 +67,7 @@ Each row shows its reason from `post_email_block`, run only for the rows on scre
 | 3. Waiting on a setting                    | `paused`, `no_gmail`, `no_resume`, `missing_name`, `missing_linkedin`, `email_settled` with a held draft (`needs_answers`, `check_failed`, `wrong_language`, `translation_failed`, `draft_failed`, `no_mail_server`) | yes       |
 | 4. Never automatic, owner decides per role | `not_sure` (approved unsure hiring post), `too_old`, `old_extraction`, `not_switched_on`, `location_unconfirmed`, `lead_stack_uncovered`, `email_settled` failed or skipped                                          | yes       |
 
-- Group 4 stays in Held and counts in "need you" _(owner)_. Each row offers what it offers today: the hand-email button for fit codes and the other hand-sendable cases, and its reason line.
+- Group 4 stays in Held _(owner)_. Each row offers what it offers today: the hand-email button for fit codes and the other hand-sendable cases, and its reason line.
 - `sending_off` is the global kill switch: nothing for the user to do, so it's group 1.
 - "Need you" = the role's code is in group 3 or 4. The codes live in one SQL function (`email_code_needs_you`), with a test that classifies every code. The page never needs the list itself, since it shows the count the database returns _(planning call)_.
 
@@ -85,7 +85,7 @@ Each row shows its reason from `post_email_block`, run only for the rows on scre
 - New rule _(owner)_: **automatic sending never emails an unsure post** (unchanged, from the send-email spec). **Any approval that makes the role qualified** (the applicable `match_reviews` choice is `qualified`, as `match_list_keys` reads it, on whatever rule) **unlocks the hand email.** This narrows the send-email spec's "an unsure verdict is never emailed" to automatic sends. That rule predates hand sending (12-04).
 - The owner's say-so is the Send itself _(owner)_. For an unsure post the hand-send dialog says plainly: _"The system isn't sure this post is hiring. Send anyway?"_ The wording is the builder's; the meaning is fixed.
 - The verdict must still be `hiring`. A `not_hiring` or `junk` verdict is a Junk rescue's business, as today.
-- Such a role is in **Held, group 4**, counted in "need you" _(owner)_, with the line "Unsure hiring post: email it yourself" and the "Email by hand" button. If another reason explains the role first (`covered`, `email_settled`, `too_old`, `blocked_address`, …), that reason's line shows instead and the hand rules decide the button, so a covered unsure role doesn't look like it needs you _(my call)_. Every hand-send rule still applies (blocks, address limits, daily cap, confirmations).
+- Such a role is in **Held, group 4** _(owner)_, with the line "Unsure hiring post: email it yourself" and the "Email by hand" button. If another reason explains the role first (`covered`, `email_settled`, `too_old`, `blocked_address`, …), that reason's line shows instead and the hand rules decide the button, so a covered unsure role doesn't look like it needs you _(my call)_. Every hand-send rule still applies (blocks, address limits, daily cap, confirmations).
 
 ## Review button: named by where the role goes
 
@@ -104,13 +104,13 @@ The detail's status line follows: "Approved, in Held", "Moved to Held" or "Moved
 ```
 List: [ Matches · 42               ▾ ]      [ 24h | 7 days ]
         Matches · 42
-        Held · 108 · 3 need you
+        Held · 108
         Review · 90
         Disqualified · 311
         Junk · 57
 ```
 
-- Held is the second entry. "· N need you" shows only when N > 0 _(my call)_.
+- Held is the second entry, with its count like the others (no need-you number, owner after the timing test).
 - Held uses the same 24h / 7 days window as Matches, by posted time _(my call)_.
 - Empty states: "Nothing held in the last 24 hours" (with the 7-days link) and "Nothing held" _(my call)_.
 - Held rows show their reason line (today only Matches rows show it) and the "Email pending" badge as today. Inside Held, the "Held" badge (`covered`) is dropped, since the list says it _(my call)_. The covering line ("Same ad as …, emailed …") stays.
@@ -133,7 +133,7 @@ Brainstormed with the owner. How the page decides which roles are Held:
 
 - **A. Run the full check (`post_email_block`) for every role inside `match_list_filtered`.** Exact, but about 15 lookups per role for ~640 roles on every list read and count. Not picked: the cost is unknown and grows with every list read.
 - **B. Store each role's code**, refreshed by the email sweep and by events (send, cancel, decision, settings). Cheap reads, but a role can sit in the wrong list for minutes, and it adds the most machinery. Not picked.
-- **C. Decide the list by cheap stored facts** (contact email, blocked address, a live hand email), with reasons from the per-page check. **Picked by the owner.** The cost: a role about to be emailed shows in Held as "Email pending" for at most one sweep. The "need you" count still runs the full check over Held roles only, behind the timing test above.
+- **C. Decide the list by cheap stored facts** (contact email, blocked address, a live hand email), with reasons from the per-page check. **Picked by the owner.** The cost: a role about to be emailed shows in Held as "Email pending" for at most one sweep. (The need-you count this once allowed was dropped after the timing test.)
 
 ## Design notes for the builder
 
