@@ -636,9 +636,9 @@ describe('Confirm', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(push).toHaveBeenCalledTimes(1);
     expect(
-      vi.mocked(toast.success).mock.calls.filter(
-        ([m]) => m === 'Moved to Matches',
-      ),
+      vi
+        .mocked(toast.success)
+        .mock.calls.filter(([m]) => m === 'Moved to Matches'),
     ).toHaveLength(1);
     expect(rescuePostAction).toHaveBeenCalledTimes(1);
     expect(handSendAction).toHaveBeenCalledTimes(1);
@@ -657,9 +657,7 @@ describe('Confirm', () => {
         'Rescued, but not emailed: Another email about this ad was sent or is on its way',
       ),
     ).toBeTruthy();
-    expect(
-      document.querySelector('[data-slot="alert"]'),
-    ).toBeNull();
+    expect(document.querySelector('[data-slot="alert"]')).toBeNull();
     expect(confirmButton().textContent).toBe('Rescue and email');
   });
 

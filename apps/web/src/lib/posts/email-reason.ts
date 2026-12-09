@@ -1,5 +1,6 @@
 import { normalizeAddress } from '@xjobs/email';
 import { z } from 'zod';
+import type { SendFit } from '@xjobs/database/matches';
 import { shortDate } from '@/lib/matches/freshness';
 import { appViewHref } from '@/lib/applications/view-state';
 import { postsViewStateHref, type PostsViewState } from './view-state';
@@ -327,4 +328,47 @@ export function emailContextFor(
     questionTitles: quotes.slice(0, MAX_QUOTES),
     questionsMore: Math.max(0, quotes.length - MAX_QUOTES),
   };
+}
+
+const joinWords = (xs: string[]): string =>
+  xs.length < 2
+    ? (xs[0] ?? '')
+    : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+
+/** The words for a role the send fit holds back, naming the skills or the missing place. */
+export function sendFitText(
+  fit: SendFit,
+  techLabel: (code: string) => string,
+): string {
+  const head = 'Not emailed automatically:';
+  if (fit.code === 'location_unconfirmed')
+    return fit.why === 'no_place'
+      ? `${head} the post doesn't say where the job is`
+      : `${head} the location isn't confirmed for you`;
+  if (fit.missing.length === 0)
+    return `${head} its main technology isn't in your skills`;
+  const verb = fit.missing.length === 1 ? "isn't" : "aren't";
+  return `${head} ${joinWords(fit.missing.map(techLabel))} ${verb} in your skills`;
+}
+
+type ReviewRow = {
+  outcome: string;
+  reviewChoice?: string | null;
+  reviewRule?: string | null;
+};
+
+/** The row the email uses: the first row qualified, or moved from review to Matches. */
+export function emailRow<R extends ReviewRow>(rows: R[]): R | undefined {
+  return rows.find(
+    (r) =>
+      r.outcome === 'qualified' ||
+      (r.outcome === 'review' && r.reviewChoice === 'qualified'),
+  );
+}
+
+/** The rule a settled review waives: reviewRule when outcome review and reviewChoice qualified, else null. */
+export function reviewedRule(row: ReviewRow): string | null {
+  return row.outcome === 'review' && row.reviewChoice === 'qualified'
+    ? (row.reviewRule ?? null)
+    : null;
 }

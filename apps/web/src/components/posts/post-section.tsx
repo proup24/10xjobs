@@ -1,6 +1,7 @@
 import { BlockAuthorButton } from './block-author-button';
 import { Badge } from '@/components/ui/badge';
 import { TextLink } from '@/components/ui/text';
+import { sendFit } from '@xjobs/database/matches';
 import { timeAgo } from '@/lib/matches/freshness';
 import {
   NO_EMAIL_ENV,
@@ -13,6 +14,8 @@ import {
   waitingText,
   type EmailEnv,
   type EmailReasonContext,
+  fitBlock,
+  sendFitText,
 } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
 import type { PostsViewState } from '@/lib/posts/view-state';
@@ -130,6 +133,8 @@ const DEFAULT_STATE: PostsViewState = {
   job: null,
 };
 
+type EmailChecks = { checks: unknown; reviewedRule: string | null };
+
 /** One way to apply per line: the email (Email pending until it is settled), links, a DM. */
 function HowToApply({
   how,
@@ -138,6 +143,8 @@ function HowToApply({
   emailCtx,
   covering,
   state,
+  emailChecks,
+  techLabel,
 }: {
   how: Record<string, unknown>;
   emailPending: boolean;
@@ -147,16 +154,24 @@ function HowToApply({
   /** The email that covers this role, when the reason is `covered` and it was read. */
   covering: Covering | null;
   state: PostsViewState;
+  emailChecks?: EmailChecks;
+  techLabel?: (code: string) => string;
 }) {
   const kinds = strings(how.kinds);
   const email = kinds.includes('email') ? str(how.email) : null;
   const links = strings(how.links);
   const dm = kinds.includes('connect_dm_comment');
+  const fit =
+    emailReason && emailChecks && fitBlock(emailReason, emailCtx.settled)
+      ? sendFit(emailChecks.checks, emailChecks.reviewedRule)
+      : null;
   const why = emailPending
     ? waitingText(emailReason, emailCtx)
-    : emailReason
-      ? emailReasonText(emailReason, emailCtx)
-      : null;
+    : fit
+      ? sendFitText(fit, techLabel ?? ((c) => c))
+      : emailReason
+        ? emailReasonText(emailReason, emailCtx)
+        : null;
   return (
     <Section title="How to apply">
       {email || links.length > 0 || dm ? (
@@ -207,6 +222,8 @@ export function PostSection({
   profileIds = [],
   profileLabels = {},
   state = DEFAULT_STATE,
+  emailChecks,
+  techLabel,
 }: {
   details: PostDetails;
   now: Date;
@@ -217,6 +234,10 @@ export function PostSection({
   profileLabels?: Record<string, string>;
   /** The page's view, for the link to a covering role. */
   state?: PostsViewState;
+  /** The role's email row checks, to name what the send fit held back. */
+  emailChecks?: EmailChecks;
+  /** The web's label for a technology code. */
+  techLabel?: (code: string) => string;
 }) {
   const { author, text, sharers } = postParts(details.sources);
   const how = isObject(details.howToApply) ? details.howToApply : null;
@@ -240,6 +261,8 @@ export function PostSection({
               : null
           }
           state={state}
+          emailChecks={emailChecks}
+          techLabel={techLabel}
           emailCtx={emailContextFor(emailEnv, {
             jobId: details.jobId,
             profileIds,

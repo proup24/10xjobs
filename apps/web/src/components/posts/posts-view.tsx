@@ -30,9 +30,11 @@ import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
 import {
   emailContextFor,
+  emailRow,
   fitBlock,
   NO_EMAIL_ENV,
   parseCovering,
+  reviewedRule,
   type EmailEnv,
 } from '@/lib/posts/email-reason';
 import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
@@ -322,6 +324,15 @@ function OpenPost({
   const openProfileIds = [
     ...new Set((selected ?? []).map((r) => r.profileId).filter(Boolean)),
   ] as string[];
+  const emailRowOpen = emailRow(detailRows);
+  const emailChecks = emailRowOpen
+    ? {
+        checks: emailRowOpen.checks,
+        reviewedRule: reviewedRule(emailRowOpen),
+      }
+    : undefined;
+  const techNames = new Map(labels.techs.map((t) => [t.value, t.label]));
+  const techLabel = (code: string) => techNames.get(code) ?? code;
   const rescue = rescueControl({
     jobId,
     list: state.list,
@@ -420,6 +431,8 @@ function OpenPost({
                 profileIds={openProfileIds}
                 profileLabels={profileLabels}
                 state={state}
+                emailChecks={emailChecks}
+                techLabel={techLabel}
               />
             )}
           </>
