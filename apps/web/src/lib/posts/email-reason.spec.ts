@@ -437,3 +437,22 @@ describe('emailRow and reviewedRule', () => {
     expect(reviewedRule(undecided)).toBeNull();
   });
 });
+
+describe('emailRow ordering', () => {
+  const loc = (outcome: string) => ({
+    rule: 'location',
+    outcome,
+    detail: [],
+  });
+  const stack = {
+    rule: 'stack',
+    outcome: 'pass',
+    detail: { units: [{ code: 'go', importance: 9, mastery: 10 }] },
+  };
+  it('prefers a row that fits over an earlier one the fit holds', () => {
+    const held = { outcome: 'qualified', checks: [loc('unknown'), stack] };
+    const fits = { outcome: 'qualified', checks: [loc('pass'), stack] };
+    expect(emailRow([held, fits])).toBe(fits);
+    expect(emailRow([held])).toBe(held);
+  });
+});

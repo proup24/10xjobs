@@ -370,6 +370,47 @@ describe('PostSection send fit words', () => {
       ),
     ).toBeTruthy();
   });
+  it('keeps the code words when the checks give another code', () => {
+    render(
+      <PostSection
+        details={{ ...base(), emailReason: 'location_unconfirmed' }}
+        now={new Date(NOW)}
+        emailChecks={{ checks: bhg, reviewedRule: null }}
+        techLabel={label}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Not emailed automatically: the location isn't confirmed for you",
+      ),
+    ).toBeTruthy();
+  });
+  it('still shows the covering link for a covered role', () => {
+    render(
+      <PostSection
+        details={{
+          ...base(),
+          emailReason: 'covered',
+          covering: {
+            id: 'e1',
+            jobId: 'C1',
+            postJobId: 'CP1',
+            kind: 'copy',
+            status: 'sent',
+            at: '2026-11-10T09:00:00Z',
+            title: 'Go engineer',
+            address: 'jobs@acme.test',
+            authorName: 'Sue',
+          },
+        }}
+        now={new Date(NOW)}
+        emailChecks={{ checks: bhg, reviewedRule: null }}
+        techLabel={label}
+      />,
+    );
+    expect(screen.getByText(/Same ad as Sue's post/)).toBeTruthy();
+    expect(screen.queryByText(/isn't in your skills/)).toBeNull();
+  });
   it('keeps the code words without emailChecks', () => {
     render(
       <PostSection

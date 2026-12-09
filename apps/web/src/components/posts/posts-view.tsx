@@ -324,7 +324,7 @@ function OpenPost({
   const openProfileIds = [
     ...new Set((selected ?? []).map((r) => r.profileId).filter(Boolean)),
   ] as string[];
-  const emailRowOpen = emailRow(detailRows);
+  const emailRowOpen = emailRow(selected ?? []);
   const emailChecks = emailRowOpen
     ? {
         checks: emailRowOpen.checks,

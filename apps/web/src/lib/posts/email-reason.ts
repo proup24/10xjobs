@@ -1,6 +1,6 @@
 import { normalizeAddress } from '@xjobs/email';
 import { z } from 'zod';
-import type { SendFit } from '@xjobs/database/matches';
+import { sendFit, type SendFit } from '@xjobs/database/matches';
 import { shortDate } from '@/lib/matches/freshness';
 import { appViewHref } from '@/lib/applications/view-state';
 import { postsViewStateHref, type PostsViewState } from './view-state';
@@ -357,12 +357,21 @@ type ReviewRow = {
   reviewRule?: string | null;
 };
 
-/** The row the email uses: the first row qualified, or moved from review to Matches. */
-export function emailRow<R extends ReviewRow>(rows: R[]): R | undefined {
-  return rows.find(
+/**
+ * The row the email uses: among the rows qualified, or moved from review to Matches, the first
+ * that fits (as the engine ranks by fit first), else the first. The rows carry no profile order
+ * or creation time, so ties keep the rows' order.
+ */
+export function emailRow<R extends ReviewRow & { checks?: unknown }>(
+  rows: R[],
+): R | undefined {
+  const cands = rows.filter(
     (r) =>
       r.outcome === 'qualified' ||
       (r.outcome === 'review' && r.reviewChoice === 'qualified'),
+  );
+  return (
+    cands.find((r) => sendFit(r.checks, reviewedRule(r)) === null) ?? cands[0]
   );
 }
 

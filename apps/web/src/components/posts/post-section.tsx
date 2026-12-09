@@ -161,10 +161,13 @@ function HowToApply({
   const email = kinds.includes('email') ? str(how.email) : null;
   const links = strings(how.links);
   const dm = kinds.includes('connect_dm_comment');
-  const fit =
-    emailReason && emailChecks && fitBlock(emailReason, emailCtx.settled)
+  const block = emailReason ? fitBlock(emailReason, emailCtx.settled) : null;
+  const found =
+    block && emailChecks
       ? sendFit(emailChecks.checks, emailChecks.reviewedRule)
       : null;
+  // Only words that agree with the engine's own code.
+  const fit = found && found.code === block ? found : null;
   const why = emailPending
     ? waitingText(emailReason, emailCtx)
     : fit
