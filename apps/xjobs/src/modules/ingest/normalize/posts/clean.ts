@@ -13,7 +13,7 @@ const EMOJI =
 const SEE_MORE_TAIL = /\s*(?:…|\.{3})\s*(?:see\s+)?more\s*$/i;
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 const EMAIL_RE =
-  /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+  /[A-Za-z0-9_][A-Za-z0-9._%+-]*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
 /** The raw text without emoji, hashtag or mention marks. */
 function withoutMarks(raw: string): string {

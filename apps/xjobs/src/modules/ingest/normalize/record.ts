@@ -19,8 +19,10 @@ import { z } from 'zod';
  * `lever-source`, `iis`, `iisn`, `indeed-apply-token`, `postedDate`, `jobSite` from
  * apply-URL keys; run `db:renormalize`, then `db:role-links` (dry run first;
  * stored post-role link keys keep the old parameters), then `db:recheck-skips`.
+ * Version 12 drops a leading mark from a post's emails ("Mail:-addr"); run
+ * `db:renormalize`.
  */
-export const NORMALIZER_VERSION = 11;
+export const NORMALIZER_VERSION = 12;
 
 const text = z.string().min(1).nullable();
 const url = z.url({ protocol: /^https?$/ });
