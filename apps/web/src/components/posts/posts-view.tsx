@@ -333,6 +333,16 @@ function OpenPost({
     : undefined;
   const techNames = new Map(labels.techs.map((t) => [t.value, t.label]));
   const techLabel = (code: string) => techNames.get(code) ?? code;
+  const sendHeld =
+    details?.kind === 'post_role' &&
+    fitBlock(
+      details.emailReason,
+      emailContextFor(emailEnv ?? NO_EMAIL_ENV, {
+        jobId,
+        profileIds: openProfileIds,
+        profileLabels,
+      }).settled,
+    ) != null;
   const rescue = rescueControl({
     jobId,
     list: state.list,
@@ -407,6 +417,7 @@ function OpenPost({
       backHref={backHref}
       onBack={onClose}
       scope="posts"
+      sendHeld={sendHeld}
       onDecide={state.list === 'review' && !decided ? decide : undefined}
       onDecideJob={
         !decided && (state.list === 'matches' || state.list === 'review')

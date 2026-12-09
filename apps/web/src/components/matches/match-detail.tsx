@@ -27,6 +27,8 @@ import {
   type ConflictField,
   type FactLine,
 } from '@/lib/matches/facts';
+import { sendFit } from '@xjobs/database/matches';
+import { reviewedRule, sendFitText } from '@/lib/posts/email-reason';
 import { postedPhrase } from '@/lib/matches/freshness';
 import { setViewed } from '@/lib/lists/cache-edits';
 import type { DetailScope } from '@/lib/lists/keys';
@@ -385,6 +387,7 @@ export function MatchDetail({
   postings = [],
   scope,
   onBack,
+  sendHeld = false,
 }: {
   /** The job's rows, one per matching profile; non-empty. */
   rows: MatchRow[];
@@ -409,6 +412,8 @@ export function MatchDetail({
   scope: DetailScope;
   /** The back link closes the job in place instead of navigating. */
   onBack?: () => void;
+  /** The role's email is held by the send fit: the line of the check that held it says so (posts). */
+  sendHeld?: boolean;
 }) {
   const [profileId, setProfileId] = useState(rows[0]?.profileId);
   // The caller chose which rows to show; a closed job it passes still shows.
@@ -421,6 +426,14 @@ export function MatchDetail({
   const techLabels = new Map(labels.techs.map((t) => [t.value, t.label]));
   const stack = stackLines(shown.checks, (c) => techLabels.get(c) ?? c);
   const lines = checkLines(shown.checks, labels);
+  // Each profile has its own blocker; the one shown marks its own line.
+  const held = sendHeld ? sendFit(shown.checks, reviewedRule(shown)) : null;
+  const heldRule =
+    held?.code === 'location_unconfirmed'
+      ? 'location'
+      : held?.code === 'lead_stack_uncovered'
+        ? 'stack'
+        : null;
   // `outcome` is the engine's; the user's decision is `reviewChoice`. Only an undecided
   // review row is in review: one the user moved to Matches reads as a match.
   const inReview =
@@ -575,7 +588,12 @@ export function MatchDetail({
         <ul className="flex flex-col gap-1.5">
           {lines.map((l) => (
             <li key={l.rule} className="flex items-start gap-2">
-              {l.mark === 'pass' ? (
+              {held && l.rule === heldRule ? (
+                <CircleHelp
+                  aria-label="Held the email"
+                  className="mt-0.5 shrink-0 text-warning"
+                />
+              ) : l.mark === 'pass' ? (
                 <Check
                   aria-label="Pass"
                   className="mt-0.5 shrink-0 text-success"
@@ -603,7 +621,11 @@ export function MatchDetail({
                   <span className="text-muted-foreground"> (unsure)</span>
                 )}
                 <span className="text-muted-foreground"> · </span>
-                <span>{l.text}</span>
+                <span>
+                  {held && l.rule === heldRule
+                    ? sendFitText(held, (c) => techLabels.get(c) ?? c)
+                    : l.text}
+                </span>
               </span>
             </li>
           ))}
