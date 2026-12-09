@@ -76,6 +76,8 @@ Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (countr
 
 - **P13. Only the US has a written span.** The country-hours rule (P8) names the US span alone; another multi-zone country's hours ("Canada hours", "Australia hours") are left to the model. No golden case has one. Revisit if one shows up on dev.
 
+- **P14. Case 77 fails `contactEmailExact` with all 166 cases reviewed** (found 12-09 in this branch's full post eval). Cemzo posts 15 unpaid intern roles (4 engineering, 11 not) with one email, careers@cemzo.in; the model extracts 7 of the 15, so the role count misses and 8 roles get no email: `contactEmailExact` 98.5% over 65 cases against a bar of 1, and the key is not printed. Every other bar passes; owner-reviewed cases alone pass all three bars. Not caused by this revision: the same miss is in the 12-09 19:59 run on main before it (`held-copies-web` worktree report), while the 12-01 runs passed. Owner decides: a prompt fix for dropped roles, or a label change.
+
 ## Operations (agreed, not code)
 
 - Done 12-09: after #234 deployed, the 24 posts whose implied quote was notice-period wording were reprocessed on dev (none quoted "CTC" alone). Recheck once the first reprocess (270 posts) finishes, since posts processed before the #234 deploy may still carry the clue.
