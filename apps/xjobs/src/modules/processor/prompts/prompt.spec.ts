@@ -164,7 +164,6 @@ describe('post place inference', () => {
       '"implied"',
       'Interview Location',
       'LPA',
-      'notice period',
       'IR35',
       '401k',
       'UAE timings',
@@ -173,6 +172,13 @@ describe('post place inference', () => {
       'Remote / Bengaluru (Hybrid)',
     ])
       expect(POST_PROMPT_HEAD).toContain(s);
+  });
+
+  it('never takes a place from notice-period wording', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place',
+    );
+    expect(POST_PROMPT_HEAD).not.toContain('Notice-period wording -> IN');
   });
 
   it('keeps the no-guessing rule with its one named exception', () => {

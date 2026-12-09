@@ -102,9 +102,10 @@ When an opening states no place, a clue in the post sets its \`places\`, with \`
 
 - An interview or the work held in person in a named city -> that city: "Interview Location: Pune, all rounds in person" -> [city Pune, IN].
 - Pay in PKR -> PK; pay in ₹ or INR, or in LPA, LPM or CTC terms -> IN. Any other currency, US dollars and euros included, sets no place.
-- Notice-period wording -> IN: "immediate joiners", "notice period of 30 days".
 - "Outside IR35" or "Inside IR35" -> GB.
 - A 401k benefit -> US.
+
+Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place, whatever country it sounds like.
 
 The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [country IN], implied }\`, quote "12-18 LPA". An in-person interview states no arrangement.
 
