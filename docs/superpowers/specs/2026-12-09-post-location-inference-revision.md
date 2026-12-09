@@ -1,6 +1,6 @@
 # Post location inference: revision (phase 3 slice 21)
 
-Date: 2026-12-09. Status: **open, being filled during the owner's golden case review**. A revision agent turns this into a plan once the review ends; nothing here is built yet unless marked "already merged".
+Date: 2026-12-09. Status: **review complete (2026-12-09): all 16 cases ruled; ready for a revision agent to plan**. A revision agent turns this into a plan once the review ends; nothing here is built yet unless marked "already merged".
 
 Base spec: `docs/superpowers/specs/2026-12-09-post-location-inference-design.md` (built in #232). This file collects every decision, tweak and problem found after the merge. Where it disagrees with the base spec, this file wins.
 
@@ -52,7 +52,7 @@ Rulings are collected on the review page (artifact "Golden case rulings", db col
 | 162  | stated "Work Authorization: OPT" → US work permit          | Accept; hint label dropped (D3). Pairs with 159.                                                                                                                                                                       |
 | 163  | 401k → US                                                  | Accept                                                                                                                                                                                                                 |
 | 164  | same-line borrow ("Remote / Bengaluru (Hybrid)")           | Accept; hint label dropped (D3); "US Team Shift Overlap" left unlabelled (P8)                                                                                                                                          |
-| 165  |                                                            | pending                                                                                                                                                                                                                |
+| 165  | a stated place wins over a pay clue (label, not implied)   | Accept; the note's notice and hint lines are moot after D1 and D3                                                                                                                                                      |
 
 Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (country, city and US staffing hashtags) become tests that hashtags set nothing: the opening stays placeless and no requirement is added.
 
