@@ -2,7 +2,7 @@
 
 Date: 2026-12-09
 Slice: [phase 8 / 01](../../roadmap/phase-8-run-control/01-job-board-new-search.md)
-Status: Draft, awaiting the owner's approval
+Status: Approved by the owner (2026-12-09)
 
 ## Intent
 
