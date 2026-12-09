@@ -525,7 +525,7 @@ export function RescueControls({
             setUndoing(false);
             if (result.status === 'saved') {
               // The post leaves Matches; a later page keeps it after a page-one refetch.
-              dropJob(qc, 'posts', jobId, ['matches']);
+              dropJob(qc, 'posts', jobId, ['matches', 'held']);
               void invalidate();
             } else refused(result);
           }}
@@ -537,8 +537,8 @@ export function RescueControls({
 
   const leave = () => {
     onClose();
-    // The post leaves the list it was rescued from (and any other but Matches), on any page.
-    dropJob(qc, 'posts', jobId, ['review', 'disqualified', 'junk']);
+    // The post leaves the list it was rescued from (Held included, and any other but Matches), on any page.
+    dropJob(qc, 'posts', jobId, ['review', 'disqualified', 'junk', 'held']);
     void invalidate();
     toast.success('Moved to Matches');
   };

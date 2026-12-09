@@ -58,6 +58,7 @@ type Profile = { id: string; label: string; state: 'draft' | 'published' };
 
 const LISTS: { value: PostList; label: string }[] = [
   { value: 'matches', label: 'Matches' },
+  { value: 'held', label: 'Held' },
   { value: 'review', label: 'Review' },
   { value: 'disqualified', label: 'Disqualified' },
   { value: 'junk', label: 'Junk' },
@@ -66,12 +67,14 @@ const LISTS: { value: PostList; label: string }[] = [
 type DayKind = Extract<EmptyKind, { weekHref: string }>['kind'];
 type WeekKind =
   | 'no-matches-7d'
+  | 'no-held-7d'
   | 'no-review-7d'
   | 'no-disqualified-7d'
   | 'no-junk-7d';
 
 const EMPTY: Record<PostList, { day: DayKind; week: WeekKind }> = {
   matches: { day: 'no-matches-24h', week: 'no-matches-7d' },
+  held: { day: 'no-held-24h', week: 'no-held-7d' },
   review: { day: 'no-review-24h', week: 'no-review-7d' },
   disqualified: { day: 'no-disqualified-24h', week: 'no-disqualified-7d' },
   junk: { day: 'no-junk-24h', week: 'no-junk-7d' },

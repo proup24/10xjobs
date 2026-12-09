@@ -248,6 +248,7 @@ const MATCHES: PostListItem[] = [
 ];
 const LISTS: Record<ListName, PostListItem[]> = {
   matches: MATCHES,
+  held: [],
   review: items(REVIEW),
   disqualified: items([REJECTED[1]]),
   junk: groupJunk(JUNK),
@@ -258,6 +259,7 @@ const FAILED = {
 };
 const COUNTS = {
   matches: { '24h': 2, '7d': 2 },
+  held: { '24h': 3, '7d': 108 },
   review: { '24h': 1, '7d': 1 },
   disqualified: { '24h': 1, '7d': 1 },
   junk: { '24h': 1, '7d': 1 },
@@ -529,6 +531,7 @@ describe('PostsView on the query layer', () => {
     renderView({}, { unseeded: ['counts'] });
     expect(await listOptions()).toEqual([
       'Matches (–)',
+      'Held (–)',
       'Review (–)',
       'Disqualified (–)',
       'Junk (–)',
@@ -684,10 +687,11 @@ describe('PostsView', () => {
     expect(nav.parentElement?.className).toContain('hidden md:block');
   });
 
-  it('shows the four lists with their counts in the List select', async () => {
+  it('shows the five lists with their counts in the List select', async () => {
     renderView();
     expect(await listOptions()).toEqual([
       'Matches (2)',
+      'Held (108)',
       'Review (1)',
       'Disqualified (1)',
       'Junk (1)',
@@ -944,6 +948,17 @@ describe('PostsView', () => {
     const rows = rowsOf('Review');
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByText('Unsure role')).toBeTruthy();
+  });
+
+  it('shows the Held empty states', () => {
+    renderView({ list: 'held' });
+    expect(screen.getByText('Nothing held in the last 24 hours')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Last 7 days' })).toBeTruthy();
+  });
+
+  it('shows the Held week empty state', () => {
+    renderView({ list: 'held', tab: '7d' });
+    expect(screen.getByText('Nothing held')).toBeTruthy();
   });
 
   it('shows the Junk empty state for a quiet day', () => {

@@ -165,6 +165,7 @@ function seedList(p: ListParams, rows: MatchRow[]) {
 type Counts = Record<ListName, { '24h': number; '7d': number }>;
 const countsOf = (rows: MatchRow[], review: MatchRow[]): Counts => ({
   matches: { '24h': in24h(rows).length, '7d': rows.length },
+  held: { '24h': 0, '7d': 0 },
   review: { '24h': in24h(review).length, '7d': review.length },
   disqualified: { '24h': 0, '7d': 0 },
   junk: { '24h': 0, '7d': 0 },

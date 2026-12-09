@@ -43,6 +43,7 @@ export type ListPage = {
 const DAY_MS = 24 * 3600_000;
 const OUTCOME = {
   matches: 'qualified',
+  held: 'qualified',
   review: 'review',
   disqualified: 'rejected',
 } as const;
@@ -138,19 +139,35 @@ export async function fetchListPage(
   const rescueIds = rows.filter((r) => r.rescueOrigin).map((r) => r.jobId);
   const plainIds = rows.filter((r) => !r.rescueOrigin).map((r) => r.jobId);
   const full = list === 'disqualified';
-  const [plainRows, rescueRows, rescueList, extras] = await Promise.all([
-    details(supabase, plainIds, { outcome: OUTCOME[list], full, kind }),
-    details(supabase, rescueIds, { outcome: null, full: false, kind }),
-    rescueIds.length
-      ? supabase.rpc('post_rescue_list')
-      : Promise.resolve({ data: [], error: null }),
-    loadPostExtras(supabase, ids),
-  ]);
+  // A Disqualified row there only for its blocked contact address has no rejected match row:
+  // its rows are the qualified ones.
+  const blockedIds = new Set(
+    rows.filter((r) => r.blockedAddress && !r.rescueOrigin).map((r) => r.jobId),
+  );
+  const [plainRows, blockedRows, rescueRows, rescueList, extras] =
+    await Promise.all([
+      details(
+        supabase,
+        plainIds.filter((id) => !blockedIds.has(id)),
+        { outcome: OUTCOME[list], full, kind },
+      ),
+      details(
+        supabase,
+        plainIds.filter((id) => blockedIds.has(id)),
+        { outcome: 'qualified', full, kind },
+      ),
+      details(supabase, rescueIds, { outcome: null, full: false, kind }),
+      rescueIds.length
+        ? supabase.rpc('post_rescue_list')
+        : Promise.resolve({ data: [], error: null }),
+      loadPostExtras(supabase, ids),
+    ]);
   if (rescueList.error) throw loadError('post rescues read', rescueList.error);
 
   const byJob = new Map<string, PostListItem>();
+  const shown = [...plainRows, ...blockedRows];
   for (const item of matchedJobItems(
-    groupByJob(full ? plainRows.map(toListRow) : plainRows),
+    groupByJob(full ? shown.map(toListRow) : shown),
   ))
     byJob.set(item.jobId, item);
 
@@ -194,6 +211,7 @@ export async function fetchCounts(
   if (r.error) throw loadError('list counts read', r.error);
   const out: Record<ListName, { '24h': number; '7d': number }> = {
     matches: { '24h': 0, '7d': 0 },
+    held: { '24h': 0, '7d': 0 },
     review: { '24h': 0, '7d': 0 },
     disqualified: { '24h': 0, '7d': 0 },
     junk: { '24h': 0, '7d': 0 },
@@ -276,7 +294,8 @@ export async function fetchAppCounts(
     AppStatus,
     number
   >;
-  for (const c of r.data ?? []) if (isAppStatus(c.status)) out[c.status] = c.count;
+  for (const c of r.data ?? [])
+    if (isAppStatus(c.status)) out[c.status] = c.count;
   return out;
 }
 

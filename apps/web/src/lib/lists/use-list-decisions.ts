@@ -60,7 +60,7 @@ export function useListDecisions(
    */
   const leave = async (jobId: string, everywhere: boolean) => {
     const lists: ListName[] = everywhere
-      ? [...new Set<ListName>([params.list, 'matches', 'review'])]
+      ? [...new Set<ListName>([params.list, 'matches', 'held', 'review'])]
       : [params.list];
     await Promise.all([
       everywhere
