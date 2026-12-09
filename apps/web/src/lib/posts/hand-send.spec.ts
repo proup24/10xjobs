@@ -588,6 +588,10 @@ describe('held copies words', () => {
     expect(warningText({ code: 'same_role', at: '2026-11-08T10:00:00Z' })).toBe(
       'You emailed this address about the same role on Nov 8.',
     );
+    // No covering email to name: still a question, never the refusal words.
+    expect(warningText({ code: 'covered' })).toBe(
+      'Another email about this ad was sent or is on its way. Send another email anyway?',
+    );
     expect(warningText({ code: 'address_today' })).toBe(
       'You already emailed this address today.',
     );

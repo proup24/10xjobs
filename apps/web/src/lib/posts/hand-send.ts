@@ -158,12 +158,38 @@ export function handReasonText(
   return emailReasonText(code, ctx) ?? FALLBACK;
 }
 
+/**
+ * The warnings a hand send answered with, or null when the answer is not a warning. An answer
+ * whose warnings were all dropped (unknown codes) is a refusal, so it gives null too.
+ */
+export function sendWarnings(r: HandSendResult): HandWarning[] | null {
+  if (r.ok || !('warnings' in r) || r.warnings.length === 0) return null;
+  return r.warnings;
+}
+
+/**
+ * The warnings to confirm on the next send: those already confirmed (`shown`), then the new
+ * ones, once per code. The database answers only the warnings not yet confirmed, so dropping
+ * the shown ones would make them warn again.
+ */
+export function mergeWarnings(
+  shown: HandWarning[],
+  answered: HandWarning[],
+): HandWarning[] {
+  const out = [...shown];
+  for (const w of answered)
+    if (!out.some((o) => o.code === w.code)) out.push(w);
+  return out;
+}
+
 /** A warning as the dialog words it. */
 export function warningText(w: HandWarning): string {
   switch (w.code) {
     case 'covered': {
       const c = w.covering;
-      if (!c) return handReasonText('covered');
+      // No covering email to name (missing or unreadable): still a question, not the refusal.
+      if (!c)
+        return 'Another email about this ad was sent or is on its way. Send another email anyway?';
       const about = c.title ?? 'this role';
       if (c.status === 'sent')
         return `You emailed ${c.address} about ${about} on ${shortDate(new Date(c.at))}. Send another email anyway?`;

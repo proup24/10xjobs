@@ -16,17 +16,27 @@ import {
 import {
   handBlocked,
   handReasonText,
+  mergeWarnings,
+  sendWarnings,
   type HandOffer,
+  type HandWarning,
 } from '@/lib/posts/hand-send';
 import type { Covering } from '@/lib/posts/email-reason';
 import { emailEnvKey } from '@/lib/lists/keys';
-import { cancelHand, HandEmailFields, useHandChoice } from './rescue-dialog';
+import {
+  cancelHand,
+  HandEmailFields,
+  HandWarnings,
+  useHandChoice,
+} from './rescue-dialog';
 
 /**
  * Email by hand: a Matches role the send fit holds back (its location unconfirmed or its main
  * technology not in the user's skills), sent from the user's Gmail without a rescue. The options
  * are read when the dialog opens; the email goes 30 seconds after Send, with Undo in the toast.
  * The role then leaves the lists and the next post opens (`handSent`); Undo puts it back.
+ * A warning (the role is covered by another email, the address was emailed) is shown and Send
+ * reads Send anyway: the next Send confirms it. A change to the email clears the warnings.
  */
 export function HandSendControls({
   jobId,
@@ -44,7 +54,16 @@ export function HandSendControls({
   const [hand, setHand] = useState<HandOffer | null | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const initial = (): HandWarning[] =>
+    covering ? [{ code: 'covered', covering }] : [];
+  const [warnings, setWarnings] = useState<HandWarning[]>(initial);
   const choice = useHandChoice(hand ?? null);
+  const edit =
+    <T,>(set: (v: T) => void, current: T) =>
+    (v: T) => {
+      if (v !== current) setWarnings([]);
+      set(v);
+    };
   const blocked = hand ? handBlocked(hand) : null;
   const sendable = Boolean(hand && hand.addresses.length > 0 && !blocked);
 
@@ -62,8 +81,9 @@ export function HandSendControls({
   const onOpenChange = (next: boolean) => {
     if (pending) return;
     setOpen(next);
-    // A reopen reads the options again.
-    if (!next) {
+    // A reopen reads the options again, and starts from the covering email's warning.
+    if (next) setWarnings(initial());
+    else {
       setHand(undefined);
       setMessage(null);
     }
@@ -84,13 +104,25 @@ export function HandSendControls({
     setPending(true);
     let sent: Awaited<ReturnType<typeof handSendAction>>;
     try {
-      sent = await handSendAction({ jobId, address, title, profileId });
+      sent = await handSendAction({
+        jobId,
+        address,
+        title,
+        profileId,
+        confirm: warnings.map((w) => w.code),
+      });
     } catch {
       sent = { ok: false, reason: 'failed' };
     } finally {
       setPending(false);
     }
     if (!sent.ok) {
+      const answered = sendWarnings(sent);
+      if (answered) {
+        setWarnings(mergeWarnings(warnings, answered));
+        return;
+      }
+      setWarnings([]);
       // Without a rescue, a role that stopped matching is refused as not rescued.
       setMessage(
         handReasonText(
@@ -120,7 +152,7 @@ export function HandSendControls({
 
   return (
     <div>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => onOpenChange(true)}>
         {covering ? 'Send anyway…' : 'Email by hand'}
       </Button>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -142,13 +174,16 @@ export function HandSendControls({
                 blocked={blocked}
                 optional={false}
                 address={choice.address}
-                onAddress={choice.setAddress}
+                onAddress={edit(choice.setAddress, choice.address)}
                 title={choice.title}
-                onTitle={choice.setTitle}
+                onTitle={edit(choice.setTitle, choice.title)}
                 profileId={choice.profileId}
-                onProfile={choice.setProfileId}
+                onProfile={edit(choice.setProfileId, choice.profileId)}
                 error={message}
               />
+            )}
+            {hand && hand.addresses.length > 0 && (
+              <HandWarnings warnings={warnings} />
             )}
             <DialogFooter>
               <Button
@@ -160,7 +195,7 @@ export function HandSendControls({
                 Cancel
               </Button>
               <Button type="submit" loading={pending} disabled={!sendable}>
-                Send
+                {warnings.length > 0 ? 'Send anyway' : 'Send'}
               </Button>
             </DialogFooter>
           </form>

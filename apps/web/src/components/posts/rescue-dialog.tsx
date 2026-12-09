@@ -11,6 +11,7 @@ import {
   rescuePostAction,
   undoRescueAction,
 } from '@/app/(app)/actions';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -38,9 +39,14 @@ import {
   handEmailText,
   handMissing,
   handReasonText,
+  mergeWarnings,
+  sendWarnings,
+  warningText,
   type CancelResult,
   type HandEmail,
   type HandOffer,
+  type HandWarning,
+  type WarningCode,
 } from '@/lib/posts/hand-send';
 import { dropJob, invalidateAfterDecision } from '@/lib/lists/cache-edits';
 import { emailEnvKey } from '@/lib/lists/keys';
@@ -54,8 +60,11 @@ export type HandChoice = {
   profileLabel: string;
 };
 
-/** What `onConfirm` answers: saved (close), not saved (stay), or saved with a message to show. */
-export type ConfirmResult = boolean | string;
+/**
+ * What `onConfirm` answers: saved (close), not saved (stay), saved with a message to show, or
+ * saved with warnings the email needs confirmed (stay and ask).
+ */
+export type ConfirmResult = boolean | string | { warnings: HandWarning[] };
 
 const TITLE_MAX = 200;
 
@@ -267,6 +276,18 @@ export function HandEmailFields({
   );
 }
 
+/** The warnings a hand send answered with, one line each, above the dialog's buttons. */
+export function HandWarnings({ warnings }: { warnings: HandWarning[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <Alert variant="warning">
+      {warnings.map((w) => (
+        <AlertDescription key={w.code}>{warningText(w)}</AlertDescription>
+      ))}
+    </Alert>
+  );
+}
+
 const refused = (result: SaveResult) =>
   toast.error(
     result.status === 'invalid' && result.errors._form
@@ -295,9 +316,11 @@ export function RescueDialog({
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
+  /** `confirm` holds the warnings the user saw and sends anyway. */
   onConfirm(
     note: string | undefined,
     hand: HandChoice | undefined,
+    confirm: WarningCode[],
   ): Promise<ConfirmResult>;
   /** What "Also email" offers; null hides the option. */
   hand?: HandOffer | null;
@@ -315,15 +338,25 @@ export function RescueDialog({
     problem,
   } = useHandChoice(hand);
   const [message, setMessage] = useState<string | null>(null);
+  // The warnings shown: the next confirm sends the email anyway. A change to the email clears them.
+  const [warnings, setWarnings] = useState<HandWarning[]>([]);
   const blocked = hand ? handBlocked(hand) : null;
   const wanted =
     hand !== null && hand.addresses.length > 0 && emailOn && blocked === null;
+  const asking = wanted && warnings.length > 0;
+  const edit =
+    <T,>(set: (v: T) => void, current: T) =>
+    (v: T) => {
+      if (v !== current) setWarnings([]);
+      set(v);
+    };
 
   // No options (the dialog closed): the email starts unticked.
   useEffect(() => {
     if (hand) return;
     setEmailOn(false);
     setMessage(null);
+    setWarnings([]);
   }, [hand]);
 
   const submit = async (e: React.FormEvent) => {
@@ -349,19 +382,26 @@ export function RescueDialog({
               profileLabel: profile.label,
             }
           : undefined,
+        asking ? warnings.map((w) => w.code) : [],
       );
     } catch {
       result = false;
     } finally {
       setPending(false);
     }
+    if (typeof result === 'object') {
+      setWarnings(mergeWarnings(asking ? warnings : [], result.warnings));
+      return;
+    }
     if (typeof result === 'string') {
+      setWarnings([]);
       setMessage(result);
       return;
     }
     if (result) {
       setNote('');
       setEmailOn(false);
+      setWarnings([]);
       onOpenChange(false);
     }
   };
@@ -402,16 +442,18 @@ export function RescueDialog({
               onOn={(on) => {
                 setEmailOn(on);
                 setMessage(null);
+                setWarnings([]);
               }}
               address={address}
-              onAddress={setAddress}
+              onAddress={edit(setAddress, address)}
               title={title}
-              onTitle={setTitle}
+              onTitle={edit(setTitle, title)}
               profileId={profileId}
-              onProfile={setProfileId}
+              onProfile={edit(setProfileId, profileId)}
               error={message}
             />
           )}
+          {asking && <HandWarnings warnings={warnings} />}
           <DialogFooter>
             <Button
               type="button"
@@ -422,7 +464,11 @@ export function RescueDialog({
               Cancel
             </Button>
             <Button type="submit" loading={pending}>
-              {wanted ? 'Rescue and email' : 'Rescue'}
+              {asking
+                ? 'Rescue and email anyway'
+                : wanted
+                  ? 'Rescue and email'
+                  : 'Rescue'}
             </Button>
           </DialogFooter>
         </form>
@@ -450,7 +496,8 @@ export function RescueControls({
   const [open, setOpen] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [hand, setHand] = useState<HandOffer | null>(null);
-  // A rescue saved while its email was refused: the dialog stays open, and leaves on close.
+  // A rescue saved while its email was refused or warned: the dialog stays open, a second
+  // confirm only sends, and a close leaves for the list.
   const rescued = useRef(false);
 
   // What "Also email" offers is read when the dialog opens (the post is not rescued yet).
@@ -514,11 +561,13 @@ export function RescueControls({
             leave();
           }
         }}
-        onConfirm={async (note, choice) => {
-          const result = await run(() => rescuePostAction({ jobId, note }));
-          if (result.status !== 'saved') {
-            refused(result);
-            return false;
+        onConfirm={async (note, choice, confirm) => {
+          if (!rescued.current) {
+            const result = await run(() => rescuePostAction({ jobId, note }));
+            if (result.status !== 'saved') {
+              refused(result);
+              return false;
+            }
           }
           if (!choice) {
             leave();
@@ -531,12 +580,15 @@ export function RescueControls({
               address: choice.address,
               title: choice.title,
               profileId: choice.profileId,
+              confirm,
             });
           } catch {
             sent = { ok: false, reason: 'failed' };
           }
           if (!sent.ok) {
             rescued.current = true;
+            const warnings = sendWarnings(sent);
+            if (warnings) return { warnings };
             return `Rescued, but not emailed: ${handReasonText(sent.reason, {
               profileLabel: choice.profileLabel,
             })}`;

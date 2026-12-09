@@ -107,7 +107,7 @@ const checked = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
 const alsoEmail = () => screen.queryByRole('checkbox', { name: /Also email/ });
 const confirmButton = () =>
   within(screen.getByRole('dialog')).getByRole('button', {
-    name: /^Rescue( and email)?$/,
+    name: /^Rescue( and email( anyway)?)?$/,
   });
 const confirm = () => fireEvent.click(confirmButton());
 
@@ -443,6 +443,7 @@ describe('Confirm', () => {
         address: 'jobs@acme.com',
         title: 'Backend Engineer',
         profileId: P1,
+        confirm: [],
       }),
     );
     expect(rescuePostAction).toHaveBeenCalledBefore(vi.mocked(handSendAction));
@@ -566,6 +567,78 @@ describe('Confirm', () => {
     expect(push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
+  });
+
+  it('a warning after the rescue: the second submit sends confirmed and does not rescue again', async () => {
+    vi.mocked(handSendAction).mockResolvedValueOnce({
+      ok: false,
+      reason: 'same_role',
+      warnings: [
+        { code: 'same_role', at: '2026-11-08T10:00:00Z' },
+        { code: 'address_week' },
+      ],
+    });
+    await choose();
+    confirm();
+    expect(
+      await screen.findByText(
+        'You emailed this address about the same role on Nov 8.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('You emailed this address 5 times this week.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Rescued, but not emailed/)).toBeNull();
+    expect(confirmButton().textContent).toBe('Rescue and email anyway');
+    expect(push).not.toHaveBeenCalled();
+    confirm();
+    await waitFor(() => expect(handSendAction).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(handSendAction).mock.calls[0][0]).toMatchObject({
+      confirm: [],
+    });
+    expect(vi.mocked(handSendAction).mock.calls[1][0]).toMatchObject({
+      confirm: ['same_role', 'address_week'],
+    });
+    expect(rescuePostAction).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
+    expect(toast.success).toHaveBeenCalledWith(
+      'Emailing jobs@acme.com in 30s',
+      expect.anything(),
+    );
+  });
+
+  it('closing after a warning leaves for the list, as a refused email does today', async () => {
+    vi.mocked(handSendAction).mockResolvedValueOnce({
+      ok: false,
+      reason: 'address_today',
+      warnings: [{ code: 'address_today' }],
+    });
+    await choose();
+    confirm();
+    await screen.findByText('You already emailed this address today.');
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/posts'));
+    expect(handSendAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('a warning answer with no warnings left is a refusal: its words, and no anyway', async () => {
+    vi.mocked(handSendAction).mockResolvedValueOnce({
+      ok: false,
+      reason: 'covered',
+      warnings: [],
+    });
+    await choose();
+    confirm();
+    expect(
+      await screen.findByText(
+        'Rescued, but not emailed: Another email about this ad was sent or is on its way',
+      ),
+    ).toBeTruthy();
+    expect(
+      document.querySelector('[data-slot="alert"]'),
+    ).toBeNull();
+    expect(confirmButton().textContent).toBe('Rescue and email');
   });
 
   it('does not send when the rescue fails', async () => {
