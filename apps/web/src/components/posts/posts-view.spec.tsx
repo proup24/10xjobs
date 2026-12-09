@@ -1228,7 +1228,7 @@ describe('PostsView', () => {
       const openJob = () =>
         new URLSearchParams(window.location.search).get('job');
       const matchesOption = () => listOptions().then((o) => o[0]);
-      const sendByHand = async () => {
+      const sendByHand = async (third?: PostListItem) => {
         renderView(
           { list: 'matches', job: 'q1' },
           {
@@ -1240,6 +1240,14 @@ describe('PostsView', () => {
             },
           },
         );
+        // A third row, so the post opened meanwhile is not the next one after q1.
+        if (third)
+          act(() => {
+            seedList(params(), [...MATCHES, third], {
+              ...EXTRAS,
+              q1: { ...EXTRAS.q1, emailReason: 'location_unconfirmed' },
+            });
+          });
         fireEvent.click(screen.getByRole('button', { name: 'Email by hand' }));
         const dialog = await screen.findByRole('dialog');
         const send = within(dialog).getByRole('button', { name: 'Send' });
@@ -1336,19 +1344,23 @@ describe('PostsView', () => {
       it('a Send answered after the user opened another post leaves that post open', async () => {
         const answer = deferred<Awaited<ReturnType<typeof handSendAction>>>();
         vi.mocked(handSendAction).mockReturnValue(answer.promise);
-        await sendByHand();
+        await sendByHand(
+          items([
+            post({ jobId: 'x1', title: 'Third role', postedAt: hoursAgo(7) }),
+          ])[0],
+        );
         await waitFor(() => expect(handSendAction).toHaveBeenCalled());
         fireEvent.click(
-          within(hiddenRows()[1]).getByRole('link', { hidden: true }),
+          within(hiddenRows()[2]).getByRole('link', { hidden: true }),
         );
-        await waitFor(() => expect(openJob()).toBe('r1'));
+        await waitFor(() => expect(openJob()).toBe('x1'));
         answer.resolve({
           ok: true,
           id: 'send-1',
           dueAt: '2026-11-30T10:00:30Z',
         });
         await waitFor(() => expect(toast.success).toHaveBeenCalled());
-        expect(openJob()).toBe('r1');
+        expect(openJob()).toBe('x1');
         await waitFor(() =>
           expect(
             hiddenRows().some((r) => within(r).queryByText('Go engineer')),
