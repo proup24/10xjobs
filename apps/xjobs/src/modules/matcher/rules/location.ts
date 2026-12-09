@@ -249,7 +249,7 @@ export function checkLocation(
     list
       .map(
         (o) =>
-          `${arrangementsText(o.arrangements)}${o.places.length ? ` in ${o.places.map(placeText).join(', ')}` : ''}`,
+          `${arrangementsText(o.arrangements)}${o.places.length ? ` in ${o.places.map(placeText).join(', ')}` : ''}${o.placeStrictness === 'implied' && o.places.length ? ` (implied by "${o.quote}")` : ''}`,
       )
       .join('; ');
   const jobText = textOf(openings);

@@ -9,7 +9,7 @@ const idx: PlaceIndex = {
     [CITY_A, 'MA'],
     [CITY_B, 'FR'],
   ]),
-  countries: new Set(['MA', 'FR']),
+  countries: new Set(['MA', 'FR', 'IN']),
   nameOfCity: new Map([[CITY_A, 'Rabat']]),
 };
 const profile = exampleProfile();
@@ -656,5 +656,31 @@ describe('residence', () => {
     expect(c.reason).toBe(
       'job location (remote in GB) has time zones (UTC+9 to UTC+10) outside yours (UTC-5 to UTC+5)',
     );
+  });
+  describe('implied places', () => {
+    const maOnly = {
+      ...profile,
+      locations: {
+        ...profile.locations,
+        remote: [{ kind: 'country' as const, code: 'MA' }],
+      },
+    };
+    const implied = (code: string, quote: string) =>
+      opening({
+        places: [{ kind: 'country', code }],
+        placeStrictness: 'implied',
+        quote,
+      });
+    it('an implied place outside the wanted places is a sure failure that names the clue', () => {
+      const r = checkLocation([implied('IN', '₹12-18 LPA')], maOnly, idx, true);
+      expect(r.outcome).toBe('fail');
+      expect(r.unsure).toBe(false);
+      expect(r.reason).toContain('implied by "₹12-18 LPA"');
+    });
+    it('an implied place inside the wanted places passes', () => {
+      expect(
+        checkLocation([implied('MA', 'MAD 20k')], maOnly, idx, true).outcome,
+      ).toBe('pass');
+    });
   });
 });

@@ -3,7 +3,7 @@
  * posting-language thresholds or which lines vote on the posting language, or a change to
  * how requirements are derived from no sponsorship. Stored with each `job_facts` row.
  */
-export const FACTS_VERSION = 9;
+export const FACTS_VERSION = 10;
 
 /**
  * Extractions made from this time on read person-binding lines ("candidates must be based
