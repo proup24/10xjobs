@@ -69,8 +69,8 @@ A new pure function in `apps/web/src/lib/posts/email-reason.ts`, `sendFitDetail(
 reviewedRule)`, mirrors `email_send_fit` and returns `null` when the match fits, else:
 
 - `{ code: 'lead_stack_uncovered', missing: [units] }`: the top-importance units with no mastery
-  (all of them when tied); when the stack check itself is not `pass`, `missing` is its uncovered
-  units, or empty.
+  (all of them when tied), whether the stack check passed or not; empty when there are no units
+  (one rule; Claude's call in the plan).
 - `{ code: 'location_unconfirmed', why: 'no_place' | 'other' }`: `no_place` when no opening of the
   location check's detail has a place.
 
@@ -84,9 +84,10 @@ Words (technology names through the detail's existing tech labels, joined "C# an
 
 Where they show:
 
-- **Detail** (How to apply, `post-section.tsx`): the named words, for the profile the detail
-  shows. When the code is a fit code no qualified profile fits, so every shown qualified profile
-  has its own blocker.
+- **Detail** (How to apply, `post-section.tsx`): the named words, for the email's profile (the
+  role's first qualified row, or one moved from review to Matches). "Why it matched" marks each
+  shown profile's own blocker: when the code is a fit code no qualified profile fits, so every one
+  has one.
 - **Row** (`post-row.tsx`): keeps today's code words. The list page does not load checks (only
   the Disqualified list reads full details, which include the description), so naming them on
   rows would need a SQL change; the row's words already name the same check as the detail.
