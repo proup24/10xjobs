@@ -6,11 +6,16 @@ import {
   NO_EMAIL_ENV,
   emailContextFor,
   emailReasonText,
+  coveredText,
+  coveringHref,
+  parseCovering,
+  type Covering,
   waitingText,
   type EmailEnv,
   type EmailReasonContext,
 } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
+import type { PostsViewState } from '@/lib/posts/view-state';
 import { isHttpUrl } from '@/lib/setup/answers';
 
 type Person = {
@@ -118,18 +123,30 @@ function PersonLink({ p }: { p: Person | null }) {
   );
 }
 
+const DEFAULT_STATE: PostsViewState = {
+  list: 'matches',
+  tab: '24h',
+  profile: 'all',
+  job: null,
+};
+
 /** One way to apply per line: the email (Email pending until it is settled), links, a DM. */
 function HowToApply({
   how,
   emailPending,
   emailReason,
   emailCtx,
+  covering,
+  state,
 }: {
   how: Record<string, unknown>;
   emailPending: boolean;
   /** The block code of the role's email, when the engine gave one. */
   emailReason: string | null;
   emailCtx: EmailReasonContext;
+  /** The email that covers this role, when the reason is `covered` and it was read. */
+  covering: Covering | null;
+  state: PostsViewState;
 }) {
   const kinds = strings(how.kinds);
   const email = kinds.includes('email') ? str(how.email) : null;
@@ -148,7 +165,15 @@ function HowToApply({
             <li className="flex flex-wrap items-center gap-2">
               <span className="break-all">{email}</span>
               {emailPending && <Badge variant="secondary">Email pending</Badge>}
-              {why && <span className="text-muted-foreground">{why}</span>}
+              {covering && <Badge variant="warning">Held</Badge>}
+              {covering ? (
+                <TextLink href={coveringHref(covering, state)}>
+                  {`${coveredText(covering)} →`}
+                </TextLink>
+              ) : null}
+              {!covering && why && (
+                <span className="text-muted-foreground">{why}</span>
+              )}
             </li>
           )}
           {links.map((l) => (
@@ -181,6 +206,7 @@ export function PostSection({
   emailEnv = NO_EMAIL_ENV,
   profileIds = [],
   profileLabels = {},
+  state = DEFAULT_STATE,
 }: {
   details: PostDetails;
   now: Date;
@@ -189,6 +215,8 @@ export function PostSection({
   /** The role's profiles, first-ranked first, and the web's label for each. */
   profileIds?: string[];
   profileLabels?: Record<string, string>;
+  /** The page's view, for the link to a covering role. */
+  state?: PostsViewState;
 }) {
   const { author, text, sharers } = postParts(details.sources);
   const how = isObject(details.howToApply) ? details.howToApply : null;
@@ -206,6 +234,12 @@ export function PostSection({
           how={how}
           emailPending={Boolean(details.emailPending)}
           emailReason={details.emailReason ?? null}
+          covering={
+            details.emailReason === 'covered'
+              ? parseCovering(details.covering)
+              : null
+          }
+          state={state}
           emailCtx={emailContextFor(emailEnv, {
             jobId: details.jobId,
             profileIds,

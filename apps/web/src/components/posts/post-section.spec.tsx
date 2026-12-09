@@ -142,6 +142,57 @@ describe('PostSection', () => {
     expect(screen.queryByText('Email pending')).toBeNull();
   });
 
+  it('the detail links a sent covering role to Applications, and a queued one to Posts', () => {
+    const covering = (status: string) => ({
+      id: 'e1',
+      jobId: 'C1',
+      postJobId: 'CP1',
+      kind: 'copy',
+      status,
+      at: '2026-11-10T09:00:00Z',
+      title: 'Go engineer',
+      address: 'jobs@acme.test',
+      authorName: 'Sue',
+    });
+    const state = {
+      list: 'matches' as const,
+      tab: '24h' as const,
+      profile: 'all' as const,
+      job: 'R1',
+    };
+    const { rerender } = render(
+      <PostSection
+        details={details({
+          emailPending: false,
+          emailReason: 'covered',
+          covering: covering('sent'),
+        })}
+        now={new Date(NOW)}
+        state={state}
+      />,
+    );
+    expect(screen.getByText('Held')).toBeTruthy();
+    const sent = screen.getByRole('link', {
+      name: "Same ad as Sue's post, emailed Nov 10 →",
+    });
+    expect(sent.getAttribute('href')).toBe('/applications?job=C1');
+    rerender(
+      <PostSection
+        details={details({
+          emailPending: false,
+          emailReason: 'covered',
+          covering: covering('queued'),
+        })}
+        now={new Date(NOW)}
+        state={state}
+      />,
+    );
+    const queued = screen.getByRole('link', {
+      name: "Same ad as Sue's post, being emailed →",
+    });
+    expect(queued.getAttribute('href')).toBe('/posts?job=C1');
+  });
+
   it('says why the email waits or was not sent', () => {
     const { rerender } = render(
       <PostSection

@@ -1,5 +1,8 @@
 import { normalizeAddress } from '@xjobs/email';
+import { z } from 'zod';
 import { shortDate } from '@/lib/matches/freshness';
+import { appViewHref } from '@/lib/applications/view-state';
+import { postsViewStateHref, type PostsViewState } from './view-state';
 
 /** What the page knows about sending, loaded once per page (never per row). */
 export type EmailReasonContext = {
@@ -71,8 +74,7 @@ const FIXED: Record<string, string> = {
   missing_linkedin: 'Add your LinkedIn link',
   blocked_author: 'Author blocked',
   blocked_address: 'Address blocked',
-  post_emailed: 'Another role of this post is being or was emailed',
-  post_held: 'Another role of this post is held for you to apply by hand',
+  covered: 'Already emailed about this ad',
   webhook_sent: 'Sent to your webhook',
   old_extraction: 'Read by an older version; not emailed',
   group_pending: 'Another post of this listing is being emailed',
@@ -81,6 +83,65 @@ const FIXED: Record<string, string> = {
   lead_stack_uncovered:
     "Not emailed automatically: its main technology isn't in your skills",
 };
+
+/** The email that covers a role (`email_covering`), as the posts page reads it. */
+export type Covering = {
+  id: string;
+  jobId: string;
+  postJobId: string;
+  kind: 'sibling' | 'copy';
+  status: 'sent' | 'queued' | 'held';
+  at: string;
+  title: string | null;
+  address: string;
+  authorName: string | null;
+};
+
+const CoveringRow = z.object({
+  id: z.string(),
+  jobId: z.string(),
+  postJobId: z.string(),
+  kind: z.enum(['sibling', 'copy']),
+  status: z.enum(['sent', 'queued', 'held']),
+  at: z.string(),
+  title: z.string().nullable(),
+  address: z.string(),
+  authorName: z.string().nullable(),
+});
+
+/** Reads a `covering` value from the database; null when absent or not shaped as one. */
+export function parseCovering(v: unknown): Covering | null {
+  const r = CoveringRow.safeParse(v);
+  return r.success ? r.data : null;
+}
+
+/** The row and detail line for a role covered by another email. */
+export function coveredText(c: Covering): string {
+  const date = shortDate(new Date(c.at));
+  if (c.kind === 'copy') {
+    const who = c.authorName ? `${c.authorName}'s post` : 'another post';
+    const tail =
+      c.status === 'sent'
+        ? `emailed ${date}`
+        : c.status === 'queued'
+          ? 'being emailed'
+          : 'being held for you to review';
+    return `Same ad as ${who}, ${tail}`;
+  }
+  const t = c.title ? `: ${c.title}` : '';
+  if (c.status === 'sent')
+    return `Other role of a post you emailed${t}, ${date}`;
+  return c.status === 'queued'
+    ? `Other role of a post being emailed${t}`
+    : `Other role of a post held for you to review${t}`;
+}
+
+/** Where the detail's link to a covering role goes: Applications once sent, else Posts. */
+export function coveringHref(c: Covering, state: PostsViewState): string {
+  return c.status === 'sent'
+    ? appViewHref({ status: 'applied', job: c.jobId })
+    : postsViewStateHref({ ...state, list: 'matches', job: c.jobId });
+}
 
 /** The codes of a role the send fit holds back: not holds, the user may email it by hand. */
 export const FIT_CODES = [

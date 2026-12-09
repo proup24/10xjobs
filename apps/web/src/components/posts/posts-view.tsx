@@ -32,6 +32,7 @@ import {
   emailContextFor,
   fitBlock,
   NO_EMAIL_ENV,
+  parseCovering,
   type EmailEnv,
 } from '@/lib/posts/email-reason';
 import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
@@ -174,14 +175,28 @@ function handSendControl(f: {
     profileIds: f.profileIds,
     profileLabels: f.profileLabels,
   });
-  if (!fitBlock(details.emailReason, ctx.settled)) return null;
+  if (
+    details.emailReason !== 'covered' &&
+    !fitBlock(details.emailReason, ctx.settled)
+  )
+    return null;
   if (
     handEmail &&
     handEmail.status !== 'cancelled' &&
     !(handEmail.status === 'skipped' && !handEmail.maybeSent)
   )
     return null;
-  return <HandSendControls jobId={f.jobId} onSent={f.onSent} />;
+  return (
+    <HandSendControls
+      jobId={f.jobId}
+      onSent={f.onSent}
+      covering={
+        details.emailReason === 'covered'
+          ? parseCovering(details.covering)
+          : null
+      }
+    />
+  );
 }
 
 /** One list, read a page at a time: its rows, then the sentinel that loads the next page. */
@@ -362,6 +377,7 @@ function OpenPost({
         profileIds={openProfileIds}
         profileLabels={profileLabels}
         scope="posts"
+        state={state}
         onDecideJob={decidableRescue ? onDecideJob : undefined}
       />
     ) : (
@@ -403,6 +419,7 @@ function OpenPost({
                 emailEnv={emailEnv}
                 profileIds={openProfileIds}
                 profileLabels={profileLabels}
+                state={state}
               />
             )}
           </>

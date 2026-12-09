@@ -8,6 +8,9 @@ import {
   emailReasonText,
   fitBlock,
   NO_EMAIL_ENV,
+  coveredText,
+  parseCovering,
+  type Covering,
   waitingText,
 } from './email-reason';
 
@@ -29,8 +32,7 @@ describe('emailReasonText', () => {
     ['missing_linkedin', 'Add your LinkedIn link'],
     ['blocked_author', 'Author blocked'],
     ['blocked_address', 'Address blocked'],
-    ['post_emailed', 'Another role of this post is being or was emailed'],
-    ['post_held', 'Another role of this post is held for you to apply by hand'],
+    ['covered', 'Already emailed about this ad'],
     ['webhook_sent', 'Sent to your webhook'],
     ['old_extraction', 'Read by an older version; not emailed'],
     ['group_pending', 'Another post of this listing is being emailed'],
@@ -323,5 +325,64 @@ describe('post send fit words', () => {
     expect(fitBlock('email_settled', s('sent'))).toBeNull();
     expect(fitBlock('too_old')).toBeNull();
     expect(fitBlock(null)).toBeNull();
+  });
+});
+
+describe('held copies words', () => {
+  const base: Covering = {
+    id: 'e1',
+    jobId: 'j1',
+    postJobId: 'p1',
+    kind: 'copy',
+    status: 'sent',
+    at: '2026-11-09T10:00:00Z',
+    title: 'Backend Engineer',
+    address: 'jobs@acme.test',
+    authorName: 'Ada',
+  };
+
+  it('words a copy for each status', () => {
+    expect(coveredText(base)).toBe("Same ad as Ada's post, emailed Nov 9");
+    expect(coveredText({ ...base, status: 'queued' })).toBe(
+      "Same ad as Ada's post, being emailed",
+    );
+    expect(coveredText({ ...base, status: 'held' })).toBe(
+      "Same ad as Ada's post, being held for you to review",
+    );
+  });
+
+  it('a copy with no author says another post', () => {
+    expect(coveredText({ ...base, authorName: null })).toBe(
+      'Same ad as another post, emailed Nov 9',
+    );
+  });
+
+  it('words a sibling for each status', () => {
+    const s: Covering = { ...base, kind: 'sibling' };
+    expect(coveredText(s)).toBe(
+      'Other role of a post you emailed: Backend Engineer, Nov 9',
+    );
+    expect(coveredText({ ...s, status: 'queued' })).toBe(
+      'Other role of a post being emailed: Backend Engineer',
+    );
+    expect(coveredText({ ...s, status: 'held' })).toBe(
+      'Other role of a post held for you to review: Backend Engineer',
+    );
+  });
+
+  it('parseCovering reads a covering and nulls bad input', () => {
+    expect(parseCovering(base)).toEqual(base);
+    expect(parseCovering({ ...base, title: null, authorName: null })).not.toBe(
+      null,
+    );
+    expect(parseCovering(null)).toBeNull();
+    expect(parseCovering({ ...base, kind: 'other' })).toBeNull();
+    expect(parseCovering({ id: 'x' })).toBeNull();
+  });
+
+  it('covered is not a hold and the old codes are gone', () => {
+    expect(isEmailHold('covered')).toBe(false);
+    expect(emailReasonText('post_emailed')).toBeNull();
+    expect(emailReasonText('post_held')).toBeNull();
   });
 });

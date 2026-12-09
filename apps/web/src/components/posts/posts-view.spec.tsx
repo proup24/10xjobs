@@ -709,6 +709,78 @@ describe('PostsView', () => {
     expect(within(r1).queryByText('Email pending')).toBeNull();
   });
 
+  const COPY = {
+    id: 'e1',
+    jobId: 'c1',
+    postJobId: 'cp1',
+    kind: 'copy',
+    status: 'sent',
+    at: '2026-11-10T09:00:00Z',
+    title: 'Go engineer',
+    address: 'jobs@acme.test',
+    authorName: 'Sue',
+  };
+
+  it('a covered role on Matches shows Held and the covering line, and no Email pending', () => {
+    renderView(
+      {},
+      {
+        extras: {
+          ...EXTRAS,
+          q1: {
+            ...EXTRAS.q1,
+            emailPending: false,
+            emailReason: 'covered',
+            covering: COPY,
+          },
+        },
+      },
+    );
+    const [q1] = rowsOf('Matches');
+    expect(within(q1).getByText('Held')).toBeTruthy();
+    expect(
+      within(q1).getByText("Same ad as Sue's post, emailed Nov 10"),
+    ).toBeTruthy();
+    expect(within(q1).queryByText('Email pending')).toBeNull();
+    expect(within(q1).queryByText('Already emailed about this ad')).toBeNull();
+  });
+
+  describe('Send anyway on a covered role', () => {
+    const covered = { emailReason: 'covered', covering: COPY };
+    const open = (
+      over: Partial<PostDetails>,
+      more: Parameters<typeof renderView>[1] = {},
+    ) =>
+      renderView(
+        { list: 'matches', job: 'q1' },
+        { selected: QUALIFIED, details: detailsOf(over), ...more },
+      );
+
+    it('a covered undecided role offers Send anyway…; a decided one does not', () => {
+      open(covered);
+      expect(screen.getByRole('button', { name: 'Send anyway…' })).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Email by hand' }),
+      ).toBeNull();
+      cleanup();
+      open(covered, {
+        selected: [
+          post({
+            jobId: 'q1',
+            title: 'Go engineer',
+            decisionStatus: 'applied',
+          }),
+        ],
+      });
+      expect(screen.queryByRole('button', { name: 'Send anyway…' })).toBeNull();
+    });
+
+    it('a covered rescued role offers no Send anyway (the rescue dialog emails it)', () => {
+      open({ ...covered, rescue: { verdict: { value: 'junk' } } });
+      expect(screen.queryByRole('button', { name: 'Send anyway…' })).toBeNull();
+    });
+  });
+
   it('says why a held post waits, and why a never-emailed one is not', () => {
     renderView(
       {},

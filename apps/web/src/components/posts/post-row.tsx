@@ -11,6 +11,8 @@ import {
   NO_EMAIL_ENV,
   emailContextFor,
   emailReasonText,
+  coveredText,
+  parseCovering,
   isEmailHold,
   waitingText,
   type EmailEnv,
@@ -102,8 +104,13 @@ export function PostRow({
   });
   // A hold shows under the Email pending badge; a reason it will not go, on Matches only.
   const waiting = extras?.emailPending ? waitingText(code, emailCtx) : null;
-  const notEmailed =
-    list === 'matches' && code && !isEmailHold(code)
+  const covering =
+    list === 'matches' && code === 'covered'
+      ? parseCovering(extras?.covering)
+      : null;
+  const notEmailed = covering
+    ? coveredText(covering)
+    : list === 'matches' && code && !isEmailHold(code)
       ? emailReasonText(code, emailCtx)
       : null;
   const age = job
@@ -162,6 +169,7 @@ export function PostRow({
         {extras?.emailPending && (
           <Badge variant="secondary">Email pending</Badge>
         )}
+        {covering && <Badge variant="warning">Held</Badge>}
         {item.rescueOrigin && <Badge variant="success">Rescued</Badge>}
         {job?.unverified && <Badge variant="warning">Unverified</Badge>}
         {showProfiles &&
