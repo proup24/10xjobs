@@ -4,6 +4,7 @@
  * cleanup finds it; the user's own rows go with the user.
  *
  *   pnpm --filter @xjobs/db-tests db:volume                    # volume.cli.ts: seed volume@xjobs.test
+ *   pnpm --filter @xjobs/db-tests db:volume -- --held         # also 500 Held post roles (HELD_TIMING_VOLUME)
  *   pnpm --filter @xjobs/db-tests db:volume -- --email a@b.test
  *   pnpm --filter @xjobs/db-tests db:volume -- --cleanup       # remove every volume row and user
  *
@@ -23,6 +24,13 @@ export type Volume = {
   postQualified: number;
   postReview: number;
   postRejected: number;
+  /**
+   * Of the qualified post roles, the first `heldRoles` get a contact email in their post's
+   * extraction (held-<n>@volume.test), a hiring/sure verdict and a postedAt in the window, so they
+   * sit on Held; every odd one has a sent email of its own, so its even sibling reads covered.
+   * At most `postQualified`.
+   */
+  heldRoles: number;
   /** Junk posts sighted by the profile's post query. */
   junkPosts: number;
   /** Live rescues of rejected post roles. */
@@ -47,6 +55,14 @@ export const TIMING_VOLUME: Volume = {
   applied: 50,
   dismissed: 300,
   days: 7,
+  heldRoles: 0,
+};
+
+/** The Held list timing volume (plan 2026-12-09-held-list, Task 3): 500 Held roles. */
+export const HELD_TIMING_VOLUME: Volume = {
+  ...TIMING_VOLUME,
+  postQualified: 540,
+  heldRoles: 500,
 };
 
 export const VOLUME_EMAIL = 'volume@xjobs.test';
@@ -301,6 +317,8 @@ async function seedRows(
     [batch.LINKEDIN_POSTS],
   );
 
+  if (v.heldRoles > 0) await seedHeld(c, userId, profileId, v.heldRoles);
+
   await c.query(
     `INSERT INTO public.job_matches (id, "userId", "profileId", "jobId", "extractionId",
        "matcherVersion", "profileVersion", outcome, "reviewRule", "reviewField", unverified,
@@ -332,6 +350,63 @@ async function seedRows(
     [userId, profileId, v.rescues],
   );
   return profileId;
+}
+
+/**
+ * Held roles: the first `held` post roles get a contact email in their post's extraction and a
+ * postedAt in the window; each odd one has a sent email, so its even sibling (same post) is
+ * covered. Runs after the jobs and extractions exist (temp table vj).
+ */
+async function seedHeld(
+  c: pg.Client,
+  userId: string,
+  profileId: string,
+  held: number,
+): Promise<void> {
+  // The switch gate: a role is only actionable when its channel was on before it was first seen.
+  await c.query(
+    `UPDATE public.profiles SET "postSearchOnAt" = now() - interval '30 days' WHERE id = $1`,
+    [profileId],
+  );
+  await c.query(
+    `UPDATE public.job_extractions e
+        SET data = jsonb_set(e.data, '{roles}', r.roles)
+       FROM (SELECT p.ext,
+                    jsonb_agg(jsonb_build_object(
+                      'roleKey', 'role-' || x.n, 'title', 'Senior Backend Engineer ' || x.n,
+                      'employer', jsonb_build_object('name', 'Acme', 'quote', 'Acme'),
+                      'authorRelation', 'employer',
+                      'howToApply', jsonb_build_object('kinds', jsonb_build_array('email'),
+                        'email', 'held-' || x.n || '@volume.test',
+                        'emailQuote', 'Send your CV to held-' || x.n || '@volume.test',
+                        'links', '[]'::jsonb,
+                        'quote', 'Send your CV to held-' || x.n || '@volume.test'),
+                      'facts', '{}'::jsonb) ORDER BY x.n) AS roles
+               FROM vj x JOIN vj p ON p.id = x.parent
+              WHERE x.kind = 'post_role' AND x.outcome = 'qualified' AND x.n <= $1
+              GROUP BY p.ext) r
+      WHERE e.id = r.ext`,
+    [held],
+  );
+  await c.query(
+    `UPDATE public.normalized_jobs j SET "postedAt" = vj.first_seen
+       FROM vj WHERE j.id = vj.id AND vj.kind = 'post_role' AND vj.outcome = 'qualified'
+        AND vj.n <= $1`,
+    [held],
+  );
+  await c.query(
+    `INSERT INTO public.email_sends ("userId", "profileId", "jobId", "postJobId", source, status,
+       "toAddress", "toNormalized", "roleTitle", "titleKey", "roleKind", seniority, "mainStack",
+       "maybeSent", confirmed, "claimedAt", "sentAt", "dueAt", "createdAt", "updatedAt")
+     SELECT $1, $2, vj.id, vj.parent, 'auto', 'sent', 'held-' || vj.n || '@volume.test',
+            'held-' || vj.n || '@volume.test', 'Senior Backend Engineer ' || vj.n,
+            public.email_title_key('Senior Backend Engineer ' || vj.n), 'backend_engineer',
+            'senior', '{typescript}', false, '{}', now() - interval '1 hour',
+            now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour', now()
+       FROM vj WHERE vj.kind = 'post_role' AND vj.outcome = 'qualified' AND vj.n <= $3
+        AND vj.n % 2 = 1`,
+    [userId, profileId, held],
+  );
 }
 
 /** Removes every volume row: the volume users (their profiles, matches, decisions) and the jobs. */
