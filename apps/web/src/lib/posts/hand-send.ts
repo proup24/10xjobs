@@ -140,6 +140,9 @@ const HAND_REASONS: Record<string, string> = {
   bad_title: 'Add a role title (up to 200 characters)',
   role_emailed: 'This role already has an email, sent, on its way or held',
   covered: 'Another email about this ad was sent or is on its way',
+  // Hand rows skipped before held copies replaced these codes with covered.
+  post_emailed: 'Another email about this ad was sent or is on its way',
+  post_held: 'Another email about this ad was sent or is on its way',
   group_decided: 'You already decided on this job',
   no_mail_server: "The address's domain has no mail server",
   not_qualified: 'This role is no longer a match',

@@ -70,8 +70,13 @@ describe('handReasonText', () => {
     expect(handReasonText('covered')).toBe(
       'Another email about this ad was sent or is on its way',
     );
-    expect(handReasonText('post_emailed')).toBe("Couldn't email this post");
-    expect(handReasonText('post_held')).toBe("Couldn't email this post");
+    // Hand rows skipped before held copies carry the old codes: the covered words.
+    expect(handReasonText('post_emailed')).toBe(
+      'Another email about this ad was sent or is on its way',
+    );
+    expect(handReasonText('post_held')).toBe(
+      'Another email about this ad was sent or is on its way',
+    );
   });
 
   it('words a decided job as the user did it', () => {
@@ -125,6 +130,13 @@ describe('handEmailText', () => {
     expect(handEmailText(row('skipped', false, 'not_rescued'))).toBe(
       'Not sent: the rescue was undone',
     );
+  });
+
+  it('a hand row skipped under the old post_emailed or post_held codes reads as covered', () => {
+    for (const code of ['post_emailed', 'post_held'])
+      expect(handEmailText(row('skipped', false, code))).toBe(
+        'Not sent: Another email about this ad was sent or is on its way',
+      );
   });
 
   it('a skipped row with no reason words a generic refusal', () => {

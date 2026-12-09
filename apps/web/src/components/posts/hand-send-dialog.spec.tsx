@@ -201,8 +201,9 @@ describe('Send anyway', () => {
   it('opened with a covering email, it shows the covered warning and Send sends confirm [covered]', async () => {
     await openDialog(options(), COVERING);
     await waitFor(() => expect(disabled(sendButton())).toBe(false));
-    const alert = warningBox()!;
-    expect(within(alert).getByText(COVERED_SENT)).toBeTruthy();
+    const alert = warningBox();
+    expect(alert).not.toBeNull();
+    expect(alert?.textContent).toBe(COVERED_SENT);
     expect(sendButton().textContent).toBe('Send anyway');
     fireEvent.click(sendButton());
     await waitFor(() =>
@@ -294,6 +295,79 @@ describe('Send anyway', () => {
       address: 'b@acme.test',
       confirm: [],
     });
+  });
+
+  it('editing the title after a warning clears it and sends with nothing confirmed', async () => {
+    vi.mocked(handSendAction).mockResolvedValueOnce({
+      ok: false,
+      reason: 'same_role',
+      warnings: [{ code: 'same_role' }],
+    });
+    await openDialog(options({ title: null }));
+    const title = await screen.findByLabelText('Role title');
+    fireEvent.change(title, { target: { value: 'Backend Engineer' } });
+    fireEvent.click(sendButton());
+    expect(
+      await screen.findByText(
+        'You emailed this address about the same role recently.',
+      ),
+    ).toBeTruthy();
+    expect(sendButton().textContent).toBe('Send anyway');
+    fireEvent.change(title, { target: { value: 'Platform Engineer' } });
+    await waitFor(() => expect(warningBox()).toBeNull());
+    expect(sendButton().textContent).toBe('Send');
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(handSendAction).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(handSendAction).mock.calls[1][0]).toMatchObject({
+      title: 'Platform Engineer',
+      confirm: [],
+    });
+  });
+
+  it('editing the profile after a warning clears it and sends with nothing confirmed', async () => {
+    const P2 = '44444444-4444-4444-8444-444444444444';
+    const base = options();
+    vi.mocked(handSendAction).mockResolvedValueOnce({
+      ok: false,
+      reason: 'address_today',
+      warnings: [{ code: 'address_today' }],
+    });
+    await openDialog(
+      options({
+        profiles: [
+          ...base.profiles,
+          { ...base.profiles[0], id: P2, label: 'Platform' },
+        ],
+      }),
+    );
+    await waitFor(() => expect(disabled(sendButton())).toBe(false));
+    fireEvent.click(sendButton());
+    expect(
+      await screen.findByText('You already emailed this address today.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Platform' }));
+    await waitFor(() => expect(warningBox()).toBeNull());
+    expect(sendButton().textContent).toBe('Send');
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(handSendAction).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(handSendAction).mock.calls[1][0]).toMatchObject({
+      profileId: P2,
+      confirm: [],
+    });
+  });
+
+  it('opened with a covering email, a not_rescued answer gets neutral words, not "no longer a match"', async () => {
+    vi.mocked(handSendAction).mockResolvedValue({
+      ok: false,
+      reason: 'not_rescued',
+    });
+    await openDialog(options(), COVERING);
+    await waitFor(() => expect(disabled(sendButton())).toBe(false));
+    fireEvent.click(sendButton());
+    expect(
+      await screen.findByText('This post can no longer be emailed from here'),
+    ).toBeTruthy();
+    expect(screen.queryByText('This role is no longer a match')).toBeNull();
   });
 
   it('a hard refusal still shows its words', async () => {

@@ -622,6 +622,28 @@ describe('Confirm', () => {
     expect(handSendAction).toHaveBeenCalledTimes(1);
   });
 
+  it('unticking the email after a warning only leaves once', async () => {
+    vi.mocked(handSendAction).mockResolvedValueOnce({
+      ok: false,
+      reason: 'address_today',
+      warnings: [{ code: 'address_today' }],
+    });
+    await choose();
+    confirm();
+    await screen.findByText('You already emailed this address today.');
+    fireEvent.click(screen.getByRole('checkbox', { name: /Also email/ }));
+    confirm();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(
+      vi.mocked(toast.success).mock.calls.filter(
+        ([m]) => m === 'Moved to Matches',
+      ),
+    ).toHaveLength(1);
+    expect(rescuePostAction).toHaveBeenCalledTimes(1);
+    expect(handSendAction).toHaveBeenCalledTimes(1);
+  });
+
   it('a warning answer with no warnings left is a refusal: its words, and no anyway', async () => {
     vi.mocked(handSendAction).mockResolvedValueOnce({
       ok: false,

@@ -570,6 +570,8 @@ export function RescueControls({
             }
           }
           if (!choice) {
+            // A rescue saved earlier (a refused or warned email) leaves here, not again on close.
+            rescued.current = false;
             leave();
             return true;
           }

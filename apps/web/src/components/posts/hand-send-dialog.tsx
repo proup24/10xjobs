@@ -123,12 +123,16 @@ export function HandSendControls({
         return;
       }
       setWarnings([]);
-      // Without a rescue, a role that stopped matching is refused as not rescued.
+      // Without a rescue, a role that stopped matching is refused as not rescued. A covered role
+      // can be refused so too when its covering email is undone meanwhile, though it still
+      // matches: then the words stay neutral.
       setMessage(
-        handReasonText(
-          sent.reason === 'not_rescued' ? 'not_qualified' : sent.reason,
-          { profileLabel },
-        ),
+        sent.reason === 'not_rescued' && covering
+          ? 'This post can no longer be emailed from here'
+          : handReasonText(
+              sent.reason === 'not_rescued' ? 'not_qualified' : sent.reason,
+              { profileLabel },
+            ),
       );
       return;
     }
