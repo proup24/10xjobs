@@ -77,7 +77,7 @@ export class PostAssembler {
     let quoteFailures = 0;
     const assembled: AssembledDocument[] = [];
     const roles = output.roles.map((r, i) => {
-      const { employer, authorRelation, howToApply, placeHint, ...listing } = r;
+      const { employer, authorRelation, howToApply, ...listing } = r;
       const base = `roles.${i}.howToApply`;
 
       let email: string | null = null;
@@ -134,7 +134,6 @@ export class PostAssembler {
         title: listed.doc.position.value?.title ?? '',
         employer: checkEmployer(),
         authorRelation,
-        placeHint,
         howToApply: {
           ...howToApply,
           email,

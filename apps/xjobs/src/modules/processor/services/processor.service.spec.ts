@@ -901,7 +901,6 @@ describe('ProcessorService', () => {
         }),
         employer: { name: employer, quote: employer ? 'Acme is hiring' : '' },
         authorRelation: 'employer',
-        placeHint: null,
         howToApply: {
           kinds: ['unstated'],
           email: null,

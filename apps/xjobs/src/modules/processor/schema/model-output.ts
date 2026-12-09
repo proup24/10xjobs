@@ -29,7 +29,7 @@ const modelFact = <T extends z.ZodType>(value: T) =>
   });
 
 /** The place union the generator may return. */
-export function buildModelPlace(options: ListOptions) {
+function buildModelPlace(options: ListOptions) {
   return z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('worldwide') }),
     z.strictObject({

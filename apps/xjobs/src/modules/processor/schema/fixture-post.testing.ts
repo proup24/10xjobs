@@ -27,7 +27,6 @@ export function fixtureHiringPost(): PostDocument {
         title: 'Backend Engineer',
         employer: { name: 'Acme', quote: 'Acme is hiring' },
         authorRelation: 'employer',
-        placeHint: null,
         howToApply: howToApply('jobs@acme.com'),
         facts,
       },
@@ -36,7 +35,6 @@ export function fixtureHiringPost(): PostDocument {
         title: 'Senior Backend Engineer',
         employer: { name: 'Acme', quote: 'Acme is hiring' },
         authorRelation: 'employer',
-        placeHint: null,
         howToApply: howToApply(null),
         facts: {
           ...facts,
