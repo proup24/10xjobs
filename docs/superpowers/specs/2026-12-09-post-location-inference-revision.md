@@ -1,0 +1,54 @@
+# Post location inference: revision (phase 3 slice 21)
+
+Date: 2026-12-09. Status: **open, being filled during the owner's golden case review**. A revision agent turns this into a plan once the review ends; nothing here is built yet unless marked "already merged".
+
+Base spec: `docs/superpowers/specs/2026-12-09-post-location-inference-design.md` (built in #232). This file collects every decision, tweak and problem found after the merge. Where it disagrees with the base spec, this file wins.
+
+## Decisions
+
+### D1. Notice-period wording is not a place clue (already merged, #234)
+
+"Immediate joiners", "notice period of 30 days" and the like set no place. The owner never approved this clue; it reached the prompt from the base spec's clue list. #234 removed it from the post prompt and added a dated correction to the base spec.
+
+### D2. "CTC" on its own is not a place clue (already merged, #234)
+
+Gulf and UK posts use "cost to company" too. India now comes only from ₹, INR, LPA or LPM pay.
+
+### D3. Hashtags are used for nothing; drop `placeHint`
+
+The owner reads `placeHint` next to an implied place as "the reason the place was implied", which it is not, and is not sure hashtags should be used for anything. Decision:
+
+- Remove the role-level `placeHint` field from the post model output, the stored post document, the post assembler, the golden scoring (`PostScore.placeHints`, the report line, `failuresOf`'s `placeHint (reported)`) and the golden case labels.
+- Old stored post documents that carry a `placeHint` key must still parse (read and drop it, or keep it optional and unread): no `POST_SCHEMA_VERSION` bump.
+- The post prompt says hashtags (which reach Extract without `#`) are ignored for location: they set no place, no requirement, no sponsorship. Keep the sentence that tag words arrive as a run of joined words at the end, so the model can recognise them as tags.
+- The base spec's decision 2 (store hints) is reversed.
+
+### D4. The reason for an inference is the clue's quote (no new field)
+
+Every implied place already carries the clue's own words as the opening's `quote`, and the matcher reason shows it (`implied by "PKR 400,000 – 800,000 / month"`). That quote is the reason for the inference. No new field for now. A named clue type (`interview_city`, `local_pay`, `ir35`, `401k`, `same_line`) was considered and deferred: it would add a field to the openings that listings share.
+
+## Golden case rulings (cases 150–165)
+
+Rulings are collected on the review page (artifact "Golden case rulings", db collection `rulings`) and copied here.
+
+| Case    | Rule tested                     | Ruling                                                                                              |
+| ------- | ------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 150     | ₹ LPM pay, stated cities win    | Accept                                                                                              |
+| 151     | (was) notice period             | Change: opening remote, no place (`unstated`), per D1. Email label keeps the real address (see P1). |
+| 152     | in-person interview city (Pune) | Accept                                                                                              |
+| 153–165 |                                 | pending                                                                                             |
+
+Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (country, city and US staffing hashtags) become tests that hashtags set nothing: the opening stays placeless and no requirement is added.
+
+## Problems found
+
+- **P1. Ingest keeps the dash in "Mail:-address"** (case 151: stored as `-nagurbi@timecodeglobal.com`). If the model copies the parsed address, `contactEmailExact` (bar 1.0) fails on that case once reviewed. Fix the ingest parser rather than label the wrong address.
+- **P2. The model used hashtag words as a place clue on dev** ("ImmediateJoiners ServingNotice" quoted as the clue for an implied India). D1 and D3 remove both the clue and the hint; the golden cases 156–159 must show no place from tags.
+- **P3. Unreviewed golden cases block every post bar** (`summarizePosts`), contrary to the base spec ("new unreviewed cases cannot block it"). The eval that prints the new `EMAIL_SENDING_KEY` can only pass once cases 150–165 are reviewed. Sending is off on dev from the #232 deploy until then.
+- **P4. Clues pointing at two countries have no golden case**: no dev post had them (checked 12-09).
+- **P5. The rule "an interview or the work held in person in a named city"** is wider than the owner's example (interview only). The owner kept it (12-09).
+
+## Operations (agreed, not code)
+
+- After #234 deploys: reprocess the post roles whose implied quote is notice-period wording or "CTC" alone (24 found mid-reprocess on 12-09).
+- After the review: apply the rulings to `cases.json`, then (owner's yes) the full post eval, then the owner sets the printed key on the hosted engine.
