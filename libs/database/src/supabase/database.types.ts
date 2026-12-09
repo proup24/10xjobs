@@ -3082,8 +3082,10 @@ export type Database = {
       email_hand_block: {
         Args: {
           p_address: string;
+          p_confirm?: string[];
           p_job: string;
           p_profile: string;
+          p_row?: string;
           p_title: string;
           p_user: string;
         };
@@ -3102,9 +3104,20 @@ export type Database = {
       email_hand_send: {
         Args: {
           p_address: string;
+          p_confirm?: string[];
           p_job: string;
           p_profile: string;
           p_title: string;
+        };
+        Returns: Json;
+      };
+      email_hand_warnings: {
+        Args: {
+          p_address: string;
+          p_job: string;
+          p_row: string;
+          p_title: string;
+          p_user: string;
         };
         Returns: Json;
       };
@@ -3183,24 +3196,10 @@ export type Database = {
           title: string;
         }[];
       };
-      email_same_role:
-        | {
-            Args: {
-              a_kind: string;
-              a_seniority: string;
-              a_stack: string[];
-              a_title_key: string;
-              b_kind: string;
-              b_seniority: string;
-              b_stack: string[];
-              b_title_key: string;
-            };
-            Returns: boolean;
-          }
-        | {
-            Args: { a_title_key: string; b_title_key: string };
-            Returns: boolean;
-          };
+      email_same_role: {
+        Args: { a_title_key: string; b_title_key: string };
+        Returns: boolean;
+      };
       email_send_fit: {
         Args: { p_checks: Json; p_reviewed_rule: string };
         Returns: string;

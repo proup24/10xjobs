@@ -362,7 +362,10 @@ describe('copies on two posts', () => {
         id: string;
         status: string;
         reason: string | null;
-      }>(`SELECT id, status, reason FROM public.email_sends WHERE id = ANY ($1::uuid[])`, [ids])
+      }>(
+        `SELECT id, status, reason FROM public.email_sends WHERE id = ANY ($1::uuid[])`,
+        [ids],
+      )
       .then((r) => Object.fromEntries(r.rows.map((x) => [x.id, x])));
 
   it('two pending copies on two posts: one sends, the other is skipped covered', async () => {
@@ -384,18 +387,21 @@ describe('copies on two posts', () => {
     const earlier = await seedCopies();
     const r2 = await withSendingOn(async (c) => {
       const first = await claim(c, earlier.first);
+      const busy = await claim(c, earlier.second);
+      if (busy.result !== 'busy') throw new Error(`not busy: ${busy.result}`);
+      const sending = await statuses(c, [earlier.first, earlier.second]);
+      await c.query(
+        `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+        [earlier.first],
+      );
       const second = await claim(c, earlier.second);
-      return {
-        first,
-        second,
-        rows: await statuses(c, [earlier.first, earlier.second]),
-      };
+      return { first, second, rows: sending };
     });
     expect(r2.first).toEqual({ result: 'sending', reason: null });
-    expect(r2.second.result).not.toBe('sending');
     expect(
       Object.values(r2.rows).filter((x) => x.status === 'sending'),
     ).toHaveLength(1);
+    expect(r2.second).toEqual({ result: 'skipped', reason: 'covered' });
   });
 
   it('an automatic row skipped covered settles one not_emailed delivery', async () => {
@@ -1762,6 +1768,18 @@ describe('grants', () => {
         anon: false,
       });
     }
+  });
+
+  it('email_same_role(text, text) is engine-only, with an empty search_path', async () => {
+    const { rows } = await sql(
+      `SELECT p.proconfig AS config,
+              has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authed,
+              has_function_privilege('anon', p.oid, 'EXECUTE') AS anon
+         FROM pg_proc p WHERE p.oid = 'public.email_same_role(text, text)'::regprocedure`,
+    );
+    expect(rows).toEqual([
+      { config: ['search_path=""'], authed: false, anon: false },
+    ]);
   });
 
   it('the send fit functions are not callable by a signed-in user', async () => {
