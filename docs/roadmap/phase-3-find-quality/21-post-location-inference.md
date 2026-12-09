@@ -2,7 +2,7 @@
 
 Found 2026-12-04 on `10xjobs-dev`.
 
-Status: building. Spec: `docs/superpowers/specs/2026-12-09-post-location-inference-design.md`. PR: pending.
+Status: building. Spec: `docs/superpowers/specs/2026-12-09-post-location-inference-design.md`. PR: [#232](https://github.com/proup24/10xjobs/pull/232).
 
 ## Problem
 
