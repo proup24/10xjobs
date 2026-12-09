@@ -181,6 +181,11 @@ describe('post place inference', () => {
     expect(POST_PROMPT_HEAD).not.toContain('Notice-period wording -> IN');
   });
 
+  it('never takes a place from "CTC" alone', () => {
+    expect(POST_PROMPT_HEAD).toContain('and so does "CTC" on its own');
+    expect(POST_PROMPT_HEAD).not.toContain('LPM or CTC terms');
+  });
+
   it('keeps the no-guessing rule with its one named exception', () => {
     expect(POST_PROMPT_HEAD).toContain(
       'Nothing is guessed, inferred from a name or a domain, or composed',
@@ -192,7 +197,7 @@ describe('post place inference', () => {
 
   it('closes the pay clues to the named terms', () => {
     expect(POST_PROMPT_HEAD).toContain(
-      'Any other currency, US dollars and euros included, sets no place.',
+      'Any other currency, US dollars and euros included, sets no place',
     );
     expect(POST_PROMPT_HEAD).not.toContain("a country's own currency");
   });

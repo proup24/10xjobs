@@ -12,13 +12,13 @@ Anti-goals this serves: applying to the wrong jobs (and spamming recruiters with
 
 Do not reopen these.
 
-- **Strong clues set the job's place**, so a job outside the user's places is rejected. The clues: an in-person interview city ("Interview Location: Pune, all rounds in person"); pay in a local currency (PKR, ₹, LPA, LPM); LPA or CTC wording (India); "Outside IR35" / "Inside IR35" (UK); a 401k benefit (US). A line naming a time zone ("UAE timings (GST)") sets a **time zone**, not a place. The owner confirmed every sampled reject was right.
+- **Strong clues set the job's place**, so a job outside the user's places is rejected. The clues: an in-person interview city ("Interview Location: Pune, all rounds in person"); pay in a local currency (PKR, ₹, LPA, LPM); LPA wording (India); "Outside IR35" / "Inside IR35" (UK); a 401k benefit (US). A line naming a time zone ("UAE timings (GST)") sets a **time zone**, not a place. The owner confirmed every sampled reject was right.
 - **A clearly stated US work status sets a requirement**: "Work Authorization: OPT", "Visa: USC/GC/H1B", "US citizens only", "Non-H1B only".
 - **Hashtags are a hint only, never deciding**: country tags (#IndiaHiring, #PuneJobs, #egyptjobs) and US staffing blocks (#c2c #usc #greencard #w2). There is no "US staffing" category: a post is judged by what it states, because 10xjobs is open source and other users may want US remote roles.
 - **Ignored**: mailbox domains (`.in`, `.pk`), phone numbers (+91), the agency's own country, a "Company: X (India)" line (0 of 60).
 - Measured on the 60: 11 had US staffing tags (1 stated a status), 8 strong clues, 5 country hashtags, 19 weak clues, 17 nothing. Most "Remote"-only posts are expected to stay unknown.
 
-Correction (owner, 2026-12-09, after merge): notice-period wording ("immediate joiners", "notice period of 30 days") is **not** a region clue and sets no place. The owner never approved it; it was struck from the clues above and from the prompt.
+Correction (owner, 2026-12-09, after merge): notice-period wording ("immediate joiners", "notice period of 30 days") is **not** a region clue and sets no place. The owner never approved it; it was struck from the clues above and from the prompt. "CTC" on its own was struck the same day: Gulf and UK posts use it too.
 
 Decided in this brainstorm:
 
@@ -43,7 +43,7 @@ The post head today says "Nothing is guessed, inferred from a name or a domain, 
 
 - When an opening states no place, these clues in the post set it, as `placeStrictness: "implied"`, the clue's own words as the opening's `quote`, `confidence: "sure"`:
   - an in-person interview or work city ("Interview Location: Pune, all rounds in person") → that city;
-  - pay in a local currency or local pay terms (PKR, ₹, INR, LPA, LPM, CTC) → that country;
+  - pay in a local currency or local pay terms (PKR, ₹, INR, LPA, LPM) → that country;
   - "Outside IR35" / "Inside IR35" → GB;
   - a 401k benefit → US.
 - A line naming a time zone and no place ("UAE timings (GST)", "US shift overlap", "EST hours") fills the opening's `timezones` (existing rules) and gives no place.
