@@ -35,6 +35,8 @@ export interface ApifyRunResult {
   runId: string;
   /** The run's default key-value store, where actors put side records. */
   keyValueStoreId: string | null;
+  /** The actor's status message for the run (such as why it found nothing); null when absent or empty. */
+  statusMessage: string | null;
 }
 
 export interface ApifyListRunsOptions {
@@ -169,6 +171,7 @@ export class ApifyActorProvider {
       costUsd: typeof run.usageTotalUsd === 'number' ? run.usageTotalUsd : null,
       runId: run.id,
       keyValueStoreId: run.defaultKeyValueStoreId ?? null,
+      statusMessage: run.statusMessage || null,
     };
   }
 

@@ -627,6 +627,9 @@ export class CollectionService {
         this.logger.warn(
           `Segment ${segment.key} run is incomplete (${result.incomplete}); its ${result.fetched} rows are stored and the window is searched again next tick`,
         );
+      } else if (result.fetched === 0) {
+        // A run that found nothing keeps the actor's reason, such as a rejected input.
+        run.error = result.statusMessage ?? null;
       }
       batch = buildBatch(search, result, run.id);
       const full = result.truncatedQueryIds.length > 0;

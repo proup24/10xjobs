@@ -118,6 +118,7 @@ describe('ApifyActorProvider', () => {
       costUsd: null,
       runId: 'run-1',
       keyValueStoreId: null,
+      statusMessage: null,
     });
     expect(sdk.actor.call).toHaveBeenCalledWith(
       { queries: 'q' },
@@ -267,6 +268,20 @@ describe('ApifyActorProvider', () => {
     sdk.dataset.listItems.mockReturnValue(listing([]));
     const result = await provider.run('a/b', {}, { maxChargeUsd: 1 });
     expect(result.keyValueStoreId).toBe('kv-1');
+  });
+
+  it("returns the run's status message, null when it has none", async () => {
+    sdk.dataset.listItems.mockReturnValue(listing([]));
+    sdk.actor.call.mockResolvedValue(
+      run('SUCCEEDED', { statusMessage: 'Finished! Total 0 results' }),
+    );
+    expect(
+      (await provider.run('a/b', {}, { maxChargeUsd: 1 })).statusMessage,
+    ).toBe('Finished! Total 0 results');
+    sdk.actor.call.mockResolvedValue(run('SUCCEEDED'));
+    expect(
+      (await provider.run('a/b', {}, { maxChargeUsd: 1 })).statusMessage,
+    ).toBeNull();
   });
 
   it("runLog returns null when the log can't be read", async () => {

@@ -1459,6 +1459,49 @@ describe('CollectionService posts budget and incomplete runs', () => {
     expect(segments.claims.size).toBe(0);
   });
 
+  it('stores the status message of an empty run as its error', async () => {
+    const BOARD = Channel.LINKEDIN_JOB_BOARD;
+    const empty = async (extra: Partial<SegmentResult>) => {
+      const { collection, segments } = setup(
+        builders(1, { channel: BOARD }),
+        async (s) =>
+          resultFor(s, () => [], { unattributed: [], fetched: 0, ...extra }),
+        BOARD,
+      );
+      await collection.collect(BOARD);
+      return segments.collected[0]!.run;
+    };
+
+    expect(await empty({ statusMessage: 'Input not supported' })).toMatchObject(
+      { status: 'succeeded', error: 'Input not supported' },
+    );
+    expect(await empty({ statusMessage: null })).toMatchObject({
+      status: 'succeeded',
+      error: null,
+    });
+    expect(
+      await empty({ statusMessage: 'Input not supported', incomplete: 'cut' }),
+    ).toMatchObject({ status: 'partial', error: 'cut' });
+  });
+
+  it('keeps error null on a run with rows even when the actor has a status message', async () => {
+    const BOARD = Channel.LINKEDIN_JOB_BOARD;
+    const { collection, segments } = setup(
+      builders(1, { channel: BOARD }),
+      async (s) =>
+        resultFor(s, () => [item(1)], {
+          fetched: 1,
+          statusMessage: 'Finished! Total 1 results',
+        }),
+      BOARD,
+    );
+    await collection.collect(BOARD);
+    expect(segments.collected[0]!.run).toMatchObject({
+      status: 'succeeded',
+      error: null,
+    });
+  });
+
   it('counts a posts run with no cost at 25 cents', async () => {
     const { collection, segments } = setup(posts(1), undefined, POSTS, 1.5);
     const spent = vi.spyOn(segments, 'spentMicroUsd');

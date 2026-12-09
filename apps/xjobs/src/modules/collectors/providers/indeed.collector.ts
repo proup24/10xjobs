@@ -36,7 +36,7 @@ export class IndeedCollector {
         'The Indeed collector needs a charge limit and got none',
       );
     const maxChargeUsd = Math.min(segment.maxChargeUsd, config.maxRunChargeUsd);
-    const { items, costUsd, runId } = await this.actor.run(
+    const { items, costUsd, runId, statusMessage } = await this.actor.run(
       config.actor,
       toIndeedInput(segment, config.maxRowsPerSearch),
       { maxChargeUsd, waitSecs: config.waitSecs },
@@ -52,6 +52,7 @@ export class IndeedCollector {
       unattributed: [],
       truncatedQueryIds: full ? segment.queries.map(({ id }) => id) : [],
       fetched: items.length,
+      statusMessage,
       searchTotals: null,
       costUsd,
       capped: reachedChargeCap(costUsd, maxChargeUsd),

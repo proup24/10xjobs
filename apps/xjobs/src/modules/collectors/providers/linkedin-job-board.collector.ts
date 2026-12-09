@@ -58,7 +58,7 @@ export class LinkedinJobBoardCollector {
     const maxChargeUsd = config.maxRunChargeUsd;
     // Throws for a place with no geoId; that failure must reach the caller.
     const input = this.input(segment, rows);
-    const { items, costUsd, runId } = await this.actor.run(
+    const { items, costUsd, runId, statusMessage } = await this.actor.run(
       config.actor,
       { ...input },
       { maxChargeUsd },
@@ -73,6 +73,7 @@ export class LinkedinJobBoardCollector {
       unattributed: [],
       truncatedQueryIds: truncated ? segment.queries.map(({ id }) => id) : [],
       fetched: items.length,
+      statusMessage,
       searchTotals: searchTotals(items[0]),
       costUsd,
       capped: reachedChargeCap(costUsd, maxChargeUsd),

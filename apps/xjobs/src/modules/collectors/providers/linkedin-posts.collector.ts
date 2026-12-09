@@ -43,7 +43,7 @@ export class LinkedinPostsCollector {
       sortBy: 'date',
       profileScraperMode: 'short',
     };
-    const { items, costUsd, runId } = await this.actor.run(
+    const { items, costUsd, runId, statusMessage } = await this.actor.run(
       config.actor,
       input,
       { maxChargeUsd, waitSecs: config.waitSecs },
@@ -54,6 +54,7 @@ export class LinkedinPostsCollector {
       unattributed: [],
       truncatedQueryIds: [],
       fetched: items.length,
+      statusMessage,
       searchTotals: null,
       costUsd,
       capped: reachedChargeCap(costUsd, maxChargeUsd),
