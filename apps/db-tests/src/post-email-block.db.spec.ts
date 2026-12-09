@@ -1321,6 +1321,66 @@ describe('the posts reads', () => {
     }
   });
 
+  it('post_list_extras: a covered copy returns its covering email; others return null', async () => {
+    const e = await seedEmailable({ siblings: ['two'] });
+    await seedMatchOn(e.user.id, e.profileId, e.siblings[0], {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
+    const job = await seedCopyJob(e, { authorName: 'Casey Copier' });
+    const id = await seedSend(e, {
+      to: e.address,
+      ago: '2 days',
+      title: 'Senior Backend Engineer',
+      job,
+    });
+    const { data, error } = await e.user.client.rpc('post_list_extras', {
+      p_job_ids: [e.role.jobId, e.siblings[0].jobId],
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([
+      {
+        jobId: e.role.jobId,
+        emailReason: 'covered',
+        covering: {
+          id,
+          jobId: job.jobId,
+          postJobId: job.postJobId,
+          kind: 'copy',
+          status: 'sent',
+          authorName: 'Casey Copier',
+        },
+      },
+      // Another title (Backend Engineer): not a copy.
+      { jobId: e.siblings[0].jobId, covering: null },
+    ]);
+  });
+
+  it("another user's email never covers", async () => {
+    const e = await seedEmailable({ siblings: ['two'] });
+    const other = await seedEmailable();
+    // The other user's emails: one on e's sibling role, one on a copy of e's role.
+    await seedSend(other, {
+      to: e.address,
+      ago: '1 hour',
+      title: 'Backend Engineer',
+      job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+    });
+    await seedSend(other, {
+      to: e.address,
+      ago: '2 hours',
+      title: 'Senior Backend Engineer',
+      job: await seedCopyJob(e),
+    });
+    expect(await coveringOf(e)).toBeNull();
+    await expectBlock(e, null);
+    const { data, error } = await e.user.client.rpc('post_list_extras', {
+      p_job_ids: [e.role.jobId],
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([{ jobId: e.role.jobId, covering: null }]);
+  });
+
   it('a role that is not qualified has no reason', async () => {
     const e = await seedEmailable();
     await sql(

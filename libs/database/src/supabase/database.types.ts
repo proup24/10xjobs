@@ -3437,6 +3437,7 @@ export type Database = {
         Args: { p_job_id: string };
         Returns: {
           authorRelation: string;
+          covering: Json;
           emailPending: boolean;
           emailReason: string;
           howToApply: Json;
@@ -3501,6 +3502,7 @@ export type Database = {
           authorKey: string;
           authorName: string;
           authorUrl: string;
+          covering: Json;
           emailPending: boolean;
           emailReason: string;
           jobId: string;

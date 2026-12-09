@@ -42,6 +42,9 @@ import {
 //   { ok: false, reason, warning: true, warnings }; the row stores the confirmed warning codes; the
 //   role's own live row answers role_emailed.
 // - email_claim (20261205T0026_post_send_fit_hand): a hand row passes its confirmed codes and id.
+// - post_list_extras (20261130T0210_post_email_block) and post_details
+//   (20261130T0918_channel_switch_gates): dropped and created with a trailing covering jsonb, the
+//   covering email of a covered role (email_covering), else null; grants kept.
 // - the 8-argument email_same_role (20261130T0155_email_sends) is dropped last: email_hand_block
 //   was its last caller.
 
@@ -887,6 +890,133 @@ REVOKE EXECUTE ON FUNCTION public.email_claim(uuid, boolean) FROM PUBLIC, anon, 
 
 const dropEmailSameRole8 = String.raw`DROP FUNCTION public.email_same_role(text, text, text, text[], text, text, text, text[]);`;
 
+// "emailReason" for the posts reads, as in 20261130T0210_post_email_block.
+const emailReason = String.raw`CASE WHEN eb.code = 'not_qualified' THEN NULL
+            WHEN eb.code = 'not_sure' AND public.email_profile_for(me.uid, j.id) IS NULL THEN NULL
+            ELSE eb.code END`;
+
+// post_list_extras (20261130T0210_post_email_block): a trailing "covering", the covering email of
+// a covered role (email_covering), from the same post_email_block call. The return type changes,
+// so it is dropped and re-created.
+const postListExtras = String.raw`DROP FUNCTION IF EXISTS public.post_list_extras(uuid[]);
+CREATE FUNCTION public.post_list_extras(p_job_ids uuid[])
+ RETURNS TABLE("jobId" uuid, "emailPending" boolean, "emailReason" text, "applyKinds" text[], "authorName" text, "authorUrl" text, "authorKey" text, rescued boolean, covering jsonb)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+WITH me AS (SELECT auth.uid() AS uid),
+ids AS (
+  SELECT u.id, min(u.ord) AS ord FROM unnest(p_job_ids) WITH ORDINALITY u(id, ord) GROUP BY u.id
+)
+SELECT j.id,
+       CASE WHEN j.kind = 'post_role'
+            THEN eb.code IS NULL OR public.email_block_is_hold(eb.code) ELSE false END,
+       ${emailReason},
+       CASE WHEN j.kind = 'post_role' THEN ARRAY(
+         SELECT k.kind FROM jsonb_array_elements_text(
+           CASE WHEN jsonb_typeof(role.entry->'howToApply'->'kinds') = 'array'
+                THEN role.entry->'howToApply'->'kinds' ELSE '[]'::jsonb END) WITH ORDINALITY k(kind, ord)
+          ORDER BY k.ord) END,
+       au.a->>'name', au.a->>'profileUrl', au.a->>'key',
+       rs.live,
+       CASE WHEN eb.code = 'covered' THEN public.email_covering(me.uid, j.id) END
+  FROM me
+  CROSS JOIN ids
+  JOIN public.normalized_jobs j ON j.id = ids.id AND j.kind IN ('post', 'post_role')
+  JOIN public.normalized_jobs p ON p.id = COALESCE(j."parentJobId", j.id)
+  LEFT JOIN public.job_extractions e ON e.id = p."currentExtractionId" AND e."docType" = 'post'
+  LEFT JOIN LATERAL (
+    SELECT r.value AS entry
+      FROM jsonb_array_elements(
+        CASE WHEN j.kind = 'post_role' AND jsonb_typeof(e.data->'roles') = 'array'
+             THEN e.data->'roles' ELSE '[]'::jsonb END) r(value)
+     WHERE r.value->>'roleKey' = j."roleKey"
+     LIMIT 1) role ON true
+  CROSS JOIN LATERAL (SELECT public.post_author_of(p."postSources") AS a) au
+  CROSS JOIN LATERAL (SELECT EXISTS (
+    SELECT 1 FROM public.post_rescues r
+     WHERE r."userId" = me.uid AND r."jobId" = j.id AND r."undoneAt" IS NULL) AS live) rs
+  CROSS JOIN LATERAL (SELECT CASE WHEN j.kind = 'post_role'
+                                  THEN public.post_email_block(me.uid, j.id) END AS code) eb
+ WHERE rs.live
+    OR EXISTS (SELECT 1 FROM public.job_matches m WHERE m."userId" = me.uid AND m."jobId" = j.id)
+ ORDER BY ids.ord
+$function$;
+REVOKE EXECUTE ON FUNCTION public.post_list_extras(uuid[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.post_list_extras(uuid[]) TO authenticated;`;
+
+// post_details (20261130T0918_channel_switch_gates): the same trailing "covering"; dropped and
+// re-created.
+const postDetails = String.raw`DROP FUNCTION IF EXISTS public.post_details(uuid);
+CREATE FUNCTION public.post_details(p_job_id uuid)
+ RETURNS TABLE("jobId" uuid, kind text, "postJobId" uuid, "postingUrl" text, "postedAt" timestamp with time zone, verdict jsonb, "howToApply" jsonb, "authorRelation" text, sources jsonb, "emailPending" boolean, "emailReason" text, rescue jsonb, linked jsonb, covering jsonb)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+WITH me AS (SELECT auth.uid() AS uid)
+SELECT j.id, j.kind, p.id, j."postingUrl", j."postedAt",
+       CASE WHEN e.id IS NOT NULL THEN jsonb_build_object(
+         'value', e.verdict,
+         'reason', e."verdictReason",
+         'confidence', e."verdictConfidence",
+         'quote', e.data->'verdict'->'quote') END,
+       role.entry->'howToApply',
+       role.entry->>'authorRelation',
+       p."postSources"->'sources',
+       CASE WHEN j.kind = 'post_role'
+            THEN eb.code IS NULL OR public.email_block_is_hold(eb.code) ELSE false END,
+       CASE WHEN eb.code = 'not_qualified' THEN NULL
+            WHEN eb.code = 'not_sure' AND public.email_profile_for(me.uid, j.id) IS NULL THEN NULL
+            ELSE eb.code END,
+       (SELECT jsonb_build_object('origin', r.origin, 'createdAt', r."createdAt", 'note', r.note,
+                                  'verdict', CASE WHEN jsonb_typeof(r.snapshot->'verdict') = 'object'
+                                                  THEN r.snapshot->'verdict' END)
+          FROM public.post_rescues r
+         WHERE r."userId" = me.uid AND r."jobId" = j.id AND r."undoneAt" IS NULL),
+       (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                 'jobId', g.id,
+                 'kind', g.kind,
+                 'title', g.title,
+                 'authorName', CASE WHEN g.kind = 'post_role'
+                                    THEN public.post_author_of(gp."postSources")->>'name' END)
+               ORDER BY g."firstSeenAt", g.id), '[]'::jsonb)
+          FROM public.job_link_group(j.id) lg(id)
+          JOIN public.normalized_jobs g ON g.id = lg.id
+          LEFT JOIN public.normalized_jobs gp ON gp.id = g."parentJobId"
+         WHERE g.id <> j.id
+           -- A linked job the caller has a match on, on a profile that sees it.
+           AND EXISTS (SELECT 1 FROM public.job_matches m
+                        WHERE m."userId" = me.uid AND m."jobId" = g.id
+                          AND public.profile_sees_job(m."profileId", m."jobId"))),
+       CASE WHEN eb.code = 'covered' THEN public.email_covering(me.uid, j.id) END
+  FROM me
+  JOIN public.normalized_jobs j ON j.id = p_job_id AND j.kind IN ('post', 'post_role')
+  JOIN public.normalized_jobs p ON p.id = COALESCE(j."parentJobId", j.id)
+  LEFT JOIN public.job_extractions e ON e.id = p."currentExtractionId" AND e."docType" = 'post'
+  LEFT JOIN LATERAL (
+    SELECT r.value AS entry
+      FROM jsonb_array_elements(
+        CASE WHEN j.kind = 'post_role' AND jsonb_typeof(e.data->'roles') = 'array'
+             THEN e.data->'roles' ELSE '[]'::jsonb END) r(value)
+     WHERE r.value->>'roleKey' = j."roleKey"
+     LIMIT 1) role ON true
+  CROSS JOIN LATERAL (SELECT CASE WHEN j.kind = 'post_role'
+                                  THEN public.post_email_block(me.uid, j.id) END AS code) eb
+ -- A match on a profile that sees the job (a channel that found it is on), a live rescue (the
+ -- user's own act), or a Junk post found by the caller's search.
+ WHERE EXISTS (SELECT 1 FROM public.job_matches m
+                WHERE m."userId" = me.uid AND m."jobId" = j.id
+                  AND public.profile_sees_job(m."profileId", m."jobId"))
+    OR EXISTS (SELECT 1 FROM public.post_rescues r
+                WHERE r."userId" = me.uid AND r."jobId" = j.id AND r."undoneAt" IS NULL)
+    OR (j.kind = 'post' AND EXISTS (
+          SELECT 1 FROM public.post_junk_rows(me.uid, now() - interval '30 days', j.id)))
+$function$;
+REVOKE EXECUTE ON FUNCTION public.post_details(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.post_details(uuid) TO authenticated;`;
+
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
   override readonly endContractJson = endContract;
@@ -927,7 +1057,7 @@ export default class M extends Migration<Start, End> {
         id: 'functions.held_copies',
         invariantId: 'held-copies-functions',
         label:
-          'email_covering, email_same_role, post_email_block, email_hand_warnings, email_hand_block, email_hand_options, email_hand_send, email_claim: held copies and hand-send warnings',
+          'email_covering, email_same_role, post_email_block, email_hand_warnings, email_hand_block, email_hand_options, email_hand_send, email_claim, post_list_extras, post_details: held copies and hand-send warnings',
         operationClass: 'data',
         target: {
           id: 'postgres',
@@ -971,6 +1101,14 @@ export default class M extends Migration<Start, End> {
             description:
               'replace email_claim: a hand row passes its confirmed warnings',
             sql: emailClaim,
+          },
+          {
+            description: 'drop and create post_list_extras: covering',
+            sql: postListExtras,
+          },
+          {
+            description: 'drop and create post_details: covering',
+            sql: postDetails,
           },
           {
             description:
