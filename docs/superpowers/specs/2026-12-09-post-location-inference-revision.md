@@ -1,6 +1,6 @@
 # Post location inference: revision (phase 3 slice 21)
 
-Date: 2026-12-09. Status: **building (branch feat/post-location-revision; PR number added when opened)**. Review complete (2026-12-09): all 16 cases ruled; P6 and P8 settled while planning; plan: `docs/superpowers/plans/2026-12-09-post-location-inference-revision.md`.
+Date: 2026-12-09. Status: **building (PR [#238](https://github.com/proup24/10xjobs/pull/238))**. Review complete (2026-12-09): all 16 cases ruled; P6 and P8 settled while planning; plan: `docs/superpowers/plans/2026-12-09-post-location-inference-revision.md`.
 
 Base spec: `docs/superpowers/specs/2026-12-09-post-location-inference-design.md` (built in #232). This file collects every decision, tweak and problem found after the merge. Where it disagrees with the base spec, this file wins.
 
