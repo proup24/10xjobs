@@ -287,6 +287,7 @@ describe('post_list_extras', () => {
         authorKey: 'profile:orig',
         rescued: false,
         covering: null,
+        handLive: false,
       },
     ]);
 

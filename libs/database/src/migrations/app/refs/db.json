@@ -83,6 +83,7 @@
     "post-send-fit-functions",
     "post-send-fit-hand-functions",
     "hand-send-leaves-list",
-    "held-copies-functions"
+    "held-copies-functions",
+    "held-list"
   ]
 }

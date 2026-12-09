@@ -205,6 +205,31 @@ describe('post_email_block', () => {
     });
   });
 
+  it('email_code_needs_you is false for the waiting and covered codes only', async () => {
+    // Every code post_email_block can return: the never codes, the holds and the send fit's.
+    const FIT = ['location_unconfirmed', 'lead_stack_uncovered'];
+    const WAITING = [
+      'address_today',
+      'address_week',
+      'daily_cap',
+      'group_pending',
+      'sending_off',
+      'covered',
+      'same_role',
+      'webhook_sent',
+    ];
+    const codes = [...NEVER, ...HOLD, ...FIT, 'some_new_code'];
+    const { rows } = await sql(
+      `SELECT c, public.email_code_needs_you(c) AS needs FROM unnest($1::text[]) c
+       UNION ALL SELECT 'NULL', public.email_code_needs_you(NULL)`,
+      [codes],
+    );
+    expect(Object.fromEntries(rows.map((r) => [r.c, r.needs]))).toEqual({
+      ...Object.fromEntries(codes.map((c) => [c, !WAITING.includes(c)])),
+      NULL: false,
+    });
+  });
+
   describe('never', () => {
     it('not_sure: an unsure verdict', async () => {
       const e = await seedEmailable();
@@ -1422,6 +1447,46 @@ describe('the posts reads', () => {
     });
     expect(error).toBeNull();
     expect(data).toMatchObject([{ jobId: e.role.jobId, covering: null }]);
+  });
+
+  it('post_list_extras: handLive is true while a hand email is pending or sending', async () => {
+    const live = async (e: Emailable) => {
+      const { data, error } = await e.user.client.rpc('post_list_extras', {
+        p_job_ids: [e.role.jobId],
+      });
+      expect(error).toBeNull();
+      return (data as { handLive: boolean }[])[0].handLive;
+    };
+    const job = (e: Emailable) => ({
+      jobId: e.role.jobId,
+      postJobId: e.post.jobId,
+    });
+    for (const status of ['pending', 'sending'] as const) {
+      const e = await seedEmailable();
+      expect(await live(e)).toBe(false);
+      await seedSend(e, {
+        to: e.address,
+        ago: '1 hour',
+        status,
+        source: 'hand',
+        job: job(e),
+      });
+      expect(await live(e)).toBe(true);
+    }
+    for (const [status, source] of [
+      ['cancelled', 'hand'],
+      ['pending', 'auto'],
+    ] as const) {
+      const e = await seedEmailable();
+      await seedSend(e, {
+        to: e.address,
+        ago: '1 hour',
+        status,
+        source,
+        job: job(e),
+      });
+      expect(await live(e)).toBe(false);
+    }
   });
 
   it('a role that is not qualified has no reason', async () => {
