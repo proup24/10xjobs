@@ -23,6 +23,7 @@
     "db:vocab": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/vocab.ts",
     "db:spellings": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/spellings.ts",
     "db:post-sample": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/post-sample.ts",
+    "db:hourly-export": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/hourly-export.ts",
     "db:language-compare": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/language-compare.ts",
     "processor:golden-import": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/processor-golden-import.ts",
     "processor:post-golden-import": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/processor-post-golden-import.ts",
