@@ -2,7 +2,7 @@ import { roleKeys } from '../../rules/role-key';
 import type { Confidence } from '../../schema';
 import { VERDICTS, type Verdict } from '../../schema/post-extraction';
 import type { AssembledPost } from '../../services/post-assembler.service';
-import type { GoldenCase, GoldenPlace, LabelKey } from '../golden';
+import type { GoldenCase, LabelKey } from '../golden';
 import {
   type CallStats,
   type EvalReport,
@@ -65,31 +65,9 @@ export interface PostScore {
   keyMismatches: { want: string; got: string }[];
   /** Listing fact scores of each reviewed labelled role that has an extracted pair. */
   roleFacts: FactScores[];
-  /** The place hint of each paired reviewed role that labels one (null included), as place keys. */
-  placeHints: PlaceHintScore[];
   generatorCalls: number;
   costUsd: number;
 }
-
-/** One role's place hint, labelled and extracted, as sorted place keys. */
-export interface PlaceHintScore {
-  roleKey: string;
-  want: string[];
-  got: string[];
-  correct: boolean;
-}
-
-/** A place as a key that keeps cities apart: `city:Pune,IN`. */
-const hintKey = (p: GoldenPlace): string =>
-  p.kind === 'worldwide'
-    ? 'worldwide'
-    : p.kind === 'city'
-      ? `city:${p.name},${p.countryCode ?? ''}`
-      : `${p.kind}:${p.code}`;
-
-const hintKeys = (
-  places: readonly GoldenPlace[] | null | undefined,
-): string[] => [...new Set((places ?? []).map(hintKey))].sort();
 
 const sameEmail = (a: string | null, b: string | null): boolean =>
   (a?.trim().toLowerCase() ?? null) === (b?.trim().toLowerCase() ?? null);
@@ -238,23 +216,6 @@ export function scorePost(
       : [],
   );
 
-  const placeHints = pairs.flatMap(
-    ({ key, want, got: g }): PlaceHintScore[] => {
-      if (!want?.item.reviewed || !g || want.item.placeHint === undefined)
-        return [];
-      const w = hintKeys(want.item.placeHint);
-      const x = hintKeys(g.item.placeHint?.places);
-      return [
-        {
-          roleKey: key,
-          want: w,
-          got: x,
-          correct: w.length === x.length && w.every((v, i) => v === x[i]),
-        },
-      ];
-    },
-  );
-
   const byOwner = (x: { reviewed: boolean; reviewedBy?: string }): boolean =>
     x.reviewed && (x.reviewedBy ?? 'owner') === 'owner';
 
@@ -281,7 +242,6 @@ export function scorePost(
     roleCount: { want: c.roles.length, got: extracted.length },
     keyMismatches,
     roleFacts,
-    placeHints,
     generatorCalls: extra.generatorCalls ?? 0,
     costUsd: extra.costUsd ?? 0,
   };
@@ -301,13 +261,8 @@ export interface PostBar {
 /** One reason a case counts against a bar (or did not generate). */
 export interface PostFailure {
   index: number | string;
-  /** `roleKey` is a warning: titles vary, so another key in a pair is not a miss. A `placeHint (reported)` miss is reported only, never a bar. */
-  bar:
-    | PostBarName
-    | 'generation'
-    | 'roleKey'
-    | 'roleFacts'
-    | 'placeHint (reported)';
+  /** `roleKey` is a warning: titles vary, so another key in a pair is not a miss. */
+  bar: PostBarName | 'generation' | 'roleKey' | 'roleFacts';
   reason: string;
 }
 
@@ -333,8 +288,6 @@ export interface PostEvalReport {
    * blocking them; a fact bar no reviewed role labels passes (it does not apply).
    */
   roleFacts: EvalReport & { blockedBy: (number | string)[] };
-  /** Share of the labelled place hints (paired reviewed roles) the extraction got right; no bar. */
-  placeHints: { scored: number; accuracy: number | null };
   generatorCallsPerPost: number;
   costPerPost: number;
   failures: PostFailure[];
@@ -447,15 +400,6 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     pass: Object.values(factBars).every(Boolean) && roleBlocked.length === 0,
   };
 
-  const hints = scores.flatMap((s) => s.placeHints);
-  const placeHints = {
-    scored: hints.length,
-    accuracy:
-      hints.length === 0
-        ? null
-        : hints.filter((h) => h.correct).length / hints.length,
-  };
-
   const perPost = (pick: (s: PostScore) => number): number =>
     scores.length === 0
       ? 0
@@ -468,7 +412,6 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     ownerCases: owner.length,
     ownerBars,
     roleFacts,
-    placeHints,
     generatorCallsPerPost: perPost((s) => s.generatorCalls),
     costPerPost: perPost((s) => s.costUsd),
     failures: scores.flatMap(failuresOf),
@@ -541,13 +484,6 @@ function failuresOf(s: PostScore): PostFailure[] {
       bar: 'roleKey',
       reason: `warning: labelled role ${k.want} paired with extracted ${k.got}`,
     });
-  for (const h of s.placeHints)
-    if (!h.correct)
-      out.push({
-        index,
-        bar: 'placeHint (reported)',
-        reason: `${h.roleKey} placeHint: want ${JSON.stringify(h.want)}, got ${JSON.stringify(h.got)}`,
-      });
   for (const r of s.roleFacts)
     for (const [fact, f] of Object.entries(r.facts))
       if (f && f.correct < f.total)
