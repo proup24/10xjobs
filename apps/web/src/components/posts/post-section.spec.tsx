@@ -224,17 +224,32 @@ describe('PostSection', () => {
     expect(screen.queryByText('Held')).toBeNull();
   });
 
-  it('says an unsure hiring post is for you to email', () => {
+  it('on Held, says an unsure hiring post is for you to email', () => {
     render(
       <PostSection
         details={details({ emailPending: false, emailReason: 'not_sure' })}
         now={new Date(NOW)}
+        state={{ list: 'held', tab: '24h', profile: 'all', job: 'R1' }}
       />,
     );
     expect(
       screen.getByText('Unsure hiring post: email it yourself'),
     ).toBeTruthy();
   });
+
+  it.each(['matches', 'review'] as const)(
+    'on %s, a not_sure role has no unsure line (it may be a not-hiring post)',
+    (list) => {
+      render(
+        <PostSection
+          details={details({ emailPending: false, emailReason: 'not_sure' })}
+          now={new Date(NOW)}
+          state={{ list, tab: '24h', profile: 'all', job: 'R1' }}
+        />,
+      );
+      expect(screen.queryByText(/Unsure hiring post/)).toBeNull();
+    },
+  );
 
   it('says why the email waits or was not sent', () => {
     const { rerender } = render(

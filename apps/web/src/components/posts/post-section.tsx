@@ -168,11 +168,14 @@ function HowToApply({
       : null;
   // Only words that agree with the engine's own code.
   const fit = found && found.code === block ? found : null;
+  // `not_sure` is any verdict short of hiring + sure: only on Held is it an approved unsure
+  // hiring post (as the row has it).
+  const unsureElsewhere = emailReason === 'not_sure' && state.list !== 'held';
   const why = emailPending
     ? waitingText(emailReason, emailCtx)
     : fit
       ? sendFitText(fit, techLabel ?? ((c) => c))
-      : emailReason
+      : emailReason && !unsureElsewhere
         ? emailReasonText(emailReason, emailCtx)
         : null;
   return (
