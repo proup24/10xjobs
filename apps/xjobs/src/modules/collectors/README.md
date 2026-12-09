@@ -30,7 +30,7 @@ Before each tick of the job board, posts or Indeed, the first segment's input is
 - A failed segment is recorded; other segments continue. The collection job fails if every attempted (not skipped) segment failed.
 - Only a successful run counts as having used an interval. A failed or capped run releases its claims at once. A crashed run's claims expire after `claimLeaseMinutes`, which is 30 by default. A partial overlap with an earlier success, such as the deliberate re-search overlap, still runs.
 - A stored run that fetched 0 rows keeps the actor's status message in `search_segment_runs.error` (an incomplete run's own error wins), so a rejected input is visible.
-- Job board and Indeed only (not posts): a tick whose every stored run fetched 0 rows marks those runs `failed` with `Every run of this tick returned 0 rows; …` and throws. Skipped and failed segments do not count, and a failed tick leaves remembered splits alone.
+- Job board and Indeed only (not posts): a tick whose every stored run fetched 0 rows marks those runs `failed` with `Every run of this tick returned 0 rows; …` and throws. Skipped, failed and capped (stopped by our own charge limit) runs do not count, and a failed tick leaves remembered splits alone.
 - Storage or database failures leave cursors unchanged. A charge-capped run also leaves cursors unchanged so searches can run again.
 - Failed posting fetches remain in the collected results with their error.
 - If enqueueing fails after storage succeeds, the batch remains pending for the ingest sweeper.

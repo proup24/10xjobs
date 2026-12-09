@@ -58,6 +58,8 @@ import { CollectionSummary, SegmentOutcome } from './types';
 interface StoredRun {
   runId: string;
   fetched: number;
+  /** Stopped by our own charge limit: it may have fetched 0 rows for lack of money. */
+  capped: boolean;
   statusMessage: string | null;
 }
 const HOUR_MS = 3_600_000;
@@ -203,7 +205,16 @@ export class CollectionService {
           });
       }
 
-    await this.checkInputForm(channel, segments, until, budget);
+    const rejection = await this.checkInputForm(
+      channel,
+      segments,
+      until,
+      budget,
+    );
+    if (rejection) {
+      this.logSummary(summary, until);
+      throw rejection;
+    }
     /** Every run stored this tick, halves included. */
     const stored: StoredRun[] = [];
 
@@ -232,31 +243,30 @@ export class CollectionService {
     }
 
     // Skipped and failed segments are not in the list: only stored runs count.
-    if (
+    // A run our own charge limit stopped may be empty for lack of money, so
+    // capped runs stay out of the rule.
+    const counted = stored.filter(({ capped }) => !capped);
+    const allEmpty =
       channelJobsConfig[channel].failWhenAllEmpty &&
-      stored.length > 0 &&
-      stored.every(({ fetched }) => fetched === 0)
-    ) {
+      counted.length > 0 &&
+      counted.every(({ fetched }) => fetched === 0);
+    if (allEmpty) {
       await this.segments.markRunsFailed(
-        stored.map(({ runId }) => runId),
-        `Every run of this tick returned 0 rows; the actor may have rejected the input. Status: ${stored[0].statusMessage ?? 'none'}`,
+        counted.map(({ runId }) => runId),
+        `Every run of this tick returned 0 rows; the actor may have rejected the input. Status: ${counted[0].statusMessage ?? 'none'}`,
       );
-      throw new Error(`${channel} tick failed: every run returned 0 rows`);
     }
 
-    if (isLinkedinJobBoard(channel)) {
+    if (!allEmpty && isLinkedinJobBoard(channel)) {
       await this.rememberSplits(channel, groups, remembered, until);
       // Only a tick that reached every group knows which splits are stale.
       if (summary.segmentsDeferred === 0)
         await this.pruneSplits(channel, [...groups.keys()]);
     }
 
-    const durationMs = Date.now() - until.getTime();
-    this.logger.log(
-      [...Object.entries(summary), ['durationMs', durationMs]]
-        .map(([key, value]) => `${key}=${value}`)
-        .join(' '),
-    );
+    this.logSummary(summary, until);
+    if (allEmpty)
+      throw new Error(`${channel} tick failed: every run returned 0 rows`);
     // Runs that happened: stored or failed. Skips and deferrals (shutdown, daily
     // budget) are not runs, so they never cancel one that did happen.
     if (summary.segmentsFailed > 0 && summary.batches === 0)
@@ -266,11 +276,20 @@ export class CollectionService {
     return summary;
   }
 
+  private logSummary(summary: CollectionSummary, until: Date): void {
+    const durationMs = Date.now() - until.getTime();
+    this.logger.log(
+      [...Object.entries(summary), ['durationMs', durationMs]]
+        .map(([key, value]) => `${key}=${value}`)
+        .join(' '),
+    );
+  }
+
   /**
    * Asks the actor's input form (free, no run starts) whether it accepts the
    * input of the tick's first segment, which every other segment shares in
    * shape. A rejection records every planned segment as failed at no cost and
-   * throws before any run or split. A check that cannot run does not stop the
+   * returns the error to throw before any run or split. A check that cannot run does not stop the
    * tick.
    */
   private async checkInputForm(
@@ -278,7 +297,7 @@ export class CollectionService {
     segments: SearchSegment[],
     until: Date,
     budget: DailyBudget | undefined,
-  ): Promise<void> {
+  ): Promise<Error | undefined> {
     if (segments.length === 0) return;
     const config = channelJobsConfig[channel];
     const first = segments[0];
@@ -318,7 +337,7 @@ export class CollectionService {
       failed.costMicroUsd = 0;
       await this.recordFailure(failed, error);
     }
-    throw new Error(`${channel} input rejected: ${check.reason}`);
+    return new Error(`${channel} input rejected: ${check.reason}`);
   }
 
   /**
@@ -430,6 +449,7 @@ export class CollectionService {
     stored.push({
       runId: outcome.runId as string,
       fetched: outcome.fetched,
+      capped: outcome.capped ?? false,
       statusMessage: outcome.statusMessage ?? null,
     });
 
@@ -457,7 +477,7 @@ export class CollectionService {
     // A capped run kept its cursors, so the next tick re-covers the hour: nothing is lost.
     if (splittable && outcome.truncated && !outcome.capped)
       this.logger.warn(
-        `${segment.key} is full at ${boardRun(channel).maxRowsPerSearch} rows; older postings in this hour are lost`,
+        `${segment.key} is full at ${boardRun(channel).maxRowsPerSearch} rows; older postings in this window are lost`,
       );
   }
 

@@ -95,7 +95,6 @@ async function checkTotals(
         jobTitles: [run.keyword],
         geoIds: [geoIdOf('europe')],
         postedLimit: 'week',
-        sortBy: 'date',
         maxItems: run.rows,
       },
       { maxTotalChargeUsd: run.capUsd, memory: MEMORY_MBYTES },

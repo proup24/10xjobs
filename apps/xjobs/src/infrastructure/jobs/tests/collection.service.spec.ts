@@ -737,7 +737,7 @@ describe('CollectionService LinkedIn search splits', () => {
     );
     expect(lost).toEqual([
       [
-        `${segmentKey(rows[0])} is full at 1000 rows; older postings in this hour are lost`,
+        `${segmentKey(rows[0])} is full at 1000 rows; older postings in this window are lost`,
       ],
     ]);
     expect(summary).toMatchObject({ segments: 1, batches: 1 });
@@ -2763,6 +2763,39 @@ describe('CollectionService input form check', () => {
     ).resolves.toMatchObject({ segments: 0 });
     expect(apify.validateInput).not.toHaveBeenCalled();
   });
+
+  it.each([Channel.INDEED, Channel.LINKEDIN_POSTS])(
+    'checks %s with its collector input',
+    async (channel) => {
+      const { collection, collectors, apify } = setup(
+        builders(1, { channel, params: { location: 'emea' } }),
+        undefined,
+        channel,
+      );
+      collectors[channel].inputFor.mockReturnValue({
+        actor: `${channel}/actor`,
+        input: { channel },
+      });
+      await collection.collect(channel);
+      expect(apify.validateInput).toHaveBeenCalledTimes(1);
+      expect(apify.validateInput).toHaveBeenCalledWith(`${channel}/actor`, {
+        channel,
+      });
+    },
+  );
+
+  it.each([Channel.LINKEDIN_JOB_BOARD_CHEAP, Channel.GREEN_HOUSE])(
+    'does not check %s',
+    async (channel) => {
+      const { collection, apify } = setup(
+        builders(1, { channel, params: { location: 'emea' } }),
+        undefined,
+        channel,
+      );
+      await collection.collect(channel);
+      expect(apify.validateInput).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('CollectionService all-empty ticks', () => {
@@ -2918,6 +2951,61 @@ describe('CollectionService all-empty ticks', () => {
       segments.collected.map(({ run }) => run.id),
       TEXT('none'),
     );
+  });
+
+  it('leaves a capped empty run out of the rule', async () => {
+    const { collection, segments } = setup(
+      board(1, Channel.INDEED),
+      async (s) => empty(s, { capped: true }),
+      Channel.INDEED,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    await expect(collection.collect(Channel.INDEED)).resolves.toMatchObject({
+      batches: 1,
+    });
+    expect(mark).not.toHaveBeenCalled();
+    expect(segments.collected[0]?.run.status).not.toBe('failed');
+  });
+
+  it('marks only the uncapped runs when a capped one is empty too', async () => {
+    const rows = [
+      ...board(1),
+      ...builders(1, {
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type: Arrangement.onsite,
+        params: { location: 'emea' },
+      }),
+    ];
+    let first = true;
+    const { collection, segments } = setup(
+      rows,
+      async (s) => {
+        const capped = first;
+        first = false;
+        return empty(s, { capped });
+      },
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).rejects.toThrow('every run returned 0 rows');
+    expect(mark).toHaveBeenCalledWith(
+      [segments.collected[1]?.run.id],
+      TEXT('none'),
+    );
+  });
+
+  it('logs the tick summary on a failed tick', async () => {
+    const { collection } = setup(
+      board(1, Channel.INDEED),
+      async (s) => empty(s),
+      Channel.INDEED,
+    );
+    const log = vi.mocked(Logger.prototype.log);
+    log.mockClear();
+    await expect(collection.collect(Channel.INDEED)).rejects.toThrow();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('durationMs='));
   });
 
   it('leaves posts out', async () => {

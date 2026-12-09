@@ -33,7 +33,7 @@ export interface ChannelJobConfig<R extends ActorRunConfig = ActorRunConfig> {
   resumeHours: number;
   /** How long a run holds its claim on a query; longer than the slowest segment run. */
   claimLeaseMinutes: number;
-  /** A tick where every segment run failed or came back empty fails the job. */
+  /** A tick where every stored (uncapped) run came back empty fails the job. */
   failWhenAllEmpty: boolean;
   /** The channel's actor and its limits. */
   run: R;
