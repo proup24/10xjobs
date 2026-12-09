@@ -1,6 +1,6 @@
 # Why not emailed: one reason, named, and an arrangement badge that shows every option
 
-Status: draft 2026-12-09. Small change. Piece 2 of the owner's "post roles stuck in limbo" work
+Status: built 2026-12-09 (branch feat/post-why-not-emailed). Small change. Piece 2 of the owner's "post roles stuck in limbo" work
 (piece 1: `2026-12-09-held-copies-design.md`; piece 3: roadmap phase 3 slice 21). Build only from
 `main` after piece 1 merges: both edit `email-reason.ts` and the post rows. Not a stacked PR.
 
