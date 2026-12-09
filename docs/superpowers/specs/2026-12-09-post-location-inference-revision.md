@@ -27,6 +27,10 @@ The owner reads `placeHint` next to an implied place as "the reason the place wa
 
 Every implied place already carries the clue's own words as the opening's `quote`, and the matcher reason shows it (`implied by "PKR 400,000 – 800,000 / month"`). That quote is the reason for the inference. No new field for now. A named clue type (`interview_city`, `local_pay`, `ir35`, `401k`, `same_line`) was considered and deferred: it would add a field to the openings that listings share.
 
+### D5. Confirmed scope of D3 and D4 (owner, 12-09)
+
+`placeHint` is removed, not repurposed as an inference reason. The clue's quote stays the only reason. Hashtags stay in the text the model reads and are still read by the verdict rules (a staffing tag wall is not a junk sign); they are ignored for location only. Stripping hashtags at ingest and a named clue type were both considered and declined for now.
+
 ## Golden case rulings (cases 150–165)
 
 Rulings are collected on the review page (artifact "Golden case rulings", db collection `rulings`) and copied here.
