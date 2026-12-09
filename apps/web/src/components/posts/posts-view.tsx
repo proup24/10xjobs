@@ -39,7 +39,7 @@ import {
 } from '@/lib/posts/email-reason';
 import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
-import { pickFailedReason } from '@/lib/posts/lists';
+import { pickFailedReason, reviewDestination } from '@/lib/posts/lists';
 import {
   postsViewStateHref,
   readPostsView,
@@ -432,8 +432,21 @@ function OpenPost({
         <MatchEmpty kind="not-found" />
       </div>
     );
+  const destination = reviewDestination(details);
+  const approve =
+    state.list !== 'review'
+      ? {}
+      : destination === 'held_sure'
+        ? {
+            approveLabel: 'Approve, email it',
+            approvedText: 'Approved, in Held',
+          }
+        : destination === 'held_unsure'
+          ? { approveLabel: 'Move to Held', approvedText: 'Moved to Held' }
+          : {};
   return (
     <MatchDetail
+      {...approve}
       rows={detailRows}
       labels={labels}
       profileLabels={profileLabels}

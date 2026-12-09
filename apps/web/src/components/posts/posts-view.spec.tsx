@@ -44,6 +44,7 @@ import {
 } from '@/components/matches/test-fixtures';
 import {
   cancelHandSendAction,
+  decideReviewAction,
   decideJobAction,
   handSendAction,
   loadEmailEnvAction,
@@ -1027,6 +1028,63 @@ describe('PostsView', () => {
       const article = within(screen.getByRole('article'));
       for (const name of ['Applied', 'Not for me', 'Expired'])
         expect(article.getByRole('button', { name })).toBeTruthy();
+    });
+  });
+
+  describe('the Review button names where the role goes', () => {
+    const openReview = (email: string | null, confidence = 'sure') =>
+      renderView(
+        { list: 'review', job: 'rv1' },
+        {
+          list: items(REVIEW),
+          selected: REVIEW,
+          details: detailsOf({
+            jobId: 'rv1',
+            howToApply: { kinds: ['email'], email, links: [] },
+            verdict: { value: 'hiring', reason: 'hiring', confidence },
+          }),
+        },
+      );
+
+    it('says "Approve, email it" for a sure hiring role with an address', async () => {
+      vi.mocked(decideReviewAction).mockResolvedValue({ status: 'saved' });
+      openReview('jo@acme.com');
+      const article = within(screen.getByRole('article'));
+      expect(
+        article.queryByRole('button', { name: 'Move to matches' }),
+      ).toBeNull();
+      fireEvent.click(
+        article.getByRole('button', { name: 'Approve, email it' }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('Approved, in Held'),
+      );
+    });
+
+    it('says "Move to Held" for an unsure hiring role with an address', async () => {
+      vi.mocked(decideReviewAction).mockResolvedValue({ status: 'saved' });
+      openReview('jo@acme.com', 'unsure');
+      fireEvent.click(
+        within(screen.getByRole('article')).getByRole('button', {
+          name: 'Move to Held',
+        }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('Moved to Held'),
+      );
+    });
+
+    it('keeps "Move to matches" for a role with no address', async () => {
+      vi.mocked(decideReviewAction).mockResolvedValue({ status: 'saved' });
+      openReview(null);
+      fireEvent.click(
+        within(screen.getByRole('article')).getByRole('button', {
+          name: 'Move to matches',
+        }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('Moved to matches'),
+      );
     });
   });
 
