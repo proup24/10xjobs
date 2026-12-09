@@ -66,6 +66,7 @@ function role(title: string, email: string | null): Role {
     },
     employer: { name: 'Acme', quote: 'Acme is hiring' },
     authorRelation: 'employer',
+    placeHint: null,
     howToApply: email
       ? {
           kinds: ['email'],
@@ -423,6 +424,68 @@ describe('the post eval', () => {
     });
     expect(report.roleFacts.bars.arrangement).toBe(false);
     expect(report.pass).toBe(false);
+  });
+
+  it('scores a labelled place hint on a paired reviewed role', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com', {
+          placeHint: [{ kind: 'country', code: 'IN' }],
+        }),
+      ]),
+      got,
+      { index: 0 },
+    );
+    expect(score.placeHints).toEqual([
+      {
+        roleKey: 'backend-engineer',
+        want: ['country:IN'],
+        got: [],
+        correct: false,
+      },
+    ]);
+    const report = summarizePosts([score]);
+    expect(report.placeHints).toEqual({ scored: 1, accuracy: 0 });
+    // Reported, not a bar: listed apart from the role facts, and the report still passes.
+    expect(report.failures).toEqual([
+      {
+        index: 0,
+        bar: 'placeHint (reported)',
+        reason: 'backend-engineer placeHint: want ["country:IN"], got []',
+      },
+    ]);
+    expect(report.pass).toBe(true);
+  });
+
+  it('scores a hint labelled null against an extracted hint, and skips an unlabelled one', async () => {
+    const withHint = { ...role('Backend Engineer', 'jobs@acme.com') };
+    withHint.placeHint = {
+      places: [{ kind: 'city', name: 'Pune', countryCode: 'IN' }],
+      quote: 'PuneJobs',
+    };
+    const got = await assembled('hiring', 'sure', [withHint]);
+    const nullLabel = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com', { placeHint: null }),
+      ]),
+      got,
+    );
+    expect(nullLabel.placeHints).toEqual([
+      {
+        roleKey: 'backend-engineer',
+        want: [],
+        got: ['city:Pune,IN'],
+        correct: false,
+      },
+    ]);
+    const unlabelled = scorePost(
+      goldenCase('hiring', [labelRole('Backend Engineer', 'jobs@acme.com')]),
+      got,
+    );
+    expect(unlabelled.placeHints).toEqual([]);
   });
 
   it('fails the report when a not-hiring case never generates', () => {

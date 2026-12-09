@@ -8,6 +8,7 @@ import {
 } from './post-extraction';
 import { flattenForStrict, modelOutputJsonSchema } from './model-output';
 import { z } from 'zod';
+import { generatorOutput } from '../testing/generator-output';
 
 const ok = (d: unknown) => postDocumentSchema.safeParse(d).success;
 
@@ -117,6 +118,81 @@ describe('postDocumentSchema', () => {
         }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('placeHint and implied places', () => {
+  it('reads a stored role without placeHint as null', () => {
+    const doc = fixtureHiringPost();
+    delete (doc.roles[0] as Record<string, unknown>).placeHint;
+    expect(postDocumentSchema.parse(doc).roles[0].placeHint).toBeNull();
+  });
+
+  it('keeps a hashtag hint', () => {
+    const doc = hiring((d) => {
+      d.roles[0].placeHint = {
+        places: [{ kind: 'country', code: 'IN' }],
+        quote: '#IndiaHiring',
+      };
+    });
+    expect(postDocumentSchema.parse(doc).roles[0].placeHint?.places).toEqual([
+      { kind: 'country', code: 'IN' },
+    ]);
+  });
+
+  it('accepts an implied opening with places, refuses one without', () => {
+    const withPlaces = hiring((d) => {
+      const o = d.roles[0].facts.openings[0];
+      o.placeStrictness = 'implied';
+      o.places = [{ kind: 'country', code: 'IN' }];
+    });
+    expect(ok(withPlaces)).toBe(true);
+    const without = hiring((d) => {
+      const o = d.roles[0].facts.openings[0];
+      o.placeStrictness = 'implied';
+      o.places = [];
+    });
+    const r = postDocumentSchema.safeParse(without);
+    expect(r.success).toBe(false);
+    expect(JSON.stringify(r.error?.issues)).toContain(
+      'placeStrictness is unstated exactly when places is empty',
+    );
+  });
+
+  it('the post model output requires placeHint and allows implied', () => {
+    const schema = postModelOutputSchema(seedOptions());
+    const role = {
+      ...generatorOutput(),
+      employer: { name: 'Acme', quote: 'Acme' },
+      authorRelation: 'employer',
+      howToApply: {
+        kinds: ['connect_dm_comment'],
+        email: null,
+        emailQuote: '',
+        links: [],
+        quote: 'DM me',
+      },
+      placeHint: null,
+    } as Record<string, unknown>;
+    const post = (r: unknown) => ({
+      verdict: {
+        value: 'hiring',
+        reason: 'hiring',
+        quote: 'q',
+        confidence: 'sure',
+      },
+      roles: [r],
+    });
+    expect(schema.safeParse(post(role)).success).toBe(true);
+    const implied = structuredClone(role) as {
+      openings: { placeStrictness: string; places: unknown[] }[];
+    };
+    implied.openings[0].placeStrictness = 'implied';
+    implied.openings[0].places = [{ kind: 'country', code: 'IN' }];
+    expect(schema.safeParse(post(implied)).success).toBe(true);
+    const missing = { ...role };
+    delete missing.placeHint;
+    expect(schema.safeParse(post(missing)).success).toBe(false);
   });
 });
 

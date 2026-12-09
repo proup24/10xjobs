@@ -7505,5 +7505,1397 @@
       }
     ],
     "note": "company relays Senior Network Engineer, send resumes to careers@ email"
+  },
+  {
+    "rawItemId": "01a235fb-ef12-718c-8fba-77b46d26e9c6",
+    "sources": [
+      {
+        "id": "7533803045902512128",
+        "url": "https://www.linkedin.com/posts/reeta-kujur-623227168_hiring-itjobs-techhiring-activity-7533803045902512128-49Nc",
+        "author": {
+          "key": "profile:reeta-kujur-623227168",
+          "name": "Reeta kujur",
+          "profileUrl": "https://www.linkedin.com/in/reeta-kujur-623227168?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAACfmbLsBVcW0q7T4a6-MYt0yETjthquHwdM",
+          "headline": "Resource Deployment Executive | Recruiter | Hr recruiter | Talent acquisition | Talent Search | Human Resource Acquisition",
+          "type": "person"
+        },
+        "text": "TECHNOGIG SOFTWARE SOLUTIONS IS HIRING | MULTIPLE IT OPENINGS!\nWe are looking for skilled and experienced IT professionals for the following opportunities.\n\n1. GenAI Engineer\nExperience: 6+ Years (including 3+ years in GenAI/LLM applications)\nKey Skills: Python, LLM, RAG, LangChain/LlamaIndex, Pinecone, MCP, FastMCP, SQL, Docker, Kubernetes.\nLocation: Hyderabad / Gurgaon\nWork Mode: Hybrid (3 days/week)\nBudget: ₹1.25 LPM\n\n2. Senior Full Stack Engineer\nExperience: 8+ Years\nKey Skills: TypeScript, Node.js, React/Vue/SolidJS, PostgreSQL, REST APIs, Multi-tenant Architecture.\nLocation: Pune, Mumbai, Nagpur, Indore, Noida, Gurgaon, Goa, Jaipur, Ahmedabad, Bangalore, Hyderabad & Kolkata\nWork Mode: Hybrid (3 days/week)\nBudget: ₹1.15 LPM\n\n3. Data Engineer – Scala & Spark\nExperience: 6+ Years\nKey Skills: Scala, Apache Spark, Spark DStreams, Structured Streaming, Advanced SQL, AWS (EMR, S3, Lambda, EC2, Athena).\nLocation: Pune, Mumbai, Nagpur, Indore, Noida, Gurgaon, Goa, Jaipur, Ahmedabad, Bangalore, Hyderabad & Kolkata\nWork Mode: Hybrid (3 days/week)\nBudget: ₹1.10 LPM\n\n4. Salesforce OMS Developer\nExperience: 4+ Years\nKey Skills: Salesforce OMS, Apex, Lightning Web Components, Salesforce Flows, REST/SOAP APIs, Payment Gateway Integration, Order Management.\nLocation: Remote\nWork Mode: Work from Home\nBudget: ₹1.00 LPM\n\n5. Playwright QA Engineer\nExperience: 5+ Years\nKey Skills: Automation Testing, Playwright, AI.\nLocation: Remote\nWork Mode: Remote (Candidate should be open to visiting the client's office for onboarding).\nBudget: ₹1.00 LPM\nImportant Instruction: UAN OR Form 26AS OR Form 16 is mandatory for BGV.\n\n6. Full Stack Developer – Agentic AI & Cloud Applications\nExperience: 6+ Years\nKey Skills: Agentic AI, LLM Applications, Cloud-native Architecture, MCP Integration, REST APIs, SQL, CI/CD, DevOps, SSO, RBAC, Enterprise IAM.\nLocation: Remote\nWork Mode: Remote (Candidate should be open to visiting the client's office for onboarding).\nBudget: ₹1.25 LPM\n\n7. Staff Engineer – Agentic AI\nExperience: 4+ Years (minimum 2 years of hands-on experience in AI Agents)\nKey Skills: Python, LangGraph, LangChain, Semantic Kernel, RAG, LLMs, AI Agent Orchestration, AWS/GCP, Amazon Bedrock, Docker, Kubernetes, CI/CD.\nLocation: Not specified\nWork Mode: Hybrid (3 days/week)\nBudget: ₹1.10 LPM + GST\n\nInterested candidates can share their updated resumes at:\nmadhuri.k@technogigsolution.in\n\nYou can also DM me for further details or referrals.\nKnow someone who might be a good fit? Feel free to tag them or share this post!\nHiring ITJobs TechHiring GenAI ArtificialIntelligence DataEngineer FullStackDeveloper Salesforce Playwright QAJobs AgenticAI AWS RemoteJobs HybridJobs TechnogigSoftwareSolutions",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-02T08:03:37.435Z",
+        "original": null,
+        "links": {
+          "emails": ["madhuri.k@technogigsolution.in"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "GenAI Engineer",
+        "employer": "Technogig Software Solutions",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "madhuri.k@technogigsolution.in",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["hybrid"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Hyderabad",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Gurgaon",
+                  "countryCode": "IN"
+                }
+              ],
+              "placeStrictness": "label"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Senior Full Stack Engineer",
+        "employer": "Technogig Software Solutions",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "madhuri.k@technogigsolution.in",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["hybrid"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Pune",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Mumbai",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Nagpur",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Indore",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Noida",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Gurgaon",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Goa",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Jaipur",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Ahmedabad",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Bangalore",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Hyderabad",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Kolkata",
+                  "countryCode": "IN"
+                }
+              ],
+              "placeStrictness": "label"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Data Engineer – Scala & Spark",
+        "employer": "Technogig Software Solutions",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "madhuri.k@technogigsolution.in",
+        "facts": {
+          "roleKind": "data_engineer",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["hybrid"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Pune",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Mumbai",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Nagpur",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Indore",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Noida",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Gurgaon",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Goa",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Jaipur",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Ahmedabad",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Bangalore",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Hyderabad",
+                  "countryCode": "IN"
+                },
+                {
+                  "kind": "city",
+                  "name": "Kolkata",
+                  "countryCode": "IN"
+                }
+              ],
+              "placeStrictness": "label"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Salesforce OMS Developer",
+        "employer": "Technogig Software Solutions",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "madhuri.k@technogigsolution.in",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Playwright QA Engineer",
+        "employer": "Technogig Software Solutions",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "madhuri.k@technogigsolution.in",
+        "facts": {
+          "roleKind": "qa_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Full Stack Developer – Agentic AI & Cloud Applications",
+        "employer": "Technogig Software Solutions",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "madhuri.k@technogigsolution.in",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Staff Engineer – Agentic AI",
+        "employer": "Technogig Software Solutions",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "madhuri.k@technogigsolution.in",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "seniority": "staff",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["hybrid"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): ₹ LPM pay implies IN for the openings with no place (roles 4-7, \"Location: Remote\" / \"Not specified\"); roles 1-3 state their cities, which win (label). (post job 01a235fb-f101-71be-8d29-69516e358853)"
+  },
+  {
+    "rawItemId": "01a21295-98d0-7593-8aaf-a0d24b124f83",
+    "sources": [
+      {
+        "id": "7531257791290978304",
+        "url": "https://www.linkedin.com/posts/pole-harika-242617336_urgent-hiring-senior-python-full-stack-activity-7531257791290978304-Hp9y",
+        "author": {
+          "key": "profile:pole-harika-242617336",
+          "name": "POLE HARIKA",
+          "profileUrl": "https://www.linkedin.com/in/pole-harika-242617336?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAFRz6ZIB6xc7noQhRRLNkGJCIUfQro2ex2Q",
+          "headline": "HR | IT Recruiter",
+          "type": "person"
+        },
+        "text": "URGENT HIRING | Senior Python Full Stack Developer\n\nWe are looking for Senior Python Full Stack Developers with strong expertise in Python, Java,Fast API, React, Next.js, TypeScript & AWS.\n\nPosition: Senior Python Full Stack Developer\nExperience: 8+ Years\nLocation: Remote\nOpen Positions: 2\n\nRequired Skills\n\n• Strong hands-on experience with Python & Java\n• Expertise in React & Next.js\n• Strong knowledge of TypeScript\n• Experience with AWS services\n• Hands-on experience with DynamoDB & query optimization\n• Strong understanding of application performance tuning\n• Experience with microservices & distributed systems\n• Knowledge of AWS CloudWatch & New Relic\n• Experience with performance testing tools — k6, JMeter, Lighthouse\n• Experience in API optimization, caching, scalability & reliability\n\nGood to Have\n\n• Redis / CDN / In-memory caching\n• Experience with high-traffic or eCommerce applications\n• Strong knowledge of CI/CD and production performance optimization\n\nInterview Process\n\nHackerRank Online Assessment\nTechnical Discussion – Level 1\nTechnical Discussion – Level 2\n\nInterested candidates can share their updated CVs with their total experience, relevant experience, current location, and notice period.\nMail:-nagurbi@timecodeglobal.com\nPh:-9100096365\n\nImmediate joiners / short notice candidates are highly preferred.",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-11-25T07:29:41.447Z",
+        "original": null,
+        "links": {
+          "emails": ["-nagurbi@timecodeglobal.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior Python Full Stack Developer",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "nagurbi@timecodeglobal.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): notice-period wording (\"Immediate joiners / short notice\", \"notice period\") implies IN for \"Location: Remote\"; the phone number is no clue. (post job 01a21295-9a89-77f5-97a0-0457793867b1)"
+  },
+  {
+    "rawItemId": "01a23fa5-da19-74ce-9010-3eb896adf13e",
+    "sources": [
+      {
+        "id": "7534486776174772224",
+        "url": "https://www.linkedin.com/posts/kanishkachaudhary-_hiring-fullstackdeveloper-reactjs-activity-7534486776174772224-uxEh",
+        "author": {
+          "key": "profile:kanishkachaudhary-",
+          "name": "Kanishka Chaudhary",
+          "profileUrl": "https://www.linkedin.com/in/kanishkachaudhary-?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAF55XDgBUFNnyiz2VL4z9O7MtvWBaJZ7xyg",
+          "headline": "Talent Acquisition Specialist at Truelancer.com",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | FULL STACK DEVELOPER\nWe are looking for an experienced Senior Full Stack Developer with 8+ years of experience in building, designing, and maintaining scalable production applications.\nWork Mode: Remote\nExperience: 8+ Years\nInterview Location: Pune (All interview rounds will be conducted in person on a single day)\n\nKey Technical Skills:\nFrontend: React, TypeScript, JavaScript.\nBackend: Python, REST APIs.\nDatabase: PostgreSQL (Schema Design & Query Optimization).\nDevOps: Azure DevOps, CI/CD Pipelines, Repositories & Releases.\nCloud: Microsoft Azure services.\n\nKey Responsibilities:\nDevelop and maintain scalable web applications using React and TypeScript.\nBuild backend services and APIs using Python.\nDesign and optimize PostgreSQL databases and queries.\nManage CI/CD pipelines and deployments using Azure DevOps.\nCollaborate with Product, Design, and QA teams.\nPerform code reviews, mentor junior developers, and contribute to architecture.\nTroubleshoot and resolve production issues.\n\nMandatory Requirements:\n8+ years of overall development experience.\nStrong hands-on experience in React, TypeScript, and JavaScript.\nGood Python backend development experience.\nStrong PostgreSQL knowledge.\nExperience with Azure DevOps and CI/CD pipelines.\nREST API design and integration experience.\nAbility to independently own features end-to-end.\n\nGood to Have:\nAzure App Service, Functions, Key Vault.\nDocker / Kubernetes.\nAgile / Scrum experience.\n\nImportant Interview Requirement:\nAlthough the position is remote, all interview rounds will be conducted face-to-face at the Pune office on a single day. Candidates must be available to attend all rounds on that day.\n\nInterested candidates can share their updated resumes at:\nkanishka.chaudhary@truelancer.com\n\nHiring FullStackDeveloper ReactJS TypeScript PythonDeveloper PostgreSQL AzureDevOps Azure RemoteJobs SeniorDeveloper ITHiring",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-04T05:20:31.435Z",
+        "original": null,
+        "links": {
+          "emails": ["kanishka.chaudhary@truelancer.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Full Stack Developer",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "kanishka.chaudhary@truelancer.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Pune",
+                  "countryCode": "IN"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): all interview rounds in person in Pune imply city Pune, IN for the remote opening; the interview states no arrangement. (post job 01a23fa5-dbd3-749f-8828-99b4afdf34f1)"
+  },
+  {
+    "rawItemId": "01a21295-06d3-760f-bb63-263452fdac32",
+    "sources": [
+      {
+        "id": "7531293441725698048",
+        "url": "https://www.linkedin.com/posts/compass-ai-ats_all-jobs-career-opportunities-compass-activity-7531293441725698048-xRbL",
+        "author": {
+          "key": "company:compass-ai-ats",
+          "name": "Compass Ai",
+          "profileUrl": "https://www.linkedin.com/showcase/compass-ai-ats/posts",
+          "headline": "2 followers",
+          "type": "company"
+        },
+        "text": "We're hiring for top engineering roles at Compass AI (https://compassai.live)!\n\nWe have opened applications for high-impact technical positions:\n\n1. Senior AI & MLOps Engineer (Agentic Workflows)\n• Autonomous agent loops, low-latency LLM inference, and scalable vector architectures\n• Explore & Apply: https://lnkd.in/dKCFBdkt\n\n2. Staff Python & GenAI Backend Architect\n• High-concurrency async Python, distributed microservices, and enterprise GenAI layers\n• Explore & Apply: https://lnkd.in/deQa-iRt\n\n3. Lead Full Stack & Generative AI Engineer\n• Next.js / TypeScript interfaces paired with intelligent AI backends\n• Explore & Apply: https://lnkd.in/dmwhQiX7\n\nAll roles feature competitive compensation (PKR 400,000 – 800,000 / month) and remote/hybrid flexibility.\n\nCheck out all open positions and apply directly on https://lnkd.in/d8BGZY7z\n\nHiring AIEngineer Python GenAI MachineLearning TechCareers RemoteJobs CompassAI",
+        "truncated": false,
+        "attachedUrls": ["https://compassai.live/jobs.php"],
+        "postedAt": "2026-11-25T09:51:21.173Z",
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": [
+            "https://compassai.live",
+            "https://lnkd.in/dKCFBdkt",
+            "https://lnkd.in/deQa-iRt",
+            "https://lnkd.in/dmwhQiX7",
+            "https://lnkd.in/d8BGZY7z",
+            "https://compassai.live/jobs.php"
+          ]
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior AI & MLOps Engineer (Agentic Workflows)",
+        "employer": "Compass AI",
+        "applyKinds": ["external_link"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "ml_engineer",
+          "seniority": "senior",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "PK"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Staff Python & GenAI Backend Architect",
+        "employer": "Compass AI",
+        "applyKinds": ["external_link"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "backend_engineer",
+          "seniority": "staff",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "PK"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "Lead Full Stack & Generative AI Engineer",
+        "employer": "Compass AI",
+        "applyKinds": ["external_link"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "lead",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "PK"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): PKR pay implies PK for every role (\"remote/hybrid flexibility\" states the arrangements, not a place). (post job 01a21295-0892-705c-ad45-5246a2cae1e2)"
+  },
+  {
+    "rawItemId": "01a240ed-82ea-771f-9ef6-ae22716f3cd0",
+    "sources": [
+      {
+        "id": "7534580963008471040",
+        "url": "https://www.linkedin.com/posts/data-science-jobs-in-uk_httpsjobsrminecomjobgbsenior-ai-engineer-activity-7534580963008471040-Zqc4",
+        "author": {
+          "key": "company:data-science-jobs-in-uk",
+          "name": "Data Science jobs in the UK",
+          "profileUrl": "https://www.linkedin.com/showcase/data-science-jobs-in-uk/posts",
+          "headline": "4,372 followers",
+          "type": "company"
+        },
+        "text": "hiring Senior AI Engineer\n\nApply here: https://lnkd.in/gvgGXtWb\n\nThis is an Outside IR35, fully remote contract role until 31/05/2027. Reapit - Who are we? Reapit is the original, end-to-end business technology provider for estate agencies of all sizes. Weve been helping sales and lettings agents to build relationships and grow their businesses for more than 25 years. Our technology connects property professionals in Europe, the Middle East, Australia, and New Zealand with buyers, sellers, tenants and landlords to power the relationships that change lives. In the United Kingdom and Ireland, Reapits market-leading technology product suite provides estate and lettings agents with powerful tools covering sales, lettings, property management, block management, client accounts and analytics, underpinned by a robust, security infrastructure. What youll be doing As a Senior AI Engineer at Reapit, you will lead the technical development and implementation of our autonomous agent platform, building intelligent systems that serve as digital counterparts to real estate professionals. This role focuses on creating self-learning workflows, automated insights generation, and activity management capabilities that enhance agent productivity and customer outcomes. Working closely with Product, Architecture, Security, DevOps and Commercial teams, you will architect and deliver production-ready AI solutions using core languages, frameworks and AWS infrastructure. Youll be responsible for establishing the foundational agentic platform that enables rapid deployment of customer-facing AI features while ensuring scalability, reliability, and seamless integration with Reapits existing ecosystem. Key Responsibilities Agentic Platform Development Design and build scalable AI agent architecture to support autonomous task execution and workflow automation Develop self-learning systems that adapt and improve performance based on customer transaction patterns and user interactions Implement robust patterns and practices for multi-agent and AI augmented RPA workflows Ensure security with customer data isolation and regulatory compliance AI-Powered Automation & Insights Create intelligent systems for customer data analysis, market trend identification, and anomaly detection Build automated workflows for lead qualification, maintenance management and many other agency tasks Platform Engineering & Integration Architect and maintain production-ready AI services in Front End & Back End domains using TypeScript/JavaScript, .NET, and/or Python on AWS infrastructure & services Integrate AI capabilities with existing Reapit systems and third-party APIs while ensuring data consistency, performance and cost efficiency Implement monitoring, logging, and observability solutions for AI model performance and agent behaviour tracking Technical Leadership & Innovation Evaluate and integrate cutting-edge AI platforms, fra",
+        "truncated": false,
+        "attachedUrls": [
+          "https://jobsrmine.com/job/gb/senior-ai-engineer/3230150932"
+        ],
+        "postedAt": "2026-12-04T11:34:47.326Z",
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": [
+            "https://lnkd.in/gvgGXtWb",
+            "https://jobsrmine.com/job/gb/senior-ai-engineer/3230150932"
+          ]
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior AI Engineer",
+        "employer": "Reapit",
+        "applyKinds": ["external_link"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "ai_engineer",
+          "seniority": "senior",
+          "contractType": "contract",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "GB"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): \"Outside IR35\" implies GB for the fully remote contract; the author page (\"jobs in the UK\") and the /gb/ link are no clue. (post job 01a240ed-84bf-75c9-992e-a17a2aadcfa8)"
+  },
+  {
+    "rawItemId": "01a25475-24d5-77c4-9cd7-5a885693676d",
+    "sources": [
+      {
+        "id": "7535946289310539776",
+        "url": "https://www.linkedin.com/posts/musffa-ikram_were-hiring-ai-engineers-remote-uae-activity-7535946289310539776-nDza",
+        "author": {
+          "key": "profile:musffa-ikram",
+          "name": "Musffa Ikram",
+          "profileUrl": "https://www.linkedin.com/in/musffa-ikram?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAEkjEvMBWPydf52SEt-FP6YqqnCbap0Jpto",
+          "headline": "Human Resources Executive at ChatSink",
+          "type": "person"
+        },
+        "text": "We’re Hiring: AI Engineers _(Remote — UAE Timings)_*\n\nA multinational e-commerce company headquartered in the UK is expanding its engineering team and looking for hands-on AI Engineers to build production-grade intelligence across our commerce operations.\n\nOpen Roles:\n\n*AI Engineer* (Applied AI / LLM Systems): Design, evaluate, and deploy LLM-powered features, agentic workflows, and retrieval pipelines tailored to high-scale e-commerce use cases.\n\n*AI Automation Engineer:* Architect end-to-end automated workflows connecting AI models, APIs, internal tools, and business operations to eliminate manual bottlenecks.\n\n*AI Product / Prototyping Engineer:* Rapidly build, test, and iterate on AI-driven product experiences and internal tools using modern AI-assisted development workflows (\"vibe coding\") without sacrificing production reliability.\n\nWhat We’re Looking For:\n\n2–3+ years of hands-on experience in AI Engineering or building production AI/ML applications.\n\nStrong command of foundation/AI models (LLMs, vision/embedding models, multimodal systems) and model selection & routing based on latency, cost, accuracy, and task requirements.\n\nProven experience building AI automations and tool-calling/agentic pipelines.\n\nPractical proficiency with AI-assisted coding workflows to move quickly from prototype to working software, paired with solid software engineering fundamentals.\n\nBonus points for e-commerce, search/recommendation, customer support automation, or evaluation/observability experience.\n\nWork Setup & Timings:\n\nLocation: Remote\n\nWorking Hours: UAE timings (GST)\n\nHow to Apply:\nSend your CV/resume (along with links to GitHub, portfolios, or deployed AI projects, if available) to ahsanjawaid1001@gmail.com with the role title in the subject line.",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-08T06:00:06.483Z",
+        "original": null,
+        "links": {
+          "emails": ["ahsanjawaid1001@gmail.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "AI Engineer",
+        "employer": "ChatSink",
+        "applyKinds": ["email"],
+        "contactEmail": "ahsanjawaid1001@gmail.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "placeStrictness": "unstated",
+              "timezones": [
+                {
+                  "fromUtc": 4,
+                  "toUtc": 4
+                }
+              ]
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "AI Automation Engineer",
+        "employer": "ChatSink",
+        "applyKinds": ["email"],
+        "contactEmail": "ahsanjawaid1001@gmail.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "placeStrictness": "unstated",
+              "timezones": [
+                {
+                  "fromUtc": 4,
+                  "toUtc": 4
+                }
+              ]
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      },
+      {
+        "title": "AI Product / Prototyping Engineer",
+        "employer": "ChatSink",
+        "applyKinds": ["email"],
+        "contactEmail": "ahsanjawaid1001@gmail.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "placeStrictness": "unstated",
+              "timezones": [
+                {
+                  "fromUtc": 4,
+                  "toUtc": 4
+                }
+              ]
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): \"UAE timings (GST)\" fills the time zone 4..4 and sets no place. Employer ChatSink from the headline (\"Human Resources Executive at ChatSink\") under \"We're Hiring ... our commerce operations\": the author hiring for their own company. Other option for the owner: the \"multinational e-commerce company headquartered in the UK\" is an unnamed client, so the gmail apply address makes it junk (no_clear_employer); then case 164's \"US Team Shift Overlap\" opening should carry the time-zone label instead. (post job 01a25475-2687-75b5-a078-225dd930c9ec)"
+  },
+  {
+    "rawItemId": "01a2570a-2930-71cd-80a2-45d0f3e32679",
+    "sources": [
+      {
+        "id": "7536132220579704835",
+        "url": "https://www.linkedin.com/posts/maan-patel-36a829380_hiring-activity-7536132220579704835-At7L",
+        "author": {
+          "key": "profile:maan-patel-36a829380",
+          "name": "Maan Patel",
+          "profileUrl": "https://www.linkedin.com/in/maan-patel-36a829380?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAF4YQMIBy27rQHSLMOmZAS8Vl_TECzZMNjk",
+          "headline": "Physiotherapy Student | Researcher | Aspiring Physiotherapist | Focused on Evidence-Based Human Movement, Recovery, and Wellness",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | TECHNICAL CO-FOUNDER\n\nLEO HealthTech | PROJECT Move Digital\n\nWe are looking for a passionate and technically skilled individual to join us as a Technical Co-Founder and help build a healthcare technology platform from the ground up.\n\nAbout the Project\n\nPROJECT Move Digital aims to simplify healthcare operations for colleges, hospitals, and clinics through digital solutions.\n\nWhat We Are Looking For\n\n- Full-stack development experience\n- React.js, JavaScript or TypeScript\n- Node.js and PostgreSQL / Supabase\n- Understanding of SaaS and web application development\n- Strong problem-solving skills and long-term commitment\n\nOpportunity: Co-Founder Partnership\nWork Mode: Remote\nCompensation/Equity: Open for mutual discussion\n\nThis is an early-stage startup opportunity for someone who wants to take technical ownership, contribute ideas, and build a meaningful product together.\n\nApply Now\n\nSubmit your resume and project details:\n\nhttps://lnkd.in/p/dBzPKnqK\n\nEmail: Maanpatel1011@gmail.com\n\nLet's build the future of healthcare technology together.\n\nHiring TechnicalCoFounder HealthTech SaaS FullStackDeveloper StartupIndia LEOHealthTech",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-08T18:18:55.952Z",
+        "original": {
+          "id": "7536131527043375104",
+          "url": "https://www.linkedin.com/posts/maan-patel-36a829380_hiring-activity-7536131527043375104-mUXA",
+          "author": {
+            "key": "profile:maan-patel-36a829380",
+            "name": "Maan Patel",
+            "profileUrl": "https://www.linkedin.com/in/maan-patel-36a829380?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAF4YQMIBy27rQHSLMOmZAS8Vl_TECzZMNjk",
+            "headline": "Physiotherapy Student | Researcher | Aspiring Physiotherapist | Focused on Evidence-Based Human Movement, Recovery, and Wellness",
+            "type": "person"
+          },
+          "text": "I’m hiring. Know anyone who might be interested?",
+          "truncated": false,
+          "attachedUrls": ["https://www.linkedin.com/jobs/view/4497463683/"],
+          "postedAt": "2026-12-08T18:16:10.600Z"
+        },
+        "links": {
+          "emails": ["maanpatel1011@gmail.com"],
+          "linkedinJobIds": ["4497463683"],
+          "atsPostings": [],
+          "other": ["https://lnkd.in/p/dBzPKnqK"]
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Technical Co-Founder",
+        "employer": "LEO HealthTech",
+        "applyKinds": ["email", "external_link", "linkedin_job"],
+        "contactEmail": "maanpatel1011@gmail.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "placeStrictness": "unstated"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": [
+          {
+            "kind": "country",
+            "code": "IN"
+          }
+        ],
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): StartupIndia is a hashtag: placeHint IN only, the remote opening stays unstated. (post job 01a2570a-2bf6-77fd-8dbd-1c3a71073f9b)"
+  },
+  {
+    "rawItemId": "01a20ef2-8225-70c8-a80c-391d1bd4d360",
+    "sources": [
+      {
+        "id": "7531003693165510656",
+        "url": "https://www.linkedin.com/posts/khaled-bebars-201599145_hiring-fullstackdeveloper-reactjs-activity-7531003693165510656-VwZs",
+        "author": {
+          "key": "profile:khaled-bebars-201599145",
+          "name": "Khaled Bebars",
+          "profileUrl": "https://www.linkedin.com/in/khaled-bebars-201599145?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAACMl4uEBT-h1uCkYCnJp0cGsh93EDsO6VCA",
+          "headline": "Chief Executive Officer @ Talent Synk | Driving Strategic HR Initiatives",
+          "type": "person"
+        },
+        "text": "We're hiring: Senior Full Stack Developer (100% Remote)\n\nTalent Synk is hiring for our client, Opus AI by Boardroom. Opus is a live investing-education platform with portfolio dashboards, interactive valuations, brokerage integrations and AI-powered research.\n\nWhat you'll do:\nOwn features end to end across React, backend APIs and PostgreSQL\nBuild data-heavy dashboards and financial tools\nMaintain brokerage and financial-data integrations\nImprove AI research generation built on Claude\n\nWhat we're looking for:\nAround 5+ years building and maintaining production web apps\nStrong React and TypeScript, and backend Node.js/TypeScript with SQL\nExperience shipping an LLM/AI feature\nFluent English and comfortable working remotely\n\nNice to have: fintech experience, Supabase, Cloudflare Workers\n\nSend your CV to khaled.bebars@talent-synk.com or WhatsApp 01099915499\n\nhiring fullstackdeveloper reactjs typescript nodejs remotejobs egyptjobs softwareengineering fintech AI",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-11-24T14:39:59.733Z",
+        "original": null,
+        "links": {
+          "emails": ["khaled.bebars@talent-synk.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior Full Stack Developer",
+        "employer": "Opus AI by Boardroom",
+        "applyKinds": ["email"],
+        "contactEmail": "khaled.bebars@talent-synk.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "placeStrictness": "unstated"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": [
+          {
+            "kind": "country",
+            "code": "EG"
+          }
+        ],
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): egyptjobs is a hashtag: placeHint EG only; the 010 WhatsApp number is no clue; the remote opening stays unstated. (post job 01a20ef2-843a-76e8-98a6-10119fa7b6a5)"
+  },
+  {
+    "rawItemId": "01a23fa5-c096-75b8-86db-26701dda50ce",
+    "sources": [
+      {
+        "id": "7534489701462958080",
+        "url": "https://www.linkedin.com/posts/surya-chandravayu_intraedge-hiringalert-seniorsoftwareengineer-activity-7534489701462958080-z2Ii",
+        "author": {
+          "key": "profile:surya-chandravayu",
+          "name": "Surya chandra",
+          "profileUrl": "https://www.linkedin.com/in/surya-chandravayu?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAC9zinkBnjdWWo9gnhzSyWyoD8O-a9uGTik",
+          "headline": "Founder @ Vayuputra Training and Placement Institute (SurVayu)|Interview Readiness|Helping Companies Find Interview-Ready Software Professionals",
+          "type": "person"
+        },
+        "text": "HIRING ALERT | INTRAEDGE | SENIOR SOFTWARE ENGINEER\nIntraEdge is hiring experienced professionals for the position of Senior Software Engineer (Full Stack – Java + React).\n\nINTERESTED IN THIS OPPORTUNITY?\nComment \"INTERESTED\" or DM us for the application link.\nFollow us for more IT job updates, remote opportunities, and experienced-level hiring alerts.\nIntraEdge HiringAlert SeniorSoftwareEngineer JavaDeveloper ReactDeveloper FullStackDeveloper SpringBoot JavaJobs ReactJobs RemoteJobs PuneJobs SoftwareEngineer ITJobs TechHiring",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-04T05:32:08.878Z",
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior Software Engineer (Full Stack – Java + React)",
+        "employer": "IntraEdge",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "openings": [
+            {
+              "arrangements": ["unstated"],
+              "places": [],
+              "placeStrictness": "unstated"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": [
+          {
+            "kind": "city",
+            "name": "Pune",
+            "countryCode": "IN"
+          }
+        ],
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): PuneJobs is a hashtag: placeHint city Pune, IN only; no place or arrangement stated (RemoteJobs is a hashtag too). (post job 01a23fa5-c262-7318-9f1d-bce5345fbe33)"
+  },
+  {
+    "rawItemId": "01a1fd58-c288-7115-af4d-c9c4d92a77c9",
+    "sources": [
+      {
+        "id": "7529548040219750402",
+        "url": "https://www.linkedin.com/posts/palantir-ai-solutions_onsite-hybrid-remote-activity-7529548040219750402-WlQI",
+        "author": {
+          "key": "company:palantir-ai-solutions",
+          "name": "Palantir AI Solutions",
+          "profileUrl": "https://www.linkedin.com/company/palantir-ai-solutions/posts",
+          "headline": "248 followers",
+          "type": "company"
+        },
+        "text": "Role : Senior .NET Full Stack Developer\nSend your resumes to email : careers@palantiraisol.com\n\nKey Responsibilities\nDesign, develop, test, and deploy web-based applications using .NET Core/.NET 8, C#, Core, and Web APIs.\nDevelop responsive and user-friendly front-end applications using Angular, React, JavaScript, TypeScript, HTML5, and CSS3.\nBuild and consume RESTful APIs and integrate third-party services.\nWrite clean, scalable, secure, and maintainable code following coding standards and best practices.\nDevelop database objects, optimize SQL queries, and maintain database performance.\nCollaborate with Business Analysts, Architects, Product Owners, and QA teams throughout the SDLC.\nPerform code reviews, troubleshoot production issues, and implement fixes.\nParticipate in Agile ceremonies including sprint planning, daily stand-ups, retrospectives, and demos.\n\nonsite hybrid remote jobs devops dotnet sdet qa nodejs react fullstack frontend hadoop qualityengineer contract\n\njob jobopening openings hiring hiringimmediately hotlist sales benchsales benchsalesrecruiter benchsalesrecruiters benchsale vendorlist vendors vendorslist vendor recruitment recruiters c2c c2crequirements c2cvendors c2chotlist c2cjobs c2cusajobs c2crequirement c2chiring c2croles c2crecruiters corp2corp updating requirements requirement c2creqs c2cvendorlist list post comment distribution sales email recruitment linkedin recuriting salesrecruiters salesrecruiter salesrecruitment salesrecruiting hotlist hotlists hotlisting hiring\n\npreferred dailyrequirements urgentrequirement urgenthiring opt usc h1b usitrecruitment usitrecruiters usbenchsales opportunity\n\nc2c c2crequirements c2crecruiters c2cjobs c2cconsultants c2cvendors c2chiring c2chotlist c2cavailable c2creqs c2croles c2cusajobs c2cvendorlist c2crequirement c2cvendores c2cvendors c2cvendorlist c2cvendor w2requirements w2 w2only crop2crop c2c c2crecruiters c2cconsultant c2crequirements c2cconsultants c2cconsultats c2cjobs c2cvendors c2creqs c2chiring c2chotlist c2crequirement c2cvendorlist c2cvendores c2cvendor c2cavailable c2croles c2cusajobs croptocrop contract vendorslist usitrecruiting usitrecruiters usitbenchsales usitjobs usitrecruiter usitstaffing uscitizen uscitizenship usajobs greencard gcead GC w2job w2contract w2 w2requirement w2only w2jobs w2requirements w2contract hexaware linkedinposts linkedin linkedinfamily linkedinpost linkedinconnections linkedinconnection linkedinjobs uscitizen usc greencard GC Hybrid remoteworking remoteroles remotework remote remotejobs remotejob remoterole remoteopportunties remoteroles remote linkedinposts linkedinfamily linkedinconnections linkedinpost linkedinconnection linkedin",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-11-20T14:15:45.026Z",
+        "original": null,
+        "links": {
+          "emails": ["careers@palantiraisol.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior .NET Full Stack Developer",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "careers@palantiraisol.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "workAuthorization": [],
+          "sponsorship": "unstated",
+          "openings": [
+            {
+              "arrangements": ["unstated"],
+              "places": [],
+              "placeStrictness": "unstated"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": [
+          {
+            "kind": "country",
+            "code": "US"
+          }
+        ],
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): only a US staffing tag block (c2c, w2, usc, h1b, greencard): placeHint US, no work authorization requirement, no place. (post job 01a1ff90-cd8a-777b-a477-c3da6ee7382a)"
+  },
+  {
+    "rawItemId": "01a23936-6059-7537-99a4-e15651f29d9c",
+    "sources": [
+      {
+        "id": "7533763614818811904",
+        "url": "https://www.linkedin.com/posts/rakesh-kumar-010331250_aiengineer-azureopenai-azureaifoundry-activity-7533763614818811904-WQWn",
+        "author": {
+          "key": "profile:rakesh-kumar-010331250",
+          "name": "Rakesh Kumar",
+          "profileUrl": "https://www.linkedin.com/in/rakesh-kumar-010331250?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAD38HcwBfB-iHzXi-wYwBeMSriYi0zQN1QU",
+          "headline": ".",
+          "type": "person"
+        },
+        "text": "# Job Description – AI Engineer (Applied AI & Automation)\n**Experience:** 7 Years\\\n**Role:** AI Engineer – Applied AI & Automation\\\n**Location:** Remote / As per Client Requirement\\\n**Employment Type:** Contract\n### Job Summary\nWe are looking for a hands-on AI Engineer with strong experience in Microsoft AI technologies, LLMs, automation, and data engineering. The candidate will be responsible for designing, developing, and deploying production-ready AI applications, intelligent agents, RAG solutions, and automated business workflows.\nThe role requires end-to-end ownership, from understanding business requirements to production deployment, governance, and continuous improvement.\n### Key Responsibilities\n- Design and deploy AI-powered applications and agents using Azure OpenAI, Azure AI Foundry, and Copilot Studio.\n- Develop RAG-based solutions using enterprise data from SharePoint, Dataverse, and Microsoft Fabric.\n- Build agentic AI workflows with human-in-the-loop capabilities.\n- Develop AI and data pipelines using Azure Data Factory, Microsoft Fabric, Synapse, and Power Automate.\n- Automate business processes across Dynamics 365, Power Platform, and Microsoft 365.\n- Integrate CRM, CDP, and marketing automation platforms such as HubSpot, Salesforce Marketing Cloud, and Dynamics 365 Customer Insights.\n- Implement AI-driven customer segmentation, personalization, lead scoring, and campaign automation.\n- Build Power BI dashboards for campaign performance, attribution, and business reporting.\n- Manage end-to-end project delivery, stakeholder communication, and production deployment.\n- Implement security, governance, monitoring, logging, and CI/CD practices.\n### Required Skills\n- 4–5 years of experience in AI, ML, Data Engineering, or Automation.\n- Strong hands-on experience with Python and SQL.\n- Expertise in Azure OpenAI, Azure AI Foundry, LLMs, Prompt Engineering, and RAG.\n- Experience with AI Agents, Agentic Workflows, and Copilot Studio.\n- Hands-on experience with Power Automate, Power Apps, Dataverse, and SharePoint.\n- Experience with Azure Data Factory, Microsoft Fabric, Synapse, and Power BI.\n- Knowledge of Dynamics 365 integrations, REST APIs, webhooks, and Microsoft Graph API.\n- Experience with Git, Azure DevOps/GitHub, CI/CD, testing, and monitoring.\n- Understanding of AI security, data privacy, and responsible AI practices.\n- Ability to independently manage projects and communicate with senior stakeholders.\n### Good to Have\n- Experience with HubSpot, Salesforce Marketing Cloud, Klaviyo, or other Martech platforms.\n- Experience delivering AI solutions in production environments.\n- UAE regulatory and data governance knowledge.\n### Interested Candidates\nShare your updated CV on WhatsApp:\n**Contact Person:** rsharma1@forcecraver.com\n**WhatsApp:** +91 7291874076 ( No calls Whatsapp resume )\n\\AIEngineer AzureOpenAI AzureAIFoundry RAG AgenticAI Python CopilotStudio PowerAutomate MicrosoftFabric Hiring",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-02T05:26:56.332Z",
+        "original": null,
+        "links": {
+          "emails": ["rsharma1@forcecraver.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "AI Engineer – Applied AI & Automation",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "rsharma1@forcecraver.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "contractType": "contract",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "placeStrictness": "unstated"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): +91 WhatsApp number and \"UAE regulatory\" knowledge are no clue: the remote opening stays unstated, no hint. (post job 01a23936-621b-7298-bd4a-90b12f711eec)"
+  },
+  {
+    "rawItemId": "01a235c4-fb04-77ec-83b9-e00ffac715d7",
+    "sources": [
+      {
+        "id": "7533802109838938112",
+        "url": "https://www.linkedin.com/posts/sonia-k-44a255352_hiring-seniorfullstackdeveloper-reactjs-activity-7533802109838938112-gGqY",
+        "author": {
+          "key": "profile:sonia-k-44a255352",
+          "name": "Sonia K",
+          "profileUrl": "https://www.linkedin.com/in/sonia-k-44a255352?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAFf1MToB0QPJB0MsR7DOnezyB0s5LYzrho4",
+          "headline": "Recruiter At Achutha Associates",
+          "type": "person"
+        },
+        "text": "We’re Hiring – Senior Full-Stack Developer (React, TypeScript & Oracle EBS / ORDS)\n\nWe are looking for an experienced Senior Full-Stack Developer with strong expertise in React, TypeScript, Oracle EBS, and ORDS to develop and maintain enterprise-grade web applications.\n\nRole: Senior Full-Stack Developer\nWork Mode: Offshore / Remote\nExperience: Senior-level experience required\n\nMandatory Technical Skills\n\n- Strong hands-on experience with React.js (v18+), TypeScript, JavaScript (ESNext), and Vite.\n- Extensive experience with AG Grid, including custom cell renderers, editors, and virtualized tables.\n- Strong expertise in Oracle Database (12c/19c) and advanced PL/SQL.\n- Hands-on experience with Oracle REST Data Services (ORDS) and REST API development.\n- Working knowledge of Oracle E-Business Suite (EBS R12.2) architecture.\n- Experience with ICX session validation, cookie authentication, CSRF tokens, and security handling.\n- Strong experience with GitHub Copilot, Copilot Chat, AI-assisted coding, and test generation.\n- Familiarity with OpenAI / Azure OpenAI API integrations.\n- Experience with Vitest / Jest, React Testing Library, Git, and code reviews.\n\nKey Responsibilities\n\n- Develop responsive, high-performance React and TypeScript applications.\n- Build complex data-entry interfaces using AG Grid.\n- Develop secure REST APIs using Oracle ORDS.\n- Create and optimize PL/SQL packages, procedures, functions, and views.\n- Integrate applications with Oracle EBS R12.2.\n- Leverage GitHub Copilot for coding, testing, and refactoring.\n- Ensure application quality, security, and deployment standards.\n\nInterested candidates can share their updated resumes:\n\nEmail: sonia@achutha.com\nWhatsApp: 9025372346\n\nHiring SeniorFullStackDeveloper ReactJS TypeScript OracleEBS ORDS OracleDatabase PLSQL AGGrid GitHubCopilot AzureOpenAI OpenAI FullStackDeveloper RemoteJobs ITJobs TechHiring ImmediateHiring",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-02T07:59:54.260Z",
+        "original": null,
+        "links": {
+          "emails": ["sonia@achutha.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior Full-Stack Developer",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "sonia@achutha.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "placeStrictness": "unstated"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): \"Offshore / Remote\" and a 10-digit WhatsApp number are no clue: the remote opening stays unstated, no hint. (post job 01a235c4-fcde-724f-8698-68b7dad64895)"
+  },
+  {
+    "rawItemId": "01a23221-d78e-7632-bfdf-bc1a9348bb7a",
+    "sources": [
+      {
+        "id": "7533541889594257408",
+        "url": "https://www.linkedin.com/posts/archana-prajapati-69a248296_onsite-hybrid-remote-activity-7533541889594257408-fQmT",
+        "author": {
+          "key": "profile:archana-prajapati-69a248296",
+          "name": "ARCHANA PRAJAPATI",
+          "profileUrl": "https://www.linkedin.com/in/archana-prajapati-69a248296?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAEeVNdYBuT_nNoOqepIRcuP443L_YIROlwI",
+          "headline": "OPT Recruiter",
+          "type": "person"
+        },
+        "text": "Job Title: SAP MRO Solution Architect\nEXP : 5-7 years of EXP\nJob Type: C2C\nWork Authorization: OPT\n\nSend your Resume : archana@bluerocktalentgroup.com\n\nSummary\nWe are seeking an experienced SAP MRO Solution Architect to lead the design and implementation of enterprise-wide Maintenance, Repair, and Operations (MRO) solutions within SAP S/4HANA. The architect will be responsible for defining end-to-end asset management, maintenance, inventory, procurement, and warehouse solutions, ensuring alignment with business objectives and industry best practices.\n\nKey Responsibilities\nSolution Architecture & Strategy\nDefine and govern end-to-end SAP MRO architecture across maintenance, inventory, procurement, warehouse, and finance processes.\nDevelop target-state architecture and transformation roadmaps for SAP S/4HANA Asset Management.\nLead solution design workshops and business process harmonization initiatives.\nEstablish architecture standards, governance models, and best practices.\nBusiness Process Design\nDesign integrated maintenance processes including:\nPreventive Maintenance\nPredictive Maintenance\nCorrective Maintenance\nReliability-Centered Maintenance (RCM)\nTurnaround/Shutdown Management\n\nonsite hybrid remote jobs devops dotnet sdet qa nodejs react fullstack frontend hadoop qualityengineer contract\njob jobopening openings hiring hiringimmediately hotlist sales benchsales benchsalesrecruiter benchsalesrecruiters benchsale vendorlist vendors vendorslist vendor recruitment recruiters c2c c2crequirements c2cvendors c2chotlist c2cjobs c2cusajobs c2crequirement c2chiring c2croles c2crecruiters corp2corp updating requirements requirement c2creqs c2cvendorlist list post comment distribution sales email recruitment linkedin recuriting salesrecruiters salesrecruiter salesrecruitment salesrecruiting hotlist hotlists hotlisting hiring\npreferred dailyrequirements urgentrequirement urgenthiring opt usc h1b usitrecruitment usitrecruiters usbenchsales opportunity\nc2c c2crequirements c2crecruiters c2cjobs c2cconsultants c2cvendors c2chiring c2chotlist c2cavailable c2creqs c2croles c2cusajobs c2cvendorlist c2crequirement c2cvendores c2cvendors c2cvendorlist c2cvendor w2requirements w2 w2only crop2crop c2c c2crecruiters c2cconsultant c2crequirements c2cconsultants c2cconsultats c2cjobs c2cvendors c2creqs c2chiring c2chotlist c2crequirement c2cvendorlist c2cvendores c2cvendor c2cavailable c2croles c2cusajobs croptocrop contract vendorslist usitrecruiting usitrecruiters usitbenchsales usitjobs usitrecruiter usitstaffing uscitizen uscitizenship usajobs greencard gcead GC w2job w2contract w2 w2requirement w2only w2jobs w2requirements w2contract hexaware linkedinposts linkedin linkedinfamily linkedinpost linkedinconnections linkedinconnection linkedinjobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-01T14:45:52.919Z",
+        "original": null,
+        "links": {
+          "emails": ["archana@bluerocktalentgroup.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "SAP MRO Solution Architect",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "archana@bluerocktalentgroup.com",
+        "facts": {
+          "roleKind": "other",
+          "contractType": "contract",
+          "workAuthorization": [
+            {
+              "kind": "work-permit",
+              "place": "US"
+            }
+          ],
+          "sponsorship": "unstated",
+          "openings": [
+            {
+              "arrangements": ["unstated"],
+              "places": [],
+              "placeStrictness": "unstated"
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "placeHint": [
+          {
+            "kind": "country",
+            "code": "US"
+          }
+        ],
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): \"Work Authorization: OPT\" is a stated US status: work-permit US (sure); the tag block gives placeHint US; no place stated. (post job 01a23221-d9a4-76fa-ab86-e3cf0cb8c486)"
+  },
+  {
+    "rawItemId": "01a23e62-5c86-73ad-be61-7f3d6b7ec83f",
+    "sources": [
+      {
+        "id": "7534371006610714624",
+        "url": "https://www.linkedin.com/posts/philadelphia-jobs_httpsjobsrminecomjobustechnical-lead-activity-7534371006610714624-lkJa",
+        "author": {
+          "key": "company:philadelphia-jobs",
+          "name": "Philadelphia Jobs",
+          "profileUrl": "https://www.linkedin.com/showcase/philadelphia-jobs/posts",
+          "headline": "2,292 followers",
+          "type": "company"
+        },
+        "text": "hiring Technical Lead\n\nApply here: https://lnkd.in/gS2zYPfk\n\nFast growth fintech firm hiring Technical Lead to reimagine a new AI driven web application! This Jobot Job is hosted by: Christine McNamara Are you a fit? Easy Apply now by clicking the \"Quick Apply\" button and sending us your resume. Salary: $150,000 - $210,000 per year A bit about us: We are seeking a Senior Full Stack Engineer to design, build, and scale modern web applications across both frontend and backend environments. This individual will play a key role in delivering high-impact, cloud-based solutions and driving technical best practices across the engineering team. This is an ideal opportunity for someone who thrives in a fast-paced environment and is excited about building scalable systems within reinsurance or broader financial services platforms. Why join us? Annual performance bonus Medical, dental, vision coverage 401k with 4% match Unlimited PTO Remote flexibility Competitive compensation packages Job Details Key Responsibilities Design, build, and maintain full stack applications across frontend, backend, APIs, and infrastructure layers Develop backend services using Python",
+        "truncated": false,
+        "attachedUrls": [
+          "https://jobsrmine.com/job/us/technical-lead/3230647835"
+        ],
+        "postedAt": "2026-12-03T21:40:29.820Z",
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": [
+            "https://lnkd.in/gS2zYPfk",
+            "https://jobsrmine.com/job/us/technical-lead/3230647835"
+          ]
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Technical Lead",
+        "employer": null,
+        "applyKinds": ["external_link"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "tech_lead",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "placeStrictness": "implied"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": null,
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): \"401k with 4% match\" implies US for the remote opening; US dollar pay, the author page and the /us/ link are no clue. (post job 01a23e62-5e5f-75e7-8e8b-0c1672484dab)"
+  },
+  {
+    "rawItemId": "01a23934-ecdd-7702-8cc9-6313c9d1f853",
+    "sources": [
+      {
+        "id": "7534023984544239616",
+        "url": "https://www.linkedin.com/posts/shubham-s-t-04284a22a_home-activity-7534023984544239616-MKKe",
+        "author": {
+          "key": "profile:shubham-s-t-04284a22a",
+          "name": "Shubham S. T.",
+          "profileUrl": "https://www.linkedin.com/in/shubham-s-t-04284a22a?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAADlvB7IBUySksJnRGHeNgquiCm7WHBNZ4EA",
+          "headline": "HR Generalist | Talent Acquisition Specialist | 6+ Years of Experience | End-to-End Recruitment | IT & Non-IT Hiring | Stakeholder Management | HR Operations",
+          "type": "person"
+        },
+        "text": "We're Hiring | AI/ML Engineer\n\nWe are looking for an experienced AI/ML Engineer to join our team for an exciting opportunity focused on Agentic AI and Enterprise Automation.\n\nPosition Details:\n\n- Role: AI/ML Engineer\n- Experience: 4+ Years\n- Duration: 6+ Months (Extendable)\n- Location: Remote / Bengaluru (Hybrid)\n- Preference: Bengaluru-based candidates preferred\n- Work Schedule: US Team Shift Overlap\n- Interview Mode: Video/Zoom\n- Interview Rounds: 2\n- Employment Type: Contract (No conversion)\n\nKey Skills & Responsibilities:\n\n- Strong Python development and production AI/ML experience.\n- Hands-on experience with LLMs, Agentic AI and multi-step AI workflows.\n- Experience with Moveworks or similar enterprise AI platforms.\n- Knowledge of RAG, Vector Search and Azure OpenAI.\n- Experience with REST APIs and enterprise integrations.\n- Strong understanding of ML model evaluation (Precision, Recall, F1 Score, Accuracy).\n- Experience with ServiceNow / ITSM data is an advantage.\n- Knowledge of Azure, AWS, SQL, Node.js or TypeScript is preferred.\n\nWhat We're Looking For:\nA hands-on AI/ML professional with strong development, troubleshooting, integration and production-support experience.\n\nInterested candidates: Please share your updated resume at sthakare@dgntechnologies.com or connect via DM.\n\nBest Regards,\n\nShubham S Thakare\nDGN Technologies Inc.\n\nEmail: sthakare@dgntechnologies.com\nCell / WhatsApp: +91 8551995176\nhttps://lnkd.in/gx5wTDZw\n\nHiring AIJobs MLJobs AIEngineer MLEngineer AgenticAI GenerativeAI PythonJobs LLM AzureOpenAI Moveworks RAG BengaluruJobs RemoteJobs ITJobs",
+        "truncated": false,
+        "attachedUrls": ["https://dgntechnologies.com/"],
+        "postedAt": "2026-12-02T22:41:33.312Z",
+        "original": null,
+        "links": {
+          "emails": ["sthakare@dgntechnologies.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": ["https://lnkd.in/gx5wTDZw", "https://dgntechnologies.com/"]
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "AI/ML Engineer",
+        "employer": "DGN Technologies Inc.",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "sthakare@dgntechnologies.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "contractType": "contract",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "implied"
+            },
+            {
+              "arrangements": ["hybrid"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Bengaluru",
+                  "countryCode": "IN"
+                }
+              ],
+              "placeStrictness": "label"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "placeHint": [
+          {
+            "kind": "city",
+            "name": "Bengaluru",
+            "countryCode": "IN"
+          }
+        ],
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): \"Remote / Bengaluru (Hybrid)\": the placeless remote opening borrows IN (implied) from the same line; hybrid Bengaluru is label. Doubt: BengaluruJobs as placeHint. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
+  },
+  {
+    "rawItemId": "01a255fb-08d6-729d-95e3-7ff12ed3c7f6",
+    "sources": [
+      {
+        "id": "7536063656292376576",
+        "url": "https://www.linkedin.com/posts/prafulla-waghmare-b17bb83b1_hiring-aijobs-machinelearning-activity-7536063656292376576-25W1",
+        "author": {
+          "key": "profile:prafulla-waghmare-b17bb83b1",
+          "name": "Prafulla Waghmare",
+          "profileUrl": "https://www.linkedin.com/in/prafulla-waghmare-b17bb83b1?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAGS8S0MBjvuUMVb54QEYDJYJcesmIs60X1o",
+          "headline": "Technical Recruiter",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | SENIOR AI RESEARCH ENGINEER / PRINCIPAL APPLIED SCIENTIST\nAre you passionate about cutting-edge AI research, Machine Learning and Deep Learning? Here is an exciting opportunity to work on advanced AI technologies and build scalable, production-ready AI solutions!\nJob Details:\nRole: Senior AI Research Engineer / Principal Applied Scientist\nExperience: 10+ Years\nLocation: Remote (India)\nWork Mode: Permanent Remote\nBudget: Up to ₹35 LPA\nJoining: Immediate\nOpen Positions: 1\nKey Responsibilities:\nConduct advanced AI/ML research and develop innovative ML/DL models.\nDesign, develop, train and optimize advanced machine learning architectures.\nWork on Computer Vision, Multimodal AI and Natural Language Processing (NLP).\nDevelop and implement research models using Python, PyTorch and TensorFlow.\nConvert research prototypes into scalable, production-ready AI solutions.\nOptimize model performance, accuracy, scalability and efficiency.\nCollaborate with research and engineering teams.\nContribute to research publications, patents and technical innovations.\nRequired Skills:\n10+ years of experience in AI/ML, Machine Learning, Deep Learning or Applied AI.\nStrong hands-on expertise in Python programming.\nExcellent experience with PyTorch and/or TensorFlow.\nStrong understanding of advanced ML/DL architectures and algorithms.\nResearch and model development experience in one or more of:\nComputer Vision\nMultimodal AI\nNatural Language Processing (NLP)\nProven experience translating research concepts into production applications.\nGood to Have:\nResearch publications in reputed AI/ML conferences or journals.\nPatents or significant contributions to AI innovations.\nExperience with reputed AI research labs or advanced R&D teams.\nStrong software engineering and problem-solving skills.\nPreference: Candidates with strong AI/ML research backgrounds, hands-on model development and research publications will be highly preferred.\nInterested candidates: Share your updated resume at:\nhr@xtagservices.com\nPlease mention AI Research Engineer in the subject line.\nReferrals are welcome! Tag or share with relevant AI/ML professionals.\nHiring AIJobs MachineLearning DeepLearning AIResearch AppliedAI PrincipalAppliedScientist Python PyTorch TensorFlow ComputerVision MultimodalAI NLP RemoteJobs TechHiring IndiaJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-08T13:46:28.952Z",
+        "original": null,
+        "links": {
+          "emails": ["hr@xtagservices.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": false
+    },
+    "roles": [
+      {
+        "title": "Senior AI Research Engineer / Principal Applied Scientist",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "hr@xtagservices.com",
+        "facts": {
+          "roleKind": "ml_engineer",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "IN"
+                }
+              ],
+              "placeStrictness": "label"
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": false
+      }
+    ],
+    "note": "location inference (drafted, unreviewed): a stated place wins over pay and notice clues. \"Location: Remote (India)\" is a stated place, so the opening is IN as label, never implied, even with \"Up to ₹35 LPA\" and \"Joining: Immediate\". placeHint left unlabelled (the IndiaJobs tag would give a hint of IN). (post job 01a255fb-0a90-753f-b106-0e11fa189c72)"
   }
 ]

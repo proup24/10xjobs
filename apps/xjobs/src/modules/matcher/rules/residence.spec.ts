@@ -74,6 +74,16 @@ describe('residenceApplies', () => {
     expect(applies('limit', false)).toBe(true);
     expect(applies('label', false)).toBe(true);
   });
+  it('never applies to an implied place', () => {
+    for (const bind of [true, false])
+      expect(
+        residenceApplies(
+          opening({ places, placeStrictness: 'implied' }),
+          ['MA'],
+          bind,
+        ),
+      ).toBe(false);
+  });
   it('skips mention, LinkedIn places, no places, no homes', () => {
     expect(
       residenceApplies(

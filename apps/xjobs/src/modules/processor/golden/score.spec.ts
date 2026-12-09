@@ -191,6 +191,139 @@ describe('openingPlaces confidence', () => {
   });
 });
 
+describe('location inference facts', () => {
+  /** A document whose one opening is India, implied by a pay clue. */
+  function impliedDoc() {
+    const doc = fixtureDocument();
+    doc.openings[0].places = [{ kind: 'country', code: 'IN' }];
+    doc.openings[0].placeStrictness = 'implied';
+    doc.openings[0].quote = '12-18 LPA';
+    return doc;
+  }
+  const opening = (placeStrictness: string) => ({
+    arrangements: ['remote'],
+    places: [{ kind: 'country' as const, code: 'IN' }],
+    placeStrictness,
+  });
+
+  it('scores an implied opening against an implied label as right', () => {
+    const c = matchingCase();
+    c.expected.openings = [opening('implied')];
+    expect(scoreCase(impliedDoc(), c).facts.openingStrictness).toMatchObject({
+      correct: 1,
+      want: ['implied'],
+      got: ['implied'],
+    });
+  });
+
+  it('scores an implied opening against a label as wrong', () => {
+    const c = matchingCase();
+    c.expected.openings = [opening('label')];
+    expect(scoreCase(impliedDoc(), c).facts.openingStrictness).toMatchObject({
+      correct: 0,
+    });
+  });
+
+  it('compares opening strictness as a multiset', () => {
+    const doc = impliedDoc();
+    doc.openings.push({ ...doc.openings[0], placeStrictness: 'label' });
+    const c = matchingCase();
+    c.expected.openings = [opening('label'), opening('implied')];
+    expect(scoreCase(doc, c).facts.openingStrictness?.correct).toBe(1);
+    c.expected.openings = [opening('label'), opening('label')];
+    expect(scoreCase(doc, c).facts.openingStrictness?.correct).toBe(0);
+  });
+
+  it('scores opening time zones only when a golden opening has them', () => {
+    const doc = fixtureDocument();
+    doc.openings[0].timezones = [{ fromUtc: 4, toUtc: 4, label: 'GST' }];
+    const c = matchingCase();
+    expect(scoreCase(doc, c).facts.openingTimezones).toBeUndefined();
+    c.expected.openings = [
+      {
+        arrangements: ['remote'],
+        places: [{ kind: 'region', code: 'EMEA' }],
+        placeStrictness: 'limit',
+        timezones: [{ fromUtc: 4, toUtc: 4 }],
+      },
+    ];
+    expect(scoreCase(doc, c).facts.openingTimezones).toMatchObject({
+      correct: 1,
+      want: ['4..4'],
+      got: ['4..4'],
+    });
+    doc.openings[0].timezones = [];
+    expect(scoreCase(doc, c).facts.openingTimezones?.correct).toBe(0);
+  });
+
+  it('scores work authorization requirements as kind:place', () => {
+    const doc = fixtureDocument();
+    doc.workAuthorization.value = {
+      requirements: [{ kind: 'work-permit', place: 'US' }],
+      sponsorship: 'unstated',
+    };
+    const c = matchingCase();
+    expect(scoreCase(doc, c).facts.workAuthorization).toBeUndefined();
+    c.expected.workAuthorization = [{ kind: 'work-permit', place: 'US' }];
+    expect(scoreCase(doc, c).facts.workAuthorization).toMatchObject({
+      correct: 1,
+      want: ['work-permit:US'],
+      got: ['work-permit:US'],
+      confidence: 'sure',
+    });
+    c.expected.workAuthorization = [];
+    expect(scoreCase(doc, c).facts.workAuthorization?.correct).toBe(0);
+  });
+
+  it('reports the new facts without counting them toward sureContradicted', () => {
+    const doc = fixtureDocument();
+    doc.workAuthorization.value = {
+      requirements: [{ kind: 'work-permit', place: 'US' }],
+      sponsorship: 'unstated',
+    };
+    const c = matchingCase();
+    c.expected.openings = [
+      {
+        arrangements: ['remote'],
+        places: [{ kind: 'region', code: 'EMEA' }],
+        placeStrictness: 'label',
+        timezones: [{ fromUtc: 4, toUtc: 4 }],
+      },
+    ];
+    c.expected.workAuthorization = [];
+    const scores = scoreCase(doc, c);
+    for (const name of [
+      'openingStrictness',
+      'openingTimezones',
+      'workAuthorization',
+    ] as const)
+      expect(scores.facts[name], name).toMatchObject({
+        correct: 0,
+        confidence: 'sure',
+      });
+    const report = summarize([scores]);
+    expect(report.facts.openingStrictness).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.facts.openingTimezones).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.facts.workAuthorization).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.sureContradicted).toBe(0);
+    expect(report.casesWithSureContradiction).toBe(0);
+    expect(report.bars.sureContradicted).toBe(true);
+  });
+
+  it('ignores a derived work authorization requirement', () => {
+    const doc = fixtureDocument();
+    doc.workAuthorization.value = {
+      requirements: [
+        { kind: 'work-permit', place: 'IN', derived: 'no-sponsorship' },
+      ] as never,
+      sponsorship: 'no',
+    };
+    const c = matchingCase();
+    c.expected.workAuthorization = [];
+    expect(scoreCase(doc, c).facts.workAuthorization?.correct).toBe(1);
+  });
+});
+
 describe('summarize', () => {
   it('passes when every bar holds', () => {
     const report = summarize([

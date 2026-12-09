@@ -185,4 +185,19 @@ describe('deriveFromNoSponsorship', () => {
       deriveFromNoSponsorship(value, [opening({ places: [] })], null),
     ).toEqual(value);
   });
+  it('derives a permit for an implied place', () => {
+    expect(
+      deriveFromNoSponsorship(
+        wa('no'),
+        [
+          opening({
+            places: [country('IN')],
+            placeStrictness: 'implied',
+            quote: '₹12-18 LPA',
+          }),
+        ],
+        null,
+      ),
+    ).toEqual(derived('IN'));
+  });
 });

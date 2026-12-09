@@ -4,13 +4,20 @@ import sample from '../../../ingest/normalize/posts/sample/sample.json';
 import { loadPostGolden } from './golden-posts';
 
 const cases = loadPostGolden();
+/** The first import's cases; cases added later (`--add`) follow them. */
+const sampleCases = cases.slice(0, sample.length);
 
 describe('the post golden set', () => {
-  it('holds the 150 sample posts, in sample order', () => {
-    expect(cases).toHaveLength(150);
-    expect(cases.map((c) => c.rawItemId)).toEqual(
+  it('starts with the 150 sample posts, in sample order', () => {
+    expect(sample).toHaveLength(150);
+    expect(sampleCases.map((c) => c.rawItemId)).toEqual(
       sample.map((s) => s.rawItemId),
     );
+  });
+
+  it('holds each raw item once', () => {
+    const ids = cases.map((c) => c.rawItemId);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('rules the owner examples #11, #13 and #32 junk, reviewed', () => {
@@ -34,7 +41,7 @@ describe('the post golden set', () => {
   });
 
   it('keeps every other sample verdict, or narrows a sample hiring to junk, with a reason that belongs to it', () => {
-    cases.forEach((c, i) => {
+    sampleCases.forEach((c, i) => {
       if (c.verdict.reviewed) return;
       // The pre-label applies the owner's junk signs, which slice 02's sample had no label for.
       expect(c.verdict.value).toBeOneOf(

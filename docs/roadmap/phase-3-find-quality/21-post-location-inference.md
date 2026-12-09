@@ -1,6 +1,8 @@
 # 21: Post location inference
 
-Found 2026-12-04 on `10xjobs-dev`. Not yet brainstormed.
+Found 2026-12-04 on `10xjobs-dev`.
+
+Status: building. Spec: `docs/superpowers/specs/2026-12-09-post-location-inference-design.md`. PR: [#232](https://github.com/proup24/10xjobs/pull/232).
 
 ## Problem
 
@@ -12,7 +14,7 @@ Cases seen in the week to 12-04:
 - "Remote / Bengaluru (Hybrid)", "Bengaluru-based preferred": extracted as a placeless remote opening plus a hybrid Bengaluru one; the best opening wins, so it qualified.
 - A time zone with no place ("US shift overlap").
 
-## Open questions
+## Open questions (as first written; decided in the spec, see Decisions below)
 
 - Record an inferred place with its evidence and a lower confidence, or a new strictness value?
 - Should a placeless remote opening sharing a quote with a placed one take that country?
@@ -21,3 +23,21 @@ Cases seen in the week to 12-04:
 ## Suggested path
 
 Prompt and golden set first (post set), then a matcher change if a new field is needed, then `db:reprocess`.
+
+## Decisions
+
+The owner's decisions, as the spec states them under ["Decided by the owner"](../../superpowers/specs/2026-12-09-post-location-inference-design.md#decided-by-the-owner-2026-12-09-from-a-labelled-test-of-60-held-posts), in its list "Decided in this brainstorm":
+
+1. An inferred place is marked: a new `placeStrictness` value `implied` (posts only). The matcher treats it like a stated location line (`label`) and its reason says the place was implied and quotes the clue. Only strong clues set it (in-person interview city, PKR, ₹/INR/LPA/LPM/CTC, notice period, IR35, 401k). A time-zone line gives time zones only. A stated place always wins, and conflicting clues give no place.
+2. Hashtag hints are stored in a separate role-level `placeHint` that nothing reads yet. They never go into an opening's `places`.
+3. A placeless remote opening takes its placed sibling's country, as `implied`, only when both openings come from one line or one quote ("Remote / Bengaluru (Hybrid)"). Separate statements borrow nothing.
+4. Work status maps onto the existing schema. A stated list of accepted US statuses ("Work Authorization: OPT", "Visa: USC/GC/H1B", "GC/EAD", "H1B transfer") gives `work-permit US`. "Non-H1B only" or "No H1B" gives the same requirement plus `sponsorship: "no"`. A stated status is `sure`. Hashtags are not statements. (W2, C2C and 1099 were in the prompt already.)
+5. An implied place counts both ways. Inside the user's places, the location check passes, so the role can be emailed automatically like any other.
+6. Reprocessing goes forward only. `db:reprocess` reaches only posts first seen in the last 7 days. Older held roles stay as they are.
+
+## What is left
+
+- The owner reviews golden post cases 150-165. Unreviewed golden cases block every post bar (`summarizePosts`), so the eval cannot pass until they are reviewed; the spec said otherwise.
+- The paid post eval (`pnpm --filter @xjobs/xjobs processor:eval -- --posts`, about $3). It prints the new `EMAIL_SENDING_KEY`; sending is off on dev from deploy until the owner sets it on the hosted engine.
+- Rollout on dev after merge and deploy: set the key; reprocess the posts first seen in the last 7 days whose roles have a location outcome other than `pass` (`db:reprocess -- --job <id>`, `XJOBS_ALLOW_REMOTE_DB=1`); then the spec's "Rollout on dev" checks (share placed and rejected, every reject on an implied opening with its quote, a US-status post rejected, `placeHint` filled, every automatic email on an implied opening).
+- Conflicting clues (two clues naming different countries, which give no place and both countries in `placeHint`) stay unmeasured: no dev post has them, so the golden set has no case for them.

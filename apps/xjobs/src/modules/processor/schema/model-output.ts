@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ListName } from '../vocab/lists';
 import { confidenceSchema } from './fact';
 import {
+  LISTING_PLACE_STRICTNESS,
   PLACE_STRICTNESS,
   languageSchema,
   rangeSchema,
@@ -27,8 +28,9 @@ const modelFact = <T extends z.ZodType>(value: T) =>
     confidence: confidenceSchema,
   });
 
-export function buildModelOutput(options: ListOptions) {
-  const place = z.discriminatedUnion('kind', [
+/** The place union the generator may return. */
+export function buildModelPlace(options: ListOptions) {
+  return z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('worldwide') }),
     z.strictObject({
       kind: z.literal('region'),
@@ -44,12 +46,21 @@ export function buildModelOutput(options: ListOptions) {
       countryCode: codeEnum('countries', options.countries).nullable(),
     }),
   ]);
+}
+
+export function buildModelOutput(
+  options: ListOptions,
+  opts: { impliedPlaces?: boolean } = {},
+) {
+  const place = buildModelPlace(options);
   const opening = z.strictObject({
     arrangements: z
       .array(codeEnum('arrangements', options.arrangements))
       .min(1),
     places: z.array(place),
-    placeStrictness: z.enum(PLACE_STRICTNESS),
+    placeStrictness: z.enum(
+      opts.impliedPlaces ? PLACE_STRICTNESS : LISTING_PLACE_STRICTNESS,
+    ),
     timezones: z.array(
       z.strictObject({
         fromUtc: utcOffset,

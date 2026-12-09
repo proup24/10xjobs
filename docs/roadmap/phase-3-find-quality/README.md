@@ -42,7 +42,7 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 18  | [Where you can work from](18-where-you-can-work-from.md)                       | Match   | Idea; brainstorm with 20                                                              |
 | 19  | [Engagement and commitment](19-engagement-and-commitment.md)                   | Match   | Idea                                                                                  |
 | 20  | [Fit tiers](20-fit-tiers.md)                                                   | Match   | Idea; brainstorm with 18                                                              |
-| 21  | [Post location inference](21-post-location-inference.md)                       | Enrich  | Idea                                                                                  |
+| 21  | [Post location inference](21-post-location-inference.md)                       | Enrich  | Building                                                                              |
 | 22  | [Company dismissals](22-company-dismissals.md)                                 | Match   | Data look first                                                                       |
 | 23  | [Dismissal report](23-dismissal-report.md)                                     | Ops     | Idea                                                                                  |
 

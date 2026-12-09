@@ -14,6 +14,7 @@ import {
   promptHash,
   systemPrompt,
 } from './prompt';
+import { POST_PROMPT_HEAD } from './post-system.prompt';
 import { SYSTEM_PROMPT } from './system.prompt';
 
 describe('promptHash', () => {
@@ -90,7 +91,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      'ea379b22466b6561aead9d0a0df29844e2297a713fd4cb7a88b50c70008730bf',
+      '36c37396347cef15f3bf318af7dc833184b835683f7aef626b5cc9df223ca642',
     );
   });
 
@@ -154,5 +155,62 @@ describe('postSystemPrompt', () => {
       'links',
     ])
       expect(head).toContain(name);
+  });
+});
+
+describe('post place inference', () => {
+  it('teaches implied post places from strong clues only', () => {
+    for (const s of [
+      '"implied"',
+      'Interview Location',
+      'LPA',
+      'notice period',
+      'IR35',
+      '401k',
+      'UAE timings',
+      'placeHint',
+      'IndiaHiring',
+      'Remote / Bengaluru (Hybrid)',
+    ])
+      expect(POST_PROMPT_HEAD).toContain(s);
+  });
+
+  it('keeps the no-guessing rule with its one named exception', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Nothing is guessed, inferred from a name or a domain, or composed',
+    );
+    expect(POST_PROMPT_HEAD).toContain(
+      "Where a post's role is, when it does not say",
+    );
+  });
+
+  it('closes the pay clues to the named terms', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Any other currency, US dollars and euros included, sets no place.',
+    );
+    expect(POST_PROMPT_HEAD).not.toContain("a country's own currency");
+  });
+
+  it('says hashtags arrive without their # and stay hints', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      "Hashtags reach you with their '#' removed",
+    );
+    expect(POST_PROMPT_HEAD).not.toMatch(/#[A-Za-z]/);
+  });
+
+  it('names the weak clues that set no place and no hint', () => {
+    for (const s of ['phone number', 'Company: X (Country)', 'domain'])
+      expect(POST_PROMPT_HEAD).toContain(s);
+  });
+
+  it('never teaches implied places to listings', () => {
+    expect(SYSTEM_PROMPT).not.toContain('"implied"');
+    expect(SYSTEM_PROMPT).not.toContain('`implied`');
+    expect(SYSTEM_PROMPT).not.toContain('placeHint');
+  });
+
+  it('maps stated US statuses to a US work permit', () => {
+    for (const s of ['Work Authorization: OPT', 'USC/GC/H1B', 'Non-H1B'])
+      expect(SYSTEM_PROMPT).toContain(s);
   });
 });

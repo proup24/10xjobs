@@ -7,7 +7,11 @@ import {
 } from '@xjobs/database/enums';
 import { confidenceSchema } from './fact';
 import { extractionDocumentSchema } from './extraction';
-import { buildModelOutput, type ListOptions } from './model-output';
+import {
+  buildModelOutput,
+  buildModelPlace,
+  type ListOptions,
+} from './model-output';
 
 export const POST_SCHEMA_VERSION = 1;
 
@@ -50,6 +54,25 @@ const howToApplySchema = z.strictObject({
   quote: z.string(),
 });
 
+const storedHintPlace = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('worldwide') }),
+  z.strictObject({ kind: z.literal('region'), code: z.string().min(1) }),
+  z.strictObject({ kind: z.literal('country'), code: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal('city'),
+    name: z.string().min(1),
+    countryCode: z.string().nullable(),
+  }),
+]);
+
+/** A place the post only hints at (a hashtag, a tagged location), with its quote. */
+export const placeHintSchema = z.strictObject({
+  places: z.array(storedHintPlace).min(1),
+  quote: z.string(),
+});
+
+export type PlaceHint = z.infer<typeof placeHintSchema>;
+
 const roleFields = {
   employer: employerSchema,
   authorRelation: z.enum(AUTHOR_RELATIONS),
@@ -64,7 +87,17 @@ const roleFields = {
 export function postModelOutputSchema(options: ListOptions) {
   return z.strictObject({
     verdict: verdictSchema,
-    roles: z.array(buildModelOutput(options).extend(roleFields)),
+    roles: z.array(
+      buildModelOutput(options, { impliedPlaces: true }).extend({
+        ...roleFields,
+        placeHint: z
+          .strictObject({
+            places: z.array(buildModelPlace(options)).min(1),
+            quote: z.string(),
+          })
+          .nullable(),
+      }),
+    ),
   });
 }
 
@@ -86,6 +119,7 @@ export const postDocumentSchema = z
         roleKey: z.string().min(1),
         title: z.string(),
         ...roleFields,
+        placeHint: placeHintSchema.nullable().default(null),
         facts: extractionDocumentSchema,
       }),
     ),
