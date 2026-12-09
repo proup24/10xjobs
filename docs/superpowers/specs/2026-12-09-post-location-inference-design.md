@@ -20,6 +20,8 @@ Do not reopen these.
 
 Correction (owner, 2026-12-09, after merge): notice-period wording ("immediate joiners", "notice period of 30 days") is **not** a region clue and sets no place. The owner never approved it; it was struck from the clues above and from the prompt. "CTC" on its own was struck the same day: Gulf and UK posts use it too.
 
+Correction (owner, 2026-12-09, revision D3): decision 2 is reversed; hashtags set nothing and `placeHint` is removed. See the revision spec.
+
 Decided in this brainstorm:
 
 1. **An inferred place is marked as inferred** (owner chose B over "store it like a stated place"): a new `placeStrictness` value `implied`. The matcher treats it as a stated location line (a `label`): a sure reject outside the user's places, a pass inside them (decision 5), with a reason that says it was implied and quotes the clue. Rejections must carry a reason so wrong ones can be found (CLAUDE.md), and an inference is the likeliest wrong one.
