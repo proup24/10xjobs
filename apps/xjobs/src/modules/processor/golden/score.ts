@@ -17,9 +17,12 @@ export const FACT_NAMES = [
   'yearsRequired',
   'contractMonths',
   'openingPlaces',
+  'openingStrictness',
+  'openingTimezones',
   'mainStack',
   'requiredLanguages',
   'sponsorship',
+  'workAuthorization',
   'salary',
   'junkFlags',
 ] as const;
@@ -203,9 +206,12 @@ export function scoreCase(
   scoreScalars(doc, golden, facts);
   scoreRoleKind(doc, golden, facts);
   scoreOpeningPlaces(doc, c, facts);
+  scoreOpeningStrictness(doc, c, facts);
+  scoreOpeningTimezones(doc, c, facts);
   scoreMainStack(doc, c, facts);
   scoreRequiredLanguages(doc, c, facts);
   scoreSponsorship(doc, c, facts);
+  scoreWorkAuthorization(doc, c, facts);
   scoreSalary(doc, c, facts);
   scoreJunkFlags(doc, c, facts);
 
@@ -355,11 +361,64 @@ function scoreOpeningPlaces(
     correct: sameSet(want, got) ? 1 : 0,
     total: 1,
     decidedBy: doc.openings[0]?.decidedBy ?? null,
-    confidence:
-      doc.openings.length > 0 &&
-      doc.openings.every((opening) => opening.confidence === 'sure')
-        ? 'sure'
-        : 'unsure',
+    confidence: openingsConfidence(doc),
+    want: [...new Set(want)].sort(),
+    got: [...new Set(got)].sort(),
+    quote: doc.openings.map((opening) => opening.quote).join(' | '),
+  };
+}
+
+/** Confidence over the openings: sure only when every opening is sure. */
+const openingsConfidence = (doc: ExtractionDocument): Confidence =>
+  doc.openings.length > 0 &&
+  doc.openings.every((opening) => opening.confidence === 'sure')
+    ? 'sure'
+    : 'unsure';
+
+/** Each opening's `placeStrictness`, compared as a sorted multiset. */
+function scoreOpeningStrictness(
+  doc: ExtractionDocument,
+  c: GoldenCase,
+  facts: FactScores['facts'],
+): void {
+  if (!c.expected.openings) return;
+  const want = c.expected.openings.map((o) => o.placeStrictness).sort();
+  const got = doc.openings.map((o) => o.placeStrictness).sort();
+  facts.openingStrictness = {
+    correct:
+      want.length === got.length && want.every((v, i) => v === got[i]) ? 1 : 0,
+    total: 1,
+    decidedBy: doc.openings[0]?.decidedBy ?? null,
+    confidence: openingsConfidence(doc),
+    want,
+    got,
+    quote: doc.openings.map((opening) => opening.quote).join(' | '),
+  };
+}
+
+const timezoneKeys = (
+  openings: readonly {
+    timezones?: readonly { fromUtc: number; toUtc: number }[];
+  }[],
+): string[] =>
+  openings.flatMap((o) =>
+    (o.timezones ?? []).map((t) => `${t.fromUtc}..${t.toUtc}`),
+  );
+
+/** The openings' time zones as a set of `fromUtc..toUtc`, when a golden opening sets them. */
+function scoreOpeningTimezones(
+  doc: ExtractionDocument,
+  c: GoldenCase,
+  facts: FactScores['facts'],
+): void {
+  if (!c.expected.openings?.some((o) => o.timezones !== undefined)) return;
+  const want = timezoneKeys(c.expected.openings);
+  const got = timezoneKeys(doc.openings);
+  facts.openingTimezones = {
+    correct: sameSet(want, got) ? 1 : 0,
+    total: 1,
+    decidedBy: doc.openings[0]?.decidedBy ?? null,
+    confidence: openingsConfidence(doc),
     want: [...new Set(want)].sort(),
     got: [...new Set(got)].sort(),
     quote: doc.openings.map((opening) => opening.quote).join(' | '),
@@ -521,6 +580,36 @@ function scoreSponsorship(
     doc.workAuthorization,
     c.expected.sponsorship,
     doc.workAuthorization.value?.sponsorship ?? null,
+  );
+}
+
+/**
+ * Stated work authorization requirements as a set of `kind:place`. A
+ * requirement marked `derived` (built from a no-sponsorship line, not stated)
+ * is left out.
+ */
+function scoreWorkAuthorization(
+  doc: ExtractionDocument,
+  c: GoldenCase,
+  facts: FactScores['facts'],
+): void {
+  if (c.expected.workAuthorization === undefined) return;
+  const want = c.expected.workAuthorization.map((r) => `${r.kind}:${r.place}`);
+  const requirements: readonly {
+    kind: string;
+    place: string;
+    derived?: unknown;
+  }[] = doc.workAuthorization.value?.requirements ?? [];
+  const got = requirements
+    .filter((r) => r.derived === undefined)
+    .map((r) => `${r.kind}:${r.place}`);
+  put(
+    facts,
+    'workAuthorization',
+    sameSet(want, got),
+    doc.workAuthorization,
+    [...new Set(want)].sort(),
+    [...new Set(got)].sort(),
   );
 }
 

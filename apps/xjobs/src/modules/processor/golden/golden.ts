@@ -52,11 +52,15 @@ export interface GoldenFacts {
     arrangements: string[];
     places: GoldenPlace[];
     placeStrictness: string;
+    /** UTC offset ranges; scored only when a golden opening sets them. */
+    timezones?: { fromUtc: number; toUtc: number }[];
   }[];
   requirements: GoldenRequirement[];
   groups: { id: string; min: number }[];
   requiredLanguages: { lang: string; level: string }[];
   sponsorship: 'yes' | 'no' | 'unstated';
+  /** Stated work authorization requirements (kind and place code). */
+  workAuthorization?: { kind: string; place: string }[];
   salary: {
     min: number | null;
     max: number | null;
