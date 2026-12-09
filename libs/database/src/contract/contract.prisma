@@ -383,6 +383,9 @@ model EmailSend {
   draftAttempts      Int                   @default(0)
   draftLanguage      String?
   draftSlots         Jsonb?
+  // The warning codes a hand send confirmed (covered, same_role, address_today, address_week):
+  // the claim passes them. Empty for an automatic row.
+  confirmed          String[]              @default([])
   webhookDeliveries  WebhookDelivery[]
   emailQuestions     EmailQuestion[]
   +Timestamps
@@ -390,7 +393,8 @@ model EmailSend {
   @@check(expression: sql`source IN ('auto','hand')`, name: "email_sends_source")
   @@check(expression: sql`status IN ('pending','sending','sent','failed','cancelled','skipped','held')`, name: "email_sends_status")
   @@check(expression: sql`"lastError" IS NULL OR char_length("lastError") <= 200`, name: "email_sends_last_error_length")
-  @@index([userId, postJobId], where: sql`status IN ('pending','sending','sent','held')`, unique: true, name: "email_sends_live_post")
+  // One live email per role (a sibling role of the post may have its own).
+  @@index([userId, jobId], where: sql`status IN ('pending','sending','sent','held')`, unique: true, name: "email_sends_live_job")
   @@index([userId, toNormalized, sentAt])
   @@index([userId, sentAt])
   // The posts page reads a job's newest hand send.

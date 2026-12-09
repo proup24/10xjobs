@@ -188,7 +188,7 @@ const seedCounted = async (e: Emailable, n: number, ago: string) => {
 };
 
 describe('email_enqueue_match', () => {
-  it('two qualified roles of one post enqueued in one transaction leave one row', async () => {
+  it('email_enqueue_match: no row for a sibling of a post with a live row (covered)', async () => {
     const e = await seedHooked({ siblings: ['sibling'] });
     const siblingMatch = await seedMatchOn(
       e.user.id,
@@ -208,7 +208,7 @@ describe('email_enqueue_match', () => {
     });
     expect(r.first).not.toBeNull();
     expect(r.second).toBeNull();
-    expect(r.block).toBe('post_emailed');
+    expect(r.block).toBe('covered');
     expect(r.rows).toEqual([{ id: r.first }]);
   });
 
@@ -306,6 +306,114 @@ describe('email_enqueue_match', () => {
     });
     expect(r.rows).toEqual([{ status: 'pending', source: 'auto' }]);
     expect(r.deliveries).toEqual([]);
+  });
+});
+
+describe('copies on two posts', () => {
+  /**
+   * e's role and a copy of it on another post of e's user (same address and title, qualified,
+   * fresh), each with a pending automatic row, the copy's created 1 s after e's.
+   */
+  const seedCopies = async () => {
+    const e = await seedHooked();
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'copy', email: e.address, title: 'Senior Backend Engineer' },
+      ],
+    });
+    const copy = await seedPostRole(post, 'copy');
+    await sql(
+      `UPDATE public.normalized_jobs SET "postedAt" = now() - interval '1 hour' WHERE id = $1`,
+      [copy.jobId],
+    );
+    const copyMatch = await seedMatchOn(e.user.id, e.profileId, copy, {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
+    const first = await seedSend(e, {
+      to: e.address,
+      ago: '2 seconds',
+      status: 'pending',
+      title: 'Senior Backend Engineer',
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+    const second = await seedSend(e, {
+      to: e.address,
+      ago: '1 second',
+      status: 'pending',
+      title: 'Senior Backend Engineer',
+      job: { jobId: copy.jobId, postJobId: post.jobId },
+    });
+    await sql(`UPDATE public.email_sends SET "matchId" = $2 WHERE id = $1`, [
+      second,
+      copyMatch,
+    ]);
+    await sql(`UPDATE public.email_sends SET "matchId" = $2 WHERE id = $1`, [
+      first,
+      e.matchId,
+    ]);
+    return { e, copy, copyMatch, first, second };
+  };
+
+  const statuses = (c: pg.Client, ids: string[]) =>
+    c
+      .query<{
+        id: string;
+        status: string;
+        reason: string | null;
+      }>(`SELECT id, status, reason FROM public.email_sends WHERE id = ANY ($1::uuid[])`, [ids])
+      .then((r) => Object.fromEntries(r.rows.map((x) => [x.id, x])));
+
+  it('two pending copies on two posts: one sends, the other is skipped covered', async () => {
+    const later = await seedCopies();
+    const r1 = await withSendingOn(async (c) => ({
+      second: await claim(c, later.second),
+      first: await claim(c, later.first),
+      rows: await statuses(c, [later.first, later.second]),
+    }));
+    expect(r1.second).toEqual({ result: 'skipped', reason: 'covered' });
+    expect(r1.first).toEqual({ result: 'sending', reason: null });
+    expect(r1.rows[later.first].status).toBe('sending');
+    expect(r1.rows[later.second]).toMatchObject({
+      status: 'skipped',
+      reason: 'covered',
+    });
+
+    // The opposite order: the earlier one is claimed first; still exactly one sending.
+    const earlier = await seedCopies();
+    const r2 = await withSendingOn(async (c) => {
+      const first = await claim(c, earlier.first);
+      const second = await claim(c, earlier.second);
+      return {
+        first,
+        second,
+        rows: await statuses(c, [earlier.first, earlier.second]),
+      };
+    });
+    expect(r2.first).toEqual({ result: 'sending', reason: null });
+    expect(r2.second.result).not.toBe('sending');
+    expect(
+      Object.values(r2.rows).filter((x) => x.status === 'sending'),
+    ).toHaveLength(1);
+  });
+
+  it('an automatic row skipped covered settles one not_emailed delivery', async () => {
+    const s = await seedCopies();
+    const r = await withSendingOn(async (c) => ({
+      claim: await claim(c, s.second),
+      deliveries: await deliveriesOf(c, s.copy.jobId),
+    }));
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'covered' });
+    expect(r.deliveries).toMatchObject([
+      {
+        kind: 'match',
+        trigger: 'not_emailed',
+        emailSendId: s.second,
+        matchId: s.copyMatch,
+        profileId: s.e.profileId,
+      },
+    ]);
   });
 });
 
@@ -1627,6 +1735,7 @@ describe('grants', () => {
     'email_delay_draft(uuid, text)',
     'email_profile_fit(uuid, uuid)',
     'email_profile_for(uuid, uuid)',
+    'email_covering(uuid, uuid)',
   ];
 
   it('every function is engine-only, runs as its owner, with an empty search_path', async () => {

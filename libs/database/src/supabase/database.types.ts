@@ -503,6 +503,7 @@ export type Database = {
           attempts: number;
           body: string | null;
           claimedAt: string | null;
+          confirmed: string[];
           createdAt: string;
           draftAttempts: number;
           draftedAt: string | null;
@@ -540,6 +541,7 @@ export type Database = {
           attempts?: number;
           body?: string | null;
           claimedAt?: string | null;
+          confirmed?: string[];
           createdAt?: string;
           draftAttempts?: number;
           draftedAt?: string | null;
@@ -576,6 +578,7 @@ export type Database = {
           attempts?: number;
           body?: string | null;
           claimedAt?: string | null;
+          confirmed?: string[];
           createdAt?: string;
           draftAttempts?: number;
           draftedAt?: string | null;
@@ -3055,6 +3058,10 @@ export type Database = {
         Args: { p_after: string; p_until: string; p_user: string };
         Returns: number;
       };
+      email_covering: {
+        Args: { p_job: string; p_user: string };
+        Returns: Json;
+      };
       email_default_placeholders: {
         Args: Record<PropertyKey, never>;
         Returns: string[];
@@ -3176,19 +3183,24 @@ export type Database = {
           title: string;
         }[];
       };
-      email_same_role: {
-        Args: {
-          a_kind: string;
-          a_seniority: string;
-          a_stack: string[];
-          a_title_key: string;
-          b_kind: string;
-          b_seniority: string;
-          b_stack: string[];
-          b_title_key: string;
-        };
-        Returns: boolean;
-      };
+      email_same_role:
+        | {
+            Args: {
+              a_kind: string;
+              a_seniority: string;
+              a_stack: string[];
+              a_title_key: string;
+              b_kind: string;
+              b_seniority: string;
+              b_stack: string[];
+              b_title_key: string;
+            };
+            Returns: boolean;
+          }
+        | {
+            Args: { a_title_key: string; b_title_key: string };
+            Returns: boolean;
+          };
       email_send_fit: {
         Args: { p_checks: Json; p_reviewed_rule: string };
         Returns: string;

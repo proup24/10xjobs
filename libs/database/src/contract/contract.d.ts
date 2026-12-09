@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b'>;
+  StorageHashBase<'28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe'>;
 export type ExecutionHash =
   ExecutionHashBase<'1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d'>;
 export type ProfileHash =
@@ -793,6 +793,7 @@ export namespace Models {
     attempts: FieldOutputTypes['public']['EmailSend']['attempts'];
     body: FieldOutputTypes['public']['EmailSend']['body'];
     claimedAt: FieldOutputTypes['public']['EmailSend']['claimedAt'];
+    confirmed: FieldOutputTypes['public']['EmailSend']['confirmed'];
     createdAt: FieldOutputTypes['public']['EmailSend']['createdAt'];
     draftAttempts: FieldOutputTypes['public']['EmailSend']['draftAttempts'];
     draftLanguage: FieldOutputTypes['public']['EmailSend']['draftLanguage'];
@@ -2667,6 +2668,16 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly confirmed: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', readonly []>;
+                  };
+                  readonly many: { readonly elementNullable: false };
+                };
                 readonly createdAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -2886,9 +2897,9 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'email_sends_live_post_260598cb';
-                  readonly prefix: 'email_sends_live_post';
-                  readonly columns: readonly ['userId', 'postJobId'];
+                  readonly name: 'email_sends_live_job_0fbc4c06';
+                  readonly prefix: 'email_sends_live_job';
+                  readonly columns: readonly ['userId', 'jobId'];
                   readonly where: "status IN ('pending','sending','sent','held')";
                   readonly unique: true;
                 },
@@ -9170,6 +9181,11 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly confirmed: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: { readonly elementNullable: false };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -9401,6 +9417,7 @@ type ContractBase = Omit<
                 readonly attempts: { readonly column: 'attempts' };
                 readonly body: { readonly column: 'body' };
                 readonly claimedAt: { readonly column: 'claimedAt' };
+                readonly confirmed: { readonly column: 'confirmed' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly draftAttempts: { readonly column: 'draftAttempts' };
                 readonly draftLanguage: { readonly column: 'draftLanguage' };

@@ -1948,6 +1948,16 @@
                   }
                 }
               },
+              "confirmed": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -2302,6 +2312,9 @@
                 },
                 "claimedAt": {
                   "column": "claimedAt"
+                },
+                "confirmed": {
+                  "column": "confirmed"
                 },
                 "createdAt": {
                   "column": "createdAt"
@@ -12277,6 +12290,11 @@
             "email_sends": {
               "checks": [
                 {
+                  "expression": "array_position(\"confirmed\", NULL) IS NULL",
+                  "name": "email_sends_confirmed_elem_not_null_2d3f61b7",
+                  "prefix": "email_sends_confirmed_elem_not_null"
+                },
+                {
                   "expression": "\"lastError\" IS NULL OR char_length(\"lastError\") <= 200",
                   "name": "email_sends_last_error_length_5e9b873d",
                   "prefix": "email_sends_last_error_length"
@@ -12324,6 +12342,18 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "confirmed": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
                 },
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -12640,10 +12670,10 @@
                 {
                   "columns": [
                     "userId",
-                    "postJobId"
+                    "jobId"
                   ],
-                  "name": "email_sends_live_post_260598cb",
-                  "prefix": "email_sends_live_post",
+                  "name": "email_sends_live_job_0fbc4c06",
+                  "prefix": "email_sends_live_job",
                   "unique": true,
                   "where": "status IN ('pending','sending','sent','held')"
                 },
@@ -19434,7 +19464,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b"
+    "storageHash": "28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe"
   },
   "execution": {
     "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",
