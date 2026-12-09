@@ -1,6 +1,8 @@
 import { normalizeAddress } from '@xjobs/email';
 import { z } from 'zod';
 import { shortDate } from '@/lib/matches/freshness';
+import { appViewHref } from '@/lib/applications/view-state';
+import { postsViewStateHref, type PostsViewState } from './view-state';
 
 /** What the page knows about sending, loaded once per page (never per row). */
 export type EmailReasonContext = {
@@ -132,6 +134,13 @@ export function coveredText(c: Covering): string {
   return c.status === 'queued'
     ? `Other role of a post being emailed${t}`
     : `Other role of a post held for you to review${t}`;
+}
+
+/** Where the detail's link to a covering role goes: Applications once sent, else Posts. */
+export function coveringHref(c: Covering, state: PostsViewState): string {
+  return c.status === 'sent'
+    ? appViewHref({ status: 'applied', job: c.jobId })
+    : postsViewStateHref({ ...state, list: 'matches', job: c.jobId });
 }
 
 /** The codes of a role the send fit holds back: not holds, the user may email it by hand. */

@@ -7,6 +7,7 @@ import {
 import type { DetailScope } from '@/lib/lists/keys';
 import type { EmailEnv } from '@/lib/posts/email-reason';
 import type { PostDetails } from '@/lib/posts/load';
+import type { PostsViewState } from '@/lib/posts/view-state';
 import { NotSure, VERDICTS, reasonText } from './post-row';
 import { PostSection, postParts } from './post-section';
 
@@ -50,6 +51,7 @@ export function PostDetail({
   profileIds,
   profileLabels,
   scope,
+  state,
   onBack,
 }: {
   details: PostDetails;
@@ -65,6 +67,7 @@ export function PostDetail({
   scope: DetailScope;
   profileIds?: string[];
   profileLabels?: Record<string, string>;
+  state?: PostsViewState;
   /** The back link closes the post in place instead of navigating. */
   onBack?: () => void;
 }) {
@@ -100,6 +103,7 @@ export function PostDetail({
         emailEnv={emailEnv}
         profileIds={profileIds}
         profileLabels={profileLabels}
+        state={state}
       />
     </article>
   );

@@ -18,6 +18,7 @@ import {
   handReasonText,
   type HandOffer,
 } from '@/lib/posts/hand-send';
+import type { Covering } from '@/lib/posts/email-reason';
 import { emailEnvKey } from '@/lib/lists/keys';
 import { cancelHand, HandEmailFields, useHandChoice } from './rescue-dialog';
 
@@ -30,9 +31,12 @@ import { cancelHand, HandEmailFields, useHandChoice } from './rescue-dialog';
 export function HandSendControls({
   jobId,
   onSent,
+  covering,
 }: {
   jobId: string;
   onSent?: (jobId: string) => Promise<() => Promise<void>>;
+  /** The email that covers this role: the button then reads Send anyway…. */
+  covering?: Covering | null;
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -117,7 +121,7 @@ export function HandSendControls({
   return (
     <div>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        Email by hand
+        {covering ? 'Send anyway…' : 'Email by hand'}
       </Button>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
