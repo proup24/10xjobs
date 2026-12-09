@@ -1150,6 +1150,49 @@ describe('post_email_block', () => {
       );
       await expectBlock(e, 'same_role');
     });
+
+    it("a confirmation excuses only its own warning: a newer hand row confirming another one still limits the role's own row", async () => {
+      const e = await seedEmailable();
+      // The role's own automatic row (answered after a hold: pending again), older than the hand row.
+      await seedSend(e, {
+        to: e.address,
+        ago: '2 minutes',
+        status: 'pending',
+        title: 'Senior Backend Engineer',
+        job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+      });
+      const other = await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        source: 'hand',
+        confirmed: ['same_role'],
+      });
+      await expectBlock(e, 'address_today');
+      for (const code of ['address_today', 'address_week', 'covered']) {
+        await sql(
+          `UPDATE public.email_sends SET confirmed = $2 WHERE id = $1`,
+          [other, [code]],
+        );
+        await expectBlock(e, null);
+      }
+      await sql(`DELETE FROM public.email_sends WHERE id = $1`, [other]);
+      // The same title, confirming address_today only: same_role still counts it.
+      const copy = await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        source: 'hand',
+        title: 'Senior Backend Engineer',
+        job: await seedCopyJob(e),
+        confirmed: ['address_today'],
+      });
+      await expectBlock(e, 'same_role');
+      await sql(`UPDATE public.email_sends SET confirmed = $2 WHERE id = $1`, [
+        copy,
+        ['same_role'],
+      ]);
+      // same_role excused; address_today is not (it confirmed same_role only).
+      await expectBlock(e, 'address_today');
+    });
   });
 
   describe('a deleted profile', () => {

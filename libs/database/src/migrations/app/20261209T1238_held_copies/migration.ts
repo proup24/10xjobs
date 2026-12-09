@@ -29,7 +29,8 @@ import {
 // - email_same_role (new 2-argument form): equal title keys; a null on either side is false.
 // - post_email_block (20261205T0025_post_send_fit): rule 8's post_emailed and post_held become
 //   covered (email_covering); rule 10 calls the 2-argument email_same_role; rules 10 and 11 leave
-//   out a row with a confirmed warning created after the role's own pending or sending row.
+//   out a row created after the role's own pending or sending row when its confirmed warnings
+//   excuse that rule (rule 10: same_role, covered; rule 11: address_today, address_week, covered).
 // - email_hand_warnings (new, engine-only): the hand-send warnings, in order: covered (its
 //   email_covering), same_role, address_today (both also count queued rows created before the
 //   hand row), address_week (sent and maybe sent only). Every count leaves out the covering row.
@@ -66,7 +67,9 @@ DECLARE
   v_own_id uuid;
   e public.email_sends%ROWTYPE;
 BEGIN
-  SELECT j."parentJobId", COALESCE(j."postedAt", j."firstSeenAt")
+  -- The role's post, or the job itself for a post (a rescued Junk post): its roles' emails are
+  -- siblings.
+  SELECT COALESCE(j."parentJobId", j.id), COALESCE(j."postedAt", j."firstSeenAt")
     INTO v_post, v_posted
     FROM public.normalized_jobs j WHERE j.id = p_job;
   IF NOT FOUND THEN
@@ -290,9 +293,11 @@ BEGIN
     RETURN 'old_extraction';
   END IF;
 
-  -- This role's own pending or sending row, if any. Rules 10 and 11 leave out a row with a
-  -- confirmed warning created after it: a hand Send anyway the user confirmed never stops the
-  -- older queued email it was warned about (both go).
+  -- This role's own pending or sending row, if any. Rules 10 and 11 leave out a row created after
+  -- it whose confirmed warnings excuse that rule (rule 10: same_role or covered; rule 11:
+  -- address_today, address_week or covered): a hand Send anyway the user confirmed never stops
+  -- the older queued email it was warned about (both go), but a confirmation excuses only its own
+  -- warning.
   SELECT s."createdAt", s.id INTO v_own_created, v_own_id
     FROM public.email_sends s
    WHERE s."userId" = p_user AND s."jobId" = p_job AND s.status IN ('pending', 'sending')
@@ -305,7 +310,8 @@ BEGIN
               WHERE s."userId" = p_user AND s."toNormalized" = v_to
                 AND (s.status = 'sent' OR (s.status = 'failed' AND s."maybeSent"))
                 AND COALESCE(s."sentAt", s."claimedAt") > now() - interval '7 days'
-                AND NOT (v_own_id IS NOT NULL AND cardinality(s.confirmed) > 0
+                AND NOT (v_own_id IS NOT NULL
+                         AND s.confirmed && ARRAY['same_role', 'covered']
                          AND (s."createdAt", s.id) > (v_own_created, v_own_id))
                 AND public.email_same_role(s."titleKey", public.email_title_key(v_title))) THEN
     RETURN 'same_role';
@@ -383,7 +389,8 @@ BEGIN
    WHERE s."userId" = p_user AND s."toNormalized" = v_to
      AND (s.status = 'sent' OR (s.status = 'failed' AND s."maybeSent"))
      AND COALESCE(s."sentAt", s."claimedAt") > now() - interval '7 days'
-     AND NOT (v_own_id IS NOT NULL AND cardinality(s.confirmed) > 0
+     AND NOT (v_own_id IS NOT NULL
+              AND s.confirmed && ARRAY['address_today', 'address_week', 'covered']
               AND (s."createdAt", s.id) > (v_own_created, v_own_id));
   IF v_today >= 1 THEN
     RETURN 'address_today';

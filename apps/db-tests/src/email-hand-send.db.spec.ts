@@ -580,6 +580,56 @@ describe('email_hand_send', () => {
     ]);
   });
 
+  it("a rescued Junk post: its own role's earlier email covers it (a covered warning)", async () => {
+    const e = await seedEmailable();
+    const post = await seedPost({
+      verdict: 'junk',
+      roles: [{ roleKey: 'role', email: 'talent@beta.test' }],
+      descriptionText: 'Mail talent@Beta.test with your CV.',
+      sources: [postDetail({ authorKey: 'profile:junky' })],
+    });
+    const role = await seedPostRole(post, 'role');
+    const sent = await seedSend(e, {
+      to: 'talent@beta.test',
+      ago: '2 days',
+      title: 'Backend Engineer',
+      job: { jobId: role.jobId, postJobId: post.jobId },
+    });
+    await rescue(e.user.id, post.jobId, 'junk');
+    const r = await withSendingOn(async (c) => ({
+      result: await handSend(c, e.user.id, {
+        job: post.jobId,
+        address: 'talent@beta.test',
+        title: 'Platform Engineer',
+        profile: e.profileId,
+      }),
+      confirmed: await handSend(c, e.user.id, {
+        job: post.jobId,
+        address: 'talent@beta.test',
+        title: 'Platform Engineer',
+        profile: e.profileId,
+        confirm: ['covered'],
+      }),
+    }));
+    expect(r.result).toEqual({
+      ok: false,
+      reason: 'covered',
+      warning: true,
+      warnings: [
+        {
+          code: 'covered',
+          covering: expect.objectContaining({
+            id: sent,
+            kind: 'sibling',
+            status: 'sent',
+            jobId: role.jobId,
+          }),
+        },
+      ],
+    });
+    expect(r.confirmed).toMatchObject({ ok: true });
+  });
+
   it('not_in_post refuses and inserts nothing', async () => {
     const e = await seedRescuedRole();
     const r = await withSendingOn(async (c) => ({
