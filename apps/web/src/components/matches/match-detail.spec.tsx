@@ -1214,7 +1214,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
 
 describe('MatchDetail sendHeld', () => {
   const unit = (code: string, importance: number, mastery: number | null) => ({
-    code,
+    unit: code,
     importance,
     mastery,
   });

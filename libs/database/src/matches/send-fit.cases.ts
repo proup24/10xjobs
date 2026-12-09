@@ -9,7 +9,7 @@ export type SendFitCase = {
   code: 'location_unconfirmed' | 'lead_stack_uncovered' | null;
 };
 
-type Unit = { code: string; importance: number; mastery: number | null };
+type Unit = { unit: string; importance: number; mastery: number | null };
 
 const opening = (places: unknown[]) => ({ places });
 const FR = { kind: 'country', code: 'FR' };
@@ -25,21 +25,21 @@ export const stackCheck = (outcome: string, units?: Unit[]) => ({
 });
 
 const covered: Unit[] = [
-  { code: 'typescript', importance: 9, mastery: 10 },
-  { code: 'react', importance: 8, mastery: 10 },
-  { code: 'azure', importance: 6, mastery: null },
+  { unit: 'typescript', importance: 9, mastery: 10 },
+  { unit: 'react', importance: 8, mastery: 10 },
+  { unit: 'azure', importance: 6, mastery: null },
 ];
 const tie: Unit[] = [
-  { code: 'typescript', importance: 9, mastery: 10 },
-  { code: 'react', importance: 9, mastery: null },
-  { code: 'azure', importance: 6, mastery: null },
+  { unit: 'typescript', importance: 9, mastery: 10 },
+  { unit: 'react', importance: 9, mastery: null },
+  { unit: 'azure', importance: 6, mastery: null },
 ];
 export const BHG_UNITS: Unit[] = [
-  { code: 'csharp', importance: 9, mastery: null },
-  { code: 'dotnet', importance: 9, mastery: null },
-  { code: 'react', importance: 8, mastery: 10 },
-  { code: 'typescript', importance: 8, mastery: 10 },
-  { code: 'azure', importance: 6, mastery: null },
+  { unit: 'csharp', importance: 9, mastery: null },
+  { unit: 'dotnet', importance: 9, mastery: null },
+  { unit: 'react', importance: 8, mastery: 10 },
+  { unit: 'typescript', importance: 8, mastery: 10 },
+  { unit: 'azure', importance: 6, mastery: null },
 ];
 
 export const BHG_CHECKS = [

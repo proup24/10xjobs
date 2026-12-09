@@ -23,8 +23,11 @@ const importanceOf = (unit: unknown): number | null => {
   return null;
 };
 
-// The units of the highest importance with no mastery, in checks order.
-const topUnits = (units: unknown[]): { code: string; covered: boolean }[] => {
+// The units of the highest importance, in checks order, each with whether it is covered. A
+// unit's name is the matcher's `unit`: a technology code, or several joined with " or ".
+const topUnits = (
+  units: unknown[],
+): { unit: string | null; covered: boolean }[] => {
   const values = units.map(importanceOf).filter((n): n is number => n !== null);
   if (values.length === 0) return [];
   const max = Math.max(...values);
@@ -32,7 +35,7 @@ const topUnits = (units: unknown[]): { code: string; covered: boolean }[] => {
     importanceOf(u) === max && isObject(u)
       ? [
           {
-            code: String(u['code']),
+            unit: typeof u['unit'] === 'string' ? u['unit'] : null,
             covered: u['mastery'] !== null && u['mastery'] !== undefined,
           },
         ]
@@ -77,7 +80,9 @@ export function sendFit(
     if (!fits)
       return {
         code: 'lead_stack_uncovered',
-        missing: top.filter((u) => !u.covered).map((u) => u.code),
+        missing: top.flatMap((u) =>
+          !u.covered && u.unit !== null ? [u.unit] : [],
+        ),
       };
   }
   return null;

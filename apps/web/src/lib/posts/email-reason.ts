@@ -348,7 +348,9 @@ export function sendFitText(
   if (fit.missing.length === 0)
     return `${head} its main technology isn't in your skills`;
   const verb = fit.missing.length === 1 ? "isn't" : "aren't";
-  return `${head} ${joinWords(fit.missing.map(techLabel))} ${verb} in your skills`;
+  // A unit may group technologies the post accepts either of ("csharp or dotnet").
+  const name = (unit: string) => unit.split(' or ').map(techLabel).join(' or ');
+  return `${head} ${joinWords(fit.missing.map(name))} ${verb} in your skills`;
 }
 
 type ReviewRow = {
