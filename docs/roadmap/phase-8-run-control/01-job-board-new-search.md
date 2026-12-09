@@ -1,6 +1,6 @@
 # 01: Job board on the new search
 
-Status: Brief.
+Status: Building.
 
 ## Goal
 

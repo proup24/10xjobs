@@ -7,7 +7,7 @@ Collection fetches source results and saves a batch for ingestion.
 1. `WorkerService` receives `collect` on the channel queue. Queue names, schedules, windows, and source limits live in `infrastructure/jobs/steps/collect/config.ts`.
 2. `CollectionService.collect(channel)` loads active searches and groups them into segments. A segment is a small group of searches fetched together.
 3. Before fetching a segment, the coordinator claims its searches (`SearchSegmentsRepository.claim`). Only the first run collects a search over an interval. A search that another run holds under a live, overlapping claim is dropped from the segment, and so is one already covered up to the run's end. The window is then recomputed from the cursors the claim read. A segment with nothing claimed is skipped, and Apify is not called.
-4. The coordinator selects the channel collector with a switch. LinkedIn collectors call Apify directly. Ashby and Greenhouse share Google discovery, then fetch postings from their public APIs. The Indeed collector calls Apify (the valig actor) like LinkedIn, every 3 hours from 09:00 to 21:00 Morocco time on weekdays, under its own daily budget.
+4. The coordinator selects the channel collector with a switch. LinkedIn collectors call Apify directly. Ashby and Greenhouse share Google discovery, then fetch postings from their public APIs. The Indeed collector calls Apify (the valig actor) like LinkedIn, at 10:00, 14:00 and 18:00 Morocco time on weekdays like the job board, under its own daily budget.
 5. `saveBatch()` writes the result file, then in one database transaction records the run and pending batch, moves the search cursors, and releases the run's claims.
 6. The coordinator enqueues the batch for ingestion.
 
@@ -17,10 +17,20 @@ An actor's formats live in `providers/mappers/<channel>.mapper.ts`: how a segmen
 
 The segment workflow uses local `buildSearch`, `buildRun`, and `buildBatch` functions to keep data construction out of the main flow. Each segment returns `{ skipped, queriesSkipped, stored, collected, costUsd }`; only `collect()` updates the overall summary. A failed save contributes its known collection cost but contributes zero stored items and batches.
 
+## LinkedIn job board input
+
+harvestapi runs on LinkedIn's new search, which has no window under 24 hours, no `associate` or `mid-senior` level and no sorting. The input therefore sends `postedLimit: '24h'` and no `experienceLevel` or `sortBy`. The job board runs at 10:00, 14:00 and 18:00 Morocco time on weekdays over the past 24 hours and never widens the window; Indeed keeps its 24 to 72 hour widening.
+
+## Input form check
+
+Before each tick of the job board, posts or Indeed, the first segment's input is checked against the actor's input form (Apify's free validate-input). If the form rejects it, every planned segment is recorded `failed` at cost 0 with `Input rejected by <actor>'s input form: <reason>` and the tick throws. A check that cannot run logs a warning and the tick runs.
+
 ## Failure behavior
 
 - A failed segment is recorded; other segments continue. The collection job fails if every attempted (not skipped) segment failed.
 - Only a successful run counts as having used an interval. A failed or capped run releases its claims at once. A crashed run's claims expire after `claimLeaseMinutes`, which is 30 by default. A partial overlap with an earlier success, such as the deliberate re-search overlap, still runs.
+- A stored run that fetched 0 rows keeps the actor's status message in `search_segment_runs.error` (an incomplete run's own error wins), so a rejected input is visible.
+- Job board and Indeed only (not posts): a tick whose every stored run fetched 0 rows marks those runs `failed` with `Every run of this tick returned 0 rows; …` and throws. Skipped and failed segments do not count, and a failed tick leaves remembered splits alone.
 - Storage or database failures leave cursors unchanged. A charge-capped run also leaves cursors unchanged so searches can run again.
 - Failed posting fetches remain in the collected results with their error.
 - If enqueueing fails after storage succeeds, the batch remains pending for the ingest sweeper.
