@@ -183,7 +183,10 @@ function HowToApply({
             <li className="flex flex-wrap items-center gap-2">
               <span className="break-all">{email}</span>
               {emailPending && <Badge variant="secondary">Email pending</Badge>}
-              {covering && <Badge variant="warning">Held</Badge>}
+              {/* Inside Held the list already says it. */}
+              {covering && state.list === 'matches' && (
+                <Badge variant="warning">Held</Badge>
+              )}
               {covering ? (
                 <TextLink href={coveringHref(covering, state)}>
                   {`${coveredText(covering)} →`}

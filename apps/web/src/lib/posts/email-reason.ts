@@ -83,6 +83,7 @@ const FIXED: Record<string, string> = {
     "Not emailed automatically: the location isn't confirmed for you",
   lead_stack_uncovered:
     "Not emailed automatically: its main technology isn't in your skills",
+  not_sure: 'Unsure hiring post: email it yourself',
 };
 
 /** The email that covers a role (`email_covering`), as the posts page reads it. */
@@ -169,7 +170,7 @@ export function fitBlock(
 
 /**
  * Why a post role is not emailed, as words, from a `post_email_block` code. Null when the page
- * already says why (not_sure, not_qualified, no_email, rescued, group_decided, and email_settled
+ * already says why (not_qualified, no_email, rescued, group_decided, and email_settled
  * for a sent email, which Applications shows) and for any code this does not know: a raw code
  * is never shown.
  */

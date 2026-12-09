@@ -188,6 +188,11 @@ describe('fetchListPage', () => {
     expect(outcomes).toContainEqual(['rejected', ['A', 'C']]);
     expect(outcomes).toContainEqual(['qualified', ['B']]);
     expect(r.items.map((i) => i.jobId)).toEqual(['A', 'B', 'C']);
+    expect(r.items.map((i) => i.blockedAddress ?? false)).toEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
   it('a rescue with no match rows becomes a rescue item', async () => {

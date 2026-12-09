@@ -289,6 +289,8 @@ function renderView(
     details?: PostDetails | null;
     rescues?: RescueRow[];
     junk?: JunkRow[];
+    /** The list's items in place of the default ones. */
+    list?: PostListItem[];
     extras?: Record<string, PostExtras>;
     emailEnv?: EmailEnv;
     handEmail?: {
@@ -320,9 +322,10 @@ function renderView(
   if (!open.unseeded?.includes('list'))
     seedList(
       p,
-      state.list === 'junk' && open.junk
-        ? groupJunk(open.junk)
-        : LISTS[state.list],
+      open.list ??
+        (state.list === 'junk' && open.junk
+          ? groupJunk(open.junk)
+          : LISTS[state.list]),
       open.extras ?? EXTRAS,
     );
   if (!open.unseeded?.includes('counts')) qc.setQueryData(countsKey(p), COUNTS);
@@ -948,6 +951,145 @@ describe('PostsView', () => {
     const rows = rowsOf('Review');
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByText('Unsure role')).toBeTruthy();
+  });
+
+  describe('Held rows', () => {
+    const HELD_ROW = post({
+      jobId: 'h1',
+      title: 'Held role',
+      postedAt: hoursAgo(2),
+    });
+    const heldExtras = (over: Partial<PostExtras>) => ({
+      ...EXTRAS,
+      h1: {
+        ...EXTRAS.q1,
+        jobId: 'h1',
+        emailPending: false,
+        ...over,
+      } as PostExtras,
+    });
+    const held = (
+      over: Partial<PostExtras>,
+      list: 'held' | 'matches' = 'held',
+    ) => {
+      renderView(
+        { list },
+        { list: items([HELD_ROW]), extras: heldExtras(over) },
+      );
+      return rowsOf(list === 'held' ? 'Held' : 'Matches')[0];
+    };
+
+    it('a Held row shows its reason line', () => {
+      const row = held({ emailReason: 'too_old' });
+      expect(within(row).getByText('Too old to email')).toBeTruthy();
+    });
+
+    it('a covered Held row shows the covering line and no Held badge; on Matches the badge stays', () => {
+      const covered = { emailReason: 'covered', covering: COPY };
+      let row = held(covered);
+      expect(
+        within(row).getByText("Same ad as Sue's post, emailed Nov 10"),
+      ).toBeTruthy();
+      expect(within(row).queryByText('Held')).toBeNull();
+      cleanup();
+      row = held(covered, 'matches');
+      expect(within(row).getByText('Held')).toBeTruthy();
+    });
+
+    it('a Held row with a live hand email shows Being emailed, not Email pending', () => {
+      const row = held({
+        handLive: true,
+        emailPending: true,
+        emailReason: 'daily_cap',
+      });
+      expect(within(row).getByText('Being emailed')).toBeTruthy();
+      expect(within(row).queryByText('Email pending')).toBeNull();
+      expect(within(row).queryByText(/Waiting/)).toBeNull();
+    });
+
+    it('an unsure hiring post on Held says to email it yourself', () => {
+      const row = held({ emailReason: 'not_sure' });
+      expect(
+        within(row).getByText('Unsure hiring post: email it yourself'),
+      ).toBeTruthy();
+    });
+
+    it('an open Held role has the decide buttons', () => {
+      renderView(
+        { list: 'held', job: 'h1' },
+        {
+          list: items([HELD_ROW]),
+          extras: heldExtras({ emailReason: 'too_old' }),
+          selected: [HELD_ROW],
+          rescues: [],
+        },
+      );
+      const article = within(screen.getByRole('article'));
+      for (const name of ['Applied', 'Not for me', 'Expired'])
+        expect(article.getByRole('button', { name })).toBeTruthy();
+    });
+  });
+
+  describe('Blocked addresses on Disqualified', () => {
+    const BLOCKED_ROW = post({
+      jobId: 'b1',
+      title: 'Blocked role',
+      postedAt: hoursAgo(2),
+    });
+    const blockedItem: PostListItem = {
+      ...items([BLOCKED_ROW])[0],
+      blockedAddress: true,
+    };
+    // Keyed off blockedAddress: the row's code may be another one.
+    const extras = {
+      ...EXTRAS,
+      b1: {
+        ...EXTRAS.q1,
+        jobId: 'b1',
+        emailPending: false,
+        emailReason: 'too_old',
+      },
+    };
+
+    it('a blocked-address row says Address blocked', () => {
+      renderView({ list: 'disqualified' }, { list: [blockedItem], extras });
+      const [row] = rowsOf('Disqualified');
+      expect(within(row).getByText('Address blocked')).toBeTruthy();
+      expect(within(row).queryByText('Too old to email')).toBeNull();
+    });
+
+    it('its open detail shows its qualified rows and no Rescue', () => {
+      renderView(
+        { list: 'disqualified', job: 'b1' },
+        {
+          list: [blockedItem],
+          extras,
+          selected: [BLOCKED_ROW],
+          details: detailsOf({ jobId: 'b1' }),
+          rescues: [],
+        },
+      );
+      const article = within(screen.getByRole('article'));
+      expect(article.getByText(/Why it matched/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Rescue' })).toBeNull();
+    });
+
+    it('a detail whose email is blocked_address offers no Rescue', () => {
+      renderView(
+        { list: 'disqualified', job: 'd1' },
+        {
+          selected: [
+            post({ jobId: 'd1', title: 'Junior role', outcome: 'rejected' }),
+          ],
+          details: detailsOf({ jobId: 'd1', emailReason: 'blocked_address' }),
+          rescues: [],
+        },
+      );
+      expect(
+        within(screen.getByRole('article')).getByText(/Why it matched/),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Rescue' })).toBeNull();
+    });
   });
 
   it('shows the Held empty states', () => {

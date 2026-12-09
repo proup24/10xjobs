@@ -21,7 +21,7 @@ import {
   profileItems,
   profileLabels as labelsOf,
 } from '@/lib/lists/profile-items';
-import { useJobDetail } from '@/lib/lists/use-job-detail';
+import { useBlockedAddress, useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListView } from '@/lib/lists/use-list-view';
 import { useNow } from '@/lib/lists/use-now';
 import { usePagedList } from '@/lib/lists/use-paged-list';
@@ -127,7 +127,8 @@ function UnblockControls({ rows }: { rows: MatchRow[] }) {
  * The open post's rescue button: Undo rescue on a rescued post with no decision; Rescue on a
  * Junk post or a Disqualified role (not one a Junk rescue of its post covers). On a role rejected for a blocked author, Unblock comes
  * instead (it names the author from the check, so the list rows carry no checks), nor on one the user moved out of Review (`post_rescue` refuses it: its raw
- * outcome is still review).
+ * outcome is still review). A role on Disqualified for its blocked address gets none: a hand
+ * send would be refused anyway.
  */
 function rescueControl(f: {
   jobId: string;
@@ -135,6 +136,8 @@ function rescueControl(f: {
   rows: MatchRow[];
   details: PostDetails | null;
   rescues: RescueRow[];
+  /** Disqualified for its blocked contact address: a hand send would be refused anyway. */
+  blockedAddress: boolean;
   onClose: () => void;
 }): React.ReactNode {
   const { jobId, onClose } = f;
@@ -149,6 +152,8 @@ function rescueControl(f: {
   if (f.list === 'junk' && f.details && f.rows.length === 0)
     return <RescueControls jobId={jobId} mode="rescue" onClose={onClose} />;
   if (f.list !== 'disqualified' || f.rows.length === 0) return null;
+  if (f.blockedAddress || f.details?.emailReason === 'blocked_address')
+    return null;
   if (f.rows.some((r) => r.reviewChoice != null)) return null;
   if (f.rows.some((r) => hasFailed(r.checks, 'blockedAuthor')))
     return <UnblockControls rows={f.rows} />;
@@ -288,6 +293,7 @@ function PostListPane({
 function OpenPost({
   jobId,
   state,
+  params,
   profiles,
   labels,
   profileLabels,
@@ -302,6 +308,8 @@ function OpenPost({
 }: {
   jobId: string;
   state: PostsViewState;
+  /** The open list's read, for the open role's list facts (a blocked address). */
+  params: ListParams;
   profiles: Profile[];
   labels: Labels;
   profileLabels: Record<string, string>;
@@ -314,11 +322,14 @@ function OpenPost({
   onDecideJob: DecideJob;
   onHandSent: (jobId: string) => Promise<() => Promise<void>>;
 }) {
+  const listedBlocked = useBlockedAddress(params, jobId);
+  const blockedAddress = state.list === 'disqualified' && listedBlocked;
   const { selected, allRows, details, handEmail, rescues } = useJobDetail(
     'posts',
     jobId,
     state.list,
     { userId, profiles },
+    blockedAddress,
   );
   // In one profile, show that profile's reasons when it matched the job.
   const own = selected?.filter((r) => r.profileId === state.profile) ?? [];
@@ -352,6 +363,7 @@ function OpenPost({
     rows: detailRows,
     details,
     rescues,
+    blockedAddress,
     onClose,
   });
   const handSend = handSendControl({
@@ -378,8 +390,10 @@ function OpenPost({
   // A live rescue with no decision is decided like any match, match rows or none (a Junk
   // rescue has none).
   const openRescue = rescues.find((r) => r.jobId === jobId);
+  // Held and Matches are decided alike.
+  const decides = state.list === 'matches' || state.list === 'held';
   const decidableRescue =
-    state.list === 'matches' &&
+    decides &&
     Boolean(details?.rescue) &&
     openRescue !== undefined &&
     openRescue.decisionStatus == null;
@@ -423,7 +437,7 @@ function OpenPost({
       sendHeld={sendHeld}
       onDecide={state.list === 'review' && !decided ? decide : undefined}
       onDecideJob={
-        !decided && (state.list === 'matches' || state.list === 'review')
+        !decided && (decides || state.list === 'review')
           ? onDecideJob
           : undefined
       }
@@ -569,6 +583,7 @@ export function PostsView({
             <OpenPost
               jobId={state.job}
               state={state}
+              params={params}
               profiles={profiles}
               labels={labels}
               profileLabels={profileLabels}

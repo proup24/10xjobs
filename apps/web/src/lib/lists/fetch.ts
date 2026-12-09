@@ -169,7 +169,10 @@ export async function fetchListPage(
   for (const item of matchedJobItems(
     groupByJob(full ? shown.map(toListRow) : shown),
   ))
-    byJob.set(item.jobId, item);
+    byJob.set(
+      item.jobId,
+      blockedIds.has(item.jobId) ? { ...item, blockedAddress: true } : item,
+    );
 
   // A rescue shows its match rows when it has them, else the rescue row alone; the page's
   // profileIds are the merge of the two, which the browser cannot recompute.

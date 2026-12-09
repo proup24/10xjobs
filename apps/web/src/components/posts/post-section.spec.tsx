@@ -193,6 +193,48 @@ describe('PostSection', () => {
     expect(queued.getAttribute('href')).toBe('/posts?job=C1');
   });
 
+  it('the detail of a covered role on Held keeps the covering link and drops the Held badge', () => {
+    render(
+      <PostSection
+        details={details({
+          emailPending: false,
+          emailReason: 'covered',
+          covering: {
+            id: 'e1',
+            jobId: 'C1',
+            postJobId: 'CP1',
+            kind: 'copy',
+            status: 'sent',
+            at: '2026-11-10T09:00:00Z',
+            title: 'Go engineer',
+            address: 'jobs@acme.test',
+            authorName: 'Sue',
+          },
+        })}
+        now={new Date(NOW)}
+        state={{ list: 'held', tab: '24h', profile: 'all', job: 'R1' }}
+      />,
+    );
+    expect(
+      screen.getByRole('link', {
+        name: "Same ad as Sue's post, emailed Nov 10 →",
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Held')).toBeNull();
+  });
+
+  it('says an unsure hiring post is for you to email', () => {
+    render(
+      <PostSection
+        details={details({ emailPending: false, emailReason: 'not_sure' })}
+        now={new Date(NOW)}
+      />,
+    );
+    expect(
+      screen.getByText('Unsure hiring post: email it yourself'),
+    ).toBeTruthy();
+  });
+
   it('says why the email waits or was not sent', () => {
     const { rerender } = render(
       <PostSection

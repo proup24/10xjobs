@@ -59,7 +59,10 @@ const holdsIn = <F extends string>(
   data: PagesOf<F>,
   fields: readonly F[],
   jobId: string,
-) => data.pages.some((pg) => fields.some((f) => pg[f].some((e) => e.jobId === jobId)));
+) =>
+  data.pages.some((pg) =>
+    fields.some((f) => pg[f].some((e) => e.jobId === jobId)),
+  );
 
 /**
  * Takes the job out of every page of the cached list under `key` (the page arrays named in
@@ -77,7 +80,12 @@ function takeOut<F extends string>(
 ): (() => void) | null {
   const data = qc.getQueryData<PagesOf<F>>(key);
   if (!data || !holdsIn(data, fields, jobId)) return null;
-  const spots: { page: number; field: F; at: number; value: { jobId: string } }[] = [];
+  const spots: {
+    page: number;
+    field: F;
+    at: number;
+    value: { jobId: string };
+  }[] = [];
   data.pages.forEach((pg, page) =>
     fields.forEach((field) =>
       pg[field].forEach((value, at) => {
@@ -90,7 +98,9 @@ function takeOut<F extends string>(
     pages: data.pages.map((pg) => {
       const out = { ...pg };
       for (const f of fields)
-        (out as Record<string, unknown>)[f] = pg[f].filter((e) => e.jobId !== jobId);
+        (out as Record<string, unknown>)[f] = pg[f].filter(
+          (e) => e.jobId !== jobId,
+        );
       return out;
     }),
   });
@@ -104,7 +114,8 @@ function takeOut<F extends string>(
       for (const f of fields) {
         const xs = [...pg[f]];
         for (const sp of here)
-          if (sp.field === f) xs.splice(Math.min(sp.at, xs.length), 0, sp.value);
+          if (sp.field === f)
+            xs.splice(Math.min(sp.at, xs.length), 0, sp.value);
         (out as Record<string, unknown>)[f] = xs;
       }
       return out;
@@ -309,6 +320,17 @@ export function cachedJobIds(qc: QueryClient, p: ListParams): string[] {
   ]);
 }
 
+/** The list's cached pages hold the job as a blocked-address row (Disqualified). */
+export function cachedBlockedAddress(
+  qc: QueryClient,
+  p: ListParams,
+  jobId: string,
+): boolean {
+  return (qc.getQueryData<Pages>(listKey(p))?.pages ?? []).some((pg) =>
+    pg.items.some((i) => i.jobId === jobId && i.blockedAddress === true),
+  );
+}
+
 const APP_FIELDS = ['rows'] as const;
 
 /**
@@ -352,7 +374,10 @@ export function editAppJob(
   if (after && to) {
     const toKey = appsKey(to);
     const data = qc.getQueryData<AppPages>(toKey);
-    if (data && !data.pages.some((pg) => pg.rows.some((r) => r.jobId === jobId))) {
+    if (
+      data &&
+      !data.pages.some((pg) => pg.rows.some((r) => r.jobId === jobId))
+    ) {
       added = true;
       write(qc, toKey, {
         ...data,
