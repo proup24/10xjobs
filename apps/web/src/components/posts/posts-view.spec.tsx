@@ -45,6 +45,7 @@ import {
 import {
   cancelHandSendAction,
   decideJobAction,
+  handSendAction,
   loadEmailEnvAction,
   loadHandOptionsAction,
   rescuePostAction,
@@ -1192,6 +1193,167 @@ describe('PostsView', () => {
         );
         expect(emailByHand()).toBeNull();
         expect(screen.getByText('Emailing soon')).toBeTruthy();
+      });
+    });
+
+    describe('a hand Send', () => {
+      const offer = {
+        addresses: ['jobs@acme.test'],
+        title: 'Go engineer',
+        company: null,
+        profiles: [
+          {
+            id: P1,
+            label: 'Backend',
+            hasResume: true,
+            resumeFilename: 'ada-backend.pdf',
+            template: { subject: 'Application to {role}', body: 'Hi, {name}' },
+          },
+        ],
+        values: {
+          name: 'Ada Lovelace',
+          linkedin: 'https://linkedin.com/in/ada',
+        },
+        sendingOn: true,
+        paused: false,
+        pausedReason: null,
+        missing: [],
+        from: 'ada@gmail.com',
+      };
+      // An open dialog hides the page from the accessibility tree.
+      const hiddenRows = () =>
+        within(
+          screen.getByRole('list', { name: 'Matches', hidden: true }),
+        ).getAllByRole('listitem', { hidden: true });
+      const openJob = () =>
+        new URLSearchParams(window.location.search).get('job');
+      const matchesOption = () => listOptions().then((o) => o[0]);
+      const sendByHand = async () => {
+        renderView(
+          { list: 'matches', job: 'q1' },
+          {
+            selected: QUALIFIED,
+            details: detailsOf({ emailReason: 'location_unconfirmed' }),
+            extras: {
+              ...EXTRAS,
+              q1: { ...EXTRAS.q1, emailReason: 'location_unconfirmed' },
+            },
+          },
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Email by hand' }));
+        const dialog = await screen.findByRole('dialog');
+        const send = within(dialog).getByRole('button', { name: 'Send' });
+        await waitFor(() => expect(send.hasAttribute('disabled')).toBe(false));
+        fireEvent.click(send);
+      };
+      const undo = () =>
+        (
+          vi.mocked(toast.success).mock.calls.at(-1)?.[1] as unknown as {
+            action: { onClick(): Promise<void> };
+          }
+        ).action.onClick();
+      const sent = () =>
+        vi.mocked(handSendAction).mockResolvedValue({
+          ok: true,
+          id: 'send-1',
+          dueAt: '2026-11-30T10:00:30Z',
+        });
+      beforeEach(() => {
+        vi.mocked(toast.success).mockClear();
+        vi.mocked(loadHandOptionsAction).mockResolvedValue(offer);
+        sent();
+        // The lists are read again after a Send, and that read never ends here: the
+        // cache edit under test stays on screen (the server's skip is the database's test).
+        rpc.mockImplementation(async (fn: string) =>
+          fn === 'match_list_page' || fn === 'match_list_counts'
+            ? new Promise(() => undefined)
+            : { data: [], error: null },
+        );
+        // A wide screen shows the list beside the open post.
+        window.matchMedia = ((query: string) => ({
+          matches: true,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })) as unknown as typeof window.matchMedia;
+      });
+      afterEach(() => {
+        delete (window as Partial<Window>).matchMedia;
+      });
+
+      it('the sent role leaves the list and the next post opens', async () => {
+        await sendByHand();
+        await waitFor(() => expect(openJob()).toBe('r1'));
+        await waitFor(() =>
+          expect(
+            rowsOf('Matches').some((r) => within(r).queryByText('Go engineer')),
+          ).toBe(false),
+        );
+        expect(await matchesOption()).toBe('Matches (1)');
+      });
+
+      it('Undo cancels the email and puts the row back', async () => {
+        vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
+        await sendByHand();
+        await waitFor(() => expect(openJob()).toBe('r1'));
+        await act(async () => {
+          await undo();
+        });
+        await waitFor(() =>
+          expect(
+            within(rowsOf('Matches')[0]).getByText('Go engineer'),
+          ).toBeTruthy(),
+        );
+      });
+
+      it('Undo too late leaves the row out', async () => {
+        vi.mocked(cancelHandSendAction).mockResolvedValue('too_late');
+        await sendByHand();
+        await waitFor(() => expect(openJob()).toBe('r1'));
+        await act(async () => {
+          await undo();
+        });
+        expect(
+          rowsOf('Matches').some((r) => within(r).queryByText('Go engineer')),
+        ).toBe(false);
+      });
+
+      it('a refused Send leaves the list as it was', async () => {
+        vi.mocked(handSendAction).mockResolvedValue({
+          ok: false,
+          reason: 'sending_off',
+        });
+        await sendByHand();
+        await waitFor(() =>
+          expect(
+            within(screen.getByRole('dialog')).getByText(/sending/i),
+          ).toBeTruthy(),
+        );
+        expect(openJob()).toBe('q1');
+        expect(within(hiddenRows()[0]).getByText('Go engineer')).toBeTruthy();
+      });
+
+      it('a Send answered after the user opened another post leaves that post open', async () => {
+        const answer = deferred<Awaited<ReturnType<typeof handSendAction>>>();
+        vi.mocked(handSendAction).mockReturnValue(answer.promise);
+        await sendByHand();
+        await waitFor(() => expect(handSendAction).toHaveBeenCalled());
+        fireEvent.click(
+          within(hiddenRows()[1]).getByRole('link', { hidden: true }),
+        );
+        await waitFor(() => expect(openJob()).toBe('r1'));
+        answer.resolve({
+          ok: true,
+          id: 'send-1',
+          dueAt: '2026-11-30T10:00:30Z',
+        });
+        await waitFor(() => expect(toast.success).toHaveBeenCalled());
+        expect(openJob()).toBe('r1');
+        await waitFor(() =>
+          expect(
+            hiddenRows().some((r) => within(r).queryByText('Go engineer')),
+          ).toBe(false),
+        );
       });
     });
 

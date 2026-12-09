@@ -25,9 +25,15 @@ import { cancelHand, HandEmailFields, useHandChoice } from './rescue-dialog';
  * Email by hand: a Matches role the send fit holds back (its location unconfirmed or its main
  * technology not in the user's skills), sent from the user's Gmail without a rescue. The options
  * are read when the dialog opens; the email goes 30 seconds after Send, with Undo in the toast.
- * The open post stays open.
+ * The role then leaves the lists and the next post opens (`handSent`); Undo puts it back.
  */
-export function HandSendControls({ jobId }: { jobId: string }) {
+export function HandSendControls({
+  jobId,
+  onSent,
+}: {
+  jobId: string;
+  onSent?: (jobId: string) => Promise<() => Promise<void>>;
+}) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   // undefined while the options load; null when the role can't be emailed by hand.
@@ -92,14 +98,15 @@ export function HandSendControls({ jobId }: { jobId: string }) {
     }
     setOpen(false);
     setHand(undefined);
-    void qc.invalidateQueries({ queryKey: jobKey('posts', jobId) });
     void qc.invalidateQueries({ queryKey: emailEnvKey() });
+    const putBack = await onSent?.(jobId);
     toast.success(`Emailing ${address} in 30s`, {
       duration: 30_000,
       action: {
         label: 'Undo',
         onClick: async () => {
           if ((await cancelHand(sent.id)) === 'cancelled') {
+            void putBack?.();
             void qc.invalidateQueries({ queryKey: jobKey('posts', jobId) });
             void qc.invalidateQueries({ queryKey: emailEnvKey() });
           }
