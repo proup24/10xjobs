@@ -23,7 +23,7 @@ harvestapi runs on LinkedIn's new search, which has no window under 24 hours, no
 
 ## Input form check
 
-Before each tick of the job board, posts or Indeed, the first segment's input is checked against the actor's input form (Apify's free validate-input). If the form rejects it, every planned segment is recorded `failed` at cost 0 with `Input rejected by <actor>'s input form: <reason>` and the tick throws. A check that cannot run logs a warning and the tick runs.
+Before each tick of the job board, posts or Indeed, the first segment's input is checked against the actor's input form (Apify's free validate-input). If the form rejects it, every planned segment is recorded `failed` at cost 0 with `Input rejected by <actor>'s input form: <reason>` and the tick throws. No other channel (the trials, Greenhouse, Ashby) is checked. A check that cannot run logs a warning and the tick runs.
 
 ## Failure behavior
 
