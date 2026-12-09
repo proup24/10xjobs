@@ -28,7 +28,7 @@ import {
   type FactLine,
 } from '@/lib/matches/facts';
 import { sendFit } from '@xjobs/database/matches';
-import { reviewedRule, sendFitText } from '@/lib/posts/email-reason';
+import { emailRow, reviewedRule, sendFitText } from '@/lib/posts/email-reason';
 import { postedPhrase } from '@/lib/matches/freshness';
 import { setViewed } from '@/lib/lists/cache-edits';
 import type { DetailScope } from '@/lib/lists/keys';
@@ -427,7 +427,11 @@ export function MatchDetail({
   const stack = stackLines(shown.checks, (c) => techLabels.get(c) ?? c);
   const lines = checkLines(shown.checks, labels);
   // Each profile has its own blocker; the one shown marks its own line.
-  const held = sendHeld ? sendFit(shown.checks, reviewedRule(shown)) : null;
+  // Only a row that could be emailed can hold the email (a review or rejected row never does).
+  const held =
+    sendHeld && emailRow([shown])
+      ? sendFit(shown.checks, reviewedRule(shown))
+      : null;
   const heldRule =
     held?.code === 'location_unconfirmed'
       ? 'location'
@@ -592,7 +596,9 @@ export function MatchDetail({
                 <CircleHelp
                   aria-label="Held the email"
                   className="mt-0.5 shrink-0 text-warning"
-                />
+                >
+                  <title>Held the email</title>
+                </CircleHelp>
               ) : l.mark === 'pass' ? (
                 <Check
                   aria-label="Pass"

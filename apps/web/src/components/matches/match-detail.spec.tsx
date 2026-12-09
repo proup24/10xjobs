@@ -1263,6 +1263,10 @@ describe('MatchDetail sendHeld', () => {
     expect(
       within(stackLine).getByLabelText('Held the email').getAttribute('class'),
     ).toContain('text-warning');
+    expect(
+      within(stackLine).getByLabelText('Held the email').querySelector('title')
+        ?.textContent,
+    ).toBe('Held the email');
     expect(stackLine.textContent).toContain(text);
     const location = line('Location');
     expect(within(location).getByLabelText('Pass')).toBeTruthy();
@@ -1295,6 +1299,30 @@ describe('MatchDetail sendHeld', () => {
       }),
     ]);
     expect(screen.queryByLabelText('Held the email')).toBeNull();
+  });
+
+  it('shows normal marks on an undecided review row', () => {
+    held([
+      matchRow({
+        outcome: 'review',
+        reviewChoice: null,
+        reviewRule: 'location',
+        checks: [loc('review'), stack()],
+      }),
+    ]);
+    expect(screen.queryByLabelText('Held the email')).toBeNull();
+    expect(within(line('Stack')).getByLabelText('Pass')).toBeTruthy();
+  });
+
+  it('shows normal marks on a rejected row', () => {
+    held([
+      matchRow({
+        outcome: 'rejected',
+        checks: [loc('fail'), stack(BHG.map((u) => ({ ...u, mastery: null })))],
+      }),
+    ]);
+    expect(screen.queryByLabelText('Held the email')).toBeNull();
+    expect(within(line('Location')).getByLabelText('Fail')).toBeTruthy();
   });
 
   it('renders as before without sendHeld', () => {

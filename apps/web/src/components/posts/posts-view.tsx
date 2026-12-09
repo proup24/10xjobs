@@ -311,7 +311,7 @@ function OpenPost({
   onDecideJob: DecideJob;
   onHandSent: (jobId: string) => Promise<() => Promise<void>>;
 }) {
-  const { selected, details, handEmail, rescues } = useJobDetail(
+  const { selected, allRows, details, handEmail, rescues } = useJobDetail(
     'posts',
     jobId,
     state.list,
@@ -324,7 +324,7 @@ function OpenPost({
   const openProfileIds = [
     ...new Set((selected ?? []).map((r) => r.profileId).filter(Boolean)),
   ] as string[];
-  const emailRowOpen = emailRow(selected ?? []);
+  const emailRowOpen = emailRow(allRows);
   const emailChecks = emailRowOpen
     ? {
         checks: emailRowOpen.checks,

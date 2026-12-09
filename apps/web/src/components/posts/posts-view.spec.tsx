@@ -1232,6 +1232,72 @@ describe('PostsView', () => {
         expect(emailByHand()).toBeTruthy();
       });
 
+      it('names the technologies when opened from Review', async () => {
+        const unit = (
+          code: string,
+          importance: number,
+          mastery: number | null,
+        ) => ({
+          code,
+          importance,
+          mastery,
+        });
+        renderView(
+          { list: 'review', job: 'rv1' },
+          {
+            selected: [
+              post({
+                jobId: 'rv1',
+                profileId: P1,
+                checks: [
+                  {
+                    rule: 'location',
+                    outcome: 'pass',
+                    detail: [{ places: [{ kind: 'country', code: 'FR' }] }],
+                  },
+                  {
+                    rule: 'stack',
+                    outcome: 'pass',
+                    detail: {
+                      units: [
+                        unit('csharp', 9, null),
+                        unit('dotnet', 9, null),
+                        unit('react', 8, 10),
+                        unit('typescript', 8, 10),
+                      ],
+                    },
+                  },
+                ],
+              }),
+              post({
+                jobId: 'rv1',
+                profileId: P2,
+                outcome: 'review',
+                reviewRule: 'location',
+              }),
+            ],
+            details: detailsOf({
+              jobId: 'rv1',
+              emailReason: 'lead_stack_uncovered',
+              howToApply: {
+                kinds: ['email'],
+                email: 'jobs@acme.test',
+                links: [],
+              },
+            }),
+            profiles: [
+              { id: P1, label: 'Backend', state: 'published' },
+              { id: P2, label: 'Fullstack', state: 'published' },
+            ],
+          },
+        );
+        expect(
+          await screen.findByText(
+            /Not emailed automatically: csharp and dotnet aren't in your/,
+          ),
+        ).toBeTruthy();
+      });
+
       it('does not show for a role too old to email', () => {
         open({ emailReason: 'too_old' });
         expect(emailByHand()).toBeNull();
