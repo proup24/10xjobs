@@ -873,9 +873,9 @@ describe('match_list_page', () => {
       const m = await roleOf('review', { email: 'jobs@acme.test' });
       await blockAddress(m.user, 'jobs@acme.test');
       expect(await review(m.user)).toEqual([m.role.jobId]);
-      expect(await ids(m.user, { scope: 'posts', list: 'disqualified' })).toEqual(
-        [],
-      );
+      expect(
+        await ids(m.user, { scope: 'posts', list: 'disqualified' }),
+      ).toEqual([]);
     });
 
     it('held is a posts list only', async () => {

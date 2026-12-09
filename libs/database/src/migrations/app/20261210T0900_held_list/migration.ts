@@ -28,14 +28,14 @@ import {
 // 20261209T1300_hand_send_leaves_list.
 //
 // - post_list_place (new, engine-only).
-// - email_code_needs_you (new, engine-only): false for null and the codes that wait or are
-//   covered; true for every other code, unknown ones included, so a new code never hides a role.
+// - match_list_rows (new, engine-only): the rows of every list in p_lists, tagged by list, with
+//   each posts Matches key placed once per call; posts gains the list 'held'.
 // - match_list_filtered (20261209T1300_hand_send_leaves_list): dropped and re-created with a
-//   trailing "blockedAddress"; posts gains p_list 'held'.
+//   trailing "blockedAddress"; one list of match_list_rows.
 // - match_list_page (20261204T1716_paged_lists): a trailing "blockedAddress".
 // - match_list_counts (20261204T1716_paged_lists): posts lists matches, held, review,
-//   disqualified, junk, in that order; "needYou24h"/"needYou7d" count the Held keys with no live
-//   hand email whose post_email_block code needs the user (zero on every other list).
+//   disqualified, junk, in that order, from one match_list_rows call. Held shows only its count
+//   (owner: no "need you" number; post_email_block over every Held key failed the timing gate).
 // - match_list_sources (20261204T1716_paged_lists): reads match_list_filtered (no source filter)
 //   instead of match_list_keys, so Held has sources and Matches loses the moved roles'.
 // - post_list_extras (20261209T1310_held_copies): a trailing "handLive".
@@ -82,22 +82,63 @@ END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.post_list_place(uuid, uuid, boolean) FROM PUBLIC, anon, authenticated;`;
 
-const emailCodeNeedsYou = String.raw`CREATE OR REPLACE FUNCTION public.email_code_needs_you(p_code text)
- RETURNS boolean
- LANGUAGE sql
- IMMUTABLE
- SET search_path TO ''
-AS $function$
-  SELECT p_code IS NOT NULL
-     AND p_code NOT IN ('address_today', 'address_week', 'daily_cap', 'group_pending',
-                        'sending_off', 'covered', 'same_role', 'webhook_sent');
-$function$;
-REVOKE EXECUTE ON FUNCTION public.email_code_needs_you(text) FROM PUBLIC, anon, authenticated;`;
-
 const liveHand = (job: string) => String.raw`EXISTS (
          SELECT 1 FROM public.email_sends e
           WHERE e."userId" = (SELECT auth.uid()) AND e."jobId" = ${job}
             AND e.source = 'hand' AND e.status IN ('pending', 'sending'))`;
+
+// The posts Matches keys are placed once per call (match_list_rows), shared by every list a call
+// asks for: match_list_filtered asks for one, match_list_counts for all of the scope's.
+const matchListRows = String.raw`CREATE OR REPLACE FUNCTION public.match_list_rows(p_scope text, p_lists text[], p_profile_id uuid, p_source text)
+ RETURNS TABLE(list text, "jobId" uuid, k1 timestamp with time zone, k2 timestamp with time zone, "in24h" boolean, "rescueOrigin" text, channels text[], "profileIds" uuid[], "blockedAddress" boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+WITH placed AS MATERIALIZED (
+  -- Posts: every Matches key, placed once on Matches, Held or Disqualified (post_list_place).
+  SELECT m."jobId", m.k1, m.k2, m."postedAt", m."rescueOrigin", m.channels, m."profileIds",
+         public.post_list_place((SELECT auth.uid()), m."jobId", m."rescueOrigin" IS NOT NULL) AS place
+    FROM public.match_list_keys('posts', 'matches', p_profile_id) m
+   WHERE p_scope = 'posts' AND p_lists && ARRAY['matches', 'held', 'disqualified']
+),
+own AS MATERIALIZED (
+  -- Every other list's own keys (posts Matches and Held come from placed only).
+  SELECT l.list, k."jobId", k.k1, k.k2,
+         CASE WHEN l.list = 'junk' THEN k."firstSeenAt" ELSE k."postedAt" END AS t,
+         k."rescueOrigin", k.channels, k."profileIds"
+    FROM (SELECT DISTINCT u.list FROM unnest(p_lists) u(list)) l
+   CROSS JOIN LATERAL public.match_list_keys(p_scope, l.list, p_profile_id) k
+   WHERE NOT (p_scope = 'posts' AND l.list IN ('matches', 'held'))
+),
+x AS (
+  SELECT o.list, o."jobId", o.k1, o.k2, o.t, o."rescueOrigin", o.channels, o."profileIds",
+         false AS "blockedAddress"
+    FROM own o
+   -- A post role whose hand email is pending or sending is never on Review.
+   WHERE NOT (p_scope = 'posts' AND o.list = 'review' AND ${liveHand('o."jobId"')})
+  UNION ALL
+  -- Matches keeps its keys; Held and Disqualified sort by posted time (no decision time).
+  SELECT pl.place, pl."jobId",
+         CASE WHEN pl.place = 'matches' THEN pl.k1 ELSE pl."postedAt" END,
+         CASE WHEN pl.place = 'matches' THEN pl.k2 ELSE pl."postedAt" END,
+         pl."postedAt", pl."rescueOrigin", pl.channels, pl."profileIds",
+         pl.place = 'disqualified'
+    FROM placed pl
+   WHERE pl.place = ANY (p_lists)
+     -- A job already on Disqualified by a rejected row shows once.
+     AND NOT (pl.place = 'disqualified' AND EXISTS (
+           SELECT 1 FROM own o WHERE o.list = 'disqualified' AND o."jobId" = pl."jobId"))
+)
+SELECT x.list, x."jobId", x.k1, x.k2, x.t >= now() - interval '24 hours',
+       x."rescueOrigin", x.channels, x."profileIds", x."blockedAddress"
+  FROM x
+ WHERE p_source IS NULL OR EXISTS (
+         SELECT 1 FROM unnest(x.channels) c(channel)
+          WHERE CASE WHEN c.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')
+                     THEN 'LINKEDIN_JOB_BOARD' ELSE c.channel END = p_source)
+$function$;
+REVOKE EXECUTE ON FUNCTION public.match_list_rows(text, text[], uuid, text) FROM PUBLIC, anon, authenticated;`;
 
 const matchListFiltered = String.raw`DROP FUNCTION IF EXISTS public.match_list_filtered(text, text, uuid, text);
 CREATE FUNCTION public.match_list_filtered(p_scope text, p_list text, p_profile_id uuid, p_source text)
@@ -106,43 +147,8 @@ CREATE FUNCTION public.match_list_filtered(p_scope text, p_list text, p_profile_
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-WITH own AS MATERIALIZED (
-  -- The list's own keys; Held has none.
-  SELECT k.* FROM public.match_list_keys(p_scope, p_list, p_profile_id) k
-   WHERE p_list IS DISTINCT FROM 'held'
-),
--- Posts Held and Disqualified: the posts Matches keys post_list_place puts there.
-moved AS (
-  SELECT m.*, pl.place
-    FROM public.match_list_keys('posts', 'matches', p_profile_id) m
-   CROSS JOIN LATERAL (SELECT public.post_list_place((SELECT auth.uid()), m."jobId", m."rescueOrigin" IS NOT NULL) AS place) pl
-   WHERE p_scope = 'posts' AND p_list IN ('held', 'disqualified')
-),
-x AS (
-  SELECT o."jobId", o.k1, o.k2,
-         CASE WHEN p_list = 'junk' THEN o."firstSeenAt" ELSE o."postedAt" END AS t,
-         o."rescueOrigin", o.channels, o."profileIds", false AS "blockedAddress"
-    FROM own o
-   -- Posts Matches keeps the keys placed on Matches.
-   WHERE NOT (p_scope = 'posts' AND p_list = 'matches'
-              AND public.post_list_place((SELECT auth.uid()), o."jobId", o."rescueOrigin" IS NOT NULL) <> 'matches')
-     -- A post role whose hand email is pending or sending is never on Review.
-     AND NOT (p_scope = 'posts' AND p_list = 'review' AND ${liveHand('o."jobId"')})
-  UNION ALL
-  SELECT m."jobId", m."postedAt", m."postedAt", m."postedAt",
-         m."rescueOrigin", m.channels, m."profileIds", p_list = 'disqualified'
-    FROM moved m
-   WHERE m.place = p_list
-     -- A job already on Disqualified by a rejected row shows once.
-     AND NOT EXISTS (SELECT 1 FROM own o WHERE o."jobId" = m."jobId")
-)
-SELECT x."jobId", x.k1, x.k2, x.t >= now() - interval '24 hours',
-       x."rescueOrigin", x.channels, x."profileIds", x."blockedAddress"
-  FROM x
- WHERE p_source IS NULL OR EXISTS (
-         SELECT 1 FROM unnest(x.channels) c(channel)
-          WHERE CASE WHEN c.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')
-                     THEN 'LINKEDIN_JOB_BOARD' ELSE c.channel END = p_source)
+SELECT r."jobId", r.k1, r.k2, r."in24h", r."rescueOrigin", r.channels, r."profileIds", r."blockedAddress"
+  FROM public.match_list_rows(p_scope, ARRAY[p_list], p_profile_id, p_source) r
 $function$;
 REVOKE EXECUTE ON FUNCTION public.match_list_filtered(text, text, uuid, text) FROM PUBLIC, anon, authenticated;`;
 
@@ -169,30 +175,30 @@ GRANT EXECUTE ON FUNCTION public.match_list_page(text, text, text, uuid, text, t
 
 const matchListCounts = String.raw`DROP FUNCTION IF EXISTS public.match_list_counts(text, uuid, text);
 CREATE FUNCTION public.match_list_counts(p_scope text, p_profile_id uuid DEFAULT NULL::uuid, p_source text DEFAULT NULL::text)
- RETURNS TABLE(list text, "count24h" integer, "count7d" integer, "needYou24h" integer, "needYou7d" integer)
+ RETURNS TABLE(list text, "count24h" integer, "count7d" integer)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+WITH lists AS (
+  SELECT l.list, l.ord
+    FROM unnest(CASE p_scope
+                  WHEN 'posts' THEN ARRAY['matches', 'held', 'review', 'disqualified', 'junk']
+                  WHEN 'board' THEN ARRAY['matches', 'review']
+                  WHEN 'indeed' THEN ARRAY['matches', 'review']
+                  ELSE ARRAY[]::text[]
+                END) WITH ORDINALITY l(list, ord)
+),
+-- Every list's rows in one call, so each posts Matches key is placed once.
+r AS MATERIALIZED (
+  SELECT r.list, r."jobId", r."in24h"
+    FROM public.match_list_rows(p_scope, ARRAY(SELECT l.list FROM lists l), p_profile_id, p_source) r
+)
 SELECT l.list,
-       (count(*) FILTER (WHERE k."in24h"))::integer,
-       count(k."jobId")::integer,
-       (count(*) FILTER (WHERE k."in24h" AND k.needs))::integer,
-       (count(*) FILTER (WHERE k.needs))::integer
-  FROM unnest(CASE p_scope
-                WHEN 'posts' THEN ARRAY['matches', 'held', 'review', 'disqualified', 'junk']
-                WHEN 'board' THEN ARRAY['matches', 'review']
-                WHEN 'indeed' THEN ARRAY['matches', 'review']
-                ELSE ARRAY[]::text[]
-              END) WITH ORDINALITY l(list, ord)
-  LEFT JOIN LATERAL (
-    SELECT f."jobId", f."in24h",
-           -- Need you: a Held role with no live hand email whose code needs the user (the full
-           -- check, for Held keys only).
-           CASE WHEN l.list = 'held' AND NOT ${liveHand('f."jobId"')}
-                THEN public.email_code_needs_you(public.post_email_block((SELECT auth.uid()), f."jobId"))
-                ELSE false END AS needs
-      FROM public.match_list_filtered(p_scope, l.list, p_profile_id, p_source) f) k ON true
+       (count(r."jobId") FILTER (WHERE r."in24h"))::integer,
+       count(r."jobId")::integer
+  FROM lists l
+  LEFT JOIN r ON r.list = l.list
  GROUP BY l.list, l.ord
  ORDER BY l.ord
 $function$;
@@ -278,7 +284,7 @@ export default class M extends Migration<Start, End> {
         id: 'functions.held_list',
         invariantId: 'held-list',
         label:
-          'post_list_place, email_code_needs_you, match_list_filtered, match_list_page, match_list_counts, match_list_sources, post_list_extras: the Held posts list',
+          'post_list_place, match_list_rows, match_list_filtered, match_list_page, match_list_counts, match_list_sources, post_list_extras: the Held posts list',
         operationClass: 'data',
         target: {
           id: 'postgres',
@@ -292,12 +298,12 @@ export default class M extends Migration<Start, End> {
         execute: [
           { description: 'create post_list_place', sql: postListPlace },
           {
-            description: 'create email_code_needs_you',
-            sql: emailCodeNeedsYou,
+            description:
+              'create match_list_rows: posts Held, blocked addresses to Disqualified',
+            sql: matchListRows,
           },
           {
-            description:
-              'replace match_list_filtered: posts Held, blocked addresses to Disqualified',
+            description: 'replace match_list_filtered: read match_list_rows',
             sql: matchListFiltered,
           },
           {
@@ -306,7 +312,7 @@ export default class M extends Migration<Start, End> {
           },
           {
             description:
-              'replace match_list_counts: posts held and the need-you counts',
+              'replace match_list_counts: posts held, one match_list_rows call',
             sql: matchListCounts,
           },
           {

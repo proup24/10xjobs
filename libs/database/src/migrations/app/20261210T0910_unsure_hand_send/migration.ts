@@ -315,10 +315,6 @@ END
 $function$;
 REVOKE EXECUTE ON FUNCTION public.post_email_block(uuid, uuid) FROM PUBLIC, anon, authenticated;`;
 
-// The hand-send warnings for p_address and the typed p_title, in order: covered (with its
-// email_covering), same_role and address_today (with the newest counted row's time),
-// address_week. same_role and address_today also count the user's pending and sending rows,
-
 const emailHandUnsure = String.raw`CREATE OR REPLACE FUNCTION public.email_hand_unsure(p_user uuid, p_job uuid)
  RETURNS boolean
  LANGUAGE sql

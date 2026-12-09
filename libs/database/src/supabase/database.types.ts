@@ -3054,7 +3054,6 @@ export type Database = {
           result: string;
         }[];
       };
-      email_code_needs_you: { Args: { p_code: string }; Returns: boolean };
       email_counted_sends: {
         Args: { p_after: string; p_until: string; p_user: string };
         Returns: number;
@@ -3376,8 +3375,6 @@ export type Database = {
           count24h: number;
           count7d: number;
           list: string;
-          needYou24h: number;
-          needYou7d: number;
         }[];
       };
       match_list_filtered: {
@@ -3429,6 +3426,25 @@ export type Database = {
           jobId: string;
           k1: string;
           k2: string;
+          profileIds: string[];
+          rescueOrigin: string;
+        }[];
+      };
+      match_list_rows: {
+        Args: {
+          p_lists: string[];
+          p_profile_id: string;
+          p_scope: string;
+          p_source: string;
+        };
+        Returns: {
+          blockedAddress: boolean;
+          channels: string[];
+          in24h: boolean;
+          jobId: string;
+          k1: string;
+          k2: string;
+          list: string;
           profileIds: string[];
           rescueOrigin: string;
         }[];
