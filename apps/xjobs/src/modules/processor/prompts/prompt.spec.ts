@@ -169,7 +169,7 @@ describe('post place inference', () => {
       '401k',
       'UAE timings',
       'placeHint',
-      '#IndiaHiring',
+      'IndiaHiring',
       'Remote / Bengaluru (Hybrid)',
     ])
       expect(POST_PROMPT_HEAD).toContain(s);
@@ -189,6 +189,13 @@ describe('post place inference', () => {
       'Any other currency, US dollars and euros included, sets no place.',
     );
     expect(POST_PROMPT_HEAD).not.toContain("a country's own currency");
+  });
+
+  it('says hashtags arrive without their # and stay hints', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      "Hashtags reach you with their '#' removed",
+    );
+    expect(POST_PROMPT_HEAD).not.toMatch(/#[A-Za-z]/);
   });
 
   it('names the weak clues that set no place and no hint', () => {

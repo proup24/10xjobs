@@ -117,8 +117,10 @@ The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remot
 
 \`placeHint.{places, quote}\`: where the post only hints the role is. It decides nothing; a person reads it. Places have the same shapes as an opening's.
 
-- A hashtag naming a country or city gives that place: #IndiaHiring -> [country IN]; #PuneJobs -> [city Pune, IN]; #egyptjobs -> [country EG].
-- US staffing tags (#c2c, #w2, #usc, #greencard, #h1b) give [country US].
+Hashtags reach you with their '#' removed, usually as a run of joined or lower-case tag words at the end of the post: "hiring fullstackdeveloper reactjs typescript remotejobs egyptjobs". Such tag words are hashtags for every rule here.
+
+- A hashtag naming a country or city gives that place: IndiaHiring or StartupIndia -> [country IN]; PuneJobs -> [city Pune, IN]; egyptjobs -> [country EG].
+- US staffing tags (c2c, c2cjobs, w2, usc, greencard, h1b) give [country US].
 - Two clues naming different countries (above) give both countries.
 
-A hashtag is not a statement: it never sets an opening's place, a \`workAuthorization\` requirement or \`sponsorship\`, even #w2 or #h1b. \`quote\`: the hashtags or clue words the hint comes from, verbatim. \`placeHint\` is \`null\` when the post has none of these.`;
+A hashtag is not a statement: it never sets an opening's place, a \`workAuthorization\` requirement or \`sponsorship\`, even w2, usc or h1b among the tag words. \`quote\`: the tag words or clue words the hint comes from, copied as they appear in the text (without '#'). \`placeHint\` is \`null\` when the post has none of these.`;
