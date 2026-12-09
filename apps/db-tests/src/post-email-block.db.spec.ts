@@ -572,6 +572,32 @@ describe('post_email_block', () => {
       await expectBlock(e, 'covered');
     });
 
+    it('an approved unsure role with a review match webhook is not_sure; a sure one is webhook_sent', async () => {
+      // The approval sends the match webhook (never pending), which must not hide the unsure line.
+      const delivered = async (e: Emailable) => {
+        const webhookId = await seedWebhook(e.user.id);
+        const { error } = await admin().from('webhook_deliveries').insert({
+          userId: e.user.id,
+          webhookId,
+          kind: 'match',
+          profileId: e.profileId,
+          jobId: e.role.jobId,
+          matchId: e.matchId,
+          trigger: 'review',
+          status: 'delivered',
+        });
+        expect(error).toBeNull();
+      };
+      const unsure = await seedEmailable();
+      await approvedUnsure(unsure);
+      await delivered(unsure);
+      await expectBlock(unsure, 'not_sure');
+      const sure = await seedEmailable();
+      await reviewedQualified(sure, 'seniority', 'seniority');
+      await delivered(sure);
+      await expectBlock(sure, 'webhook_sent');
+    });
+
     it('a too_old approved unsure role is too_old', async () => {
       const e = await seedEmailable();
       await approvedUnsure(e);

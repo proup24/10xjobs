@@ -21,8 +21,9 @@ import {
 // - post_email_block (20261209T1310_held_copies): rule 1 returns not_sure only when the post's
 //   verdict isn't hiring (or the role isn't an active, unarchived post role). A hiring role whose
 //   verdict isn't sure carries on through the rules, so the codes that explain it (not_qualified,
-//   rescued, group_decided, blocked_*, covered, email_settled, the fit codes, webhook_sent,
-//   not_switched_on, too_old) come first, and returns not_sure right after the too_old check:
+//   rescued, group_decided, blocked_*, covered, email_settled, the fit codes, not_switched_on,
+//   too_old) come first, and returns not_sure right after the too_old check (webhook_sent only
+//   for a sure role: the approval of an unsure one sends its match webhook):
 //   nothing after it can return NULL (or a hold) for it, so post_email_pending stays false.
 // - email_hand_unsure (new, engine-only): the post's verdict is hiring and not sure, and
 //   email_profile_for finds a qualified profile (the review approved).
@@ -157,8 +158,9 @@ BEGIN
     RETURN v_fit;
   END IF;
 
-  -- Rule 14: the role's match webhook never went out.
-  IF EXISTS (SELECT 1 FROM public.webhook_deliveries d
+  -- Rule 14: the role's match webhook never went out. A sure role only: an unsure one is never
+  -- pending, so its approval sends the webhook, which must not hide its not_sure below.
+  IF v_confidence = 'sure' AND EXISTS (SELECT 1 FROM public.webhook_deliveries d
               WHERE d."userId" = p_user AND d."jobId" = p_job AND d.kind = 'match'
                 AND d.trigger IN ('decision', 'review')) THEN
     RETURN 'webhook_sent';
