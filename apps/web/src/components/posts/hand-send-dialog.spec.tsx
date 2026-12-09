@@ -65,11 +65,14 @@ beforeEach(() => {
   vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
 });
 
+const putBack = vi.fn(async () => undefined);
+const onSent = vi.fn(async () => putBack);
+
 async function openDialog(hand: HandOffer | null) {
   vi.mocked(loadHandOptionsAction).mockResolvedValue(hand);
   render(
     <QueryClientProvider client={qc}>
-      <HandSendControls jobId={JOB} />
+      <HandSendControls jobId={JOB} onSent={onSent} />
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Email by hand' }));
@@ -108,7 +111,7 @@ describe('Email by hand', () => {
       }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: jobKey('posts', JOB) });
+    expect(onSent).toHaveBeenCalledWith(JOB);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: emailEnvKey() });
     expect(toast.success).toHaveBeenCalledWith(
       'Emailing jobs@acme.test in 30s',
@@ -121,6 +124,12 @@ describe('Email by hand', () => {
     };
     await opts.action.onClick();
     expect(cancelHandSendAction).toHaveBeenCalledWith('send-1');
+    expect(putBack).toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: emailEnvKey() });
+    // putBack reads the job again: the dialog does not.
+    expect(invalidate).not.toHaveBeenCalledWith({
+      queryKey: jobKey('posts', JOB),
+    });
   });
 
   it('a not_rescued refusal says the role is no longer a match, and stays open', async () => {

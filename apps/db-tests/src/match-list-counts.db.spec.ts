@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { anon } from './support/admin.js';
+import { admin, anon } from './support/admin.js';
+import { seedSend } from './support/email-fixtures.js';
 import {
   cleanupDetailedJobs,
   enablePostSearch,
@@ -44,9 +45,9 @@ async function counts(
   });
   expect(error).toBeNull();
   return Object.fromEntries(
-    (
-      (data ?? []) as { list: string; count24h: number; count7d: number }[]
-    ).map((r) => [r.list, { count24h: r.count24h, count7d: r.count7d }]),
+    ((data ?? []) as { list: string; count24h: number; count7d: number }[]).map(
+      (r) => [r.list, { count24h: r.count24h, count7d: r.count7d }],
+    ),
   );
 }
 
@@ -165,6 +166,45 @@ describe('match_list_counts and match_list_sources', () => {
         c[list].count7d,
       );
     }
+  });
+
+  it('a pending hand email lowers the posts Matches counts', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'a', email: null },
+        { roleKey: 'b', email: null },
+      ],
+    });
+    const a = await seedPostRole(post, 'a');
+    const b = await seedPostRole(post, 'b');
+    for (const role of [a, b]) {
+      const { error } = await admin()
+        .from('normalized_jobs')
+        .update({ postedAt: ago(HOUR) })
+        .eq('id', role.jobId);
+      expect(error).toBeNull();
+      await seedMatchOn(user.id, profileId, role);
+    }
+    expect((await counts(user, 'posts')).matches).toEqual({
+      count24h: 2,
+      count7d: 2,
+    });
+    await seedSend(
+      { user, profileId },
+      {
+        to: 'a@acme.test',
+        ago: '1 hour',
+        status: 'pending',
+        source: 'hand',
+        job: { jobId: a.jobId, postJobId: post.jobId },
+      },
+    );
+    const c = await counts(user, 'posts');
+    expect(c.matches.count7d).toBe(1);
+    expect(c.matches.count24h).toBe(1);
   });
 
   it('a source filter narrows the counts', async () => {

@@ -225,7 +225,14 @@ export async function seedSend(
   opts: {
     to: string;
     ago: string;
-    status?: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'held';
+    status?:
+      | 'pending'
+      | 'sending'
+      | 'sent'
+      | 'failed'
+      | 'skipped'
+      | 'held'
+      | 'cancelled';
     maybeSent?: boolean;
     source?: 'auto' | 'hand';
     job?: { jobId: string; postJobId: string };

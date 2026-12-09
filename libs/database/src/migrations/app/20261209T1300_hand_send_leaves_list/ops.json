@@ -1,0 +1,24 @@
+[
+  {
+    "id": "functions.hand_send_leaves_list",
+    "invariantId": "hand-send-leaves-list",
+    "label": "match_list_filtered: skip a post role whose hand email is pending or sending",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "email_sends"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace match_list_filtered: skip a live hand email",
+        "sql": "CREATE OR REPLACE FUNCTION public.match_list_filtered(p_scope text, p_list text, p_profile_id uuid, p_source text)\n RETURNS TABLE(\"jobId\" uuid, k1 timestamp with time zone, k2 timestamp with time zone, \"in24h\" boolean, \"rescueOrigin\" text, channels text[], \"profileIds\" uuid[])\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nSELECT k.\"jobId\", k.k1, k.k2,\n       CASE WHEN p_list = 'junk' THEN k.\"firstSeenAt\" ELSE k.\"postedAt\" END >= now() - interval '24 hours',\n       k.\"rescueOrigin\", k.channels, k.\"profileIds\"\n  FROM public.match_list_keys(p_scope, p_list, p_profile_id) k\n WHERE (p_source IS NULL OR EXISTS (\n         SELECT 1 FROM unnest(k.channels) c(channel)\n          WHERE CASE WHEN c.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')\n                     THEN 'LINKEDIN_JOB_BOARD' ELSE c.channel END = p_source))\n   -- A post role whose hand email is pending or sending is in the user's outbox, not on a list.\n   AND NOT (p_scope = 'posts' AND p_list IN ('matches', 'review') AND EXISTS (\n         SELECT 1 FROM public.email_sends e\n          WHERE e.\"userId\" = (SELECT auth.uid()) AND e.\"jobId\" = k.\"jobId\"\n            AND e.source = 'hand' AND e.status IN ('pending', 'sending')))\n$function$;\nREVOKE EXECUTE ON FUNCTION public.match_list_filtered(text, text, uuid, text) FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

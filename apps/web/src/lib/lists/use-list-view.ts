@@ -40,6 +40,8 @@ export type ListView<S> = {
   supabase: ReturnType<typeof createSupabaseBrowserClient>;
   decide: Decide;
   decideJob: DecideJob;
+  /** A role was emailed by hand: it leaves the lists and the next job opens; resolves to its undo. */
+  handSent: (jobId: string) => Promise<() => Promise<void>>;
 };
 
 /**
@@ -84,7 +86,7 @@ export function useListView<S extends { job: string | null }>({
     enabled: live,
   });
   const qc = useQueryClient();
-  const { decide, decideJob } = useListDecisions(
+  const { decide, decideJob, handSent } = useListDecisions(
     state.job,
     params,
     openJob,
@@ -96,6 +98,8 @@ export function useListView<S extends { job: string | null }>({
   /** A job decision: the next job to open is picked from the list as cached at click time. */
   const decideOpenJob: DecideJob = (status, extra) =>
     decideJob(cachedJobIds(qc, params))(status, extra);
+  const handSentOpenJob = (jobId: string) =>
+    handSent(cachedJobIds(qc, params))(jobId);
 
   return {
     state,
@@ -117,5 +121,6 @@ export function useListView<S extends { job: string | null }>({
     supabase,
     decide,
     decideJob: decideOpenJob,
+    handSent: handSentOpenJob,
   };
 }

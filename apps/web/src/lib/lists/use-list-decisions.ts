@@ -31,7 +31,8 @@ import {
  * puts the lists and counts back as they were and invalidates once, the detail included. The
  * toast's Undo restores them too. The answer may come after the user moved on (`current` is the
  * view the URL has then): it opens or closes nothing unless the decided job is still open, and a
- * job decision opens the next job only in the list it was picked from.
+ * job decision opens the next job only in the list it was picked from. A hand-sent role
+ * (`handSent`) leaves and opens the next job the same way, with no save and no toast.
  */
 const sameList = (a: ListParams, b: ListParams) =>
   listKey(a).join('|') === listKey(b).join('|');
@@ -41,7 +42,13 @@ export function useListDecisions(
   params: ListParams,
   openJob: (job: string | null) => void,
   current: () => { params: ListParams; job: string | null },
-): { decide: Decide; decideJob: (visibleJobIds: string[]) => DecideJob } {
+): {
+  decide: Decide;
+  decideJob: (visibleJobIds: string[]) => DecideJob;
+  handSent: (
+    visibleJobIds: string[],
+  ) => (jobId: string) => Promise<() => Promise<void>>;
+} {
   const qc = useQueryClient();
 
   /**
@@ -87,6 +94,15 @@ export function useListDecisions(
   const invalidate = (jobId: string, left = false) =>
     invalidateAfterDecision(qc, params.scope, jobId, { left });
 
+  /** Once the job left: if it is still open, open the next one, only in the list it was picked from. */
+  const openNext = (visibleJobIds: string[], jobId: string) => {
+    const now = current();
+    if (now.job === jobId)
+      openJob(
+        sameList(now.params, params) ? nextJob(visibleJobIds, jobId) : null,
+      );
+  };
+
   // A decided review job leaves the review list: close it. The detail toasts either way.
   const decide: Decide = async (d) => {
     const jobId = job;
@@ -127,11 +143,7 @@ export function useListDecisions(
         refused(result);
         return false;
       }
-      const now = current();
-      if (now.job === jobId)
-        openJob(
-          sameList(now.params, params) ? nextJob(visibleJobIds, jobId) : null,
-        );
+      openNext(visibleJobIds, jobId);
       void invalidate(jobId, true);
       // A cleared decision puts the job back where it was (a refetch reads page one only, so
       // a later page would keep missing it), then reads the lists again.
@@ -142,5 +154,19 @@ export function useListDecisions(
       return true;
     };
 
-  return { decide, decideJob };
+  // A hand-sent role leaves Matches and Review like a decided job, with nothing saved here (the
+  // email is its own action) and no toast (the Send's toast has the Undo): `putBack` is its undo.
+  const handSent =
+    (visibleJobIds: string[]) =>
+    async (jobId: string): Promise<() => Promise<void>> => {
+      const undo = await leave(jobId, true);
+      openNext(visibleJobIds, jobId);
+      void invalidate(jobId, true);
+      return async () => {
+        undo();
+        await invalidate(jobId);
+      };
+    };
+
+  return { decide, decideJob, handSent };
 }

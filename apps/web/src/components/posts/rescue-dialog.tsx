@@ -43,7 +43,7 @@ import {
   type HandOffer,
 } from '@/lib/posts/hand-send';
 import { dropJob, invalidateAfterDecision } from '@/lib/lists/cache-edits';
-import { emailEnvKey, jobKey } from '@/lib/lists/keys';
+import { emailEnvKey } from '@/lib/lists/keys';
 import type { SaveResult } from '@/lib/setup/save-result';
 
 /** What the user chose under "Also email". */
@@ -551,9 +551,9 @@ export function RescueControls({
               label: 'Undo',
               onClick: async () => {
                 if ((await cancelHand(sent.id)) === 'cancelled') {
-                  void qc.invalidateQueries({
-                    queryKey: jobKey('posts', jobId),
-                  });
+                  // The role was hidden from Matches while its email was live: read the lists
+                  // (and the job) again.
+                  void invalidate();
                   void qc.invalidateQueries({ queryKey: emailEnvKey() });
                 }
               },
@@ -588,9 +588,14 @@ export function HandEmailStatus({ email }: { email: HandEmail }) {
             setCancelling(true);
             const result = await cancelHand(email.id);
             setCancelling(false);
-            // The open post's detail shows the email: read the posts details again.
+            // The open post's detail shows the email, and its role is back on Matches: read the
+            // posts details, lists and counts again.
             if (result === 'cancelled') {
-              void qc.invalidateQueries({ queryKey: ['job', 'posts'] });
+              void qc.invalidateQueries({
+                predicate: ({ queryKey: k }) =>
+                  k[1] === 'posts' &&
+                  (k[0] === 'job' || k[0] === 'list' || k[0] === 'counts'),
+              });
               void qc.invalidateQueries({ queryKey: emailEnvKey() });
             }
           }}

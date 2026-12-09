@@ -81,6 +81,7 @@
     "no-mail-server-functions",
     "block-author-labels-triggers",
     "post-send-fit-functions",
-    "post-send-fit-hand-functions"
+    "post-send-fit-hand-functions",
+    "hand-send-leaves-list"
   ]
 }
