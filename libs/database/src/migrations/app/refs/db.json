@@ -1,5 +1,5 @@
 {
-  "hash": "3917c93cedd58cdf6155b3d20139a66b03df9ae02c0b5b551f3d6a9934cbe80b",
+  "hash": "28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -82,6 +82,7 @@
     "block-author-labels-triggers",
     "post-send-fit-functions",
     "post-send-fit-hand-functions",
-    "hand-send-leaves-list"
+    "hand-send-leaves-list",
+    "held-copies-functions"
   ]
 }

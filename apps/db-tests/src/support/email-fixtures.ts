@@ -217,14 +217,17 @@ export async function seedEmailable(
 
 /**
  * An email_sends row of the user's, timed `ago` (an SQL interval) before now: sentAt for a
- * `sent` row, claimedAt otherwise. Without `job` it is about a new role of a new post, whose
- * same-role facts (title, kind, seniority, stack) differ from seedEmailable's role.
+ * `sent` row, claimedAt otherwise; createdAt (and dueAt) `createdAgo` before now, `ago` by
+ * default. Without `job` it is about a new role of a new post, whose same-role facts (title,
+ * kind, seniority, stack) differ from seedEmailable's role.
  */
 export async function seedSend(
   e: Pick<Emailable, 'user' | 'profileId'>,
   opts: {
     to: string;
     ago: string;
+    /** createdAt's interval before now; `ago` by default. */
+    createdAgo?: string;
     status?:
       | 'pending'
       | 'sending'
@@ -240,6 +243,8 @@ export async function seedSend(
     roleKind?: string | null;
     seniority?: string | null;
     mainStack?: string[];
+    /** The warning codes a hand send confirmed. */
+    confirmed?: string[];
   },
 ): Promise<string> {
   let job = opts.job;
@@ -258,12 +263,12 @@ export async function seedSend(
       `INSERT INTO public.email_sends
          ("userId", "profileId", "jobId", "postJobId", source, status, "toAddress", "toNormalized",
           "roleTitle", "titleKey", "roleKind", seniority, "mainStack", "maybeSent",
-          "claimedAt", "sentAt", "dueAt", "createdAt", "updatedAt")
+          confirmed, "claimedAt", "sentAt", "dueAt", "createdAt", "updatedAt")
        VALUES ($1, $2, $3, $4, $5, $6, $7, public.normalize_email_address($7),
-               $8, public.email_title_key($8), $9, $10, $11, $12,
+               $8, public.email_title_key($8), $9, $10, $11, $12, $14,
                now() - $13::interval,
                CASE WHEN $6 = 'sent' THEN now() - $13::interval END,
-               now() - $13::interval, now() - $13::interval, now())
+               now() - $15::interval, now() - $15::interval, now())
        RETURNING id`,
       [
         e.user.id,
@@ -279,6 +284,8 @@ export async function seedSend(
         opts.mainStack ?? ['react'],
         opts.maybeSent ?? false,
         opts.ago,
+        opts.confirmed ?? [],
+        opts.createdAgo ?? opts.ago,
       ],
     );
     return rows[0].id;

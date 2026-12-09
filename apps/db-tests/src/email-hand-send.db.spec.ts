@@ -14,8 +14,10 @@ import {
   enablePostSearch,
   postDetail,
   publishProfile,
+  seedMatchOn,
   seedPost,
   seedPostQuery,
+  seedPostRole,
   seedPostRawItem,
   seedProfile,
   type SeededJob,
@@ -51,7 +53,12 @@ type Send = {
 
 type SendResult =
   | { ok: true; id: string; dueAt: string }
-  | { ok: false; reason: string };
+  | {
+      ok: false;
+      reason: string;
+      warning?: true;
+      warnings?: Record<string, unknown>[];
+    };
 
 const POST_TEXT =
   'We are hiring a Senior Backend Engineer. Write to Jobs@Acme.test with your CV.';
@@ -93,12 +100,18 @@ const seedRescuedJunk = async (e: Emailable): Promise<SeededJob> => {
 const handSend = async (
   c: pg.Client,
   userId: string,
-  args: { job: string; address: string; title: string; profile: string },
+  args: {
+    job: string;
+    address: string;
+    title: string;
+    profile: string;
+    confirm?: string[];
+  },
 ) => {
   await actAs(c, userId);
   const { rows } = await c.query<{ r: SendResult }>(
-    `SELECT public.email_hand_send($1, $2, $3, $4) AS r`,
-    [args.job, args.address, args.title, args.profile],
+    `SELECT public.email_hand_send($1, $2, $3, $4, $5) AS r`,
+    [args.job, args.address, args.title, args.profile, args.confirm ?? []],
   );
   await c.query('RESET ROLE');
   return rows[0].r;
@@ -128,11 +141,12 @@ const block = async (
   address: string,
   title = 'Senior Backend Engineer',
   job = e.role.jobId,
+  confirm: string[] = [],
 ) =>
   (
     await c.query<{ code: string | null }>(
-      `SELECT public.email_hand_block($1, $2, $3, $4, $5) AS code`,
-      [e.user.id, job, address, e.profileId, title],
+      `SELECT public.email_hand_block($1, $2, $3, $4, $5, $6, NULL) AS code`,
+      [e.user.id, job, address, e.profileId, title, confirm],
     )
   ).rows[0].code;
 
@@ -452,9 +466,11 @@ describe('email_hand_block', () => {
   it('same_role: the typed title against a send to the address 3 days ago', async () => {
     const e = await seedRescuedRole();
     // seedSend's facts differ from the role's, so only the title key can make it the same role.
+    // Created 9 days before the role was posted: not a copy of it (covered).
     await seedSend(e, {
       to: e.address,
       ago: '3 days',
+      createdAgo: '9 days',
       title: 'Senior Backend Engineer',
     });
     const codes = await withSendingOn(async (c) => [
@@ -564,6 +580,56 @@ describe('email_hand_send', () => {
     ]);
   });
 
+  it("a rescued Junk post: its own role's earlier email covers it (a covered warning)", async () => {
+    const e = await seedEmailable();
+    const post = await seedPost({
+      verdict: 'junk',
+      roles: [{ roleKey: 'role', email: 'talent@beta.test' }],
+      descriptionText: 'Mail talent@Beta.test with your CV.',
+      sources: [postDetail({ authorKey: 'profile:junky' })],
+    });
+    const role = await seedPostRole(post, 'role');
+    const sent = await seedSend(e, {
+      to: 'talent@beta.test',
+      ago: '2 days',
+      title: 'Backend Engineer',
+      job: { jobId: role.jobId, postJobId: post.jobId },
+    });
+    await rescue(e.user.id, post.jobId, 'junk');
+    const r = await withSendingOn(async (c) => ({
+      result: await handSend(c, e.user.id, {
+        job: post.jobId,
+        address: 'talent@beta.test',
+        title: 'Platform Engineer',
+        profile: e.profileId,
+      }),
+      confirmed: await handSend(c, e.user.id, {
+        job: post.jobId,
+        address: 'talent@beta.test',
+        title: 'Platform Engineer',
+        profile: e.profileId,
+        confirm: ['covered'],
+      }),
+    }));
+    expect(r.result).toEqual({
+      ok: false,
+      reason: 'covered',
+      warning: true,
+      warnings: [
+        {
+          code: 'covered',
+          covering: expect.objectContaining({
+            id: sent,
+            kind: 'sibling',
+            status: 'sent',
+            jobId: role.jobId,
+          }),
+        },
+      ],
+    });
+    expect(r.confirmed).toMatchObject({ ok: true });
+  });
+
   it('not_in_post refuses and inserts nothing', async () => {
     const e = await seedRescuedRole();
     const r = await withSendingOn(async (c) => ({
@@ -576,7 +642,7 @@ describe('email_hand_send', () => {
     });
   });
 
-  it('address_today refuses and inserts nothing', async () => {
+  it('address_today warns and inserts nothing', async () => {
     const e = await seedRescuedRole();
     await seedSend(e, { to: e.address, ago: '1 hour', title: 'Data Plumber' });
     const r = await withSendingOn(async (c) => ({
@@ -584,27 +650,65 @@ describe('email_hand_send', () => {
       rows: (await sendsOf(c, e.user.id)).filter((s) => s.source === 'hand'),
     }));
     expect(r).toEqual({
-      result: { ok: false, reason: 'address_today' },
+      result: {
+        ok: false,
+        reason: 'address_today',
+        warning: true,
+        warnings: [{ code: 'address_today', at: expect.any(String) }],
+      },
       rows: [],
     });
   });
 
-  it('post_emailed: a second send about the post, and after a maybe-sent failure', async () => {
+  it('a second hand send of the same role: role_emailed', async () => {
     const e = await seedRescuedRole();
     const r = await withSendingOn(async (c) => {
       const first = await handSend(c, e.user.id, sendArgs(e));
-      const second = await handSend(c, e.user.id, sendArgs(e));
+      const second = await handSend(c, e.user.id, {
+        ...sendArgs(e),
+        confirm: ['covered', 'same_role', 'address_today', 'address_week'],
+      });
       await c.query(
-        `UPDATE public.email_sends SET status = 'failed', "maybeSent" = true WHERE "userId" = $1`,
+        `UPDATE public.email_sends SET status = 'failed', "maybeSent" = true, "claimedAt" = now()
+          WHERE "userId" = $1`,
         [e.user.id],
       );
       const third = await handSend(c, e.user.id, sendArgs(e));
       return { first, second, third, n: (await sendsOf(c, e.user.id)).length };
     });
     expect(r.first.ok).toBe(true);
-    expect(r.second).toEqual({ ok: false, reason: 'post_emailed' });
-    expect(r.third).toEqual({ ok: false, reason: 'post_emailed' });
+    expect(r.second).toEqual({ ok: false, reason: 'role_emailed' });
+    // A failed send that may have gone out is the role's email too.
+    expect(r.third).toEqual({ ok: false, reason: 'role_emailed' });
     expect(r.n).toBe(1);
+  });
+
+  it('a maybe-sent own row: a hand send to another address of the post is role_emailed, no row', async () => {
+    const e = await seedEmailable({
+      descriptionText:
+        'We are hiring a Senior Backend Engineer. Write to Jobs@Acme.test or hr@acme.test.',
+    });
+    await sql(
+      `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+      [e.matchId],
+    );
+    await rescue(e.user.id, e.role.jobId, 'disqualified');
+    const own = await seedSend(e, {
+      to: e.address,
+      ago: '1 hour',
+      status: 'failed',
+      maybeSent: true,
+      title: 'Senior Backend Engineer',
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+    const r = await withSendingOn(async (c) => ({
+      result: await handSend(c, e.user.id, sendArgs(e, 'hr@acme.test')),
+      rows: (await sendsOf(c, e.user.id)).map((x) => x.id),
+    }));
+    expect(r).toEqual({
+      result: { ok: false, reason: 'role_emailed' },
+      rows: [own],
+    });
   });
 
   it('a hand send after 11 sends in 24 hours is not refused', async () => {
@@ -1043,13 +1147,345 @@ describe('hand send of a fit-blocked role (send fit)', () => {
   });
 });
 
+describe('warnings', () => {
+  const ALL = ['covered', 'same_role', 'address_today', 'address_week'];
+
+  const claim = async (c: pg.Client, id: string) => {
+    await c.query(
+      `UPDATE public.email_sends
+          SET "dueAt" = now() - interval '1 second',
+              "draftedAt" = CASE WHEN source = 'auto' THEN now() ELSE "draftedAt" END
+        WHERE id = $1`,
+      [id],
+    );
+    return (
+      await c.query<{ result: string; reason: string | null }>(
+        `SELECT * FROM public.email_claim($1, true)`,
+        [id],
+      )
+    ).rows[0];
+  };
+  const recordSent = (c: pg.Client, id: string) =>
+    c.query(
+      `SELECT public.email_record_sent($1, 's', 'b', 'f.pdf', 'm', 't', NULL)`,
+      [id],
+    );
+  const confirmedOf = async (c: pg.Client, id: string) =>
+    (
+      await c.query<{ confirmed: string[] }>(
+        `SELECT confirmed FROM public.email_sends WHERE id = $1`,
+        [id],
+      )
+    ).rows[0].confirmed;
+
+  /** e's qualified role with a sibling of the post; a sent sibling row covers the role. */
+  const seedCoveredRole = async () => {
+    const e = await seedEmailable({
+      siblings: ['two'],
+      descriptionText: POST_TEXT,
+    });
+    const covering = await seedSend(e, {
+      to: e.address,
+      ago: '1 hour',
+      title: 'Backend Engineer',
+      job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+    });
+    return { e, covering };
+  };
+
+  it('a covered sibling: options load, send answers covered as a warning with the covering email, inserts nothing', async () => {
+    const { e, covering } = await seedCoveredRole();
+    const options = await e.user.client.rpc('email_hand_options', {
+      p_job: e.role.jobId,
+    });
+    expect(options.error).toBeNull();
+    const r = await withSendingOn(async (c) => ({
+      result: await handSend(c, e.user.id, sendArgs(e)),
+      hand: (await sendsOf(c, e.user.id)).filter((x) => x.source === 'hand'),
+    }));
+    expect(r.result).toEqual({
+      ok: false,
+      reason: 'covered',
+      warning: true,
+      warnings: [
+        {
+          code: 'covered',
+          covering: expect.objectContaining({
+            id: covering,
+            kind: 'sibling',
+            status: 'sent',
+            jobId: e.siblings[0].jobId,
+          }),
+        },
+      ],
+    });
+    expect(r.hand).toEqual([]);
+  });
+
+  it('confirmed covered: queued, with confirmed {covered}', async () => {
+    const { e } = await seedCoveredRole();
+    const r = await withSendingOn(async (c) => {
+      const result = await handSend(c, e.user.id, {
+        ...sendArgs(e),
+        confirm: ['covered'],
+      });
+      if (!result.ok) throw new Error(`refused ${result.reason}`);
+      return { result, confirmed: await confirmedOf(c, result.id) };
+    });
+    expect(r.result.ok).toBe(true);
+    expect(r.confirmed).toEqual(['covered']);
+  });
+
+  it('a queued email to the address: address_today and same_role are warnings (case 4)', async () => {
+    // A pending hand row to the address about the same title on another post: it covers the
+    // role (a copy), and every count leaves the covering row out.
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        {
+          roleKey: 'copy',
+          email: e.address,
+          title: 'Senior Backend Engineer',
+        },
+      ],
+    });
+    const copy = await seedPostRole(post, 'copy');
+    const queued = await seedSend(e, {
+      to: e.address,
+      ago: '1 minute',
+      status: 'pending',
+      source: 'hand',
+      title: 'Senior Backend Engineer',
+      job: { jobId: copy.jobId, postJobId: post.jobId },
+    });
+    const r = await withSendingOn((c) => handSend(c, e.user.id, sendArgs(e)));
+    expect(r).toEqual({
+      ok: false,
+      reason: 'covered',
+      warning: true,
+      warnings: [
+        {
+          code: 'covered',
+          covering: expect.objectContaining({ id: queued, status: 'queued' }),
+        },
+      ],
+    });
+
+    // A pending row about another title: address_today.
+    const f = await seedRescuedRole();
+    await seedSend(f, {
+      to: f.address,
+      ago: '1 minute',
+      status: 'pending',
+      title: 'Data Plumber',
+    });
+    const s = await withSendingOn((c) => handSend(c, f.user.id, sendArgs(f)));
+    expect(s).toEqual({
+      ok: false,
+      reason: 'address_today',
+      warning: true,
+      warnings: [{ code: 'address_today', at: expect.any(String) }],
+    });
+  });
+
+  it('address_week and same_role confirmed together send', async () => {
+    const e = await seedRescuedRole();
+    // The same title 2 days ago (created 9 days before the role was posted: not a copy).
+    await seedSend(e, {
+      to: e.address,
+      ago: '2 days',
+      createdAgo: '9 days',
+      title: 'Sr. Backend Eng',
+    });
+    for (let i = 0; i < 4; i++) {
+      await seedSend(e, {
+        to: e.address,
+        ago: `${3 + i} days`,
+        title: `Plumber ${i}`,
+      });
+    }
+    const r = await withSendingOn(async (c) => {
+      const none = await handSend(c, e.user.id, sendArgs(e));
+      const one = await handSend(c, e.user.id, {
+        ...sendArgs(e),
+        confirm: ['same_role'],
+      });
+      const both = await handSend(c, e.user.id, {
+        ...sendArgs(e),
+        confirm: ['address_week', 'same_role'],
+      });
+      return {
+        none,
+        one,
+        both,
+        confirmed: both.ok ? await confirmedOf(c, both.id) : null,
+      };
+    });
+    expect(r.none).toEqual({
+      ok: false,
+      reason: 'same_role',
+      warning: true,
+      warnings: [
+        { code: 'same_role', at: expect.any(String) },
+        { code: 'address_week' },
+      ],
+    });
+    expect(r.one).toEqual({
+      ok: false,
+      reason: 'address_week',
+      warning: true,
+      warnings: [{ code: 'address_week' }],
+    });
+    expect(r.both).toMatchObject({ ok: true });
+    expect(r.confirmed).toEqual(['address_week', 'same_role']);
+  });
+
+  it('hard refusals stay refusals whatever is confirmed', async () => {
+    const e = await seedRescuedRole();
+    const send = (set: string, params: unknown[]) =>
+      withSendingOn(async (c) => {
+        await c.query(set, params);
+        return handSend(c, e.user.id, { ...sendArgs(e), confirm: ALL });
+      });
+    expect(
+      await send(
+        `INSERT INTO public.blocked_addresses ("userId", address) VALUES ($1, 'jobs@acme.test')`,
+        [e.user.id],
+      ),
+    ).toEqual({ ok: false, reason: 'blocked_address' });
+    await seedSend(e, { to: 'someone@else.test', ago: '1 hour' });
+    expect(
+      await send(
+        `INSERT INTO public.email_settings ("userId", "dailyCap") VALUES ($1, 1)
+           ON CONFLICT ("userId") DO UPDATE SET "dailyCap" = 1`,
+        [e.user.id],
+      ),
+    ).toEqual({ ok: false, reason: 'daily_cap' });
+    expect(
+      await send(
+        `INSERT INTO public.job_decisions ("userId", "jobId", status) VALUES ($1, $2, 'applied')`,
+        [e.user.id, e.role.jobId],
+      ),
+    ).toEqual({ ok: false, reason: 'group_decided' });
+  });
+
+  it('p_confirm keeps only warning codes', async () => {
+    const e = await seedRescuedRole();
+    const confirmed = await withSendingOn(async (c) => {
+      const r = await handSend(c, e.user.id, {
+        ...sendArgs(e),
+        confirm: ['covered', 'daily_cap', 'x', 'covered'],
+      });
+      if (!r.ok) throw new Error(`refused ${r.reason}`);
+      return confirmedOf(c, r.id);
+    });
+    expect(confirmed).toEqual(['covered']);
+  });
+
+  /**
+   * An automatic pending row of e's role, then a hand row of its rescued sibling, sent once the
+   * covered warning (the automatic row) is confirmed.
+   */
+  const seedQueuedAndConfirmed = async (
+    c: pg.Client,
+    e: Emailable & { siblings: SeededJob[] },
+  ) => {
+    const auto = (
+      await c.query<{ id: string }>(
+        `SELECT public.email_enqueue_match($1) AS id`,
+        [e.matchId],
+      )
+    ).rows[0].id;
+    // Queued a minute before the hand send (one transaction here: now() is the same for both).
+    await c.query(
+      `UPDATE public.email_sends SET "createdAt" = now() - interval '1 minute' WHERE id = $1`,
+      [auto],
+    );
+    const args = {
+      job: e.siblings[0].jobId,
+      address: e.address,
+      title: 'Backend Engineer',
+      profile: e.profileId,
+    };
+    const unconfirmed = await handSend(c, e.user.id, args);
+    const hand = await handSend(c, e.user.id, {
+      ...args,
+      confirm: ['covered'],
+    });
+    if (!hand.ok) throw new Error(`refused ${hand.reason}`);
+    return { auto, hand: hand.id, unconfirmed };
+  };
+  const seedSiblingRescued = async () => {
+    const e = await seedEmailable({
+      siblings: ['two'],
+      descriptionText: POST_TEXT,
+    });
+    await seedMatchOn(e.user.id, e.profileId, e.siblings[0], {
+      outcome: 'rejected',
+    });
+    await rescue(e.user.id, e.siblings[0].jobId, 'disqualified');
+    return e;
+  };
+
+  it('a confirmed hand row and the queued email it was warned about both send', async () => {
+    const e = await seedSiblingRescued();
+    const r = await withSendingOn(async (c) => {
+      const s = await seedQueuedAndConfirmed(c, e);
+      const autoClaim = await claim(c, s.auto);
+      await recordSent(c, s.auto);
+      const handClaim = await claim(c, s.hand);
+      return { ...s, autoClaim, handClaim };
+    });
+    expect(r.unconfirmed).toMatchObject({ reason: 'covered', warning: true });
+    expect(r.autoClaim).toEqual({ result: 'sending', reason: null });
+    expect(r.handClaim).toEqual({ result: 'sending', reason: null });
+
+    // The reverse claim order also sends both.
+    const f = await seedSiblingRescued();
+    const v = await withSendingOn(async (c) => {
+      const s = await seedQueuedAndConfirmed(c, f);
+      const handClaim = await claim(c, s.hand);
+      await recordSent(c, s.hand);
+      const autoClaim = await claim(c, s.auto);
+      return { handClaim, autoClaim };
+    });
+    expect(v.handClaim).toEqual({ result: 'sending', reason: null });
+    expect(v.autoClaim).toEqual({ result: 'sending', reason: null });
+  });
+
+  it('an unconfirmed warning that appears by claim time skips the hand row', async () => {
+    const e = await seedRescuedRole();
+    const r = await withSendingOn(async (c) => {
+      const sent = await handSend(c, e.user.id, sendArgs(e));
+      if (!sent.ok) throw new Error(`refused ${sent.reason}`);
+      const other = await seedPost({
+        verdict: 'hiring',
+        roles: [{ roleKey: 'other', email: e.address }],
+      });
+      const role = await seedPostRole(other, 'other');
+      await c.query(
+        `INSERT INTO public.email_sends
+           ("userId", "profileId", "jobId", "postJobId", source, status, "toAddress", "toNormalized",
+            "roleTitle", "titleKey", "claimedAt", "sentAt")
+         VALUES ($1, $2, $3, $4, 'auto', 'sent', $5, public.normalize_email_address($5),
+                 'Data Plumber', public.email_title_key('Data Plumber'), now(), now())`,
+        [e.user.id, e.profileId, role.jobId, other.jobId, e.address],
+      );
+      return claim(c, sent.id);
+    });
+    expect(r).toEqual({ result: 'skipped', reason: 'address_today' });
+  });
+});
+
 describe('hand send grants', () => {
   it('the client RPCs are for signed-in users; email_hand_block and email_hand_fit_blocked are engine-only', async () => {
     const fns = [
       ['email_hand_options(uuid)', true],
-      ['email_hand_send(uuid, text, text, uuid)', true],
+      ['email_hand_send(uuid, text, text, uuid, text[])', true],
       ['email_hand_cancel(uuid)', true],
-      ['email_hand_block(uuid, uuid, text, uuid, text)', false],
+      ['email_hand_block(uuid, uuid, text, uuid, text, text[], uuid)', false],
+      ['email_hand_warnings(uuid, uuid, text, text, uuid)', false],
       ['email_hand_fit_blocked(uuid, uuid)', false],
     ] as const;
     const rows = await withCatalog(async (c) => {
@@ -1075,5 +1511,56 @@ describe('hand send grants', () => {
         anon: false,
       })),
     );
+  });
+
+  it('the old signatures are gone', async () => {
+    const { rows } = await sql(
+      `SELECT to_regprocedure('public.email_hand_send(uuid, text, text, uuid)') AS send,
+              to_regprocedure('public.email_hand_block(uuid, uuid, text, uuid, text)') AS block,
+              to_regprocedure('public.email_same_role(text, text, text, text[], text, text, text, text[])') AS same`,
+    );
+    expect(rows[0]).toEqual({ send: null, block: null, same: null });
+  });
+
+  it('email_hand_warnings and email_hand_block are not callable by a signed-in user; email_hand_send with 5 arguments is', async () => {
+    const e = await seedRescuedRole();
+    for (const [fn, args] of [
+      [
+        'email_hand_warnings',
+        {
+          p_user: e.user.id,
+          p_job: e.role.jobId,
+          p_address: e.address,
+          p_title: 'x',
+          p_row: null,
+        },
+      ],
+      [
+        'email_hand_block',
+        {
+          p_user: e.user.id,
+          p_job: e.role.jobId,
+          p_address: e.address,
+          p_profile: e.profileId,
+          p_title: 'x',
+          p_confirm: [],
+          p_row: null,
+        },
+      ],
+    ] as const) {
+      const { error } = await e.user.client.rpc(fn as never, args as never);
+      expect(error, fn).not.toBeNull();
+    }
+    const { error } = await e.user.client.rpc(
+      'email_hand_send' as never,
+      {
+        p_job: e.role.jobId,
+        p_address: 'nobody@nowhere.test',
+        p_title: 'Senior Backend Engineer',
+        p_profile: e.profileId,
+        p_confirm: [],
+      } as never,
+    );
+    expect(error).toBeNull();
   });
 });

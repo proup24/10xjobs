@@ -93,7 +93,7 @@ describe('email_sends', () => {
     await admin().from('email_sends').delete().eq('id', id);
   });
 
-  it('refuses a second live send for a post, and allows one after a skip', async () => {
+  it("one live row per role: a second live row of the role is refused, a sibling's is allowed", async () => {
     await admin().from('email_sends').delete().eq('userId', a.id);
     const first = await admin()
       .from('email_sends')
@@ -103,6 +103,14 @@ describe('email_sends', () => {
     expect(first.error).toBeNull();
     const second = await admin().from('email_sends').insert(row());
     expect(second.error?.code).toBe(UNIQUE);
+    expect(second.error?.message).toMatch(/email_sends_live_job/);
+    const sibling = await seedPostRole(post, 'sibling');
+    const siblingRow = await admin()
+      .from('email_sends')
+      .insert(row({ jobId: sibling.jobId, status: 'sent' }))
+      .select('id')
+      .single();
+    expect(siblingRow.error).toBeNull();
     const skip = await admin()
       .from('email_sends')
       .update({ status: 'skipped', reason: 'blocked' })
@@ -192,65 +200,22 @@ describe('email_title_key', () => {
 });
 
 describe('email_same_role', () => {
-  const same = (
-    ta: string,
-    ka: string | null,
-    sa: string | null,
-    xa: string[],
-    tb: string,
-    kb: string | null,
-    sb: string | null,
-    xb: string[],
-  ) =>
-    scalar<boolean>(
-      'select public.email_same_role($1,$2,$3,$4,$5,$6,$7,$8) as v',
-      [ta, ka, sa, xa, tb, kb, sb, xb],
+  const same = (a: string | null, b: string | null) =>
+    scalar<boolean>('select public.email_same_role($1, $2) as v', [a, b]);
+
+  it('is true for equal title keys', async () => {
+    expect(await same('seniorbackendengineer', 'seniorbackendengineer')).toBe(
+      true,
     );
-
-  it('is true for the same title key', async () => {
-    expect(
-      await same('x', 'a', 'senior', ['go'], 'x', 'b', 'junior', ['js']),
-    ).toBe(true);
   });
 
-  it('is true for the same kind and seniority with overlapping stacks', async () => {
-    expect(
-      await same('x', 'be', 'senior', ['node', 'go'], 'y', 'be', 'senior', [
-        'go',
-      ]),
-    ).toBe(true);
+  it('is false for different title keys', async () => {
+    expect(await same('seniorbackendengineer', 'backendengineer')).toBe(false);
   });
 
-  it('is false for disjoint stacks', async () => {
-    expect(
-      await same('x', 'be', 'senior', ['node'], 'y', 'be', 'senior', ['go']),
-    ).toBe(false);
-  });
-
-  it('is false for different kinds, or different seniorities', async () => {
-    expect(
-      await same('x', 'be', 'senior', ['go'], 'y', 'fe', 'senior', ['go']),
-    ).toBe(false);
-    expect(
-      await same('x', 'be', 'senior', ['go'], 'y', 'be', 'junior', ['go']),
-    ).toBe(false);
-  });
-
-  it('treats a null kind or seniority on either side as equal', async () => {
-    expect(
-      await same('x', null, 'senior', ['go'], 'y', 'be', 'senior', ['go']),
-    ).toBe(true);
-    expect(
-      await same('x', 'be', 'senior', ['go'], 'y', 'be', null, ['go']),
-    ).toBe(true);
-  });
-
-  it('is true when either stack is empty', async () => {
-    expect(
-      await same('x', 'be', 'senior', [], 'y', 'be', 'senior', ['go']),
-    ).toBe(true);
-    expect(
-      await same('x', 'be', 'senior', ['go'], 'y', 'be', 'senior', []),
-    ).toBe(true);
+  it('is false with a null on either side', async () => {
+    expect(await same(null, 'x')).toBe(false);
+    expect(await same('x', null)).toBe(false);
+    expect(await same(null, null)).toBe(false);
   });
 });

@@ -15,7 +15,11 @@ import {
   seedProfile,
   type SeededJob,
 } from './support/fixtures.js';
-import { SEND_FIT_CHECKS } from './support/email-fixtures.js';
+import {
+  SEND_FIT_CHECKS,
+  seedEmailable,
+  seedSend,
+} from './support/email-fixtures.js';
 import {
   cleanupTestUsers,
   createTestUser,
@@ -225,5 +229,47 @@ describe('post_details and the channel switches', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].linked).toEqual([]);
     await write({ boardSearch: true });
+  });
+});
+
+describe('post_details and a covering email', () => {
+  it('post_details: the covering email of a covered sibling', async () => {
+    const e = await seedEmailable({ siblings: ['two'] });
+    const id = await seedSend(e, {
+      to: e.address,
+      ago: '1 minute',
+      status: 'pending',
+      title: 'Backend Engineer',
+      job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+    });
+    const { data, error } = await e.user.client.rpc('post_details', {
+      p_job_id: e.role.jobId,
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([
+      {
+        jobId: e.role.jobId,
+        emailPending: false,
+        emailReason: 'covered',
+        covering: {
+          id,
+          kind: 'sibling',
+          status: 'queued',
+          jobId: e.siblings[0].jobId,
+          postJobId: e.post.jobId,
+          title: 'Backend Engineer',
+          address: e.address,
+        },
+      },
+    ]);
+  });
+
+  it('post_details: no covering for a role that is not covered', async () => {
+    const e = await seedEmailable();
+    const { data, error } = await e.user.client.rpc('post_details', {
+      p_job_id: e.role.jobId,
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([{ jobId: e.role.jobId, covering: null }]);
   });
 });

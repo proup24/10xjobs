@@ -20,6 +20,7 @@ import {
 } from './support/email-fixtures.js';
 import {
   cleanupDetailedJobs,
+  postDetail,
   publishProfile,
   seedMatchOn,
   seedPost,
@@ -44,8 +45,7 @@ const NEVER = [
   'group_decided',
   'blocked_author',
   'blocked_address',
-  'post_emailed',
-  'post_held',
+  'covered',
   'email_settled',
   'webhook_sent',
   'not_switched_on',
@@ -82,6 +82,41 @@ const expectBlock = async (
   const r = await blockOf(e, runtime);
   expect(r.block).toBe(code);
   expect(r.pending).toBe(code === null || HOLD.includes(code));
+};
+
+/** email_covering of e's role (read directly, as the engine). */
+const coveringOf = (e: Emailable) =>
+  sql('SELECT public.email_covering($1, $2) AS c', [
+    e.user.id,
+    e.role.jobId,
+  ]).then((r) => r.rows[0].c as Record<string, unknown> | null);
+
+/**
+ * A role of another post of e's user's feed, by `authorName`, stating `email` (e's address by
+ * default) and titled `title` (e's role's by default): a copy of e's role's ad.
+ */
+const seedCopyJob = async (
+  e: Emailable,
+  opts: { email?: string; title?: string; authorName?: string } = {},
+) => {
+  const post = await seedPost({
+    verdict: 'hiring',
+    roles: [
+      {
+        roleKey: 'copy',
+        email: opts.email ?? e.address,
+        title: opts.title ?? 'Senior Backend Engineer',
+      },
+    ],
+    sources: [
+      postDetail({
+        authorKey: 'profile:copier',
+        authorName: opts.authorName ?? 'Casey Copier',
+      }),
+    ],
+  });
+  const role = await seedPostRole(post, 'copy');
+  return { jobId: role.jobId, postJobId: post.jobId };
 };
 
 const [FIT_LOCATION, FIT_STACK] = SEND_FIT_CHECKS;
@@ -254,17 +289,17 @@ describe('post_email_block', () => {
       await expectBlock(e, 'blocked_address');
     });
 
-    it('post_emailed: a sibling role of the post was sent', async () => {
+    it('covered: a sibling role of the post was sent', async () => {
       const e = await seedEmailable({ siblings: ['sibling'] });
       await seedSend(e, {
         to: 'other@elsewhere.test',
         ago: '1 hour',
         job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
       });
-      await expectBlock(e, 'post_emailed');
+      await expectBlock(e, 'covered');
     });
 
-    it('post_emailed: a sibling failed send that may have gone out', async () => {
+    it('covered: a sibling failed send that may have gone out', async () => {
       const e = await seedEmailable({ siblings: ['sibling'] });
       await seedSend(e, {
         to: 'other@elsewhere.test',
@@ -273,10 +308,10 @@ describe('post_email_block', () => {
         maybeSent: true,
         job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
       });
-      await expectBlock(e, 'post_emailed');
+      await expectBlock(e, 'covered');
     });
 
-    it("not post_emailed: this role's own pending row", async () => {
+    it("not covered: this role's own pending row", async () => {
       const e = await seedEmailable();
       await seedSend(e, {
         to: e.address,
@@ -473,9 +508,11 @@ describe('post_email_block', () => {
 
     it('same_role: the same title sent to the same address 6 days ago, not at 8', async () => {
       const e = await seedEmailable({ email: 'jobs@acme.test' });
+      // Created 9 days before the role was posted: not a copy (covered), only the same role.
       const id = await seedSend(e, {
         to: 'Jobs+li@acme.test',
         ago: '6 days',
+        createdAgo: '9 days',
         title: 'Sr. Backend Eng',
       });
       await expectBlock(e, 'same_role');
@@ -486,7 +523,7 @@ describe('post_email_block', () => {
       await expectBlock(e, null);
     });
 
-    it('same_role: equal kind and seniority with a shared main technology', async () => {
+    it('same_role: titles only; kind, seniority and a shared stack unit are not enough', async () => {
       const e = await seedEmailable();
       await seedSend(e, {
         to: e.address,
@@ -496,13 +533,231 @@ describe('post_email_block', () => {
         seniority: 'senior',
         mainStack: ['typescript', 'go'],
       });
-      await expectBlock(e, 'same_role');
+      await expectBlock(e, null);
     });
 
     it('rule order: a never code wins over a hold', async () => {
       const e = await seedEmailable();
       await postedAt(e.role.jobId, null);
       await expectBlock(e, 'too_old', { sendingOn: false });
+    });
+  });
+
+  describe('covered', () => {
+    const own = (e: Emailable) => ({
+      jobId: e.role.jobId,
+      postJobId: e.post.jobId,
+    });
+    const sibling = (e: Emailable & { siblings: { jobId: string }[] }) => ({
+      jobId: e.siblings[0].jobId,
+      postJobId: e.post.jobId,
+    });
+    const setStatus = (id: string, status: string) =>
+      sql(`UPDATE public.email_sends SET status = $2 WHERE id = $1`, [
+        id,
+        status,
+      ]);
+
+    it('sibling: a held, pending or sending sibling row covers the role', async () => {
+      const e = await seedEmailable({ siblings: ['two'] });
+      const id = await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '1 minute',
+        status: 'held',
+        title: 'Backend Engineer',
+        job: sibling(e),
+      });
+      for (const [status, shown] of [
+        ['held', 'held'],
+        ['pending', 'queued'],
+        ['sending', 'queued'],
+      ] as const) {
+        await setStatus(id, status);
+        await expectBlock(e, 'covered');
+        expect(await coveringOf(e), status).toMatchObject({
+          id,
+          jobId: e.siblings[0].jobId,
+          postJobId: e.post.jobId,
+          kind: 'sibling',
+          status: shown,
+          title: 'Backend Engineer',
+          address: 'other@elsewhere.test',
+        });
+      }
+      // A skipped, cancelled or failed (not maybe sent) row covers nothing.
+      for (const status of ['skipped', 'cancelled', 'failed']) {
+        await setStatus(id, status);
+        expect(await coveringOf(e), status).toBeNull();
+        await expectBlock(e, null);
+      }
+    });
+
+    it('copy: a sent email to the same address and title on another post', async () => {
+      const e = await seedEmailable();
+      const job = await seedCopyJob(e, { authorName: 'Casey Copier' });
+      const id = await seedSend(e, {
+        to: 'Jobs+li@Acme.test',
+        ago: '2 days',
+        title: 'Sr. Backend Eng',
+        job,
+      });
+      await expectBlock(e, 'covered');
+      expect(await coveringOf(e)).toEqual({
+        id,
+        jobId: job.jobId,
+        postJobId: job.postJobId,
+        kind: 'copy',
+        status: 'sent',
+        at: expect.any(String),
+        title: 'Sr. Backend Eng',
+        address: 'Jobs+li@Acme.test',
+        authorName: 'Casey Copier',
+      });
+    });
+
+    it('copy window: 6 days apart covered, 8 days apart not, whatever now is', async () => {
+      const e = await seedEmailable();
+      await postedAt(e.role.jobId, `now() - interval '10 days'`);
+      const id = await seedSend(e, {
+        to: e.address,
+        ago: '4 days',
+        job: await seedCopyJob(e),
+        title: 'Senior Backend Engineer',
+      });
+      // Sent 6 days after the role was posted, 10 days ago: still covered, not too_old.
+      await expectBlock(e, 'covered');
+      const created = (expression: string) =>
+        sql(
+          `UPDATE public.email_sends SET "createdAt" = ${expression}, "sentAt" = ${expression}
+            WHERE id = $1`,
+          [id],
+        );
+      // 8 days before the role was posted.
+      await created(`now() - interval '18 days'`);
+      expect(await coveringOf(e)).toBeNull();
+      await expectBlock(e, 'too_old');
+      // 8 days after it.
+      await created(`now() - interval '2 days'`);
+      expect(await coveringOf(e)).toBeNull();
+      await expectBlock(e, 'too_old');
+      // 6 days before it.
+      await created(`now() - interval '16 days'`);
+      await expectBlock(e, 'covered');
+    });
+
+    it('another title to the same address is not a copy', async () => {
+      const e = await seedEmailable();
+      await seedSend(e, {
+        to: e.address,
+        ago: '2 days',
+        job: await seedCopyJob(e, { title: 'Frontend Developer' }),
+        title: 'Frontend Developer',
+      });
+      expect(await coveringOf(e)).toBeNull();
+      await expectBlock(e, null);
+    });
+
+    it("a row created after the role's own pending row does not cover it", async () => {
+      const e = await seedEmailable({ siblings: ['two'] });
+      await seedSend(e, {
+        to: e.address,
+        ago: '2 minutes',
+        status: 'pending',
+        title: 'Senior Backend Engineer',
+        job: own(e),
+      });
+      const sib = await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '1 minute',
+        job: sibling(e),
+      });
+      await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        status: 'pending',
+        title: 'Senior Backend Engineer',
+        job: await seedCopyJob(e),
+      });
+      expect(await coveringOf(e)).toBeNull();
+      await expectBlock(e, null);
+      await sql(
+        `UPDATE public.email_sends SET "createdAt" = now() - interval '3 minutes' WHERE id = $1`,
+        [sib],
+      );
+      await expectBlock(e, 'covered');
+    });
+
+    it("the role's own sent row: email_settled, not covered", async () => {
+      const e = await seedEmailable({ siblings: ['two'] });
+      await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '2 hours',
+        job: sibling(e),
+      });
+      await seedSend(e, {
+        to: e.address,
+        ago: '1 hour',
+        title: 'Senior Backend Engineer',
+        job: own(e),
+      });
+      expect(await coveringOf(e)).toBeNull();
+      await expectBlock(e, 'email_settled');
+    });
+
+    it('shows the newest sent row before a newer queued one', async () => {
+      const e = await seedEmailable({ siblings: ['two'] });
+      const olderCopy = await seedSend(e, {
+        to: e.address,
+        ago: '3 hours',
+        title: 'Senior Backend Engineer',
+        job: await seedCopyJob(e),
+      });
+      const sentSibling = await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '2 hours',
+        job: sibling(e),
+      });
+      const queuedCopy = await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        status: 'pending',
+        title: 'Senior Backend Engineer',
+        job: await seedCopyJob(e),
+      });
+      expect(await coveringOf(e)).toMatchObject({
+        id: sentSibling,
+        kind: 'sibling',
+        status: 'sent',
+      });
+      await setStatus(sentSibling, 'skipped');
+      expect(await coveringOf(e)).toMatchObject({
+        id: olderCopy,
+        kind: 'copy',
+        status: 'sent',
+      });
+      await setStatus(olderCopy, 'skipped');
+      expect(await coveringOf(e)).toMatchObject({
+        id: queuedCopy,
+        kind: 'copy',
+        status: 'queued',
+      });
+    });
+
+    it('covered is not a hold, and wins over not_switched_on, too_old and the fit codes', async () => {
+      const e = await seedEmailable({ siblings: ['two'] });
+      await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '1 hour',
+        job: sibling(e),
+      });
+      // expectBlock checks Email pending is false: covered is never a hold.
+      await expectBlock(e, 'covered');
+      expect((await blockOf(e)).hold).toBe(false);
+      await expectBlock(e, 'covered', { firstOnAt: null });
+      await setChecks(e.matchId, fitChecks({ location: { outcome: 'fail' } }));
+      await expectBlock(e, 'covered');
+      await postedAt(e.role.jobId, null);
+      await expectBlock(e, 'covered');
     });
   });
 
@@ -856,6 +1111,88 @@ describe('post_email_block', () => {
       await seedSend(e, { to: e.address, ago: '1 hour', status: 'skipped' });
       await expectBlock(e, null);
     });
+
+    it("a confirmed row newer than the role's own pending row counts toward neither address_today nor same_role", async () => {
+      const e = await seedEmailable();
+      await seedSend(e, {
+        to: e.address,
+        ago: '2 minutes',
+        status: 'pending',
+        title: 'Senior Backend Engineer',
+        job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+      });
+      const other = await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        source: 'hand',
+        confirmed: ['covered'],
+      });
+      await expectBlock(e, null);
+      await sql(
+        `UPDATE public.email_sends SET confirmed = '{}' WHERE id = $1`,
+        [other],
+      );
+      await expectBlock(e, 'address_today');
+      await sql(`DELETE FROM public.email_sends WHERE id = $1`, [other]);
+      // The same title: created after the role's own row, so no copy (covered) either.
+      const copy = await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        source: 'hand',
+        title: 'Senior Backend Engineer',
+        job: await seedCopyJob(e),
+        confirmed: ['covered'],
+      });
+      await expectBlock(e, null);
+      await sql(
+        `UPDATE public.email_sends SET confirmed = '{}' WHERE id = $1`,
+        [copy],
+      );
+      await expectBlock(e, 'same_role');
+    });
+
+    it("a confirmation excuses only its own warning: a newer hand row confirming another one still limits the role's own row", async () => {
+      const e = await seedEmailable();
+      // The role's own automatic row (answered after a hold: pending again), older than the hand row.
+      await seedSend(e, {
+        to: e.address,
+        ago: '2 minutes',
+        status: 'pending',
+        title: 'Senior Backend Engineer',
+        job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+      });
+      const other = await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        source: 'hand',
+        confirmed: ['same_role'],
+      });
+      await expectBlock(e, 'address_today');
+      for (const code of ['address_today', 'address_week', 'covered']) {
+        await sql(
+          `UPDATE public.email_sends SET confirmed = $2 WHERE id = $1`,
+          [other, [code]],
+        );
+        await expectBlock(e, null);
+      }
+      await sql(`DELETE FROM public.email_sends WHERE id = $1`, [other]);
+      // The same title, confirming address_today only: same_role still counts it.
+      const copy = await seedSend(e, {
+        to: e.address,
+        ago: '1 minute',
+        source: 'hand',
+        title: 'Senior Backend Engineer',
+        job: await seedCopyJob(e),
+        confirmed: ['address_today'],
+      });
+      await expectBlock(e, 'same_role');
+      await sql(`UPDATE public.email_sends SET confirmed = $2 WHERE id = $1`, [
+        copy,
+        ['same_role'],
+      ]);
+      // same_role excused; address_today is not (it confirmed same_role only).
+      await expectBlock(e, 'address_today');
+    });
   });
 
   describe('a deleted profile', () => {
@@ -890,6 +1227,8 @@ describe('post_email_block', () => {
       expect(
         await sendFromDeleted(e, {
           ago: '2 days',
+          // Created 9 days before the role was posted: not a copy (covered).
+          createdAgo: '9 days',
           title: 'Senior Backend Engineer',
         }),
       ).toEqual([{ profileId: null, status: 'sent' }]);
@@ -1023,6 +1362,66 @@ describe('the posts reads', () => {
         { emailPending: true, emailReason: 'address_today' },
       ]);
     }
+  });
+
+  it('post_list_extras: a covered copy returns its covering email; others return null', async () => {
+    const e = await seedEmailable({ siblings: ['two'] });
+    await seedMatchOn(e.user.id, e.profileId, e.siblings[0], {
+      outcome: 'qualified',
+      checks: SEND_FIT_CHECKS,
+    });
+    const job = await seedCopyJob(e, { authorName: 'Casey Copier' });
+    const id = await seedSend(e, {
+      to: e.address,
+      ago: '2 days',
+      title: 'Senior Backend Engineer',
+      job,
+    });
+    const { data, error } = await e.user.client.rpc('post_list_extras', {
+      p_job_ids: [e.role.jobId, e.siblings[0].jobId],
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([
+      {
+        jobId: e.role.jobId,
+        emailReason: 'covered',
+        covering: {
+          id,
+          jobId: job.jobId,
+          postJobId: job.postJobId,
+          kind: 'copy',
+          status: 'sent',
+          authorName: 'Casey Copier',
+        },
+      },
+      // Another title (Backend Engineer): not a copy.
+      { jobId: e.siblings[0].jobId, covering: null },
+    ]);
+  });
+
+  it("another user's email never covers", async () => {
+    const e = await seedEmailable({ siblings: ['two'] });
+    const other = await seedEmailable();
+    // The other user's emails: one on e's sibling role, one on a copy of e's role.
+    await seedSend(other, {
+      to: e.address,
+      ago: '1 hour',
+      title: 'Backend Engineer',
+      job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+    });
+    await seedSend(other, {
+      to: e.address,
+      ago: '2 hours',
+      title: 'Senior Backend Engineer',
+      job: await seedCopyJob(e),
+    });
+    expect(await coveringOf(e)).toBeNull();
+    await expectBlock(e, null);
+    const { data, error } = await e.user.client.rpc('post_list_extras', {
+      p_job_ids: [e.role.jobId],
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject([{ jobId: e.role.jobId, covering: null }]);
   });
 
   it('a role that is not qualified has no reason', async () => {

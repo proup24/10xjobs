@@ -503,6 +503,7 @@ export type Database = {
           attempts: number;
           body: string | null;
           claimedAt: string | null;
+          confirmed: string[];
           createdAt: string;
           draftAttempts: number;
           draftedAt: string | null;
@@ -540,6 +541,7 @@ export type Database = {
           attempts?: number;
           body?: string | null;
           claimedAt?: string | null;
+          confirmed?: string[];
           createdAt?: string;
           draftAttempts?: number;
           draftedAt?: string | null;
@@ -576,6 +578,7 @@ export type Database = {
           attempts?: number;
           body?: string | null;
           claimedAt?: string | null;
+          confirmed?: string[];
           createdAt?: string;
           draftAttempts?: number;
           draftedAt?: string | null;
@@ -3055,6 +3058,10 @@ export type Database = {
         Args: { p_after: string; p_until: string; p_user: string };
         Returns: number;
       };
+      email_covering: {
+        Args: { p_job: string; p_user: string };
+        Returns: Json;
+      };
       email_default_placeholders: {
         Args: Record<PropertyKey, never>;
         Returns: string[];
@@ -3075,8 +3082,10 @@ export type Database = {
       email_hand_block: {
         Args: {
           p_address: string;
+          p_confirm?: string[];
           p_job: string;
           p_profile: string;
+          p_row?: string;
           p_title: string;
           p_user: string;
         };
@@ -3095,9 +3104,20 @@ export type Database = {
       email_hand_send: {
         Args: {
           p_address: string;
+          p_confirm?: string[];
           p_job: string;
           p_profile: string;
           p_title: string;
+        };
+        Returns: Json;
+      };
+      email_hand_warnings: {
+        Args: {
+          p_address: string;
+          p_job: string;
+          p_row: string;
+          p_title: string;
+          p_user: string;
         };
         Returns: Json;
       };
@@ -3177,16 +3197,7 @@ export type Database = {
         }[];
       };
       email_same_role: {
-        Args: {
-          a_kind: string;
-          a_seniority: string;
-          a_stack: string[];
-          a_title_key: string;
-          b_kind: string;
-          b_seniority: string;
-          b_stack: string[];
-          b_title_key: string;
-        };
+        Args: { a_title_key: string; b_title_key: string };
         Returns: boolean;
       };
       email_send_fit: {
@@ -3426,6 +3437,7 @@ export type Database = {
         Args: { p_job_id: string };
         Returns: {
           authorRelation: string;
+          covering: Json;
           emailPending: boolean;
           emailReason: string;
           howToApply: Json;
@@ -3490,6 +3502,7 @@ export type Database = {
           authorKey: string;
           authorName: string;
           authorUrl: string;
+          covering: Json;
           emailPending: boolean;
           emailReason: string;
           jobId: string;

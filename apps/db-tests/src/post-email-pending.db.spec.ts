@@ -286,6 +286,7 @@ describe('post_list_extras', () => {
         authorUrl: 'https://www.linkedin.com/in/orig',
         authorKey: 'profile:orig',
         rescued: false,
+        covering: null,
       },
     ]);
 

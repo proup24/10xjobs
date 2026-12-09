@@ -81,7 +81,7 @@ describe('email_record_held', () => {
     });
   });
 
-  it("blocks the post's other role with post_held", async () => {
+  it("blocks the post's other role with covered", async () => {
     const e = await seedHooked({ siblings: ['sibling'] });
     await seedMatchOn(e.user.id, e.profileId, e.siblings[0], {
       outcome: 'qualified',
@@ -91,7 +91,7 @@ describe('email_record_held', () => {
       await held(c, id);
       return blockOn(c, e.user.id, e.siblings[0].jobId);
     });
-    expect(r.block).toBe('post_held');
+    expect(r.block).toBe('covered');
   });
 
   it.each(['check_failed', 'no_mail_server'])(
@@ -158,7 +158,7 @@ describe('email_record_held', () => {
 });
 
 describe('a held row', () => {
-  it('blocks a hand send of a rescued sibling role with post_held', async () => {
+  it('warns covered (held) on a hand send of a rescued sibling role; the send goes once confirmed', async () => {
     const e = await seedHooked({
       siblings: ['sibling'],
       descriptionText:
@@ -174,15 +174,34 @@ describe('a held row', () => {
       [e.user.id, sibling.jobId],
     );
     const r = await withSendingOn(async (c) => {
-      await held(c, await enqueued(c, e.matchId));
+      const id = await enqueued(c, e.matchId);
+      await held(c, id);
       await actAs(c, e.user.id);
-      const { rows } = await c.query(
-        `SELECT public.email_hand_send($1, $2, 'Backend Engineer', $3) AS r`,
-        [sibling.jobId, e.address, e.profileId],
-      );
-      return rows[0].r;
+      const send = async (confirm: string[]) =>
+        (
+          await c.query(
+            `SELECT public.email_hand_send($1, $2, 'Backend Engineer', $3, $4) AS r`,
+            [sibling.jobId, e.address, e.profileId, confirm],
+          )
+        ).rows[0].r;
+      return { id, warned: await send([]), confirmed: await send(['covered']) };
     });
-    expect(r).toEqual({ ok: false, reason: 'post_held' });
+    expect(r.warned).toEqual({
+      ok: false,
+      reason: 'covered',
+      warning: true,
+      warnings: [
+        {
+          code: 'covered',
+          covering: expect.objectContaining({
+            id: r.id,
+            kind: 'sibling',
+            status: 'held',
+          }),
+        },
+      ],
+    });
+    expect(r.confirmed).toMatchObject({ ok: true });
   });
 
   it('is cancelled by a group decision, with no webhook', async () => {
@@ -233,7 +252,7 @@ describe('a held row', () => {
     });
   });
 
-  it('is one live row per post', async () => {
+  it('is one live row per role', async () => {
     const e = await seedEmailable({ siblings: ['sibling'] });
     await seedSend(e, {
       to: e.address,
@@ -246,9 +265,16 @@ describe('a held row', () => {
         to: e.address,
         ago: '1 hour',
         status: 'pending',
-        job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+        job: { jobId: e.role.jobId, postJobId: e.post.jobId },
       }),
-    ).rejects.toThrow(/email_sends_live_post/);
+    ).rejects.toThrow(/email_sends_live_job/);
+    // A sibling's row is its own role's.
+    await seedSend(e, {
+      to: e.address,
+      ago: '1 hour',
+      status: 'pending',
+      job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+    });
   });
 });
 
