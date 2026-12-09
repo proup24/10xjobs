@@ -9,6 +9,8 @@ import {
   handSend,
   loadHandEmail,
   loadHandOptions,
+  warningText,
+  WARNING_CODES,
 } from './hand-send';
 
 const JOB = '22222222-2222-4222-8222-222222222222';
@@ -62,12 +64,14 @@ describe('handReasonText', () => {
     expect(handReasonText('bad_title')).toBe(
       'Add a role title (up to 200 characters)',
     );
-    expect(handReasonText('post_emailed')).toBe(
-      'An email for this post was already sent or is on its way',
+    expect(handReasonText('role_emailed')).toBe(
+      'This role already has an email, sent, on its way or held',
     );
-    expect(handReasonText('post_held')).toBe(
-      'Another role of this post is held for you to apply by hand',
+    expect(handReasonText('covered')).toBe(
+      'Another email about this ad was sent or is on its way',
     );
+    expect(handReasonText('post_emailed')).toBe("Couldn't email this post");
+    expect(handReasonText('post_held')).toBe("Couldn't email this post");
   });
 
   it('words a decided job as the user did it', () => {
@@ -254,6 +258,71 @@ describe('handSend', () => {
       p_address: 'jobs@acme.test',
       p_title: ' Dev ',
       p_profile: P1,
+      p_confirm: [],
+    });
+  });
+
+  it('passes the confirmed warnings as p_confirm', async () => {
+    const { supabase, rpc } = client(
+      {},
+      {
+        email_hand_send: {
+          data: { ok: true, id: SEND, dueAt: 'x' },
+          error: null,
+        },
+      },
+    );
+    await handSend(supabase, { ...input, confirm: ['covered', 'same_role'] });
+    expect(rpc).toHaveBeenCalledWith(
+      'email_hand_send',
+      expect.objectContaining({ p_confirm: ['covered', 'same_role'] }),
+    );
+    expect(
+      await handSend(supabase, { ...input, confirm: ['post_held'] }),
+    ).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('parses a warning row and drops an unknown code', async () => {
+    const covering = {
+      id: 'e1',
+      jobId: 'j1',
+      postJobId: 'p1',
+      kind: 'copy',
+      status: 'sent',
+      at: '2026-11-09T10:00:00Z',
+      title: null,
+      address: 'jobs@acme.test',
+      authorName: null,
+    };
+    const { supabase } = client(
+      {},
+      {
+        email_hand_send: {
+          data: {
+            ok: false,
+            reason: 'covered',
+            warning: true,
+            warnings: [
+              { code: 'covered', covering },
+              { code: 'brand_new' },
+              { code: 'same_role', at: '2026-11-08T10:00:00Z' },
+              { code: 'address_today', at: '2026-11-09T01:00:00Z' },
+              { code: 'address_week' },
+            ],
+          },
+          error: null,
+        },
+      },
+    );
+    expect(await handSend(supabase, input)).toEqual({
+      ok: false,
+      reason: 'covered',
+      warnings: [
+        { code: 'covered', covering },
+        { code: 'same_role', at: '2026-11-08T10:00:00Z' },
+        { code: 'address_today', at: '2026-11-09T01:00:00Z' },
+        { code: 'address_week' },
+      ],
     });
   });
 
@@ -467,5 +536,63 @@ describe('not_qualified words', () => {
         reason: 'not_qualified',
       }),
     ).toBe('Not sent: it is no longer a match');
+  });
+});
+
+describe('held copies words', () => {
+  it('words a skipped hand row covered', () => {
+    expect(
+      handEmailText({
+        id: 'x',
+        status: 'skipped',
+        maybeSent: false,
+        reason: 'covered',
+      }),
+    ).toBe('Not sent: Another email about this ad was sent or is on its way');
+  });
+
+  it('lists the warning codes', () => {
+    expect([...WARNING_CODES]).toEqual([
+      'covered',
+      'same_role',
+      'address_today',
+      'address_week',
+    ]);
+  });
+
+  it('words each warning', () => {
+    const c = {
+      id: 'e1',
+      jobId: 'j1',
+      postJobId: 'p1',
+      kind: 'copy' as const,
+      status: 'sent' as const,
+      at: '2026-11-09T10:00:00Z',
+      title: 'Backend Engineer',
+      address: 'jobs@acme.test',
+      authorName: null,
+    };
+    expect(warningText({ code: 'covered', covering: c })).toBe(
+      'You emailed jobs@acme.test about Backend Engineer on Nov 9. Send another email anyway?',
+    );
+    expect(
+      warningText({ code: 'covered', covering: { ...c, status: 'queued' } }),
+    ).toBe(
+      'An email to jobs@acme.test about Backend Engineer is on its way. Send another email anyway?',
+    );
+    expect(
+      warningText({ code: 'covered', covering: { ...c, status: 'held' } }),
+    ).toBe(
+      'An email to jobs@acme.test about Backend Engineer is held for you to review. Send another email anyway?',
+    );
+    expect(warningText({ code: 'same_role', at: '2026-11-08T10:00:00Z' })).toBe(
+      'You emailed this address about the same role on Nov 8.',
+    );
+    expect(warningText({ code: 'address_today' })).toBe(
+      'You already emailed this address today.',
+    );
+    expect(warningText({ code: 'address_week' })).toBe(
+      'You emailed this address 5 times this week.',
+    );
   });
 });

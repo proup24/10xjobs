@@ -7,7 +7,13 @@ import {
   type Template,
 } from '@xjobs/email';
 import type { MailServerAnswer } from '@xjobs/email/mail-server';
-import { emailReasonText, type EmailReasonContext } from './email-reason';
+import { shortDate } from '@/lib/matches/freshness';
+import {
+  emailReasonText,
+  parseCovering,
+  type Covering,
+  type EmailReasonContext,
+} from './email-reason';
 
 type Client = SupabaseClient<Database>;
 
@@ -54,9 +60,45 @@ export type HandOffer = HandOptions &
 /** The result of Undo: cancelled, too late (it is sending or settled), or the call failed. */
 export type CancelResult = 'cancelled' | 'too_late' | 'failed';
 
+/** The warnings a hand send may confirm; every other refusal is final. */
+export const WARNING_CODES = [
+  'covered',
+  'same_role',
+  'address_today',
+  'address_week',
+] as const;
+export type WarningCode = (typeof WARNING_CODES)[number];
+
+export type HandWarning = {
+  code: WarningCode;
+  covering?: Covering;
+  at?: string;
+};
+
 export type HandSendResult =
   | { ok: true; id: string; dueAt: string }
-  | { ok: false; reason: string };
+  | { ok: false; reason: string }
+  | { ok: false; reason: string; warnings: HandWarning[] };
+
+const isWarningCode = (c: unknown): c is WarningCode =>
+  WARNING_CODES.some((w) => w === c);
+
+/** Keeps the warnings this knows; an entry with an unknown code is dropped. */
+function readWarnings(raw: unknown[]): HandWarning[] {
+  const out: HandWarning[] = [];
+  for (const w of raw) {
+    if (typeof w !== 'object' || w === null) continue;
+    const e = w as Record<string, unknown>;
+    if (!isWarningCode(e.code)) continue;
+    const covering = parseCovering(e.covering);
+    out.push({
+      code: e.code,
+      ...(covering && { covering }),
+      ...(typeof e.at === 'string' && { at: e.at }),
+    });
+  }
+  return out;
+}
 
 const OptionsRow = z.object({
   addresses: z.array(z.string()),
@@ -74,7 +116,11 @@ const OptionsRow = z.object({
 
 const SendRow = z.union([
   z.object({ ok: z.literal(true), id: z.string(), dueAt: z.string() }),
-  z.object({ ok: z.literal(false), reason: z.string() }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.string(),
+    warnings: z.array(z.unknown()).optional(),
+  }),
 ]);
 
 const SendInput = z.object({
@@ -82,6 +128,7 @@ const SendInput = z.object({
   address: z.string().min(1).max(320),
   title: z.string().max(1000),
   profileId: z.uuid(),
+  confirm: z.array(z.enum(WARNING_CODES)).default([]),
 });
 
 const FALLBACK = "Couldn't email this post";
@@ -91,8 +138,8 @@ const HAND_REASONS: Record<string, string> = {
   not_rescued: 'Rescue this post first',
   bad_profile: 'Pick a published profile',
   bad_title: 'Add a role title (up to 200 characters)',
-  post_emailed: 'An email for this post was already sent or is on its way',
-  post_held: 'Another role of this post is held for you to apply by hand',
+  role_emailed: 'This role already has an email, sent, on its way or held',
+  covered: 'Another email about this ad was sent or is on its way',
   group_decided: 'You already decided on this job',
   no_mail_server: "The address's domain has no mail server",
   not_qualified: 'This role is no longer a match',
@@ -109,6 +156,30 @@ export function handReasonText(
 ): string {
   if (Object.hasOwn(HAND_REASONS, code)) return HAND_REASONS[code];
   return emailReasonText(code, ctx) ?? FALLBACK;
+}
+
+/** A warning as the dialog words it. */
+export function warningText(w: HandWarning): string {
+  switch (w.code) {
+    case 'covered': {
+      const c = w.covering;
+      if (!c) return handReasonText('covered');
+      const about = c.title ?? 'this role';
+      if (c.status === 'sent')
+        return `You emailed ${c.address} about ${about} on ${shortDate(new Date(c.at))}. Send another email anyway?`;
+      if (c.status === 'queued')
+        return `An email to ${c.address} about ${about} is on its way. Send another email anyway?`;
+      return `An email to ${c.address} about ${about} is held for you to review. Send another email anyway?`;
+    }
+    case 'same_role':
+      return w.at
+        ? `You emailed this address about the same role on ${shortDate(new Date(w.at))}.`
+        : 'You emailed this address about the same role recently.';
+    case 'address_today':
+      return 'You already emailed this address today.';
+    case 'address_week':
+      return 'You emailed this address 5 times this week.';
+  }
 }
 
 /**
@@ -261,7 +332,7 @@ export async function handSend(
 ): Promise<HandSendResult> {
   const parsed = SendInput.safeParse(input);
   if (!parsed.success) return { ok: false, reason: 'invalid' };
-  const { jobId, address, title, profileId } = parsed.data;
+  const { jobId, address, title, profileId, confirm } = parsed.data;
   const domain: MailServerAnswer = await (
     checkDomain?.(address) ?? Promise.resolve('unknown' as const)
   ).catch(() => 'unknown' as const);
@@ -271,13 +342,18 @@ export async function handSend(
     p_address: address,
     p_title: title,
     p_profile: profileId,
+    p_confirm: confirm,
   });
   if (r.error) {
     console.error('hand send failed', r.error.code);
     return { ok: false, reason: 'failed' };
   }
   const row = SendRow.safeParse(r.data);
-  return row.success ? row.data : { ok: false, reason: 'failed' };
+  if (!row.success) return { ok: false, reason: 'failed' };
+  const d = row.data;
+  if (d.ok || d.warnings === undefined)
+    return d.ok ? d : { ok: false, reason: d.reason };
+  return { ok: false, reason: d.reason, warnings: readWarnings(d.warnings) };
 }
 
 /**
