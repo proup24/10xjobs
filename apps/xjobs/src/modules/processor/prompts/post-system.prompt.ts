@@ -60,7 +60,7 @@ A post that reads like a real job ad is still \`junk\` when the only way to appl
 
 ## \`roles\`
 
-One entry per distinct role the post offers. "Two senior backend engineers" is one role; "a backend and a frontend engineer" is two.
+One entry per distinct role the post offers. "Two senior backend engineers" is one role; "a backend and a frontend engineer" is two. Record every role the post offers, software or not: a sales, marketing, design or operations role is recorded with \`isSoftwareEngineeringRole: false\`, next to the engineering ones; never leave a role out, however long the list.
 
 Each role entry holds every top-level key of the job-posting facts below (\`position\`, \`openings\`, \`techStack\` and the rest), plus \`employer\`, \`authorRelation\` and \`howToApply\`. Record each role's facts by the rules below, where "posting" means the post, and the role's title is in \`position.value.title\`. Facts the post states for all roles go on every role. A post states far fewer facts than a job ad: a fact it doesn't state is the field's "not stated" value, \`sure\`.
 

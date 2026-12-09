@@ -158,6 +158,15 @@ describe('postSystemPrompt', () => {
   });
 });
 
+describe('post roles', () => {
+  it('records every role, software or not (golden case 77)', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Record every role the post offers, software or not',
+    );
+    expect(POST_PROMPT_HEAD).toContain('never leave a role out');
+  });
+});
+
 describe('post place inference', () => {
   it('teaches implied post places from strong clues only', () => {
     for (const s of [
