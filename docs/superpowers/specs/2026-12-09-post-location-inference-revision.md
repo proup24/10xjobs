@@ -72,6 +72,10 @@ Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (countr
 
 - **P11. Case 155 may cost a `hiringKept` miss by design** (found 12-09 while planning). The ruling expects hiring, unsure, but `hiringKept` counts only sure hiring. With 98 hiring cases after case 158 turns junk, the 0.95 bar allows 4 misses, so one expected miss fits. The plan changes nothing here; the owner confirms by approving the plan.
 
+- **P12. The assembler disagreed with the P1 fix** (found 12-09 in the branch's final review). `containsAddress` counted a leading mark as part of a longer address, so a quote `Mail:-addr` with the clean address failed the extraction. Fixed in this branch: the assembler finds addresses with the ingest email pattern.
+
+- **P13. Only the US has a written span.** The country-hours rule (P8) names the US span alone; another multi-zone country's hours ("Canada hours", "Australia hours") are left to the model. No golden case has one. Revisit if one shows up on dev.
+
 ## Operations (agreed, not code)
 
 - Done 12-09: after #234 deployed, the 24 posts whose implied quote was notice-period wording were reprocessed on dev (none quoted "CTC" alone). Recheck once the first reprocess (270 posts) finishes, since posts processed before the #234 deploy may still carry the clue.

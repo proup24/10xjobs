@@ -20,7 +20,7 @@ Do not reopen these.
 
 Correction (owner, 2026-12-09, after merge): notice-period wording ("immediate joiners", "notice period of 30 days") is **not** a region clue and sets no place. The owner never approved it; it was struck from the clues above and from the prompt. "CTC" on its own was struck the same day: Gulf and UK posts use it too.
 
-Correction (owner, 2026-12-09, revision D3): decision 2 is reversed; hashtags set nothing and `placeHint` is removed. See the revision spec.
+Correction (owner, 2026-12-09, revision D3): decision 2 is reversed; hashtags set nothing and `placeHint` is removed. See the [revision spec](2026-12-09-post-location-inference-revision.md).
 
 Decided in this brainstorm:
 

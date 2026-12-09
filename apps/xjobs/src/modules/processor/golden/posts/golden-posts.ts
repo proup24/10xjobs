@@ -14,7 +14,7 @@ export type ReviewedBy = 'owner' | 'agreement';
 /** What a human (or Claude's draft) says one role of a hiring post is. */
 export interface PostGoldenRole {
   title: string;
-  /** The employer as labelled; absent when it is a judgment call. Not scored (the eval prints it only). */
+  /** The employer as labelled; absent when it is a judgment call. Not scored. */
   employer?: string | null;
   applyKinds: ApplyKind[];
   contactEmail: string | null;
