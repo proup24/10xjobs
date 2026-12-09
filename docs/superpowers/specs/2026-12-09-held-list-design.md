@@ -63,7 +63,7 @@ Each row shows its reason from `post_email_block`, run only for the rows on scre
 
 - Group 4 stays in Held and counts in "need you" _(owner)_. Each row offers what it offers today: the hand-email button for fit codes and the other hand-sendable cases, and its reason line.
 - `sending_off` is the global kill switch: nothing for the user to do, so it's group 1.
-- "Need you" = the role's code is in group 3 or 4. The codes live in one list in `email-reason.ts`, kept in step with the SQL by a test, like `EMAIL_HOLD_CODES`.
+- "Need you" = the role's code is in group 3 or 4. The codes live in one SQL function (`email_code_needs_you`), with a test that classifies every code. The page never needs the list itself, since it shows the count the database returns _(planning call)_.
 
 ### The count's cost, and its test
 
