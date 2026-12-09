@@ -1,0 +1,84 @@
+// Mirror of public.email_send_fit (migration 20261205T0025_post_send_fit), with the reason named.
+// Keep the two in step: send-fit.cases.ts is run against both.
+
+export type SendFit =
+  | { code: 'location_unconfirmed'; why: 'no_place' | 'other' }
+  | { code: 'lead_stack_uncovered'; missing: string[] };
+
+type Json = Record<string, unknown>;
+
+const isObject = (v: unknown): v is Json =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const findCheck = (checks: unknown[], rule: string): Json | undefined =>
+  checks.find((c): c is Json => isObject(c) && c['rule'] === rule);
+
+// jsonb ->> 'importance' cast to numeric: a number, or a numeric string; anything else is null.
+const importanceOf = (unit: unknown): number | null => {
+  if (!isObject(unit)) return null;
+  const v = unit['importance'];
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)))
+    return Number(v);
+  return null;
+};
+
+// The units of the highest importance with no mastery, in checks order.
+const topUnits = (units: unknown[]): { code: string; covered: boolean }[] => {
+  const values = units.map(importanceOf).filter((n): n is number => n !== null);
+  if (values.length === 0) return [];
+  const max = Math.max(...values);
+  return units.flatMap((u) =>
+    importanceOf(u) === max && isObject(u)
+      ? [
+          {
+            code: String(u['code']),
+            covered: u['mastery'] !== null && u['mastery'] !== undefined,
+          },
+        ]
+      : [],
+  );
+};
+
+const noPlace = (detail: unknown): boolean =>
+  !Array.isArray(detail) ||
+  detail.every(
+    (o) =>
+      !isObject(o) || !Array.isArray(o['places']) || o['places'].length === 0,
+  );
+
+export function sendFit(
+  checks: unknown,
+  reviewedRule: string | null,
+): SendFit | null {
+  const list = Array.isArray(checks) ? checks : [];
+  const location = findCheck(list, 'location');
+  const stack = findCheck(list, 'stack');
+
+  if (reviewedRule !== 'location' && location?.['outcome'] !== 'pass') {
+    return {
+      code: 'location_unconfirmed',
+      why: noPlace(location?.['detail']) ? 'no_place' : 'other',
+    };
+  }
+
+  if (reviewedRule !== 'stack') {
+    const detail = stack?.['detail'];
+    const units =
+      isObject(detail) && Array.isArray(detail['units'])
+        ? detail['units']
+        : null;
+    const top = units ? topUnits(units) : [];
+    const fits =
+      stack?.['outcome'] === 'pass' &&
+      units !== null &&
+      units.length > 0 &&
+      top.every((u) => u.covered);
+    if (!fits)
+      return {
+        code: 'lead_stack_uncovered',
+        missing: top.filter((u) => !u.covered).map((u) => u.code),
+      };
+  }
+  return null;
+}
