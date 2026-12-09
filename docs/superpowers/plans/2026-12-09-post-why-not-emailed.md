@@ -243,7 +243,6 @@ reviewedRule(shown))`; the line whose `rule` is `location` (held code `location_
 
 ### Task 6: Ship
 
-- [ ] **Step 1:** Update the spec's "The named reason" line on `missing` for a failed stack (the
-      top-importance rule, Task 1) and mark the spec built in its Status line.
+- [ ] **Step 1:** Mark the spec built in its Status line.
 - [ ] **Step 2:** Push the branch (`git push -u origin <branch>`) and open one PR to `main`
       (`gh pr create`) whose body lists the spec's three dev checks for after deploy.
