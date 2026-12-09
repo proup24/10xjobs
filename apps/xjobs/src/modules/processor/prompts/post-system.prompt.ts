@@ -101,7 +101,7 @@ Many posts give no location line. A few strong clues still tell where the role i
 When an opening states no place, a clue in the post sets its \`places\`, with \`placeStrictness: "implied"\`, the clue's own words as the opening's \`quote\`, and \`confidence: "sure"\`:
 
 - An interview or the work held in person in a named city -> that city: "Interview Location: Pune, all rounds in person" -> [city Pune, IN].
-- Pay in a country's own currency or pay terms -> that country: PKR -> PK; ₹, INR, LPA, LPM or CTC -> IN. US dollars and euros are paid across borders and set no place.
+- Pay in PKR -> PK; pay in ₹ or INR, or in LPA, LPM or CTC terms -> IN. Any other currency, US dollars and euros included, sets no place.
 - Notice-period wording -> IN: "immediate joiners", "notice period of 30 days".
 - "Outside IR35" or "Inside IR35" -> GB.
 - A 401k benefit -> US.

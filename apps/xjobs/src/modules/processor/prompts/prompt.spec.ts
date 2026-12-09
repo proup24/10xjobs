@@ -184,6 +184,13 @@ describe('post place inference', () => {
     );
   });
 
+  it('closes the pay clues to the named terms', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Any other currency, US dollars and euros included, sets no place.',
+    );
+    expect(POST_PROMPT_HEAD).not.toContain("a country's own currency");
+  });
+
   it('names the weak clues that set no place and no hint', () => {
     for (const s of ['phone number', 'Company: X (Country)', 'domain'])
       expect(POST_PROMPT_HEAD).toContain(s);
