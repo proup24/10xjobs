@@ -35,14 +35,15 @@ Every implied place already carries the clue's own words as the opening's `quote
 
 Rulings are collected on the review page (artifact "Golden case rulings", db collection `rulings`) and copied here.
 
-| Case    | Rule tested                     | Ruling                                                                                                                                                                                                                 |
-| ------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 150     | ₹ LPM pay, stated cities win    | Accept                                                                                                                                                                                                                 |
-| 151     | (was) notice period             | Change: opening remote, no place (`unstated`), per D1. Email label keeps the real address (see P1).                                                                                                                    |
-| 152     | in-person interview city (Pune) | Accept                                                                                                                                                                                                                 |
-| 153     | PKR pay → PK                    | Change: role 1 "Senior AI & MLOps Engineer (Agentic Workflows)" → `ai_engineer` (skills are agents, LLM inference, vector stores; no model training, so the prompt's own rule gives `ai_engineer`). Location accepted. |
-| 154     | Outside IR35 → GB               | Accept                                                                                                                                                                                                                 |
-| 155–165 |                                 | pending                                                                                                                                                                                                                |
+| Case    | Rule tested                                    | Ruling                                                                                                                                                                                                                 |
+| ------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 150     | ₹ LPM pay, stated cities win                   | Accept                                                                                                                                                                                                                 |
+| 151     | (was) notice period                            | Change: opening remote, no place (`unstated`), per D1. Email label keeps the real address (see P1).                                                                                                                    |
+| 152     | in-person interview city (Pune)                | Accept                                                                                                                                                                                                                 |
+| 153     | PKR pay → PK                                   | Change: role 1 "Senior AI & MLOps Engineer (Agentic Workflows)" → `ai_engineer` (skills are agents, LLM inference, vector stores; no model training, so the prompt's own rule gives `ai_engineer`). Location accepted. |
+| 154     | Outside IR35 → GB                              | Accept                                                                                                                                                                                                                 |
+| 155     | time-zone line (UAE timings) → UTC+4, no place | Accept as hiring: a hiring-vs-junk toss-up, which the prompt records as hiring, unsure. Employer ChatSink is a judgment call: the model must not be scored wrong for employer null (see P6).                           |
+| 156–165 |                                                | pending                                                                                                                                                                                                                |
 
 Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (country, city and US staffing hashtags) become tests that hashtags set nothing: the opening stays placeless and no requirement is added.
 
@@ -53,6 +54,8 @@ Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (countr
 - **P3. Unreviewed golden cases block every post bar** (`summarizePosts`), contrary to the base spec ("new unreviewed cases cannot block it"). The eval that prints the new `EMAIL_SENDING_KEY` can only pass once cases 150–165 are reviewed. Sending is off on dev from the #232 deploy until then.
 - **P4. Clues pointing at two countries have no golden case**: no dev post had them (checked 12-09).
 - **P5. The rule "an interview or the work held in person in a named city"** is wider than the owner's example (interview only). The owner kept it (12-09).
+- **P6. Golden labels cannot mark a field as "either answer is right".** Case 155's employer (ChatSink or none) is a judgment call, but the golden set scores `employer` exactly. The plan should let a case leave such a field unscored (or accept a set of answers), so judgment calls do not count as misses.
+- **P7. A time-zone line clears limbo only when the hours do not fit.** The matcher rejects a remote opening whose time zones miss the profile's range; when they fit, the location check stays unknown (no place), so the role still hangs. Expected, but the rollout check "share now placed or time-zoned" must count only time-zone rejects as cleared.
 
 ## Operations (agreed, not code)
 
