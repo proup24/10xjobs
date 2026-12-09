@@ -161,9 +161,11 @@ function rescueControl(f: {
 }
 
 /**
- * The open role's Email by hand button: a Matches post role, not rescued and with no decision,
- * that the send fit holds back (or skipped for it at deploy, `email_settled`), with no hand email
- * under way (none, cancelled, or skipped and surely not sent).
+ * The open role's Email by hand button: a Matches or Held post role, not rescued and with no
+ * decision, that another email covers, that the send fit holds back (or skipped for it at deploy,
+ * `email_settled`), or that the user approved though the post is not surely hiring (`not_sure`:
+ * the dialog then asks), with no hand email under way (none, cancelled, or skipped and surely
+ * not sent). The hand rules (`email_hand_options`) still refuse what they refuse.
  */
 function handSendControl(f: {
   jobId: string;
@@ -177,7 +179,11 @@ function handSendControl(f: {
   onSent: (jobId: string) => Promise<() => Promise<void>>;
 }): React.ReactNode {
   const { details, handEmail } = f;
-  if (f.list !== 'matches' || details?.kind !== 'post_role' || details.rescue)
+  if (
+    (f.list !== 'matches' && f.list !== 'held') ||
+    details?.kind !== 'post_role' ||
+    details.rescue
+  )
     return null;
   if (!f.rows.every((r) => r.decisionStatus == null)) return null;
   const ctx = emailContextFor(f.emailEnv ?? NO_EMAIL_ENV, {
@@ -187,6 +193,7 @@ function handSendControl(f: {
   });
   if (
     details.emailReason !== 'covered' &&
+    details.emailReason !== 'not_sure' &&
     !fitBlock(details.emailReason, ctx.settled)
   )
     return null;
@@ -205,6 +212,7 @@ function handSendControl(f: {
           ? parseCovering(details.covering)
           : null
       }
+      unsure={details.emailReason === 'not_sure'}
     />
   );
 }

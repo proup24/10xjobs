@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { handSendAction, loadHandOptionsAction } from '@/app/(app)/actions';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,10 +32,11 @@ import {
 } from './rescue-dialog';
 
 /**
- * Email by hand: a Matches role the send fit holds back (its location unconfirmed or its main
- * technology not in the user's skills), sent from the user's Gmail without a rescue. The options
- * are read when the dialog opens; the email goes 30 seconds after Send, with Undo in the toast.
- * The role then leaves the lists and the next post opens (`handSent`); Undo puts it back.
+ * Email by hand: a Matches or Held role the send fit holds back (its location unconfirmed or its
+ * main technology not in the user's skills), or an approved unsure hiring post (`unsure`: the
+ * dialog says the system isn't sure, and the Send is the user's say-so), sent from the user's
+ * Gmail without a rescue. The options are read when the dialog opens; the email goes 30 seconds
+ * after Send, with Undo in the toast. What the lists do then is `onSent`'s (`handSent`).
  * A warning (the role is covered by another email, the address was emailed) is shown and Send
  * reads Send anyway: the next Send confirms it. A change to the email clears the warnings.
  */
@@ -42,11 +44,14 @@ export function HandSendControls({
   jobId,
   onSent,
   covering,
+  unsure = false,
 }: {
   jobId: string;
   onSent?: (jobId: string) => Promise<() => Promise<void>>;
   /** The email that covers this role: the button then reads Send anyway…. */
   covering?: Covering | null;
+  /** An approved post the system isn't sure is hiring: the dialog asks before Send. */
+  unsure?: boolean;
 }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -188,6 +193,13 @@ export function HandSendControls({
             )}
             {hand && hand.addresses.length > 0 && (
               <HandWarnings warnings={warnings} />
+            )}
+            {unsure && hand && hand.addresses.length > 0 && (
+              <Alert variant="warning">
+                <AlertDescription>
+                  The system isn&apos;t sure this post is hiring. Send anyway?
+                </AlertDescription>
+              </Alert>
             )}
             <DialogFooter>
               <Button

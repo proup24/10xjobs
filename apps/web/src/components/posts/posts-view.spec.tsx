@@ -1478,6 +1478,83 @@ describe('PostsView', () => {
         expect(emailByHand()).toBeNull();
       });
 
+      describe('on Held', () => {
+        const openHeld = (over: Partial<PostDetails>) =>
+          renderView(
+            { list: 'held', job: 'q1' },
+            {
+              list: items(QUALIFIED),
+              selected: QUALIFIED,
+              details: detailsOf(over),
+              rescues: [],
+            },
+          );
+
+        it('shows for an approved unsure hiring post, and the dialog asks Send anyway', async () => {
+          vi.mocked(loadHandOptionsAction).mockResolvedValue({
+            addresses: ['jobs@acme.test'],
+            title: 'Go engineer',
+            company: null,
+            profiles: [
+              {
+                id: P1,
+                label: 'Backend',
+                hasResume: true,
+                resumeFilename: 'ada-backend.pdf',
+                template: { subject: 'Application to {role}', body: 'Hi' },
+              },
+            ],
+            values: { name: 'Ada', linkedin: 'https://linkedin.com/in/ada' },
+            sendingOn: true,
+            paused: false,
+            pausedReason: null,
+            missing: [],
+            from: 'ada@gmail.com',
+          });
+          openHeld({ emailReason: 'not_sure' });
+          fireEvent.click(emailByHand()!);
+          const dialog = await screen.findByRole('dialog');
+          expect(
+            await within(dialog).findByText(
+              "The system isn't sure this post is hiring. Send anyway?",
+            ),
+          ).toBeTruthy();
+        });
+
+        it('shows for a role the send fit holds back, with no unsure warning', async () => {
+          vi.mocked(loadHandOptionsAction).mockResolvedValue(null);
+          openHeld({ emailReason: 'location_unconfirmed' });
+          fireEvent.click(emailByHand()!);
+          const dialog = await screen.findByRole('dialog');
+          expect(
+            within(dialog).queryByText(/isn't sure this post is hiring/),
+          ).toBeNull();
+        });
+
+        it('shows Send anyway… for a covered role', () => {
+          openHeld({ emailReason: 'covered', covering: COPY });
+          expect(
+            screen.getByRole('button', { name: 'Send anyway…' }),
+          ).toBeTruthy();
+        });
+
+        it('does not show for a role too old to email', () => {
+          openHeld({ emailReason: 'too_old' });
+          expect(emailByHand()).toBeNull();
+        });
+      });
+
+      it('does not show for an unsure hiring post on Review', () => {
+        renderView(
+          { list: 'review', job: 'q1' },
+          {
+            selected: QUALIFIED,
+            details: detailsOf({ emailReason: 'not_sure' }),
+          },
+        );
+        expect(emailByHand()).toBeNull();
+      });
+
       it('does not show while a hand email is pending', () => {
         open(
           { emailReason: 'location_unconfirmed' },
@@ -1665,6 +1742,107 @@ describe('PostsView', () => {
             hiddenRows().some((r) => within(r).queryByText('Go engineer')),
           ).toBe(false),
         );
+      });
+    });
+
+    describe('a hand Send from Held', () => {
+      const heldRow = () =>
+        rowsOf('Held').find((r) => within(r).queryByText('Go engineer'));
+      const openJob = () =>
+        new URLSearchParams(window.location.search).get('job');
+      const called = (fn: string) =>
+        rpc.mock.calls.some(([name]) => name === fn);
+      const undo = () =>
+        (
+          vi.mocked(toast.success).mock.calls.at(-1)?.[1] as unknown as {
+            action: { onClick(): Promise<void> };
+          }
+        ).action.onClick();
+      beforeEach(() => {
+        vi.mocked(toast.success).mockClear();
+        vi.mocked(loadHandOptionsAction).mockResolvedValue({
+          addresses: ['jobs@acme.test'],
+          title: 'Go engineer',
+          company: null,
+          profiles: [
+            {
+              id: P1,
+              label: 'Backend',
+              hasResume: true,
+              resumeFilename: 'ada-backend.pdf',
+              template: { subject: 'Application to {role}', body: 'Hi' },
+            },
+          ],
+          values: { name: 'Ada', linkedin: 'https://linkedin.com/in/ada' },
+          sendingOn: true,
+          paused: false,
+          pausedReason: null,
+          missing: [],
+          from: 'ada@gmail.com',
+        });
+        vi.mocked(handSendAction).mockResolvedValue({
+          ok: true,
+          id: 'send-1',
+          dueAt: '2026-11-30T10:00:30Z',
+        });
+        vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
+        // The refetches never end here: what stays on screen is the cache as the Send left it.
+        rpc.mockImplementation(async (fn: string) =>
+          fn === 'match_list_page' || fn === 'match_list_counts'
+            ? new Promise(() => undefined)
+            : { data: [], error: null },
+        );
+        window.matchMedia = ((query: string) => ({
+          matches: true,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })) as unknown as typeof window.matchMedia;
+      });
+      afterEach(() => {
+        delete (window as Partial<Window>).matchMedia;
+      });
+
+      it('keeps the row in Held and open through Send and Undo, and reads the counts again', async () => {
+        renderView(
+          { list: 'held', job: 'q1' },
+          {
+            list: items(QUALIFIED),
+            extras: {
+              ...EXTRAS,
+              q1: { ...EXTRAS.q1, emailReason: 'not_sure' },
+            },
+            selected: QUALIFIED,
+            details: detailsOf({ emailReason: 'not_sure' }),
+            rescues: [],
+          },
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Email by hand' }));
+        const dialog = await screen.findByRole('dialog');
+        const send = within(dialog).getByRole('button', { name: 'Send' });
+        await waitFor(() => expect(send.hasAttribute('disabled')).toBe(false));
+        rpc.mockClear();
+        fireEvent.click(send);
+        await waitFor(() => expect(toast.success).toHaveBeenCalled());
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        // No flicker: the row never left.
+        expect(heldRow()).toBeTruthy();
+        expect(openJob()).toBe('q1');
+        await waitFor(() => expect(called('match_list_counts')).toBe(true));
+        // Nothing was taken off the counts: the refetch alone changes them.
+        expect(await listOptions()).toContain('Held (108)');
+        fireEvent.keyDown(document.activeElement ?? document.body, {
+          key: 'Escape',
+        });
+
+        rpc.mockClear();
+        await act(async () => {
+          await undo();
+        });
+        expect(cancelHandSendAction).toHaveBeenCalledWith('send-1');
+        expect(heldRow()).toBeTruthy();
+        expect(openJob()).toBe('q1');
+        await waitFor(() => expect(called('match_list_counts')).toBe(true));
       });
     });
 
