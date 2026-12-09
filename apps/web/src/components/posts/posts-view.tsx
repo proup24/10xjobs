@@ -163,6 +163,7 @@ function handSendControl(f: {
   emailEnv?: EmailEnv;
   profileIds: string[];
   profileLabels: Record<string, string>;
+  onSent: (jobId: string) => Promise<() => Promise<void>>;
 }): React.ReactNode {
   const { details, handEmail } = f;
   if (f.list !== 'matches' || details?.kind !== 'post_role' || details.rescue)
@@ -180,7 +181,7 @@ function handSendControl(f: {
     !(handEmail.status === 'skipped' && !handEmail.maybeSent)
   )
     return null;
-  return <HandSendControls jobId={f.jobId} />;
+  return <HandSendControls jobId={f.jobId} onSent={f.onSent} />;
 }
 
 /** One list, read a page at a time: its rows, then the sentinel that loads the next page. */
@@ -277,6 +278,7 @@ function OpenPost({
   onClose,
   decide,
   onDecideJob,
+  onHandSent,
 }: {
   jobId: string;
   state: PostsViewState;
@@ -290,6 +292,7 @@ function OpenPost({
   onClose: () => void;
   decide: Decide;
   onDecideJob: DecideJob;
+  onHandSent: (jobId: string) => Promise<() => Promise<void>>;
 }) {
   const { selected, details, handEmail, rescues } = useJobDetail(
     'posts',
@@ -321,6 +324,7 @@ function OpenPost({
     emailEnv,
     profileIds: openProfileIds,
     profileLabels,
+    onSent: onHandSent,
   });
   // The rescue and Email by hand buttons, and under them what became of the post's hand email.
   const handText = handEmail ? handEmailText(handEmail) : null;
@@ -531,6 +535,7 @@ export function PostsView({
               onClose={view.close}
               decide={view.decide}
               onDecideJob={view.decideJob}
+              onHandSent={view.handSent}
             />
           )
         }

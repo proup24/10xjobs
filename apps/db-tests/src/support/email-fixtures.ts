@@ -234,8 +234,8 @@ export async function seedSend(
       | 'sent'
       | 'failed'
       | 'skipped'
-      | 'cancelled'
-      | 'held';
+      | 'held'
+      | 'cancelled';
     maybeSent?: boolean;
     source?: 'auto' | 'hand';
     job?: { jobId: string; postJobId: string };

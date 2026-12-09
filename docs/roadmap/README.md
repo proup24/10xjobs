@@ -91,6 +91,12 @@ Jobs can already be marked applied, not for me or expired ([job decisions](../su
 
 Later idea: a rejection summary page for the job board: rejections per day by failed rule, with a few samples per rule, beside what `db:analyze` reports today. It stands in for a Disqualified list, which would hold about 33,000 rejected matches a week on dev (2026-12-04): too many to read or load ([matches list select](../superpowers/specs/2026-12-04-matches-list-select-design.md)).
 
+### Phase 8: Run control
+
+Get the LinkedIn job board collecting again on LinkedIn's new job search (24-hour window, no seniority levels, no sorting) without losing jobs to the row cap, pick how often each channel runs from our own data, and add an admin manual run: start any channel now, watch it like an Apify run, and follow it through to new matches. Scheduled runs stay.
+
+**Slices:** [phase-8-run-control/](phase-8-run-control/README.md)
+
 ## Platform
 
 Work no phase owns but every phase depends on: the database toolchain, CI and deploys. It runs alongside the phases, each slice briefed, brainstormed and specced on its own.

@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { admin, anon } from './support/admin.js';
+import { seedSend } from './support/email-fixtures.js';
 import {
   cleanupDetailedJobs,
   enablePostSearch,
@@ -735,5 +736,121 @@ describe('match_list_page', () => {
     });
     expect(error).not.toBeNull();
     expect(error?.message).toMatch(/permission denied/);
+  });
+
+  describe('a live hand email', () => {
+    /** A user with post search on and one post role with a match of `outcome`. */
+    async function roleOf(outcome: 'qualified' | 'rejected' | 'review') {
+      const { user, profileId } = await userWithProfile();
+      await enablePostSearch(profileId);
+      const post = await seedPost({
+        verdict: 'hiring',
+        roles: [{ roleKey: 'a', email: null }],
+      });
+      const role = await seedPostRole(post, 'a');
+      await seedMatchOn(
+        user.id,
+        profileId,
+        role,
+        outcome === 'qualified'
+          ? {}
+          : outcome === 'review'
+            ? { outcome, review: SENIORITY }
+            : { outcome },
+      );
+      return {
+        user,
+        profileId,
+        post,
+        role,
+        job: { jobId: role.jobId, postJobId: post.jobId },
+      };
+    }
+
+    const matches = (user: TestUser) =>
+      ids(user, { scope: 'posts', list: 'matches' });
+
+    it('a role with a pending or sending hand email is on neither Matches nor Review', async () => {
+      for (const status of ['pending', 'sending'] as const) {
+        const m = await roleOf('qualified');
+        expect(await matches(m.user)).toEqual([m.role.jobId]);
+        await seedSend(m, {
+          to: 'a@acme.test',
+          ago: '1 hour',
+          status,
+          source: 'hand',
+          job: m.job,
+        });
+        expect(await matches(m.user)).toEqual([]);
+      }
+      const r = await roleOf('review');
+      expect(await ids(r.user, { scope: 'posts', list: 'review' })).toEqual([
+        r.role.jobId,
+      ]);
+      await seedSend(r, {
+        to: 'a@acme.test',
+        ago: '1 hour',
+        status: 'pending',
+        source: 'hand',
+        job: r.job,
+      });
+      expect(await ids(r.user, { scope: 'posts', list: 'review' })).toEqual([]);
+    });
+
+    it('a role whose hand email was cancelled, skipped or failed is back on Matches', async () => {
+      for (const status of ['cancelled', 'skipped', 'failed'] as const) {
+        const m = await roleOf('qualified');
+        await seedSend(m, {
+          to: 'a@acme.test',
+          ago: '1 hour',
+          status,
+          source: 'hand',
+          job: m.job,
+        });
+        expect(await matches(m.user)).toEqual([m.role.jobId]);
+      }
+    });
+
+    it('a pending automatic email does not hide the role', async () => {
+      const m = await roleOf('qualified');
+      await seedSend(m, {
+        to: 'a@acme.test',
+        ago: '1 hour',
+        status: 'pending',
+        source: 'auto',
+        job: m.job,
+      });
+      expect(await matches(m.user)).toEqual([m.role.jobId]);
+    });
+
+    it("another user's hand email does not hide the role", async () => {
+      const m = await roleOf('qualified');
+      const other = await userWithProfile();
+      await seedSend(other, {
+        to: 'a@acme.test',
+        ago: '1 hour',
+        status: 'pending',
+        source: 'hand',
+        job: m.job,
+      });
+      expect(await matches(m.user)).toEqual([m.role.jobId]);
+    });
+
+    it('a rescued role with a pending hand email is not on Matches', async () => {
+      const m = await roleOf('rejected');
+      expect(
+        (await m.user.client.rpc('post_rescue', { p_job_id: m.role.jobId }))
+          .error,
+      ).toBeNull();
+      expect(await matches(m.user)).toEqual([m.role.jobId]);
+      await seedSend(m, {
+        to: 'a@acme.test',
+        ago: '1 hour',
+        status: 'pending',
+        source: 'hand',
+        job: m.job,
+      });
+      expect(await matches(m.user)).toEqual([]);
+    });
   });
 });

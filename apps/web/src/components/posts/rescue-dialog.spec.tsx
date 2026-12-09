@@ -470,6 +470,20 @@ describe('Confirm', () => {
     expect(qc.getQueryState(['emailEnv'])?.isInvalidated).toBe(true);
   });
 
+  it('Undo of the email reads the posts lists again, so the role can come back', async () => {
+    const keys = [
+      ['list', 'posts', 'matches', '24h', 'all', 'all'],
+      ['counts', 'posts', 'all', 'all'],
+    ];
+    await choose();
+    confirm();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
+    for (const k of keys)
+      qc.setQueryData(k, k[0] === 'list' ? { pages: [], pageParams: [] } : 1);
+    await undoClick();
+    expect(keys.every((k) => qc.getQueryState(k)?.isInvalidated)).toBe(true);
+  });
+
   it('a refused hand send leaves the email env as it is', async () => {
     vi.mocked(handSendAction).mockResolvedValue({
       ok: false,
