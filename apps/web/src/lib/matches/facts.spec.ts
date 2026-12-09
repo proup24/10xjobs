@@ -81,6 +81,52 @@ describe('factLines', () => {
     expect(arrangementLine(facts)).toBeNull();
   });
 
+  it('lists every opening arrangement, remote first', () => {
+    const facts = {
+      arrangement: { code: 'onsite', label: 'Onsite' },
+      openings: [
+        {
+          arrangements: [
+            { code: 'onsite', label: 'Onsite' },
+            { code: 'remote', label: 'Remote' },
+          ],
+          places: [],
+        },
+      ],
+    };
+    expect(arrangementLine(facts)).toBe('Remote or onsite');
+  });
+
+  it('joins three across openings once each', () => {
+    const facts = {
+      openings: [
+        {
+          arrangements: [
+            { code: 'hybrid', label: 'Hybrid' },
+            { code: 'onsite', label: 'Onsite' },
+          ],
+        },
+        {
+          arrangements: [
+            { code: 'remote', label: 'Remote' },
+            { code: 'hybrid', label: 'Hybrid' },
+          ],
+        },
+      ],
+    };
+    expect(arrangementLine(facts)).toBe('Remote or hybrid or onsite');
+  });
+
+  it('keeps the top-level fact when no opening states one', () => {
+    const facts = {
+      arrangement: { code: 'hybrid', label: 'Hybrid' },
+      openings: [
+        { arrangements: [{ code: 'unstated', label: 'Not stated' }] },
+      ],
+    };
+    expect(arrangementLine(facts)).toBe('Hybrid');
+  });
+
   it('falls back to the openings for the arrangement, and words worldwide', () => {
     const facts = {
       openings: [

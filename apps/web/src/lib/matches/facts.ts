@@ -119,15 +119,31 @@ const sourceOf = (v: unknown): FactSource =>
 const line = (text: string | null, source: unknown): FactLine | null =>
   text === null ? null : { text, source: sourceOf(source) };
 
-/** The job's arrangement: the stated one, else those of its openings. */
+const ARRANGEMENT_ORDER = ['remote', 'hybrid', 'onsite'];
+
+/**
+ * The job's arrangement: every one its openings offer (remote, hybrid, onsite), each once,
+ * joined with " or "; the stated one when no opening states any.
+ */
 export function arrangementLine(facts: unknown): string | null {
   const f = obj(facts);
-  const stated = label(f?.arrangement);
-  if (stated) return stated;
-  const fromOpenings = unique(
-    arr(f?.openings).flatMap((o) => arr(obj(o)?.arrangements).map(label)),
-  );
-  return fromOpenings.length ? fromOpenings.join(', ') : null;
+  const byCode = new Map<string, string>();
+  for (const o of arr(f?.openings)) {
+    for (const a of arr(obj(o)?.arrangements)) {
+      const text = label(a);
+      const code = str(obj(a)?.code);
+      if (text && code && !byCode.has(code)) byCode.set(code, text);
+    }
+  }
+  const rank = (code: string): number => {
+    const i = ARRANGEMENT_ORDER.indexOf(code);
+    return i === -1 ? ARRANGEMENT_ORDER.length : i;
+  };
+  // Array.sort is stable, so codes outside the three keep their first-seen order.
+  const words = [...byCode.entries()]
+    .sort(([x], [y]) => rank(x) - rank(y))
+    .map(([, text], i) => (i === 0 ? text : text.toLowerCase()));
+  return words.length ? words.join(' or ') : label(f?.arrangement);
 }
 
 export function factLines(
