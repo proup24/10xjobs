@@ -568,6 +568,72 @@ describe('post_email_block', () => {
     });
   });
 
+  describe('an approved unsure hiring role', () => {
+    /** e's post is hiring but unsure, and the user approved the role's review (seniority). */
+    const approvedUnsure = async (e: Emailable) => {
+      await sql(
+        `UPDATE public.job_extractions SET "verdictConfidence" = 'unsure' WHERE id = $1`,
+        [e.post.extractionId],
+      );
+      await reviewedQualified(e, 'seniority', 'seniority');
+    };
+
+    it('an approved unsure hiring role is not_sure, never null', async () => {
+      const e = await seedEmailable();
+      await approvedUnsure(e);
+      await expectBlock(e, 'not_sure');
+      // Sending off, too: not_sure comes before every hold.
+      await expectBlock(e, 'not_sure', { sendingOn: false });
+    });
+
+    it('a covered approved unsure role is covered, not not_sure', async () => {
+      const e = await seedEmailable({ siblings: ['sibling'] });
+      await approvedUnsure(e);
+      await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '1 hour',
+        job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+      });
+      await expectBlock(e, 'covered');
+    });
+
+    it('a too_old approved unsure role is too_old', async () => {
+      const e = await seedEmailable();
+      await approvedUnsure(e);
+      await postedAt(e.role.jobId, `now() - interval '3 days 1 minute'`);
+      await expectBlock(e, 'too_old');
+    });
+
+    it('a not_hiring role is still not_sure at rule 1', async () => {
+      const e = await seedEmailable({ siblings: ['sibling'] });
+      await sql(
+        `UPDATE public.job_extractions SET verdict = 'not_hiring' WHERE id = $1`,
+        [e.post.extractionId],
+      );
+      // A covering sibling email and a stale post explain nothing: rule 1 comes first.
+      await seedSend(e, {
+        to: 'other@elsewhere.test',
+        ago: '1 hour',
+        job: { jobId: e.siblings[0].jobId, postJobId: e.post.jobId },
+      });
+      await postedAt(e.role.jobId, null);
+      await expectBlock(e, 'not_sure');
+    });
+
+    it('post_email_pending stays false for an approved unsure role', async () => {
+      const e = await seedEmailable();
+      await approvedUnsure(e);
+      for (const sendingOn of [true, false]) {
+        const r = await blockOf(e, { sendingOn });
+        expect(r, `sendingOn ${sendingOn}`).toEqual({
+          block: 'not_sure',
+          pending: false,
+          hold: false,
+        });
+      }
+    });
+  });
+
   describe('covered', () => {
     const own = (e: Emailable) => ({
       jobId: e.role.jobId,

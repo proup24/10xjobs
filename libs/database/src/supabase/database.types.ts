@@ -3112,6 +3112,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      email_hand_unsure: {
+        Args: { p_job: string; p_user: string };
+        Returns: boolean;
+      };
       email_hand_warnings: {
         Args: {
           p_address: string;
