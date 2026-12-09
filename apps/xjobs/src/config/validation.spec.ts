@@ -122,9 +122,9 @@ describe('collector and tooling configuration', () => {
     );
   });
 
-  it('caps daily collection spend at 3 dollars by default', () => {
+  it('caps daily collection spend at 9 dollars by default', () => {
     const env = validateEnvironment({ ...minimal }) as Record<string, unknown>;
-    expect(env.COLLECTION_DAILY_BUDGET_USD).toBe(3);
+    expect(env.COLLECTION_DAILY_BUDGET_USD).toBe(9);
     expect(
       (
         validateEnvironment({

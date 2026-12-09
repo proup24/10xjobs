@@ -155,7 +155,7 @@ function requireStorage(
  * default).
  */
 const collectionBudgetShape = {
-  COLLECTION_DAILY_BUDGET_USD: z.coerce.number().positive().finite().default(3),
+  COLLECTION_DAILY_BUDGET_USD: z.coerce.number().positive().finite().default(9),
   COLLECTION_DAILY_BUDGET_USD_LINKEDIN_JOB_BOARD_CHEAP: z.coerce
     .number()
     .positive()

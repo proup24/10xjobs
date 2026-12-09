@@ -502,22 +502,6 @@ describe('CollectionService.collect', () => {
         expect.stringContaining(`durationMs=${5 * 60_000}`),
       );
     });
-
-    it('warns when a tick runs longer than 60 minutes', async () => {
-      const { warn } = await tick(61);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /took 61 minutes, over 60: jobs may be missed, because each search asks only for the last hour/,
-        ),
-      );
-    });
-
-    it('does not warn at 60 minutes', async () => {
-      const { warn } = await tick(60);
-      expect(warn).not.toHaveBeenCalledWith(
-        expect.stringContaining('jobs may be missed'),
-      );
-    });
   });
 
   it('treats unreported cost as zero in totals while retaining null in the run', async () => {
@@ -1577,11 +1561,15 @@ describe('CollectionService Indeed budget and windows', () => {
     expect(collectsNow(INDEED, [])).toBe(true);
   });
 
-  it('collects every 3 hours 09-21 Morocco time on weekdays, a day back, up to 72 hours', () => {
+  it('collects Indeed at the same ticks, widening to 72 hours after a gap', () => {
     expect(channelJobsConfig[INDEED]).toMatchObject({
       queueName: 'collect-indeed',
       enabled: true,
-      schedule: { pattern: '0 9-21/3 * * 1-5', timezone: 'Africa/Casablanca' },
+      failWhenAllEmpty: true,
+      schedule: {
+        pattern: '0 10,14,18 * * 1-5',
+        timezone: 'Africa/Casablanca',
+      },
       window: { initialHours: 24, overlapMinutes: 0, maximumHours: 72 },
       resumeHours: 24,
       concurrency: 1,
@@ -1940,11 +1928,35 @@ describe('CollectionService claims', () => {
 });
 
 describe('channelJobsConfig', () => {
-  it('collects LinkedIn jobs hourly 09-21 Morocco time over the last hour', () => {
+  it('collects LinkedIn jobs at 10, 14 and 18 Morocco time over the past 24 hours', () => {
     expect(channelJobsConfig[Channel.LINKEDIN_JOB_BOARD]).toMatchObject({
-      schedule: { pattern: '0 9-21 * * 1-5', timezone: 'Africa/Casablanca' },
-      window: { initialHours: 1, overlapMinutes: 0, maximumHours: 1 },
+      schedule: {
+        pattern: '0 10,14,18 * * 1-5',
+        timezone: 'Africa/Casablanca',
+      },
+      window: { initialHours: 24, overlapMinutes: 0, maximumHours: 24 },
+      resumeHours: 24,
+      failWhenAllEmpty: true,
     });
+  });
+
+  it('keeps the trial channels on their hourly one-hour config', () => {
+    for (const channel of [
+      Channel.LINKEDIN_JOB_BOARD_CHEAP,
+      Channel.LINKEDIN_JOB_BOARD_BEBITY,
+    ])
+      expect(channelJobsConfig[channel]).toMatchObject({
+        schedule: { pattern: '0 9-21 * * 1-5', timezone: 'Africa/Casablanca' },
+        window: { initialHours: 1, overlapMinutes: 0, maximumHours: 1 },
+        resumeHours: 1,
+        failWhenAllEmpty: false,
+      });
+  });
+
+  it('leaves posts out of the all-empty rule', () => {
+    expect(channelJobsConfig[Channel.LINKEDIN_POSTS].failWhenAllEmpty).toBe(
+      false,
+    );
   });
 
   it('collects posts hourly every day', () => {
@@ -2381,13 +2393,16 @@ describe('CollectionService paused builders', () => {
 
   it('resumes hourly channels one hour back and daily channels one day back', () => {
     for (const channel of [
-      Channel.LINKEDIN_JOB_BOARD,
       Channel.LINKEDIN_JOB_BOARD_CHEAP,
       Channel.LINKEDIN_JOB_BOARD_BEBITY,
       Channel.LINKEDIN_POSTS,
     ])
       expect(channelJobsConfig[channel].resumeHours).toBe(1);
-    for (const channel of [Channel.GREEN_HOUSE, Channel.ASHBY])
+    for (const channel of [
+      Channel.LINKEDIN_JOB_BOARD,
+      Channel.GREEN_HOUSE,
+      Channel.ASHBY,
+    ])
       expect(channelJobsConfig[channel].resumeHours).toBe(24);
   });
 
@@ -2419,8 +2434,8 @@ describe('CollectionService paused builders', () => {
     collector.collect.mockClear();
     const claim = vi.spyOn(segments, 'claim');
     claim.mockImplementationOnce(async (...args) => {
-      // Woken before planning: B's cursor is the fresh one, until − 1h.
-      expect(segments.cursors.get(b.id)).toEqual(START);
+      // Woken before planning: B's cursor is the fresh one, until − 24h.
+      expect(segments.cursors.get(b.id)).toEqual(at(-23));
       return FakeSearchSegmentsRepository.prototype.claim.apply(segments, args);
     });
     await collection.collect(BOARD);
@@ -2431,8 +2446,8 @@ describe('CollectionService paused builders', () => {
     const keyword = mergedLinkedinKeyword(second.queries);
     for (const word of ['typescript', 'react', 'python'])
       expect(keyword).toContain(word);
-    // B's window starts at until − 1h, not at its stale cursor.
-    expect(second.since).toEqual(START);
+    // B's window starts at until − 24h, not at its stale cursor.
+    expect(second.since).toEqual(at(-23));
     expect(second.until).toEqual(at(1));
     expect(segments.paused.has(b.id)).toBe(false);
     expect(warn).not.toHaveBeenCalledWith(

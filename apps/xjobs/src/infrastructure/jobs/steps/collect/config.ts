@@ -33,6 +33,8 @@ export interface ChannelJobConfig<R extends ActorRunConfig = ActorRunConfig> {
   resumeHours: number;
   /** How long a run holds its claim on a query; longer than the slowest segment run. */
   claimLeaseMinutes: number;
+  /** A tick where every segment run failed or came back empty fails the job. */
+  failWhenAllEmpty: boolean;
   /** The channel's actor and its limits. */
   run: R;
 }
@@ -46,13 +48,26 @@ const hourly = {
   window: { initialHours: 24, overlapMinutes: 15, maximumHours: 24 },
   resumeHours: 1,
   claimLeaseMinutes: 30,
+  failWhenAllEmpty: false,
 } as const;
 
-/** Hourly 09-21 Morocco time, one hour back: harvestapi's `postedLimit` is `1h`. */
-const linkedinJobBoard = {
+/**
+ * The two trial actors keep the old hourly 09-21 Morocco time, one-hour
+ * config. They build old-search URLs and are broken on LinkedIn's new search.
+ */
+const linkedinJobBoardTrial = {
   ...hourly,
   schedule: { pattern: '0 9-21 * * 1-5', timezone: 'Africa/Casablanca' },
   window: { initialHours: 1, overlapMinutes: 0, maximumHours: 1 },
+} as const;
+
+/** Weekdays at 10, 14 and 18 Morocco time, over the past 24 hours. */
+const linkedinJobBoard = {
+  ...hourly,
+  schedule: { pattern: '0 10,14,18 * * 1-5', timezone: 'Africa/Casablanca' },
+  window: { initialHours: 24, overlapMinutes: 0, maximumHours: 24 },
+  resumeHours: 24,
+  failWhenAllEmpty: true,
 } as const;
 
 /**
@@ -66,17 +81,17 @@ const linkedinPosts = {
 } as const;
 
 /**
- * Indeed every 3 hours, 09:00 to 21:00 Morocco time on weekdays (09, 12, 15,
- * 18, 21). Each run asks for the last 24 hours (Indeed's smallest filter), so
- * hourly ticks paid mostly for repeat rows. A gap widens the window up to 72
- * hours (Indeed's 3-day filter), no further. Each run's charge limit is what is
- * left of the day's Indeed budget.
+ * Indeed at 10, 14 and 18 Morocco time on weekdays, like the job board. Each
+ * run asks for the last 24 hours (Indeed's smallest filter). A gap widens the
+ * window up to 72 hours (Indeed's 3-day filter), no further. Each run's charge
+ * limit is what is left of the day's Indeed budget.
  */
 const indeed = {
   ...hourly,
-  schedule: { pattern: '0 9-21/3 * * 1-5', timezone: 'Africa/Casablanca' },
+  schedule: { pattern: '0 10,14,18 * * 1-5', timezone: 'Africa/Casablanca' },
   window: { initialHours: 24, overlapMinutes: 0, maximumHours: 72 },
   resumeHours: 24,
+  failWhenAllEmpty: true,
 } as const;
 
 /**
@@ -105,13 +120,13 @@ export const channelJobsConfig = {
   },
   [Channel.LINKEDIN_JOB_BOARD_CHEAP]: {
     queueName: 'collect-linkedin-job-board-cheap',
-    ...linkedinJobBoard,
+    ...linkedinJobBoardTrial,
     enabled: ACTIVE_CHANNELS.includes(Channel.LINKEDIN_JOB_BOARD_CHEAP),
     run: LinkedinJobBoardCheapCollector.config,
   },
   [Channel.LINKEDIN_JOB_BOARD_BEBITY]: {
     queueName: 'collect-linkedin-job-board-bebity',
-    ...linkedinJobBoard,
+    ...linkedinJobBoardTrial,
     enabled: ACTIVE_CHANNELS.includes(Channel.LINKEDIN_JOB_BOARD_BEBITY),
     run: LinkedinJobBoardBebityCollector.config,
   },

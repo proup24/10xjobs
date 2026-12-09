@@ -57,12 +57,6 @@ const HOUR_MS = 3_600_000;
 /** Scheduler id and job name of a channel's recurring collect job. */
 export const COLLECT_JOB = 'collect';
 
-/**
- * Each LinkedIn job board search asks only for the last hour, and segments run
- * one after another: a tick longer than this leaves postings uncollected.
- */
-const LINKEDIN_JOB_BOARD_TICK_LIMIT_MS = 60 * 60_000;
-
 /** An Indeed run is not started with less than this left of the day's budget. */
 const INDEED_MIN_LEFT_USD = 0.001;
 
@@ -237,13 +231,6 @@ export class CollectionService {
         .map(([key, value]) => `${key}=${value}`)
         .join(' '),
     );
-    if (
-      isLinkedinJobBoard(channel) &&
-      durationMs > LINKEDIN_JOB_BOARD_TICK_LIMIT_MS
-    )
-      this.logger.warn(
-        `${channel} collection took ${Math.round(durationMs / 60_000)} minutes, over 60: jobs may be missed, because each search asks only for the last hour`,
-      );
     // Runs that happened: stored or failed. Skips and deferrals (shutdown, daily
     // budget) are not runs, so they never cancel one that did happen.
     if (summary.segmentsFailed > 0 && summary.batches === 0)
