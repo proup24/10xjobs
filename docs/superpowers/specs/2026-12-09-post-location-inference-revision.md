@@ -43,7 +43,8 @@ Rulings are collected on the review page (artifact "Golden case rulings", db col
 | 153     | PKR pay → PK                                   | Change: role 1 "Senior AI & MLOps Engineer (Agentic Workflows)" → `ai_engineer` (skills are agents, LLM inference, vector stores; no model training, so the prompt's own rule gives `ai_engineer`). Location accepted. |
 | 154     | Outside IR35 → GB                              | Accept                                                                                                                                                                                                                 |
 | 155     | time-zone line (UAE timings) → UTC+4, no place | Accept as hiring: a hiring-vs-junk toss-up, which the prompt records as hiring, unsure. Employer ChatSink is a judgment call: the model must not be scored wrong for employer null (see P6).                           |
-| 156–165 |                                                | pending                                                                                                                                                                                                                |
+| 156     | country hashtag (StartupIndia) sets nothing    | Accept; hint label dropped (D3)                                                                                                                                                                                        |
+| 157–165 |                                                | pending                                                                                                                                                                                                                |
 
 Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (country, city and US staffing hashtags) become tests that hashtags set nothing: the opening stays placeless and no requirement is added.
 
