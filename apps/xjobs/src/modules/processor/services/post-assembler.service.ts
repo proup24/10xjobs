@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { EMAIL_RE } from '../../ingest/normalize/posts/clean';
 import { ExtractionInvalidError } from '../models/errors';
 import type { ModelCallMeta, PostingInput } from '../models/types';
 import type { Vocabulary } from '../repositories/vocab.repository';
@@ -32,12 +33,14 @@ function invalid(path: string, message: string): ExtractionInvalidError {
   return new ExtractionInvalidError(path, `${path}: ${message}`);
 }
 
-/** Whether `quote` holds `email` as a whole address, not inside a longer one. */
+/**
+ * Whether `quote` holds `email` as a whole address, not inside a longer one.
+ * Addresses are found with the ingest pattern, so a leading mark with no
+ * local-part character before it (`Mail:-addr`) is a separator, as in ingest.
+ */
 function containsAddress(quote: string, email: string): boolean {
-  const escaped = email.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?<![\\w.+%@-])${escaped}(?![\\w@-]|\\.\\w)`).test(
-    normalizeForQuote(quote),
-  );
+  const found = normalizeForQuote(quote).match(EMAIL_RE) ?? [];
+  return found.some((a) => a.toLowerCase() === email.toLowerCase());
 }
 
 const cleanEmail = (email: string): string =>

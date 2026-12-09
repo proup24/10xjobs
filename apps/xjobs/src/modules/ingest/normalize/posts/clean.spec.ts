@@ -105,6 +105,8 @@ describe('sortLinks', () => {
     expect(emails('e-mail: first.last@acme.com')).toEqual([
       'first.last@acme.com',
     ]);
+    expect(emails('mailto:jobs@acme.com')).toEqual(['jobs@acme.com']);
+    expect(emails('+tag@acme.com')).toEqual(['tag@acme.com']);
     expect(emails('_jobs@acme.com')).toEqual(['_jobs@acme.com']);
     expect(emails('a+b-c@acme.co.uk')).toEqual(['a+b-c@acme.co.uk']);
   });

@@ -208,6 +208,9 @@ describe('post place inference', () => {
     expect(POST_PROMPT_HEAD).toContain('US Team Shift Overlap');
     expect(POST_PROMPT_HEAD).toContain('US -> -8...-5');
     expect(POST_PROMPT_HEAD).toContain('sets no time zone');
+    expect(POST_PROMPT_HEAD).toContain(
+      '"label": "US Team Shift Overlap" }`) and sets no place',
+    );
     expect(POST_PROMPT_HEAD).not.toContain('US shift overlap');
   });
 

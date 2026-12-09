@@ -289,6 +289,22 @@ describe('PostAssembler', () => {
     ).toBe('roles.0.howToApply.emailQuote');
   });
 
+  it.each([
+    ['Mail:-jobs@acme.com', 'jobs@acme.com'],
+    ['Email:- jobs@acme.com', 'jobs@acme.com'],
+    ['(.hr@acme.io)', 'hr@acme.io'],
+  ])('accepts the quote %s with the clean address', async (quote, email) => {
+    const text = `${POST_TEXT} ${quote}`;
+    const o = output(role({ email, emailQuote: quote }));
+    const out = await run(
+      o,
+      { ...input, description: text },
+      { ...links, emails: [email] },
+      text,
+    );
+    expect(out.doc.roles[0].howToApply.email).toBe(email);
+  });
+
   it('names the role when a listing fact is invalid', async () => {
     const o = output(role(), role());
     (o.roles[1] as unknown as Record<string, unknown>).seniority = {
