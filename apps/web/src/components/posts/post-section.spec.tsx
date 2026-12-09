@@ -190,7 +190,8 @@ describe('PostSection', () => {
     const queued = screen.getByRole('link', {
       name: "Same ad as Sue's post, being emailed →",
     });
-    expect(queued.getAttribute('href')).toBe('/posts?job=C1');
+    // A queued or held covering role is in Held.
+    expect(queued.getAttribute('href')).toBe('/posts?list=held&job=C1');
   });
 
   it('the detail of a covered role on Held keeps the covering link and drops the Held badge', () => {

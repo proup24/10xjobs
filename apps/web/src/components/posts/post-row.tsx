@@ -116,9 +116,14 @@ export function PostRow({
   const waiting = pending ? waitingText(code, emailCtx) : null;
   const covering =
     reasonList && code === 'covered' ? parseCovering(extras?.covering) : null;
+  // `not_sure` is any verdict short of hiring + sure: only on Held is it an approved unsure
+  // hiring post (a Matches role may be a rescued not-hiring post).
   const notEmailed = covering
     ? coveredText(covering)
-    : reasonList && code && !isEmailHold(code)
+    : reasonList &&
+        code &&
+        !isEmailHold(code) &&
+        (code !== 'not_sure' || list === 'held')
       ? emailReasonText(code, emailCtx)
       : null;
   const age = job

@@ -1015,6 +1015,49 @@ describe('PostsView', () => {
       ).toBeTruthy();
     });
 
+    it('an unsure hiring post on Matches has no line (a not-hiring post reads not_sure too)', () => {
+      const row = held({ emailReason: 'not_sure' }, 'matches');
+      expect(within(row).queryByText(/Unsure hiring post/)).toBeNull();
+    });
+
+    describe('while its hand email is live', () => {
+      const openHeld = (status: string | null) =>
+        renderView(
+          { list: 'held', job: 'h1' },
+          {
+            list: items([HELD_ROW]),
+            extras: heldExtras({ emailReason: 'not_sure' }),
+            selected: [HELD_ROW],
+            details: detailsOf({ jobId: 'h1', emailReason: 'not_sure' }),
+            rescues: [],
+            handEmail: status
+              ? { id: 'send-1', status, maybeSent: false, reason: null }
+              : null,
+          },
+        );
+      const decideButtons = () =>
+        ['Applied', 'Not for me', 'Expired'].map((name) =>
+          within(screen.getByRole('article')).queryByRole('button', { name }),
+        );
+
+      it.each(['pending', 'sending'])(
+        'a %s hand email hides the decide buttons (a decision would cancel it)',
+        (status) => {
+          openHeld(status);
+          expect(decideButtons().every((b) => b === null)).toBe(true);
+          expect(screen.getByText('Emailing soon')).toBeTruthy();
+        },
+      );
+
+      it.each(['sent', 'cancelled'])(
+        'a %s hand email leaves the decide buttons',
+        (status) => {
+          openHeld(status);
+          expect(decideButtons().every((b) => b !== null)).toBe(true);
+        },
+      );
+    });
+
     it('an open Held role has the decide buttons', () => {
       renderView(
         { list: 'held', job: 'h1' },
@@ -1072,6 +1115,29 @@ describe('PostsView', () => {
       await waitFor(() =>
         expect(toast.success).toHaveBeenCalledWith('Moved to Held'),
       );
+    });
+
+    it('keeps "Move to matches" for a not-hiring post with an address', () => {
+      renderView(
+        { list: 'review', job: 'rv1' },
+        {
+          list: items(REVIEW),
+          selected: REVIEW,
+          details: detailsOf({
+            jobId: 'rv1',
+            emailReason: 'not_sure',
+            howToApply: { kinds: ['email'], email: 'jo@acme.com', links: [] },
+            verdict: { value: 'not_hiring', reason: 'no', confidence: 'sure' },
+          }),
+        },
+      );
+      const article = within(screen.getByRole('article'));
+      expect(
+        article.getByRole('button', { name: 'Move to matches' }),
+      ).toBeTruthy();
+      expect(
+        article.queryByRole('button', { name: 'Move to Held' }),
+      ).toBeNull();
     });
 
     it('keeps "Move to matches" for a role with no address', async () => {
@@ -1602,6 +1668,11 @@ describe('PostsView', () => {
         });
       });
 
+      it('does not show for a not_sure role on Matches (only Held offers it)', () => {
+        open({ emailReason: 'not_sure' });
+        expect(emailByHand()).toBeNull();
+      });
+
       it('does not show for an unsure hiring post on Review', () => {
         renderView(
           { list: 'review', job: 'q1' },
@@ -1886,6 +1957,39 @@ describe('PostsView', () => {
         // No flicker: the row never left.
         expect(heldRow()).toBeTruthy();
         expect(openJob()).toBe('q1');
+        // The detail as its refetch reads it: the email is live, so no decide buttons (a
+        // decision would cancel the email); Cancel email is the control.
+        const key = jobKey('posts', 'q1');
+        // 'q1' is no uuid, so a real refetch reads nothing: the detail is set by hand, and
+        // kept fresh so a mount does not read it again.
+        const detailWith = (status: string) => {
+          qc.setQueryDefaults(key, { staleTime: Infinity });
+          act(() => {
+            qc.setQueryData(key, {
+              rows: QUALIFIED,
+              details: detailsOf({ emailReason: 'not_sure' }),
+              handEmail: {
+                id: 'send-1',
+                status,
+                maybeSent: false,
+                reason: null,
+              },
+              rescues: [],
+              postings: [],
+              decision: null,
+              email: null,
+            });
+          });
+        };
+        await waitFor(() =>
+          expect(qc.getQueryState(key)?.fetchStatus).toBe('idle'),
+        );
+        detailWith('pending');
+        const article = () => within(screen.getByRole('article'));
+        expect(
+          await screen.findByRole('button', { name: 'Cancel email' }),
+        ).toBeTruthy();
+        expect(article().queryByRole('button', { name: 'Applied' })).toBeNull();
         await waitFor(() => expect(called('match_list_counts')).toBe(true));
         // Nothing was taken off the counts: the refetch alone changes them.
         expect(await listOptions()).toContain('Held (108)');
@@ -1901,6 +2005,13 @@ describe('PostsView', () => {
         expect(heldRow()).toBeTruthy();
         expect(openJob()).toBe('q1');
         await waitFor(() => expect(called('match_list_counts')).toBe(true));
+        await waitFor(() =>
+          expect(qc.getQueryState(key)?.fetchStatus).toBe('idle'),
+        );
+        detailWith('cancelled');
+        expect(
+          await screen.findByRole('button', { name: 'Applied' }),
+        ).toBeTruthy();
       });
     });
 

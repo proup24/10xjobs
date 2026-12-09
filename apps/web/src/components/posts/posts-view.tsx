@@ -191,9 +191,12 @@ function handSendControl(f: {
     profileIds: f.profileIds,
     profileLabels: f.profileLabels,
   });
+  // `not_sure` is any verdict short of hiring + sure: only Held holds approved unsure hiring
+  // posts (on Matches it may be a not-hiring post, which the hand rules refuse).
+  const unsure = details.emailReason === 'not_sure' && f.list === 'held';
   if (
     details.emailReason !== 'covered' &&
-    details.emailReason !== 'not_sure' &&
+    !unsure &&
     !fitBlock(details.emailReason, ctx.settled)
   )
     return null;
@@ -212,7 +215,7 @@ function handSendControl(f: {
           ? parseCovering(details.covering)
           : null
       }
-      unsure={details.emailReason === 'not_sure'}
+      unsure={unsure}
     />
   );
 }
@@ -398,8 +401,12 @@ function OpenPost({
   // A live rescue with no decision is decided like any match, match rows or none (a Junk
   // rescue has none).
   const openRescue = rescues.find((r) => r.jobId === jobId);
-  // Held and Matches are decided alike.
-  const decides = state.list === 'matches' || state.list === 'held';
+  // Held and Matches are decided alike, except while the role's hand email is live: the claim
+  // skips an email whose job was decided, so a decision would cancel it. Cancel email comes first.
+  const emailLive =
+    handEmail?.status === 'pending' || handEmail?.status === 'sending';
+  const decides =
+    (state.list === 'matches' || state.list === 'held') && !emailLive;
   const decidableRescue =
     decides &&
     Boolean(details?.rescue) &&

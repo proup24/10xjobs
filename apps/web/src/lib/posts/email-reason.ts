@@ -138,11 +138,11 @@ export function coveredText(c: Covering): string {
     : `Other role of a post held for you to review${t}`;
 }
 
-/** Where the detail's link to a covering role goes: Applications once sent, else Posts. */
+/** Where the detail's link to a covering role goes: Applications once sent, else Held. */
 export function coveringHref(c: Covering, state: PostsViewState): string {
   return c.status === 'sent'
     ? appViewHref({ status: 'applied', job: c.jobId })
-    : postsViewStateHref({ ...state, list: 'matches', job: c.jobId });
+    : postsViewStateHref({ ...state, list: 'held', job: c.jobId });
 }
 
 /** The codes of a role the send fit holds back: not holds, the user may email it by hand. */
