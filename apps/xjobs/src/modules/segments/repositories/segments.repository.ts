@@ -97,6 +97,8 @@ export abstract class SearchSegmentsRepository {
     batch: NewCollectionBatch,
     advance: string[],
   ): Promise<void>;
+  /** Sets `status` to failed and `error` on those runs only; batches and cursors stay. */
+  abstract markRunsFailed(runIds: string[], error: string): Promise<void>;
   /** Sets each builder's `coveredUntil` to `until`; never moves a cursor back. */
   abstract advanceCursors(queryIds: string[], until: Date): Promise<void>;
   /** Sets `pausedAt` to `at` on those builders that are not paused yet; returns how many changed. */
@@ -245,6 +247,19 @@ export class PrismaSearchSegmentsRepository extends SearchSegmentsRepository {
 
   async advanceCursors(queryIds: string[], until: Date): Promise<void> {
     await moveCursors(this.database.db.orm, queryIds, until);
+  }
+
+  async markRunsFailed(runIds: string[], error: string): Promise<void> {
+    if (runIds.length === 0) return;
+    const { db } = this.database;
+    const { raw } = db;
+    const ids = `{${runIds.join(',')}}`;
+    await db.execute(
+      raw.sql`UPDATE search_segment_runs SET status = 'failed', error = ${error}
+        WHERE id = ANY(${ids}::uuid[])`
+        .affectedCount()
+        .build(),
+    );
   }
 
   async markPaused(queryIds: string[], at: Date): Promise<number> {

@@ -53,6 +53,13 @@ import { channelJobsConfig } from './config';
 import { IngestQueue } from '../ingest';
 import { canHalve, halve, nextParts } from './splits';
 import { CollectionSummary, SegmentOutcome } from './types';
+
+/** A run stored this tick, as the all-empty rule sees it. */
+interface StoredRun {
+  runId: string;
+  fetched: number;
+  statusMessage: string | null;
+}
 const HOUR_MS = 3_600_000;
 
 /** Scheduler id and job name of a channel's recurring collect job. */
@@ -197,6 +204,8 @@ export class CollectionService {
       }
 
     await this.checkInputForm(channel, segments, until, budget);
+    /** Every run stored this tick, halves included. */
+    const stored: StoredRun[] = [];
 
     for (const [index, segment] of segments.entries()) {
       if (this.stopping) {
@@ -218,7 +227,21 @@ export class CollectionService {
         summary,
         groups.get(segment.key),
         budget,
+        stored,
       );
+    }
+
+    // Skipped and failed segments are not in the list: only stored runs count.
+    if (
+      channelJobsConfig[channel].failWhenAllEmpty &&
+      stored.length > 0 &&
+      stored.every(({ fetched }) => fetched === 0)
+    ) {
+      await this.segments.markRunsFailed(
+        stored.map(({ runId }) => runId),
+        `Every run of this tick returned 0 rows; the actor may have rejected the input. Status: ${stored[0].statusMessage ?? 'none'}`,
+      );
+      throw new Error(`${channel} tick failed: every run returned 0 rows`);
     }
 
     if (isLinkedinJobBoard(channel)) {
@@ -365,6 +388,7 @@ export class CollectionService {
     summary: CollectionSummary,
     group: GroupTally | undefined,
     budget: DailyBudget | undefined,
+    stored: StoredRun[],
   ): Promise<void> {
     if (this.stopping) {
       summary.segmentsDeferred += 1;
@@ -403,6 +427,11 @@ export class CollectionService {
       return;
     }
     summary.batches += 1;
+    stored.push({
+      runId: outcome.runId as string,
+      fetched: outcome.fetched,
+      statusMessage: outcome.statusMessage ?? null,
+    });
 
     // Judged on the members the run searched: its claim may have dropped some.
     const searched = outcome.searched;
@@ -413,7 +442,15 @@ export class CollectionService {
         group.split = true;
       }
       for (const half of halve(searched))
-        await this.collectSegment(channel, half, until, summary, group, budget);
+        await this.collectSegment(
+          channel,
+          half,
+          until,
+          summary,
+          group,
+          budget,
+          stored,
+        );
       return;
     }
     if (group) group.maxReturned = Math.max(group.maxReturned, outcome.fetched);
@@ -742,6 +779,8 @@ export class CollectionService {
       truncated: result.truncatedQueryIds.length > 0,
       capped: run.capped,
       fetched: result.fetched,
+      runId,
+      statusMessage: result.statusMessage ?? null,
       searched: owned,
     };
   }

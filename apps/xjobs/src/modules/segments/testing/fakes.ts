@@ -86,6 +86,12 @@ export class FakeSearchSegmentsRepository extends SearchSegmentsRepository {
     await this.releaseClaims(run.id);
   }
 
+  async markRunsFailed(runIds: string[], error: string): Promise<void> {
+    for (const run of this.allRuns())
+      if (runIds.includes(run.id))
+        Object.assign(run, { status: 'failed', error });
+  }
+
   async recordCollectedRun(
     run: NewSegmentRun & { id: string },
     batch: NewCollectionBatch,

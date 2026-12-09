@@ -1473,15 +1473,15 @@ describe('CollectionService posts budget and incomplete runs', () => {
   });
 
   it('stores the status message of an empty run as its error', async () => {
-    const BOARD = Channel.LINKEDIN_JOB_BOARD;
+    // Posts: the all-empty tick rule does not cover them, so the run stays as stored.
     const empty = async (extra: Partial<SegmentResult>) => {
       const { collection, segments } = setup(
-        builders(1, { channel: BOARD }),
+        posts(1),
         async (s) =>
           resultFor(s, () => [], { unattributed: [], fetched: 0, ...extra }),
-        BOARD,
+        POSTS,
       );
-      await collection.collect(BOARD);
+      await collection.collect(POSTS);
       return segments.collected[0]!.run;
     };
 
@@ -2762,5 +2762,174 @@ describe('CollectionService input form check', () => {
       collection.collect(Channel.LINKEDIN_JOB_BOARD),
     ).resolves.toMatchObject({ segments: 0 });
     expect(apify.validateInput).not.toHaveBeenCalled();
+  });
+});
+
+describe('CollectionService all-empty ticks', () => {
+  const board = (count: number, channel = Channel.LINKEDIN_JOB_BOARD) =>
+    builders(count, {
+      channel,
+      type: Arrangement.remote,
+      params: { location: 'emea' },
+    });
+  const empty = (s: SegmentSearch, extra: Partial<SegmentResult> = {}) =>
+    resultFor(s, () => [], { fetched: 0, ...extra });
+  const TEXT = (status: string) =>
+    `Every run of this tick returned 0 rows; the actor may have rejected the input. Status: ${status}`;
+
+  it('fails every run of a job board tick that returned 0 rows', async () => {
+    const rows = [
+      ...board(1),
+      ...builders(1, {
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type: Arrangement.onsite,
+        params: { location: 'emea' },
+      }),
+    ];
+    let first = true;
+    const { collection, segments, splits } = setup(
+      rows,
+      async (s) => {
+        const statusMessage = first ? 'unsupported' : undefined;
+        first = false;
+        return empty(s, { statusMessage });
+      },
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    const remember = vi.spyOn(splits, 'setParts');
+    const prune = vi.spyOn(splits, 'prune');
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).rejects.toThrow('every run returned 0 rows');
+    const ids = segments.collected.map(({ run }) => run.id);
+    expect(ids).toHaveLength(2);
+    expect(mark).toHaveBeenCalledWith(ids, TEXT('unsupported'));
+    for (const { run } of segments.collected)
+      expect(run).toMatchObject({
+        status: 'failed',
+        error: TEXT('unsupported'),
+      });
+    expect(remember).not.toHaveBeenCalled();
+    expect(prune).not.toHaveBeenCalled();
+  });
+
+  it('fails an empty Indeed tick', async () => {
+    const { collection, segments } = setup(
+      board(1, Channel.INDEED),
+      async (s) => empty(s),
+      Channel.INDEED,
+    );
+    await expect(collection.collect(Channel.INDEED)).rejects.toThrow(
+      'every run returned 0 rows',
+    );
+    expect(segments.collected[0]?.run.error).toBe(TEXT('none'));
+  });
+
+  it('keeps a tick with any rows', async () => {
+    const rows = [
+      ...board(1),
+      ...builders(1, {
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type: Arrangement.onsite,
+        params: { location: 'emea' },
+      }),
+    ];
+    let first = true;
+    const { collection, segments } = setup(
+      rows,
+      async (s) => {
+        const wasFirst = first;
+        first = false;
+        return wasFirst
+          ? empty(s)
+          : resultFor(s, () => [item(1)], { fetched: 5 });
+      },
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).resolves.toMatchObject({ batches: 2 });
+    expect(mark).not.toHaveBeenCalled();
+    for (const { run } of segments.collected)
+      expect(run.status).not.toBe('failed');
+  });
+
+  it('ignores skipped and failed segments', async () => {
+    // One stored empty run and one budget-deferred segment: the rule fires on the stored one.
+    const rows = [
+      ...board(1),
+      ...builders(1, {
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type: Arrangement.onsite,
+        params: { location: 'emea' },
+      }),
+    ];
+    const { collection, segments, collector } = setup(
+      rows,
+      async (s) => empty(s, { costUsd: 100 }),
+      Channel.LINKEDIN_JOB_BOARD,
+      1,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).rejects.toThrow('every run returned 0 rows');
+    expect(collector.collect).toHaveBeenCalledTimes(1);
+    expect(mark).toHaveBeenCalledWith(
+      [segments.collected[0]?.run.id],
+      TEXT('none'),
+    );
+
+    // Only failed segments: today's all-failed error, nothing marked.
+    const failing = setup(
+      board(1),
+      async () => {
+        throw new Error('boom');
+      },
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    const markFailing = vi.spyOn(failing.segments, 'markRunsFailed');
+    await expect(
+      failing.collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).rejects.toThrow('collection failed for all 1 segments');
+    expect(markFailing).not.toHaveBeenCalled();
+  });
+
+  it('counts halves as runs', async () => {
+    const { collection, segments } = setup(
+      board(2),
+      async (s) =>
+        empty(
+          s,
+          s.queries.length > 1
+            ? { truncatedQueryIds: s.queries.map((q) => q.id) }
+            : {},
+        ),
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).rejects.toThrow('every run returned 0 rows');
+    expect(segments.collected).toHaveLength(3);
+    expect(mark).toHaveBeenCalledWith(
+      segments.collected.map(({ run }) => run.id),
+      TEXT('none'),
+    );
+  });
+
+  it('leaves posts out', async () => {
+    const { collection, segments } = setup(
+      board(1, Channel.LINKEDIN_POSTS),
+      async (s) => empty(s),
+      Channel.LINKEDIN_POSTS,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    await expect(
+      collection.collect(Channel.LINKEDIN_POSTS),
+    ).resolves.toBeDefined();
+    expect(mark).not.toHaveBeenCalled();
   });
 });

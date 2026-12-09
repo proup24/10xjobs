@@ -300,6 +300,20 @@ describe.skipIf(!url)('segment claims in PostgreSQL', () => {
     expect(row?.claimRunId).toBeNull();
   });
 
+  it('markRunsFailed flips status and error on the given runs only', async () => {
+    const a = await builder();
+    const [one, two, three] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const id of [one, two, three]) await repo.recordRun(run(id, [a]));
+
+    await repo.markRunsFailed([one, two], 'empty');
+
+    const rows = await db.orm.public.SearchSegmentRun.all();
+    const by = new Map(rows.map((row) => [row.id, row]));
+    expect(by.get(one)).toMatchObject({ status: 'failed', error: 'empty' });
+    expect(by.get(two)).toMatchObject({ status: 'failed', error: 'empty' });
+    expect(by.get(three)).toMatchObject({ status: 'succeeded', error: null });
+  });
+
   describe('paused builders', () => {
     const p0 = new Date('2026-11-03T08:00:00Z');
     const p1 = new Date('2026-11-03T09:00:00Z');

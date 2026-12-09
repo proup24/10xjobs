@@ -19,9 +19,7 @@ function deps() {
     repo: {
       recoverStuck: vi.fn<(now: Date) => Promise<number>>(async () => 1),
       applyRetention: vi.fn<
-        (
-          now: Date,
-        ) => Promise<{
+        (now: Date) => Promise<{
           cleared: number;
           deleted: number;
           callbacksDeleted: number;
