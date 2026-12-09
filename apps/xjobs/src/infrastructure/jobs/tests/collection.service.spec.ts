@@ -2996,6 +2996,50 @@ describe('CollectionService all-empty ticks', () => {
     );
   });
 
+  it('keeps a tick whose only rows came from a capped run', async () => {
+    const rows = [
+      ...board(1),
+      ...builders(1, {
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type: Arrangement.onsite,
+        params: { location: 'emea' },
+      }),
+    ];
+    let first = true;
+    const { collection, segments, collector } = setup(
+      rows,
+      async (s) => {
+        const wasFirst = first;
+        first = false;
+        return wasFirst
+          ? empty(s)
+          : resultFor(s, () => [item(1)], { fetched: 5, capped: true });
+      },
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    const mark = vi.spyOn(segments, 'markRunsFailed');
+    await expect(collection.collect(Channel.LINKEDIN_JOB_BOARD)).resolves.toMatchObject({
+      batches: 2,
+    });
+    expect(collector.collect).toHaveBeenCalledTimes(2);
+    expect(mark).not.toHaveBeenCalled();
+  });
+
+  it('logs the tick summary on a form-check rejection', async () => {
+    const { collection, apify } = setup(
+      board(1),
+      undefined,
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    apify.validateInput.mockResolvedValue({ valid: false, reason: 'bad' });
+    const log = vi.mocked(Logger.prototype.log);
+    log.mockClear();
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).rejects.toThrow('input rejected');
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('durationMs='));
+  });
+
   it('logs the tick summary on a failed tick', async () => {
     const { collection } = setup(
       board(1, Channel.INDEED),

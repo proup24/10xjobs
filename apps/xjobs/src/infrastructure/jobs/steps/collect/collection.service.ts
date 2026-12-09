@@ -243,13 +243,13 @@ export class CollectionService {
     }
 
     // Skipped and failed segments are not in the list: only stored runs count.
-    // A run our own charge limit stopped may be empty for lack of money, so
-    // capped runs stay out of the rule.
+    // A run our own charge limit stopped may be empty for lack of money, so the
+    // rule needs one uncapped run; any run with rows, capped or not, saves the tick.
     const counted = stored.filter(({ capped }) => !capped);
     const allEmpty =
       channelJobsConfig[channel].failWhenAllEmpty &&
       counted.length > 0 &&
-      counted.every(({ fetched }) => fetched === 0);
+      stored.every(({ fetched }) => fetched === 0);
     if (allEmpty) {
       await this.segments.markRunsFailed(
         counted.map(({ runId }) => runId),
@@ -394,9 +394,9 @@ export class CollectionService {
    * board run asks for the channel's one row limit. A full run of more than
    * one keyword unit (`canHalve`: one member each, except harvestapi's
    * same-keyword levels) was stored without moving cursors: it is halved and
-   * each half run at once over the same hour, down to one unit. A full run of
+   * each half run at once over the same window, down to one unit. A full run of
    * one unit moved its cursors like any other, and older postings of that
-   * hour are lost (unless it was capped, which keeps its cursors). Every run
+   * window are lost (unless it was capped, which keeps its cursors). Every run
    * of a tick starts here, so a check before each run (shutdown, spend)
    * covers splits too.
    */
@@ -474,7 +474,7 @@ export class CollectionService {
       return;
     }
     if (group) group.maxReturned = Math.max(group.maxReturned, outcome.fetched);
-    // A capped run kept its cursors, so the next tick re-covers the hour: nothing is lost.
+    // A capped run kept its cursors, so the next tick re-covers the window: nothing is lost.
     if (splittable && outcome.truncated && !outcome.capped)
       this.logger.warn(
         `${segment.key} is full at ${boardRun(channel).maxRowsPerSearch} rows; older postings in this window are lost`,
