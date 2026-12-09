@@ -13,7 +13,7 @@ A related gap came up during the brainstorm. A role whose post the system read a
 - A fifth posts list, **Held**, between Matches and Review. It holds every emailable post role whose email hasn't gone out, each with its reason line.
 - **Matches** keeps only roles the owner acts on: roles with no contact email (apply yourself), and rescues, as today.
 - **Review** is unchanged: every role with an open question about the job, whether or not it has an address.
-- The Held entry's count says how many of its roles need the owner, e.g. "Held · 108 · 3 need you".
+- ~~The Held entry's count says how many of its roles need the owner, e.g. "Held · 108 · 3 need you".~~ Dropped after the timing test (see "Decision after the timing test"): Held shows its count only.
 - An approved unsure-hiring role is in Held (group 4) and can be emailed by hand. It's still never emailed automatically.
 - The Review button names where the role goes.
 
@@ -49,6 +49,12 @@ Concretely, an open (undecided, unclosed, last seen within 7 days) qualified pos
 The Held rule reads only cheap stored facts: `post_role_contact_email`, `blocked_addresses`, `email_sends`, and the post's verdict, which must be `hiring` (sure or unsure). An approved role whose unsure verdict is `not_hiring` or `junk` stays in Matches, where a Junk rescue is the way to email it, as today _(my call)_. It never runs `post_email_block` for list membership _(approach C, owner)_.
 
 A role whose hand email the owner cancels goes back to the list these rules give it. The owner's default 1 said "back to Matches". That held when every hand-sendable role was in Matches. Group 4 below is now in Held, so a role cancelled from Held returns to Held _(my call)_.
+
+## Decision after the timing test (owner, 2026-12-09)
+
+The timing test failed: with 500 Held roles, `match_list_counts('posts', …)` took a median of 1886 ms. About 1 s of that went on `post_email_block` over every Held role, for the need-you number. The owner picked **no need-you number**: Held shows its count only, and the roles that need the owner are known by their reason line. Everything below about "need you" (the count, `email_code_needs_you`, its tests and the select text) is superseded. The four groups still describe the reason lines.
+
+Without need-you, and with each role placed once per call, the posts counts took 393 ms on the same volume, against 426 ms for the counts before Held. The 200 ms target isn't met, but Held adds no cost; the remaining time is the lists' own read.
 
 ## What Held holds, and "need you"
 
