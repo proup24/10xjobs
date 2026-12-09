@@ -35,12 +35,13 @@ Every implied place already carries the clue's own words as the opening's `quote
 
 Rulings are collected on the review page (artifact "Golden case rulings", db collection `rulings`) and copied here.
 
-| Case    | Rule tested                     | Ruling                                                                                              |
-| ------- | ------------------------------- | --------------------------------------------------------------------------------------------------- |
-| 150     | ₹ LPM pay, stated cities win    | Accept                                                                                              |
-| 151     | (was) notice period             | Change: opening remote, no place (`unstated`), per D1. Email label keeps the real address (see P1). |
-| 152     | in-person interview city (Pune) | Accept                                                                                              |
-| 153–165 |                                 | pending                                                                                             |
+| Case    | Rule tested                     | Ruling                                                                                                                                                                                                                 |
+| ------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 150     | ₹ LPM pay, stated cities win    | Accept                                                                                                                                                                                                                 |
+| 151     | (was) notice period             | Change: opening remote, no place (`unstated`), per D1. Email label keeps the real address (see P1).                                                                                                                    |
+| 152     | in-person interview city (Pune) | Accept                                                                                                                                                                                                                 |
+| 153     | PKR pay → PK                    | Change: role 1 "Senior AI & MLOps Engineer (Agentic Workflows)" → `ai_engineer` (skills are agents, LLM inference, vector stores; no model training, so the prompt's own rule gives `ai_engineer`). Location accepted. |
+| 154–165 |                                 | pending                                                                                                                                                                                                                |
 
 Effect of D3 on the cases: every `placeHint` label goes. Cases 156–159 (country, city and US staffing hashtags) become tests that hashtags set nothing: the opening stays placeless and no requirement is added.
 
