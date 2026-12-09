@@ -15,7 +15,7 @@ import {
   loadHandOptionsAction,
 } from '@/app/(app)/actions';
 import type { HandOffer } from '@/lib/posts/hand-send';
-import { emailEnvKey } from '@/lib/lists/keys';
+import { emailEnvKey, jobKey } from '@/lib/lists/keys';
 import { HandSendControls } from './hand-send-dialog';
 
 vi.mock('@/app/(app)/actions', () => ({
@@ -126,6 +126,10 @@ describe('Email by hand', () => {
     expect(cancelHandSendAction).toHaveBeenCalledWith('send-1');
     expect(putBack).toHaveBeenCalled();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: emailEnvKey() });
+    // putBack reads the job again: the dialog does not.
+    expect(invalidate).not.toHaveBeenCalledWith({
+      queryKey: jobKey('posts', JOB),
+    });
   });
 
   it('a not_rescued refusal says the role is no longer a match, and stays open', async () => {

@@ -1457,10 +1457,22 @@ describe('PostsView', () => {
         );
         await waitFor(() =>
           expect(invalidate).toHaveBeenCalledWith({
-            queryKey: ['job', 'posts'],
+            predicate: expect.any(Function),
           }),
         );
         expect(invalidate).toHaveBeenCalledWith({ queryKey: ['emailEnv'] });
+        // The role is on Matches again: the posts job, lists and counts are read again.
+        const reads = invalidate.mock.calls
+          .map(
+            ([f]) => (f as { predicate?: (q: unknown) => boolean }).predicate,
+          )
+          .filter((f) => f !== undefined);
+        const hit = (queryKey: readonly unknown[]) =>
+          reads.some((f) => f({ queryKey }));
+        expect(hit(listKey(params()))).toBe(true);
+        expect(hit(countsKey(params()))).toBe(true);
+        expect(hit(jobKey('posts', 'r1'))).toBe(true);
+        expect(hit(listKey(params({ scope: 'board' })))).toBe(false);
         expect(refresh).not.toHaveBeenCalled();
         expect(toast.success).toHaveBeenCalledWith('Email cancelled');
       });

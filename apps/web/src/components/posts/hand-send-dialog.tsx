@@ -18,7 +18,7 @@ import {
   handReasonText,
   type HandOffer,
 } from '@/lib/posts/hand-send';
-import { emailEnvKey, jobKey } from '@/lib/lists/keys';
+import { emailEnvKey } from '@/lib/lists/keys';
 import { cancelHand, HandEmailFields, useHandChoice } from './rescue-dialog';
 
 /**
@@ -107,7 +107,6 @@ export function HandSendControls({
         onClick: async () => {
           if ((await cancelHand(sent.id)) === 'cancelled') {
             void putBack?.();
-            void qc.invalidateQueries({ queryKey: jobKey('posts', jobId) });
             void qc.invalidateQueries({ queryKey: emailEnvKey() });
           }
         },
