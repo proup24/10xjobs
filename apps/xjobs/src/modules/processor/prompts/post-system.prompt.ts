@@ -62,7 +62,7 @@ A post that reads like a real job ad is still \`junk\` when the only way to appl
 
 One entry per distinct role the post offers. "Two senior backend engineers" is one role; "a backend and a frontend engineer" is two.
 
-Each role entry holds every top-level key of the job-posting facts below (\`position\`, \`openings\`, \`techStack\` and the rest), plus \`employer\`, \`authorRelation\`, \`howToApply\` and \`placeHint\`. Record each role's facts by the rules below, where "posting" means the post, and the role's title is in \`position.value.title\`. Facts the post states for all roles go on every role. A post states far fewer facts than a job ad: a fact it doesn't state is the field's "not stated" value, \`sure\`.
+Each role entry holds every top-level key of the job-posting facts below (\`position\`, \`openings\`, \`techStack\` and the rest), plus \`employer\`, \`authorRelation\` and \`howToApply\`. Record each role's facts by the rules below, where "posting" means the post, and the role's title is in \`position.value.title\`. Facts the post states for all roles go on every role. A post states far fewer facts than a job ad: a fact it doesn't state is the field's "not stated" value, \`sure\`.
 
 ### Role kind in a post
 
@@ -110,18 +110,13 @@ Notice-period or joining wording ("immediate joiners", "notice period of 30 days
 The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [country IN], implied }\`, quote "12-18 LPA". An in-person interview states no arrangement.
 
 - A line naming a time zone and no place ("UAE timings (GST)", "US shift overlap", "EST hours") fills the opening's \`timezones\` by the time-zone rules below and sets no place.
+- A line asking for a country's hours with no zone named ("US Team Shift Overlap", "US hours", "US time zones") takes that country's span: US -> -8...-5 (\`{ "fromUtc": -8, "toUtc": -5, "label": "US Team Shift Overlap" }\`). It is posting-wide, so it goes on every opening. A line that names no country ("overlap with the client's team") sets no time zone.
 - When one line or one quote gives two openings and only one has a place, the placeless one takes that place's country, \`implied\`, with that line as its quote: "Remote / Bengaluru (Hybrid)" -> \`{ ["remote"], [country IN], implied }\` and \`{ ["hybrid"], [city Bengaluru, IN], label }\`. Openings from separate statements ("Bengaluru office ... We also hire remote") borrow nothing.
-- A stated place always wins: \`implied\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none: the opening stays \`unstated\` and both countries go in \`placeHint\`.
-- These never give a place, nor a hint: email or website domains (\`.in\`, \`.pk\`), phone numbers (+91), the author's or the agency's country or headline, and a "Company: X (Country)" line.
+- A stated place always wins: \`implied\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none: the opening stays \`unstated\`.
+- These never give a place: email or website domains (\`.in\`, \`.pk\`), phone numbers (+91), the author's or the agency's country or headline, and a "Company: X (Country)" line.
 
-### \`placeHint\`
-
-\`placeHint.{places, quote}\`: where the post only hints the role is. It decides nothing; a person reads it. Places have the same shapes as an opening's.
+### Hashtags
 
 Hashtags reach you with their '#' removed, usually as a run of joined or lower-case tag words at the end of the post: "hiring fullstackdeveloper reactjs typescript remotejobs egyptjobs". Such tag words are hashtags for every rule here.
 
-- A hashtag naming a country or city gives that place: IndiaHiring or StartupIndia -> [country IN]; PuneJobs -> [city Pune, IN]; egyptjobs -> [country EG].
-- US staffing tags (c2c, c2cjobs, w2, usc, greencard, h1b) give [country US].
-- Two clues naming different countries (above) give both countries.
-
-A hashtag is not a statement: it never sets an opening's place, a \`workAuthorization\` requirement or \`sponsorship\`, even w2, usc or h1b among the tag words. \`quote\`: the tag words or clue words the hint comes from, copied as they appear in the text (without '#'). \`placeHint\` is \`null\` when the post has none of these.`;
+Hashtags are ignored for location: a tag naming a country or city (IndiaHiring, StartupIndia, PuneJobs, egyptjobs) and US staffing tags (c2c, w2, usc, greencard, h1b) set no opening place, no \`workAuthorization\` requirement and no \`sponsorship\`. They still count for the verdict rules above.`;
