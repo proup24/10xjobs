@@ -603,6 +603,8 @@ AS $function$
 DECLARE
   v_user uuid := auth.uid();
 BEGIN
+  -- post_email_block is NULL for a role that would be emailed automatically: without the
+  -- COALESCE, "NULL = 'covered'" would make the whole condition NULL and open the gate.
   IF v_user IS NULL OR NOT (public.email_hand_rescued(v_user, p_job)
                             OR public.post_rescuable(v_user, p_job)
                             OR public.email_hand_fit_blocked(v_user, p_job)
@@ -651,6 +653,8 @@ DECLARE
   v_due timestamptz;
   v_confirm text[];
 BEGIN
+  -- post_email_block is NULL for a role that would be emailed automatically: without the
+  -- COALESCE, "NULL = 'covered'" would make the whole condition NULL and open the gate.
   IF v_user IS NULL OR NOT (public.email_hand_rescued(v_user, p_job)
                             OR public.email_hand_fit_blocked(v_user, p_job)
                             OR COALESCE(public.post_email_block(v_user, p_job) = 'covered', false)) THEN
@@ -667,11 +671,14 @@ BEGIN
 
   -- The next statement takes a fresh snapshot, so a waiter sees the row the holder committed.
   PERFORM pg_advisory_xact_lock(public.email_post_lock_key(v_user, v_post));
-  -- One live row per role (email_sends_live_job): the role already has an email, sent, on its way
-  -- or held. Checked before the warnings, which would otherwise count that row.
+  -- The role already has an email: sent, on its way or held (one live row per role,
+  -- email_sends_live_job), or failed but maybe sent (outside the index, and it records no decision,
+  -- so it would go again to another address of the post). Checked before the warnings, which
+  -- would otherwise count that row.
   IF EXISTS (SELECT 1 FROM public.email_sends s
               WHERE s."userId" = v_user AND s."jobId" = p_job
-                AND s.status IN ('pending', 'sending', 'sent', 'held')) THEN
+                AND (s.status IN ('pending', 'sending', 'sent', 'held')
+                     OR (s.status = 'failed' AND s."maybeSent"))) THEN
     RETURN jsonb_build_object('ok', false, 'reason', 'role_emailed');
   END IF;
   v_confirm := ARRAY(SELECT DISTINCT c FROM unnest(COALESCE(p_confirm, '{}')) c

@@ -628,12 +628,37 @@ describe('email_hand_send', () => {
     });
     expect(r.first.ok).toBe(true);
     expect(r.second).toEqual({ ok: false, reason: 'role_emailed' });
-    expect(r.third).toMatchObject({
-      ok: false,
-      reason: 'same_role',
-      warning: true,
-    });
+    // A failed send that may have gone out is the role's email too.
+    expect(r.third).toEqual({ ok: false, reason: 'role_emailed' });
     expect(r.n).toBe(1);
+  });
+
+  it('a maybe-sent own row: a hand send to another address of the post is role_emailed, no row', async () => {
+    const e = await seedEmailable({
+      descriptionText:
+        'We are hiring a Senior Backend Engineer. Write to Jobs@Acme.test or hr@acme.test.',
+    });
+    await sql(
+      `UPDATE public.job_matches SET outcome = 'rejected' WHERE id = $1`,
+      [e.matchId],
+    );
+    await rescue(e.user.id, e.role.jobId, 'disqualified');
+    const own = await seedSend(e, {
+      to: e.address,
+      ago: '1 hour',
+      status: 'failed',
+      maybeSent: true,
+      title: 'Senior Backend Engineer',
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+    const r = await withSendingOn(async (c) => ({
+      result: await handSend(c, e.user.id, sendArgs(e, 'hr@acme.test')),
+      rows: (await sendsOf(c, e.user.id)).map((x) => x.id),
+    }));
+    expect(r).toEqual({
+      result: { ok: false, reason: 'role_emailed' },
+      rows: [own],
+    });
   });
 
   it('a hand send after 11 sends in 24 hours is not refused', async () => {
