@@ -668,7 +668,7 @@ export interface EvalReport {
   cases: number;
   facts: Record<FactName, FactReport>;
   requirements: RequirementReport;
-  /** Share of `sure` facts (mainStack aside) the golden value contradicts. */
+  /** Share of `sure` facts (`REPORTED_ONLY` aside) the golden value contradicts. */
   sureContradicted: number;
   sureFacts: number;
   casesWithSureContradiction: number;
@@ -726,6 +726,18 @@ function summarizeRequirements(scores: FactScores[]): RequirementReport {
 
 type ScoredEntry = { e: FactScore; caseId: string };
 
+/**
+ * Facts reported per fact but kept out of `sureContradicted`: mainStack
+ * (scored by parts), and the location inference facts, which the spec
+ * reports without a bar.
+ */
+const REPORTED_ONLY: ReadonlySet<FactName> = new Set([
+  'mainStack',
+  'openingStrictness',
+  'openingTimezones',
+  'workAuthorization',
+]);
+
 function summarizeFacts(scores: FactScores[]): {
   facts: Record<FactName, FactReport>;
   sure: number;
@@ -743,7 +755,7 @@ function summarizeFacts(scores: FactScores[]): {
       return fact ? [{ e: fact, caseId: score.caseId }] : [];
     });
     facts[name] = summarizeFact(entries);
-    if (name === 'mainStack') continue;
+    if (REPORTED_ONLY.has(name)) continue;
 
     const contradictions = sureContradictions(entries);
     sure += contradictions.total;

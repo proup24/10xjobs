@@ -457,7 +457,7 @@ describe('the post eval', () => {
     const withHint = { ...role('Backend Engineer', 'jobs@acme.com') };
     withHint.placeHint = {
       places: [{ kind: 'city', name: 'Pune', countryCode: 'IN' }],
-      quote: '#PuneJobs',
+      quote: 'PuneJobs',
     };
     const got = await assembled('hiring', 'sure', [withHint]);
     const nullLabel = scorePost(

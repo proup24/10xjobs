@@ -275,6 +275,41 @@ describe('location inference facts', () => {
     expect(scoreCase(doc, c).facts.workAuthorization?.correct).toBe(0);
   });
 
+  it('reports the new facts without counting them toward sureContradicted', () => {
+    const doc = fixtureDocument();
+    doc.workAuthorization.value = {
+      requirements: [{ kind: 'work-permit', place: 'US' }],
+      sponsorship: 'unstated',
+    };
+    const c = matchingCase();
+    c.expected.openings = [
+      {
+        arrangements: ['remote'],
+        places: [{ kind: 'region', code: 'EMEA' }],
+        placeStrictness: 'label',
+        timezones: [{ fromUtc: 4, toUtc: 4 }],
+      },
+    ];
+    c.expected.workAuthorization = [];
+    const scores = scoreCase(doc, c);
+    for (const name of [
+      'openingStrictness',
+      'openingTimezones',
+      'workAuthorization',
+    ] as const)
+      expect(scores.facts[name], name).toMatchObject({
+        correct: 0,
+        confidence: 'sure',
+      });
+    const report = summarize([scores]);
+    expect(report.facts.openingStrictness).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.facts.openingTimezones).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.facts.workAuthorization).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.sureContradicted).toBe(0);
+    expect(report.casesWithSureContradiction).toBe(0);
+    expect(report.bars.sureContradicted).toBe(true);
+  });
+
   it('ignores a derived work authorization requirement', () => {
     const doc = fixtureDocument();
     doc.workAuthorization.value = {
