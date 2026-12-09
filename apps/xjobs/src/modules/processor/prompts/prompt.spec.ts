@@ -207,6 +207,8 @@ describe('post place inference', () => {
   it("gives a country's hours its span", () => {
     expect(POST_PROMPT_HEAD).toContain('US Team Shift Overlap');
     expect(POST_PROMPT_HEAD).toContain('US -> -8...-5');
+    expect(POST_PROMPT_HEAD).toContain('sets no time zone');
+    expect(POST_PROMPT_HEAD).not.toContain('US shift overlap');
   });
 
   it('says hashtags arrive without their # and set nothing for location', () => {
