@@ -19,6 +19,7 @@ import {
   type SegmentResult,
   ApifyActorProvider,
   ApifyRunError,
+  type InputCheck,
 } from 'src/modules/collectors';
 import {
   type BatchFile,
@@ -195,6 +196,8 @@ export class CollectionService {
           });
       }
 
+    await this.checkInputForm(channel, segments, until, budget);
+
     for (const [index, segment] of segments.entries()) {
       if (this.stopping) {
         const left = segments.slice(index);
@@ -238,6 +241,61 @@ export class CollectionService {
         `${channel} collection failed for all ${summary.segmentsFailed} segments`,
       );
     return summary;
+  }
+
+  /**
+   * Asks the actor's input form (free, no run starts) whether it accepts the
+   * input of the tick's first segment, which every other segment shares in
+   * shape. A rejection records every planned segment as failed at no cost and
+   * throws before any run or split. A check that cannot run does not stop the
+   * tick.
+   */
+  private async checkInputForm(
+    channel: Channel,
+    segments: SearchSegment[],
+    until: Date,
+    budget: DailyBudget | undefined,
+  ): Promise<void> {
+    if (segments.length === 0) return;
+    const config = channelJobsConfig[channel];
+    const first = segments[0];
+    let check: InputCheck;
+    let actor: string;
+    try {
+      const search = buildSearch(
+        channel,
+        first,
+        segmentWindow(first.members, until, config.window),
+        chargesFromBudget(channel) && budget
+          ? Math.min(budget.leftUsd, config.run.maxRunChargeUsd)
+          : undefined,
+      );
+      const built = this.inputFor(search);
+      if (!built) return;
+      actor = built.actor;
+      check = await this.apify.validateInput(built.actor, built.input);
+    } catch (error) {
+      this.logger.warn(
+        `${channel} input form check could not run: ${message(error)}`,
+      );
+      return;
+    }
+    if (check.valid) return;
+    const error = new Error(
+      `Input rejected by ${actor}'s input form: ${check.reason}`,
+    );
+    for (const segment of segments) {
+      const window = segmentWindow(segment.members, until, config.window);
+      const failed = buildRun(
+        randomUUID(),
+        segment,
+        buildSearch(channel, segment, window),
+        new Date(),
+      );
+      failed.costMicroUsd = 0;
+      await this.recordFailure(failed, error);
+    }
+    throw new Error(`${channel} input rejected: ${check.reason}`);
   }
 
   /**
@@ -769,6 +827,22 @@ export class CollectionService {
       advance,
     );
     return itemCount;
+  }
+
+  /** The actor and input a segment's run would send; null where there is no form to check. */
+  private inputFor(
+    segment: SegmentSearch,
+  ): { actor: string; input: Record<string, unknown> } | null {
+    switch (segment.channel) {
+      case Channel.LINKEDIN_JOB_BOARD:
+        return this.linkedinJobs.inputFor(segment);
+      case Channel.LINKEDIN_POSTS:
+        return this.linkedinPosts.inputFor(segment);
+      case Channel.INDEED:
+        return this.indeed.inputFor(segment);
+      default:
+        return null;
+    }
   }
 
   private fetch(segment: SegmentSearch): Promise<SegmentResult> {

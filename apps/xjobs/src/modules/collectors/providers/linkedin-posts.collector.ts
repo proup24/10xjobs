@@ -29,6 +29,23 @@ export class LinkedinPostsCollector {
   readonly channel = Channel.LINKEDIN_POSTS;
   constructor(private readonly actor: ApifyActorProvider) {}
 
+  /** The actor and the input `collect` sends for the segment. */
+  inputFor(segment: SegmentSearch): {
+    actor: string;
+    input: Record<string, unknown>;
+  } {
+    return {
+      actor: LinkedinPostsCollector.config.actor,
+      input: {
+        searchQueries: [mergedPostKeyword(segment.queries)],
+        maxPosts: 0,
+        postedLimitDate: segment.since.toISOString(),
+        sortBy: 'date',
+        profileScraperMode: 'short',
+      },
+    };
+  }
+
   async collect(segment: SegmentSearch): Promise<SegmentResult> {
     const config = LinkedinPostsCollector.config;
     if (segment.maxChargeUsd === undefined)
@@ -36,15 +53,9 @@ export class LinkedinPostsCollector {
         'The posts collector needs a charge limit and got none',
       );
     const maxChargeUsd = Math.min(segment.maxChargeUsd, config.maxRunChargeUsd);
-    const input = {
-      searchQueries: [mergedPostKeyword(segment.queries)],
-      maxPosts: 0,
-      postedLimitDate: segment.since.toISOString(),
-      sortBy: 'date',
-      profileScraperMode: 'short',
-    };
+    const { actor, input } = this.inputFor(segment);
     const { items, costUsd, runId, statusMessage } = await this.actor.run(
-      config.actor,
+      actor,
       input,
       { maxChargeUsd, waitSecs: config.waitSecs },
     );

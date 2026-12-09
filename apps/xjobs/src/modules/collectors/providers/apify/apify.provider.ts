@@ -69,6 +69,9 @@ export class ApifyRunError extends Error {
   }
 }
 
+/** What the actor's input form said about an input: fine, or why not. */
+export type InputCheck = { valid: true } | { valid: false; reason: string };
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -173,6 +176,26 @@ export class ApifyActorProvider {
       keyValueStoreId: run.defaultKeyValueStoreId ?? null,
       statusMessage: run.statusMessage || null,
     };
+  }
+
+  /**
+   * Checks an input against the actor's published input form; free, no run
+   * starts. A 400 is the form's own rejection; any other failure is thrown.
+   */
+  async validateInput(
+    actor: string,
+    input: Record<string, unknown>,
+  ): Promise<InputCheck> {
+    try {
+      const valid = await this.client.actor(actor).validateInput(input);
+      return valid
+        ? { valid: true }
+        : { valid: false, reason: 'the input does not fit the input form' };
+    } catch (error) {
+      if (error instanceof ApifyApiError && error.statusCode === 400)
+        return { valid: false, reason: error.message };
+      throw error;
+    }
   }
 
   /** Starts an actor run without waiting for it. */

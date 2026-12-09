@@ -10,6 +10,7 @@ import {
 import {
   ApifyRunError,
   type ApifyActorProvider,
+  type InputCheck,
 } from 'src/modules/collectors/providers/apify/apify.provider';
 import { toIndeedInput } from 'src/modules/collectors/providers/mappers/indeed-input';
 import {
@@ -92,6 +93,10 @@ function setup(
         collect: vi.fn((segment: SegmentSearch, _config: unknown) =>
           collect(segment),
         ),
+        inputFor: vi.fn((_segment: SegmentSearch) => ({
+          actor: 'some/actor',
+          input: {} as Record<string, unknown>,
+        })),
       },
     ]),
   );
@@ -114,7 +119,15 @@ function setup(
       return recordCollectedRun(...args);
     },
   );
-  const apify = { findRun: vi.fn(async (_runId: string) => null as unknown) };
+  const apify = {
+    findRun: vi.fn(async (_runId: string) => null as unknown),
+    validateInput: vi.fn(
+      async (
+        _actor: string,
+        _input: Record<string, unknown>,
+      ): Promise<InputCheck> => ({ valid: true }),
+    ),
+  };
   const ingestQueue = {
     enqueue: vi.fn(async (_batchId: string) => {
       order.push('enqueue');
@@ -2645,5 +2658,109 @@ describe('CollectionService paused builders', () => {
       buildersPaused: 0,
       buildersWoken: 0,
     });
+  });
+});
+
+describe('CollectionService input form check', () => {
+  const linkedin = (count: number) =>
+    builders(count, {
+      channel: Channel.LINKEDIN_JOB_BOARD,
+      type: Arrangement.remote,
+      params: { location: 'emea' },
+    });
+  const ACTOR = 'harvestapi/linkedin-job-search';
+
+  it('records every planned segment as failed at no cost when the form rejects the input', async () => {
+    const rows = [
+      ...linkedin(1),
+      ...builders(1, {
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type: Arrangement.onsite,
+        params: { location: 'emea' },
+      }),
+    ];
+    const { collection, collector, collectors, apify, segments, splits } =
+      setup(rows, undefined, Channel.LINKEDIN_JOB_BOARD);
+    collector.inputFor.mockReturnValue({ actor: ACTOR, input: { a: 1 } });
+    apify.validateInput.mockResolvedValue({
+      valid: false,
+      reason: 'postedLimit 1h is not supported',
+    });
+    const remember = vi.spyOn(splits, 'setParts');
+    const prune = vi.spyOn(splits, 'prune');
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).rejects.toThrow(
+      `${Channel.LINKEDIN_JOB_BOARD} input rejected: postedLimit 1h is not supported`,
+    );
+    expect(
+      collectors[Channel.LINKEDIN_JOB_BOARD].collect,
+    ).not.toHaveBeenCalled();
+    expect(segments.runs).toHaveLength(2);
+    for (const run of segments.runs)
+      expect(run).toMatchObject({
+        status: 'failed',
+        costMicroUsd: 0,
+        error: `Input rejected by ${ACTOR}'s input form: postedLimit 1h is not supported`,
+      });
+    expect(remember).not.toHaveBeenCalled();
+    expect(prune).not.toHaveBeenCalled();
+    expect(splits.splits.size).toBe(0);
+  });
+
+  it('runs the tick when the check cannot run', async () => {
+    const { collection, collector, apify, warn } = setup(
+      linkedin(1),
+      undefined,
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    apify.validateInput.mockRejectedValue(new Error('network'));
+    const summary = await collection.collect(Channel.LINKEDIN_JOB_BOARD);
+    expect(collector.collect).toHaveBeenCalledTimes(1);
+    expect(summary).toMatchObject({ batches: 1, segmentsFailed: 0 });
+    expect(warn).toHaveBeenCalledWith(
+      `${Channel.LINKEDIN_JOB_BOARD} input form check could not run: network`,
+    );
+  });
+
+  it('checks once per tick', async () => {
+    const rows = [
+      Arrangement.remote,
+      Arrangement.onsite,
+      Arrangement.hybrid,
+    ].map((type) =>
+      builder({
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type,
+        params: { location: 'emea' },
+      }),
+    );
+    const { collection, collector, apify } = setup(
+      rows,
+      undefined,
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    collector.inputFor.mockImplementation((segment) => ({
+      actor: ACTOR,
+      input: { first: segment.queries[0].id },
+    }));
+    await collection.collect(Channel.LINKEDIN_JOB_BOARD);
+    expect(collector.collect.mock.calls.length).toBeGreaterThan(1);
+    expect(apify.validateInput).toHaveBeenCalledTimes(1);
+    expect(apify.validateInput).toHaveBeenCalledWith(ACTOR, {
+      first: collector.collect.mock.calls[0][0].queries[0].id,
+    });
+  });
+
+  it('skips the check with no segments', async () => {
+    const { collection, apify } = setup(
+      [],
+      undefined,
+      Channel.LINKEDIN_JOB_BOARD,
+    );
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).resolves.toMatchObject({ segments: 0 });
+    expect(apify.validateInput).not.toHaveBeenCalled();
   });
 });

@@ -29,6 +29,18 @@ export class IndeedCollector {
   private readonly logger = new Logger(IndeedCollector.name);
   constructor(private readonly actor: ApifyActorProvider) {}
 
+  /** The actor and the input `collect` sends for the segment. */
+  inputFor(segment: SegmentSearch): {
+    actor: string;
+    input: Record<string, unknown>;
+  } {
+    const config = IndeedCollector.config;
+    return {
+      actor: config.actor,
+      input: { ...toIndeedInput(segment, config.maxRowsPerSearch) },
+    };
+  }
+
   async collect(segment: SegmentSearch): Promise<SegmentResult> {
     const config = IndeedCollector.config;
     if (segment.maxChargeUsd === undefined)
@@ -36,9 +48,10 @@ export class IndeedCollector {
         'The Indeed collector needs a charge limit and got none',
       );
     const maxChargeUsd = Math.min(segment.maxChargeUsd, config.maxRunChargeUsd);
+    const { actor, input } = this.inputFor(segment);
     const { items, costUsd, runId, statusMessage } = await this.actor.run(
-      config.actor,
-      toIndeedInput(segment, config.maxRowsPerSearch),
+      actor,
+      input,
       { maxChargeUsd, waitSecs: config.waitSecs },
     );
     const found = items.map((payload, i) => ({ rank: i + 1, payload }));

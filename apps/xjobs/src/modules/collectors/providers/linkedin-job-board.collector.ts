@@ -52,15 +52,27 @@ export class LinkedinJobBoardCollector {
     );
   }
 
+  /** The actor and the input `collect` sends for the segment; throws like `input`. */
+  inputFor(segment: SegmentSearch): {
+    actor: string;
+    input: Record<string, unknown>;
+  } {
+    const config = LinkedinJobBoardCollector.config;
+    return {
+      actor: config.actor,
+      input: { ...this.input(segment, config.maxRowsPerSearch) },
+    };
+  }
+
   async collect(segment: SegmentSearch): Promise<SegmentResult> {
     const config = LinkedinJobBoardCollector.config;
     const rows = config.maxRowsPerSearch;
     const maxChargeUsd = config.maxRunChargeUsd;
     // Throws for a place with no geoId; that failure must reach the caller.
-    const input = this.input(segment, rows);
+    const { input } = this.inputFor(segment);
     const { items, costUsd, runId, statusMessage } = await this.actor.run(
       config.actor,
-      { ...input },
+      input,
       { maxChargeUsd },
     );
 
