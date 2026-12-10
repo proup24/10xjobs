@@ -30,9 +30,11 @@ import type { MatchRow } from '@/lib/matches/group';
 import { defaultProfile } from '@/lib/matches/view-state';
 import {
   emailContextFor,
+  emailRow,
   fitBlock,
   NO_EMAIL_ENV,
   parseCovering,
+  reviewedRule,
   type EmailEnv,
 } from '@/lib/posts/email-reason';
 import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
@@ -309,7 +311,7 @@ function OpenPost({
   onDecideJob: DecideJob;
   onHandSent: (jobId: string) => Promise<() => Promise<void>>;
 }) {
-  const { selected, details, handEmail, rescues } = useJobDetail(
+  const { selected, allRows, details, handEmail, rescues } = useJobDetail(
     'posts',
     jobId,
     state.list,
@@ -322,6 +324,25 @@ function OpenPost({
   const openProfileIds = [
     ...new Set((selected ?? []).map((r) => r.profileId).filter(Boolean)),
   ] as string[];
+  const emailRowOpen = emailRow(allRows);
+  const emailChecks = emailRowOpen
+    ? {
+        checks: emailRowOpen.checks,
+        reviewedRule: reviewedRule(emailRowOpen),
+      }
+    : undefined;
+  const techNames = new Map(labels.techs.map((t) => [t.value, t.label]));
+  const techLabel = (code: string) => techNames.get(code) ?? code;
+  const sendHeld =
+    details?.kind === 'post_role' &&
+    fitBlock(
+      details.emailReason,
+      emailContextFor(emailEnv ?? NO_EMAIL_ENV, {
+        jobId,
+        profileIds: openProfileIds,
+        profileLabels,
+      }).settled,
+    ) != null;
   const rescue = rescueControl({
     jobId,
     list: state.list,
@@ -396,6 +417,7 @@ function OpenPost({
       backHref={backHref}
       onBack={onClose}
       scope="posts"
+      sendHeld={sendHeld}
       onDecide={state.list === 'review' && !decided ? decide : undefined}
       onDecideJob={
         !decided && (state.list === 'matches' || state.list === 'review')
@@ -420,6 +442,8 @@ function OpenPost({
                 profileIds={openProfileIds}
                 profileLabels={profileLabels}
                 state={state}
+                emailChecks={emailChecks}
+                techLabel={techLabel}
               />
             )}
           </>

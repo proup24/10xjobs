@@ -32,6 +32,7 @@ import { usePagedList } from '@/lib/lists/use-paged-list';
 import { notCheckedText } from '@/lib/matches/checks';
 import { groupByJob } from '@/lib/matches/group';
 import { MatchDetail } from './match-detail';
+import { sendFitText } from '@/lib/posts/email-reason';
 import type { MatchRow } from '@/lib/matches/group';
 import { MatchRowLink } from './match-row';
 import {
@@ -1208,5 +1209,125 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     await waitFor(() => expect(h.openJob).toHaveBeenCalledWith(null));
     await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('MatchDetail sendHeld', () => {
+  const unit = (code: string, importance: number, mastery: number | null) => ({
+    code,
+    importance,
+    mastery,
+  });
+  const BHG = [
+    unit('csharp', 9, null),
+    unit('dotnet', 9, null),
+    unit('react', 8, 10),
+    unit('typescript', 8, 10),
+  ];
+  const loc = (outcome: string) => ({
+    rule: 'location',
+    outcome,
+    reason: outcome === 'pass' ? 'job place is in France' : 'unknown place',
+    unsure: outcome === 'pass',
+    detail: [{ places: [{ kind: 'country', code: 'FR' }] }],
+  });
+  const stack = (units = BHG) => ({
+    rule: 'stack',
+    outcome: 'pass',
+    reason: 'job stack covered at 0.5: react',
+    detail: { units },
+  });
+  const held = (rows: MatchRow[], sendHeld = true) =>
+    render(
+      <MatchDetail
+        scope="posts"
+        rows={rows}
+        labels={labels}
+        profileLabels={PROFILE_LABELS}
+        now={new Date(NOW)}
+        userId="u1"
+        backHref="/"
+        sendHeld={sendHeld}
+      />,
+    );
+  const line = (label: string) =>
+    screen.getByText(label).closest('li') as HTMLElement;
+  const text = sendFitText(
+    { code: 'lead_stack_uncovered', missing: ['csharp', 'dotnet'] },
+    (c) => ({ csharp: 'csharp', dotnet: 'dotnet' })[c] ?? c,
+  );
+
+  it('marks the stack line and names the missing technologies', () => {
+    held([matchRow({ checks: [loc('pass'), stack()] })]);
+    const stackLine = line('Stack');
+    expect(
+      within(stackLine).getByLabelText('Held the email').getAttribute('class'),
+    ).toContain('text-warning');
+    expect(
+      within(stackLine).getByLabelText('Held the email').querySelector('title')
+        ?.textContent,
+    ).toBe('Held the email');
+    expect(stackLine.textContent).toContain(text);
+    const location = line('Location');
+    expect(within(location).getByLabelText('Pass')).toBeTruthy();
+    expect(location.textContent).toContain('(unsure)');
+  });
+
+  it('moves the mark with the profile shown', () => {
+    held([
+      matchRow({ profileId: P1, checks: [loc('unknown'), stack()] }),
+      matchRow({ profileId: P2, checks: [loc('pass'), stack()] }),
+    ]);
+    expect(
+      within(line('Location')).getByLabelText('Held the email'),
+    ).toBeTruthy();
+    expect(within(line('Stack')).queryByLabelText('Held the email')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Backend engineer' }));
+    expect(within(line('Stack')).getByLabelText('Held the email')).toBeTruthy();
+    expect(
+      within(line('Location')).queryByLabelText('Held the email'),
+    ).toBeNull();
+  });
+
+  it('does not mark a check the user accepted from review', () => {
+    held([
+      matchRow({
+        outcome: 'review',
+        reviewChoice: 'qualified',
+        reviewRule: 'stack',
+        checks: [loc('pass'), stack()],
+      }),
+    ]);
+    expect(screen.queryByLabelText('Held the email')).toBeNull();
+  });
+
+  it('shows normal marks on an undecided review row', () => {
+    held([
+      matchRow({
+        outcome: 'review',
+        reviewChoice: null,
+        reviewRule: 'location',
+        checks: [loc('review'), stack()],
+      }),
+    ]);
+    expect(screen.queryByLabelText('Held the email')).toBeNull();
+    expect(within(line('Stack')).getByLabelText('Pass')).toBeTruthy();
+  });
+
+  it('shows normal marks on a rejected row', () => {
+    held([
+      matchRow({
+        outcome: 'rejected',
+        checks: [loc('fail'), stack(BHG.map((u) => ({ ...u, mastery: null })))],
+      }),
+    ]);
+    expect(screen.queryByLabelText('Held the email')).toBeNull();
+    expect(within(line('Location')).getByLabelText('Fail')).toBeTruthy();
+  });
+
+  it('renders as before without sendHeld', () => {
+    held([matchRow({ checks: [loc('pass'), stack()] })], false);
+    expect(screen.queryByLabelText('Held the email')).toBeNull();
+    expect(within(line('Stack')).getByLabelText('Pass')).toBeTruthy();
   });
 });

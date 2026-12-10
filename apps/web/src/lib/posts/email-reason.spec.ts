@@ -6,7 +6,10 @@ import {
   isEmailHold,
   emailContextFor,
   emailReasonText,
+  emailRow,
   fitBlock,
+  reviewedRule,
+  sendFitText,
   NO_EMAIL_ENV,
   coveredText,
   parseCovering,
@@ -384,5 +387,72 @@ describe('held copies words', () => {
     expect(isEmailHold('covered')).toBe(false);
     expect(emailReasonText('post_emailed')).toBeNull();
     expect(emailReasonText('post_held')).toBeNull();
+  });
+});
+
+describe('sendFitText', () => {
+  const label = (c: string) =>
+    ({ csharp: 'C#', dotnet: '.NET', react: 'React', go: 'Go' })[c] ?? c;
+  const H = 'Not emailed automatically:';
+  const miss = (missing: string[]) =>
+    sendFitText({ code: 'lead_stack_uncovered', missing }, label);
+  it('names the missing skills', () => {
+    expect(miss(['csharp', 'dotnet'])).toBe(
+      `${H} C# and .NET aren't in your skills`,
+    );
+    expect(miss(['react'])).toBe(`${H} React isn't in your skills`);
+    expect(miss(['csharp', 'dotnet', 'react'])).toBe(
+      `${H} C#, .NET and React aren't in your skills`,
+    );
+  });
+  it('keeps the old words with nothing to name', () => {
+    expect(miss([])).toBe(`${H} its main technology isn't in your skills`);
+  });
+  it('words the location cases', () => {
+    expect(
+      sendFitText({ code: 'location_unconfirmed', why: 'no_place' }, label),
+    ).toBe(`${H} the post doesn't say where the job is`);
+    expect(
+      sendFitText({ code: 'location_unconfirmed', why: 'other' }, label),
+    ).toBe(`${H} the location isn't confirmed for you`);
+  });
+});
+
+describe('emailRow and reviewedRule', () => {
+  const q = { outcome: 'qualified' };
+  const accepted = {
+    outcome: 'review',
+    reviewChoice: 'qualified',
+    reviewRule: 'location',
+  };
+  const undecided = { outcome: 'review', reviewRule: 'stack' };
+  it('picks the first qualified or accepted row', () => {
+    expect(emailRow([undecided, accepted, q])).toBe(accepted);
+    expect(emailRow([undecided, q])).toBe(q);
+    expect(emailRow([undecided])).toBeUndefined();
+  });
+  it('waives the rule only for an accepted review', () => {
+    expect(reviewedRule(q)).toBeNull();
+    expect(reviewedRule(accepted)).toBe('location');
+    expect(reviewedRule(undecided)).toBeNull();
+  });
+});
+
+describe('emailRow ordering', () => {
+  const loc = (outcome: string) => ({
+    rule: 'location',
+    outcome,
+    detail: [],
+  });
+  const stack = {
+    rule: 'stack',
+    outcome: 'pass',
+    detail: { units: [{ code: 'go', importance: 9, mastery: 10 }] },
+  };
+  it('prefers a row that fits over an earlier one the fit holds', () => {
+    const held = { outcome: 'qualified', checks: [loc('unknown'), stack] };
+    const fits = { outcome: 'qualified', checks: [loc('pass'), stack] };
+    expect(emailRow([held, fits])).toBe(fits);
+    expect(emailRow([held])).toBe(held);
   });
 });

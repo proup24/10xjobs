@@ -291,6 +291,141 @@ describe('PostSection', () => {
   });
 });
 
+describe('PostSection send fit words', () => {
+  const unit = (code: string, importance: number, mastery: number | null) => ({
+    code,
+    importance,
+    mastery,
+  });
+  const stack = (units: unknown[]) => ({
+    rule: 'stack',
+    outcome: 'pass',
+    detail: { units },
+  });
+  const loc = (detail: unknown) => ({
+    rule: 'location',
+    outcome: 'pass',
+    detail,
+  });
+  const bhg = [
+    loc([{ places: [{ kind: 'country', code: 'FR' }] }]),
+    stack([
+      unit('csharp', 9, null),
+      unit('dotnet', 9, null),
+      unit('react', 8, 10),
+      unit('typescript', 8, 10),
+      unit('azure', 6, null),
+    ]),
+  ];
+  const label = (c: string) => ({ csharp: 'C#', dotnet: '.NET' })[c] ?? c;
+  const base = () => ({
+    ...details(),
+    emailPending: false,
+    howToApply: { kinds: ['email'], email: 'jobs@acme.test', links: [] },
+  });
+  it('names the skills the stack held back', () => {
+    render(
+      <PostSection
+        details={{ ...base(), emailReason: 'lead_stack_uncovered' }}
+        now={new Date(NOW)}
+        emailChecks={{ checks: bhg, reviewedRule: null }}
+        techLabel={label}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Not emailed automatically: C# and .NET aren't in your skills",
+      ),
+    ).toBeTruthy();
+  });
+  it('says the post has no place for a settled skipped location row', () => {
+    render(
+      <PostSection
+        details={{ ...base(), emailReason: 'email_settled' }}
+        now={new Date(NOW)}
+        emailEnv={{
+          ...NO_EMAIL_ENV,
+          settled: [
+            {
+              jobId: base().jobId,
+              status: 'skipped',
+              maybeSent: false,
+              reason: 'location_unconfirmed',
+            },
+          ],
+        }}
+        emailChecks={{
+          checks: [
+            { rule: 'location', outcome: 'unknown', detail: [{ places: [] }] },
+            bhg[1],
+          ],
+          reviewedRule: null,
+        }}
+        techLabel={label}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Not emailed automatically: the post doesn't say where the job is",
+      ),
+    ).toBeTruthy();
+  });
+  it('keeps the code words when the checks give another code', () => {
+    render(
+      <PostSection
+        details={{ ...base(), emailReason: 'location_unconfirmed' }}
+        now={new Date(NOW)}
+        emailChecks={{ checks: bhg, reviewedRule: null }}
+        techLabel={label}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Not emailed automatically: the location isn't confirmed for you",
+      ),
+    ).toBeTruthy();
+  });
+  it('still shows the covering link for a covered role', () => {
+    render(
+      <PostSection
+        details={{
+          ...base(),
+          emailReason: 'covered',
+          covering: {
+            id: 'e1',
+            jobId: 'C1',
+            postJobId: 'CP1',
+            kind: 'copy',
+            status: 'sent',
+            at: '2026-11-10T09:00:00Z',
+            title: 'Go engineer',
+            address: 'jobs@acme.test',
+            authorName: 'Sue',
+          },
+        }}
+        now={new Date(NOW)}
+        emailChecks={{ checks: bhg, reviewedRule: null }}
+        techLabel={label}
+      />,
+    );
+    expect(screen.getByText(/Same ad as Sue's post/)).toBeTruthy();
+    expect(screen.queryByText(/isn't in your skills/)).toBeNull();
+  });
+  it('keeps the code words without emailChecks', () => {
+    render(
+      <PostSection
+        details={{ ...base(), emailReason: 'lead_stack_uncovered' }}
+        now={new Date(NOW)}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Not emailed automatically: its main technology isn't in your skills",
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('Block author', () => {
   it('shows a Block button for the author and one for the sharer', () => {
     render(<PostSection details={details()} now={new Date(NOW)} />);

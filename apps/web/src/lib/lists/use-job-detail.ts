@@ -3,7 +3,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import type { EmailRecord } from '@/lib/applications/emails';
 import { useState } from 'react';
-import type { MatchRow } from '@/lib/matches/group';
+import { publishedRows, type MatchRow } from '@/lib/matches/group';
 import type { JobPosting } from '@/lib/matches/postings';
 import type { HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
@@ -37,6 +37,8 @@ const detailQuery = (
 export type OpenJob = {
   /** The job's rows for the list; null on Junk or without a job. */
   selected: MatchRow[] | null;
+  /** The job's published rows of every outcome, whatever list is open. */
+  allRows: MatchRow[];
   details: PostDetails | null;
   handEmail: HandEmail | null;
   /** The user's rescues that concern the job (its own, or one covering it). */
@@ -64,6 +66,7 @@ export function useJobDetail(
   );
   return {
     selected: jobId ? selectedFor(data, jobId, list, who.profiles) : null,
+    allRows: publishedRows(data.rows, who.profiles),
     details: data.details,
     handEmail: data.handEmail,
     rescues: data.rescues,

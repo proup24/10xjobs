@@ -9,6 +9,11 @@ export default defineConfig({
         import.meta.dirname,
         '../../libs/database/src/enums/index.ts',
       ),
+      // The shared send fit cases from source: no build in CI.
+      '@xjobs/database/matches': join(
+        import.meta.dirname,
+        '../../libs/database/src/matches/index.ts',
+      ),
       // The shared email cases from source too: CI runs these tests without a build.
       '@xjobs/email': join(
         import.meta.dirname,
