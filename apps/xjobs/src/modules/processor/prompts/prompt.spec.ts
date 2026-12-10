@@ -164,7 +164,6 @@ describe('post place inference', () => {
       '"implied"',
       'Interview Location',
       'LPA',
-      'notice period',
       'IR35',
       '401k',
       'UAE timings',
@@ -173,6 +172,18 @@ describe('post place inference', () => {
       'Remote / Bengaluru (Hybrid)',
     ])
       expect(POST_PROMPT_HEAD).toContain(s);
+  });
+
+  it('never takes a place from notice-period wording', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place',
+    );
+    expect(POST_PROMPT_HEAD).not.toContain('Notice-period wording -> IN');
+  });
+
+  it('never takes a place from "CTC" alone', () => {
+    expect(POST_PROMPT_HEAD).toContain('and so does "CTC" on its own');
+    expect(POST_PROMPT_HEAD).not.toContain('LPM or CTC terms');
   });
 
   it('keeps the no-guessing rule with its one named exception', () => {
@@ -186,7 +197,7 @@ describe('post place inference', () => {
 
   it('closes the pay clues to the named terms', () => {
     expect(POST_PROMPT_HEAD).toContain(
-      'Any other currency, US dollars and euros included, sets no place.',
+      'Any other currency, US dollars and euros included, sets no place',
     );
     expect(POST_PROMPT_HEAD).not.toContain("a country's own currency");
   });
