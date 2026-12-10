@@ -7,11 +7,7 @@ import {
 } from '@xjobs/database/enums';
 import { confidenceSchema } from './fact';
 import { extractionDocumentSchema } from './extraction';
-import {
-  buildModelOutput,
-  buildModelPlace,
-  type ListOptions,
-} from './model-output';
+import { buildModelOutput, type ListOptions } from './model-output';
 
 export const POST_SCHEMA_VERSION = 1;
 
@@ -54,25 +50,6 @@ const howToApplySchema = z.strictObject({
   quote: z.string(),
 });
 
-const storedHintPlace = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('worldwide') }),
-  z.strictObject({ kind: z.literal('region'), code: z.string().min(1) }),
-  z.strictObject({ kind: z.literal('country'), code: z.string().min(1) }),
-  z.strictObject({
-    kind: z.literal('city'),
-    name: z.string().min(1),
-    countryCode: z.string().nullable(),
-  }),
-]);
-
-/** A place the post only hints at (a hashtag, a tagged location), with its quote. */
-export const placeHintSchema = z.strictObject({
-  places: z.array(storedHintPlace).min(1),
-  quote: z.string(),
-});
-
-export type PlaceHint = z.infer<typeof placeHintSchema>;
-
 const roleFields = {
   employer: employerSchema,
   authorRelation: z.enum(AUTHOR_RELATIONS),
@@ -88,15 +65,7 @@ export function postModelOutputSchema(options: ListOptions) {
   return z.strictObject({
     verdict: verdictSchema,
     roles: z.array(
-      buildModelOutput(options, { impliedPlaces: true }).extend({
-        ...roleFields,
-        placeHint: z
-          .strictObject({
-            places: z.array(buildModelPlace(options)).min(1),
-            quote: z.string(),
-          })
-          .nullable(),
-      }),
+      buildModelOutput(options, { impliedPlaces: true }).extend(roleFields),
     ),
   });
 }
@@ -115,13 +84,17 @@ export const postDocumentSchema = z
   .strictObject({
     verdict: verdictSchema,
     roles: z.array(
-      z.strictObject({
-        roleKey: z.string().min(1),
-        title: z.string(),
-        ...roleFields,
-        placeHint: placeHintSchema.nullable().default(null),
-        facts: extractionDocumentSchema,
-      }),
+      z
+        .strictObject({
+          roleKey: z.string().min(1),
+          title: z.string(),
+          ...roleFields,
+          facts: extractionDocumentSchema,
+          // Roles stored before 12-09 carry a `placeHint` (revision D3); it is
+          // read and dropped, so no `POST_SCHEMA_VERSION` bump.
+          placeHint: z.unknown().optional(),
+        })
+        .transform(({ placeHint: _legacy, ...role }) => role),
     ),
     truncated: z.boolean(),
     models: z.strictObject({ generator: z.string().min(1) }),

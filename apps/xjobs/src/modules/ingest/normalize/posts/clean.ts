@@ -12,8 +12,9 @@ const EMOJI =
   /\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{FE00}-\u{FE0F}]|\u{200D}|\u{20E3}|[\u{1F3FB}-\u{1F3FF}]/gu;
 const SEE_MORE_TAIL = /\s*(?:…|\.{3})\s*(?:see\s+)?more\s*$/i;
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
-const EMAIL_RE =
-  /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
+/** Where an address starts and ends; the processor's post assembler uses it too. */
+export const EMAIL_RE =
+  /[A-Za-z0-9_][A-Za-z0-9._%+-]*@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
 
 /** The raw text without emoji, hashtag or mention marks. */
 function withoutMarks(raw: string): string {

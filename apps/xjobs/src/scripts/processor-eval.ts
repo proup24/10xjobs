@@ -208,13 +208,6 @@ function printPosts(report: PostEvalReport): void {
         .join(', ') || 'none labelled'
     }`,
   );
-  console.log(
-    `place hints (reviewed roles only): ${
-      report.placeHints.scored === 0
-        ? 'none labelled'
-        : `${pct(report.placeHints.accuracy).trim()} of ${report.placeHints.scored}`
-    }`,
-  );
   console.log('\nbars:');
   const blocked = (ids: (number | string)[]) =>
     ids.length

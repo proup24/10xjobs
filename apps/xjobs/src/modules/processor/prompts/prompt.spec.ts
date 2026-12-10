@@ -158,6 +158,15 @@ describe('postSystemPrompt', () => {
   });
 });
 
+describe('post roles', () => {
+  it('records every role, software or not (golden case 77)', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Record every role the post offers, software or not',
+    );
+    expect(POST_PROMPT_HEAD).toContain('never leave a role out');
+  });
+});
+
 describe('post place inference', () => {
   it('teaches implied post places from strong clues only', () => {
     for (const s of [
@@ -167,8 +176,6 @@ describe('post place inference', () => {
       'IR35',
       '401k',
       'UAE timings',
-      'placeHint',
-      'IndiaHiring',
       'Remote / Bengaluru (Hybrid)',
     ])
       expect(POST_PROMPT_HEAD).toContain(s);
@@ -202,14 +209,32 @@ describe('post place inference', () => {
     expect(POST_PROMPT_HEAD).not.toContain("a country's own currency");
   });
 
-  it('says hashtags arrive without their # and stay hints', () => {
+  it('has no placeHint anywhere', () => {
+    expect(POST_PROMPT_HEAD).not.toContain('placeHint');
+  });
+
+  it("gives a country's hours its span", () => {
+    expect(POST_PROMPT_HEAD).toContain('US Team Shift Overlap');
+    expect(POST_PROMPT_HEAD).toContain('US -> -8...-5');
+    expect(POST_PROMPT_HEAD).toContain('sets no time zone');
+    expect(POST_PROMPT_HEAD).toContain(
+      '"label": "US Team Shift Overlap" }`) and sets no place',
+    );
+    expect(POST_PROMPT_HEAD).not.toContain('US shift overlap');
+  });
+
+  it('says hashtags arrive without their # and set nothing for location', () => {
     expect(POST_PROMPT_HEAD).toContain(
       "Hashtags reach you with their '#' removed",
     );
     expect(POST_PROMPT_HEAD).not.toMatch(/#[A-Za-z]/);
+    expect(POST_PROMPT_HEAD).toContain('Hashtags are ignored for location');
+    expect(POST_PROMPT_HEAD).toContain(
+      'They still count for the verdict rules',
+    );
   });
 
-  it('names the weak clues that set no place and no hint', () => {
+  it('names the weak clues that set no place', () => {
     for (const s of ['phone number', 'Company: X (Country)', 'domain'])
       expect(POST_PROMPT_HEAD).toContain(s);
   });
@@ -218,6 +243,7 @@ describe('post place inference', () => {
     expect(SYSTEM_PROMPT).not.toContain('"implied"');
     expect(SYSTEM_PROMPT).not.toContain('`implied`');
     expect(SYSTEM_PROMPT).not.toContain('placeHint');
+    expect(SYSTEM_PROMPT).not.toContain('US Team Shift Overlap');
   });
 
   it('maps stated US statuses to a US work permit', () => {

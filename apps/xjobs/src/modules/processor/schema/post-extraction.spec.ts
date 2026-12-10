@@ -121,23 +121,19 @@ describe('postDocumentSchema', () => {
   });
 });
 
-describe('placeHint and implied places', () => {
-  it('reads a stored role without placeHint as null', () => {
-    const doc = fixtureHiringPost();
-    delete (doc.roles[0] as Record<string, unknown>).placeHint;
-    expect(postDocumentSchema.parse(doc).roles[0].placeHint).toBeNull();
-  });
-
-  it('keeps a hashtag hint', () => {
-    const doc = hiring((d) => {
-      d.roles[0].placeHint = {
-        places: [{ kind: 'country', code: 'IN' }],
-        quote: '#IndiaHiring',
+describe('implied places, and the legacy placeHint', () => {
+  it('reads a stored role that still carries a placeHint, and drops it', () => {
+    for (const legacy of [
+      { places: [{ kind: 'country', code: 'IN' }], quote: 'IndiaHiring' },
+      null,
+    ]) {
+      const doc = fixtureHiringPost() as unknown as {
+        roles: Record<string, unknown>[];
       };
-    });
-    expect(postDocumentSchema.parse(doc).roles[0].placeHint?.places).toEqual([
-      { kind: 'country', code: 'IN' },
-    ]);
+      doc.roles[0].placeHint = legacy;
+      const parsed = postDocumentSchema.parse(doc);
+      expect(parsed.roles[0]).not.toHaveProperty('placeHint');
+    }
   });
 
   it('accepts an implied opening with places, refuses one without', () => {
@@ -159,7 +155,7 @@ describe('placeHint and implied places', () => {
     );
   });
 
-  it('the post model output requires placeHint and allows implied', () => {
+  it('the post model output has no placeHint and allows implied', () => {
     const schema = postModelOutputSchema(seedOptions());
     const role = {
       ...generatorOutput(),
@@ -172,7 +168,6 @@ describe('placeHint and implied places', () => {
         links: [],
         quote: 'DM me',
       },
-      placeHint: null,
     } as Record<string, unknown>;
     const post = (r: unknown) => ({
       verdict: {
@@ -190,9 +185,9 @@ describe('placeHint and implied places', () => {
     implied.openings[0].placeStrictness = 'implied';
     implied.openings[0].places = [{ kind: 'country', code: 'IN' }];
     expect(schema.safeParse(post(implied)).success).toBe(true);
-    const missing = { ...role };
-    delete missing.placeHint;
-    expect(schema.safeParse(post(missing)).success).toBe(false);
+    expect(schema.safeParse(post({ ...role, placeHint: null })).success).toBe(
+      false,
+    );
   });
 });
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PostDetail } from '../../../ingest/normalize/record';
 import type { ApplyKind, Verdict } from '../../schema/post-extraction';
-import type { GoldenFacts, GoldenPlace } from '../golden';
+import type { GoldenFacts } from '../golden';
 
 /**
  * Who confirmed a label: the owner, or Claude's pre-label and Extract
@@ -14,15 +14,11 @@ export type ReviewedBy = 'owner' | 'agreement';
 /** What a human (or Claude's draft) says one role of a hiring post is. */
 export interface PostGoldenRole {
   title: string;
-  employer: string | null;
+  /** The employer as labelled; absent when it is a judgment call. Not scored. */
+  employer?: string | null;
   applyKinds: ApplyKind[];
   contactEmail: string | null;
   facts: Partial<GoldenFacts>;
-  /**
-   * Where the post only hints the role is (hashtags, US staffing tags), or
-   * null for no hint; absent means not labelled, and the hint is not scored.
-   */
-  placeHint?: GoldenPlace[] | null;
   /** A role counts only once a human sets `reviewed: true`. */
   reviewed: boolean;
   /** Who reviewed it; absent means the owner. */

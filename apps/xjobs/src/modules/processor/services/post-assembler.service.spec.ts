@@ -50,7 +50,6 @@ function role(
     },
     employer: { name: 'Acme', quote: 'Acme is hiring' },
     authorRelation: 'employer',
-    placeHint: null,
     howToApply: {
       kinds: ['email'],
       email: 'Jobs@Acme.com.',
@@ -105,15 +104,9 @@ describe('PostAssembler', () => {
     expect(out.doc.models).toEqual({ generator: 'm' });
   });
 
-  it('copies the role placeHint onto the stored role, null stays null', async () => {
-    const hint = {
-      places: [{ kind: 'country' as const, code: 'IN' }],
-      quote: '#IndiaHiring',
-    };
-    const out = await run(output({ ...role(), placeHint: hint }));
-    expect(out.doc.roles[0].placeHint).toEqual(hint);
-    const none = await run(output({ ...role(), placeHint: null }));
-    expect(none.doc.roles[0].placeHint).toBeNull();
+  it('stores no placeHint on a role', async () => {
+    const out = await run(output(role()));
+    expect(out.doc.roles[0]).not.toHaveProperty('placeHint');
   });
 
   it('throws on an email that is not in the post links', async () => {
@@ -294,6 +287,22 @@ describe('PostAssembler', () => {
     expect(
       await invalidPath(o, { ...input, description: text }, links, text),
     ).toBe('roles.0.howToApply.emailQuote');
+  });
+
+  it.each([
+    ['Mail:-jobs@acme.com', 'jobs@acme.com'],
+    ['Email:- jobs@acme.com', 'jobs@acme.com'],
+    ['(.hr@acme.io)', 'hr@acme.io'],
+  ])('accepts the quote %s with the clean address', async (quote, email) => {
+    const text = `${POST_TEXT} ${quote}`;
+    const o = output(role({ email, emailQuote: quote }));
+    const out = await run(
+      o,
+      { ...input, description: text },
+      { ...links, emails: [email] },
+      text,
+    );
+    expect(out.doc.roles[0].howToApply.email).toBe(email);
   });
 
   it('names the role when a listing fact is invalid', async () => {

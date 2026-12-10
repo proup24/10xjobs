@@ -7535,7 +7535,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -7566,8 +7567,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Senior Full Stack Engineer",
@@ -7648,8 +7649,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Data Engineer – Scala & Spark",
@@ -7729,8 +7730,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Salesforce OMS Developer",
@@ -7754,8 +7755,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Playwright QA Engineer",
@@ -7779,8 +7780,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Full Stack Developer – Agentic AI & Cloud Applications",
@@ -7804,8 +7805,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Staff Engineer – Agentic AI",
@@ -7830,11 +7831,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): ₹ LPM pay implies IN for the openings with no place (roles 4-7, \"Location: Remote\" / \"Not specified\"); roles 1-3 state their cities, which win (label). (post job 01a235fb-f101-71be-8d29-69516e358853)"
+    "note": "location inference (owner ruling 12-09): a ₹ LPM pay implies IN for the openings with no place; stated cities win. (post job 01a235fb-f101-71be-8d29-69516e358853)"
   },
   {
     "rawItemId": "01a21295-98d0-7593-8aaf-a0d24b124f83",
@@ -7855,7 +7856,7 @@
         "postedAt": "2026-11-25T07:29:41.447Z",
         "original": null,
         "links": {
-          "emails": ["-nagurbi@timecodeglobal.com"],
+          "emails": ["nagurbi@timecodeglobal.com"],
           "linkedinJobIds": [],
           "atsPostings": [],
           "other": []
@@ -7865,7 +7866,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -7880,22 +7882,17 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "IN"
-                }
-              ],
-              "placeStrictness": "implied"
+              "places": [],
+              "placeStrictness": "unstated"
             }
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): notice-period wording (\"Immediate joiners / short notice\", \"notice period\") implies IN for \"Location: Remote\"; the phone number is no clue. (post job 01a21295-9a89-77f5-97a0-0457793867b1)"
+    "note": "location inference (owner ruling 12-09): notice-period wording sets no place: the remote opening stays unstated (D1). (post job 01a21295-9a89-77f5-97a0-0457793867b1)"
   },
   {
     "rawItemId": "01a23fa5-da19-74ce-9010-3eb896adf13e",
@@ -7926,7 +7923,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -7953,11 +7951,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): all interview rounds in person in Pune imply city Pune, IN for the remote opening; the interview states no arrangement. (post job 01a23fa5-dbd3-749f-8828-99b4afdf34f1)"
+    "note": "location inference (owner ruling 12-09): an interview held in person in a named city (Pune) implies that city for the remote opening. (post job 01a23fa5-dbd3-749f-8828-99b4afdf34f1)"
   },
   {
     "rawItemId": "01a21295-06d3-760f-bb63-263452fdac32",
@@ -7995,7 +7993,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8004,7 +8003,7 @@
         "applyKinds": ["external_link"],
         "contactEmail": null,
         "facts": {
-          "roleKind": "ml_engineer",
+          "roleKind": "ai_engineer",
           "seniority": "senior",
           "arrangement": "hybrid",
           "openings": [
@@ -8021,8 +8020,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Staff Python & GenAI Backend Architect",
@@ -8047,8 +8046,8 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "Lead Full Stack & Generative AI Engineer",
@@ -8073,11 +8072,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): PKR pay implies PK for every role (\"remote/hybrid flexibility\" states the arrangements, not a place). (post job 01a21295-0892-705c-ad45-5246a2cae1e2)"
+    "note": "location inference (owner ruling 12-09): PKR pay implies PK for every role; the Senior AI & MLOps Engineer (Agentic Workflows) role is ai_engineer (agents, LLM inference, vector stores, no model training). (post job 01a21295-0892-705c-ad45-5246a2cae1e2)"
   },
   {
     "rawItemId": "01a240ed-82ea-771f-9ef6-ae22716f3cd0",
@@ -8113,7 +8112,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8140,11 +8140,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): \"Outside IR35\" implies GB for the fully remote contract; the author page (\"jobs in the UK\") and the /gb/ link are no clue. (post job 01a240ed-84bf-75c9-992e-a17a2aadcfa8)"
+    "note": "location inference (owner ruling 12-09): \"Outside IR35\" implies GB for the fully remote contract. (post job 01a240ed-84bf-75c9-992e-a17a2aadcfa8)"
   },
   {
     "rawItemId": "01a25475-24d5-77c4-9cd7-5a885693676d",
@@ -8175,12 +8175,12 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
         "title": "AI Engineer",
-        "employer": "ChatSink",
         "applyKinds": ["email"],
         "contactEmail": "ahsanjawaid1001@gmail.com",
         "facts": {
@@ -8201,12 +8201,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "AI Automation Engineer",
-        "employer": "ChatSink",
         "applyKinds": ["email"],
         "contactEmail": "ahsanjawaid1001@gmail.com",
         "facts": {
@@ -8227,12 +8226,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       },
       {
         "title": "AI Product / Prototyping Engineer",
-        "employer": "ChatSink",
         "applyKinds": ["email"],
         "contactEmail": "ahsanjawaid1001@gmail.com",
         "facts": {
@@ -8253,11 +8251,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): \"UAE timings (GST)\" fills the time zone 4..4 and sets no place. Employer ChatSink from the headline (\"Human Resources Executive at ChatSink\") under \"We're Hiring ... our commerce operations\": the author hiring for their own company. Other option for the owner: the \"multinational e-commerce company headquartered in the UK\" is an unnamed client, so the gmail apply address makes it junk (no_clear_employer); then case 164's \"US Team Shift Overlap\" opening should carry the time-zone label instead. (post job 01a25475-2687-75b5-a078-225dd930c9ec)"
+    "note": "location inference (owner ruling 12-09): a time-zone line (UAE timings) gives UTC+4 and no place; hiring is a toss-up the prompt records as hiring, unsure; the employer is a judgment call, so it is not labelled. (post job 01a25475-2687-75b5-a078-225dd930c9ec)"
   },
   {
     "rawItemId": "01a2570a-2930-71cd-80a2-45d0f3e32679",
@@ -8302,7 +8300,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8322,16 +8321,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": [
-          {
-            "kind": "country",
-            "code": "IN"
-          }
-        ],
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): StartupIndia is a hashtag: placeHint IN only, the remote opening stays unstated. (post job 01a2570a-2bf6-77fd-8dbd-1c3a71073f9b)"
+    "note": "location inference (owner ruling 12-09): hashtags set nothing: the opening stays unstated, no requirement. (post job 01a2570a-2bf6-77fd-8dbd-1c3a71073f9b)"
   },
   {
     "rawItemId": "01a20ef2-8225-70c8-a80c-391d1bd4d360",
@@ -8362,7 +8356,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8383,16 +8378,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": [
-          {
-            "kind": "country",
-            "code": "EG"
-          }
-        ],
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): egyptjobs is a hashtag: placeHint EG only; the 010 WhatsApp number is no clue; the remote opening stays unstated. (post job 01a20ef2-843a-76e8-98a6-10119fa7b6a5)"
+    "note": "location inference (owner ruling 12-09): hashtags set nothing: the opening stays unstated, no requirement. (post job 01a20ef2-843a-76e8-98a6-10119fa7b6a5)"
   },
   {
     "rawItemId": "01a23fa5-c096-75b8-86db-26701dda50ce",
@@ -8421,39 +8411,13 @@
       }
     ],
     "verdict": {
-      "value": "hiring",
-      "reason": "hiring",
-      "reviewed": false
+      "value": "junk",
+      "reason": "funnel",
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
-    "roles": [
-      {
-        "title": "Senior Software Engineer (Full Stack – Java + React)",
-        "employer": "IntraEdge",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "fullstack_engineer",
-          "seniority": "senior",
-          "openings": [
-            {
-              "arrangements": ["unstated"],
-              "places": [],
-              "placeStrictness": "unstated"
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "placeHint": [
-          {
-            "kind": "city",
-            "name": "Pune",
-            "countryCode": "IN"
-          }
-        ],
-        "reviewed": false
-      }
-    ],
-    "note": "location inference (drafted, unreviewed): PuneJobs is a hashtag: placeHint city Pune, IN only; no place or arrangement stated (RemoteJobs is a hashtag too). (post job 01a23fa5-c262-7318-9f1d-bce5345fbe33)"
+    "roles": [],
+    "note": "location inference (owner ruling 12-09): junk (funnel): a training and placement institute holding the application link behind \"comment INTERESTED or DM us\". (post job 01a23fa5-c262-7318-9f1d-bce5345fbe33)"
   },
   {
     "rawItemId": "01a1fd58-c288-7115-af4d-c9c4d92a77c9",
@@ -8484,7 +8448,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8506,16 +8471,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": [
-          {
-            "kind": "country",
-            "code": "US"
-          }
-        ],
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): only a US staffing tag block (c2c, w2, usc, h1b, greencard): placeHint US, no work authorization requirement, no place. (post job 01a1ff90-cd8a-777b-a477-c3da6ee7382a)"
+    "note": "location inference (owner ruling 12-09): hashtags set nothing: the opening stays unstated, no requirement (a US staffing tag wall is not a US status). (post job 01a1ff90-cd8a-777b-a477-c3da6ee7382a)"
   },
   {
     "rawItemId": "01a23936-6059-7537-99a4-e15651f29d9c",
@@ -8546,7 +8506,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8567,11 +8528,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): +91 WhatsApp number and \"UAE regulatory\" knowledge are no clue: the remote opening stays unstated, no hint. (post job 01a23936-621b-7298-bd4a-90b12f711eec)"
+    "note": "location inference (owner ruling 12-09): a +91 phone number and a country named as domain knowledge set no place: the remote opening stays unstated. (post job 01a23936-621b-7298-bd4a-90b12f711eec)"
   },
   {
     "rawItemId": "01a235c4-fb04-77ec-83b9-e00ffac715d7",
@@ -8602,7 +8563,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8623,11 +8585,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): \"Offshore / Remote\" and a 10-digit WhatsApp number are no clue: the remote opening stays unstated, no hint. (post job 01a235c4-fcde-724f-8698-68b7dad64895)"
+    "note": "location inference (owner ruling 12-09): \"Offshore / Remote\" and a bare phone number set no place: the remote opening stays unstated. (post job 01a235c4-fcde-724f-8698-68b7dad64895)"
   },
   {
     "rawItemId": "01a23221-d78e-7632-bfdf-bc1a9348bb7a",
@@ -8658,7 +8620,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8685,16 +8648,11 @@
           ],
           "isSoftwareEngineeringRole": false
         },
-        "placeHint": [
-          {
-            "kind": "country",
-            "code": "US"
-          }
-        ],
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): \"Work Authorization: OPT\" is a stated US status: work-permit US (sure); the tag block gives placeHint US; no place stated. (post job 01a23221-d9a4-76fa-ab86-e3cf0cb8c486)"
+    "note": "location inference (owner ruling 12-09): a stated \"Work Authorization: OPT\" is a US work permit; the tags set nothing. (post job 01a23221-d9a4-76fa-ab86-e3cf0cb8c486)"
   },
   {
     "rawItemId": "01a23e62-5c86-73ad-be61-7f3d6b7ec83f",
@@ -8730,7 +8688,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8755,11 +8714,11 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": null,
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): \"401k with 4% match\" implies US for the remote opening; US dollar pay, the author page and the /us/ link are no clue. (post job 01a23e62-5e5f-75e7-8e8b-0c1672484dab)"
+    "note": "location inference (owner ruling 12-09): \"401k with 4% match\" implies US for the remote opening. (post job 01a23e62-5e5f-75e7-8e8b-0c1672484dab)"
   },
   {
     "rawItemId": "01a23934-ecdd-7702-8cc9-6313c9d1f853",
@@ -8790,7 +8749,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8811,7 +8771,13 @@
                   "code": "IN"
                 }
               ],
-              "placeStrictness": "implied"
+              "placeStrictness": "implied",
+              "timezones": [
+                {
+                  "fromUtc": -8,
+                  "toUtc": -5
+                }
+              ]
             },
             {
               "arrangements": ["hybrid"],
@@ -8822,22 +8788,22 @@
                   "countryCode": "IN"
                 }
               ],
-              "placeStrictness": "label"
+              "placeStrictness": "label",
+              "timezones": [
+                {
+                  "fromUtc": -8,
+                  "toUtc": -5
+                }
+              ]
             }
           ],
           "isSoftwareEngineeringRole": true
         },
-        "placeHint": [
-          {
-            "kind": "city",
-            "name": "Bengaluru",
-            "countryCode": "IN"
-          }
-        ],
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): \"Remote / Bengaluru (Hybrid)\": the placeless remote opening borrows IN (implied) from the same line; hybrid Bengaluru is label. Doubt: BengaluruJobs as placeHint. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
+    "note": "location inference (owner ruling 12-09): \"Remote / Bengaluru (Hybrid)\": the placeless remote opening borrows IN (implied) from the same line, hybrid Bengaluru is label; \"US Team Shift Overlap\" takes the US span, UTC-8..-5, on both openings. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
   },
   {
     "rawItemId": "01a255fb-08d6-729d-95e3-7ff12ed3c7f6",
@@ -8868,7 +8834,8 @@
     "verdict": {
       "value": "hiring",
       "reason": "hiring",
-      "reviewed": false
+      "reviewed": true,
+      "reviewedBy": "owner"
     },
     "roles": [
       {
@@ -8893,9 +8860,10 @@
           ],
           "isSoftwareEngineeringRole": true
         },
-        "reviewed": false
+        "reviewed": true,
+        "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (drafted, unreviewed): a stated place wins over pay and notice clues. \"Location: Remote (India)\" is a stated place, so the opening is IN as label, never implied, even with \"Up to ₹35 LPA\" and \"Joining: Immediate\". placeHint left unlabelled (the IndiaJobs tag would give a hint of IN). (post job 01a255fb-0a90-753f-b106-0e11fa189c72)"
+    "note": "location inference (owner ruling 12-09): a stated place wins over a pay clue: \"Location: Remote (India)\" is IN as label, not implied, despite \"Up to ₹35 LPA\". (post job 01a255fb-0a90-753f-b106-0e11fa189c72)"
   }
 ]
