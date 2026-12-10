@@ -293,7 +293,7 @@ describe('PostSection', () => {
 
 describe('PostSection send fit words', () => {
   const unit = (code: string, importance: number, mastery: number | null) => ({
-    code,
+    unit: code,
     importance,
     mastery,
   });

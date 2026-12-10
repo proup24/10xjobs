@@ -405,6 +405,11 @@ describe('sendFitText', () => {
       `${H} C#, .NET and React aren't in your skills`,
     );
   });
+  it('labels each technology of a grouped unit', () => {
+    expect(miss(['csharp or dotnet'])).toBe(
+      `${H} C# or .NET isn't in your skills`,
+    );
+  });
   it('keeps the old words with nothing to name', () => {
     expect(miss([])).toBe(`${H} its main technology isn't in your skills`);
   });
@@ -447,7 +452,7 @@ describe('emailRow ordering', () => {
   const stack = {
     rule: 'stack',
     outcome: 'pass',
-    detail: { units: [{ code: 'go', importance: 9, mastery: 10 }] },
+    detail: { units: [{ unit: 'go', importance: 9, mastery: 10 }] },
   };
   it('prefers a row that fits over an earlier one the fit holds', () => {
     const held = { outcome: 'qualified', checks: [loc('unknown'), stack] };

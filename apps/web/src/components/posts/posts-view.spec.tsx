@@ -1238,7 +1238,7 @@ describe('PostsView', () => {
           importance: number,
           mastery: number | null,
         ) => ({
-          code,
+          unit: code,
           importance,
           mastery,
         });

@@ -9,7 +9,7 @@ import {
 
 const locUnknown = (detail: unknown) => [
   locationCheck('unknown', detail),
-  stackCheck('pass', [{ code: 'react', importance: 8, mastery: 10 }]),
+  stackCheck('pass', [{ unit: 'react', importance: 8, mastery: 10 }]),
 ];
 
 describe('sendFit', () => {
@@ -21,6 +21,27 @@ describe('sendFit', () => {
       code: 'lead_stack_uncovered',
       missing: ['csharp', 'dotnet'],
     }));
+  // The stack check as the matcher stores it (dev, role 01a255bf…): the name is under `unit`.
+  it('names units as the matcher stores them, groups included', () =>
+    expect(
+      sendFit(
+        [
+          { rule: 'location', outcome: 'pass', detail: [{ places: [] }] },
+          {
+            rule: 'stack',
+            outcome: 'pass',
+            detail: {
+              units: [
+                { unit: 'csharp or dotnet', mastery: null, importance: 9 },
+                { unit: 'react', mastery: 10, importance: 8 },
+                { unit: 'azure', mastery: null, importance: 6 },
+              ],
+            },
+          },
+        ],
+        null,
+      ),
+    ).toEqual({ code: 'lead_stack_uncovered', missing: ['csharp or dotnet'] }));
   it('no place when no opening names one', () =>
     expect(sendFit(locUnknown([{ places: [] }]), null)).toEqual({
       code: 'location_unconfirmed',
