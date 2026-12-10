@@ -40,6 +40,10 @@ export interface SegmentOutcome {
   capped?: boolean;
   /** Rows the stored run returned. */
   fetched: number;
+  /** The stored run's id; absent when nothing was stored. */
+  runId?: string;
+  /** The actor's status message on the stored run, if any. */
+  statusMessage?: string | null;
   /** The members actually searched, once claimed; null when nothing was searched. */
   searched: SearchSegment | null;
 }

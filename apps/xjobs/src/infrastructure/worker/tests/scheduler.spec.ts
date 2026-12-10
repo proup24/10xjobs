@@ -39,17 +39,17 @@ describe('syncCollectionScheduler', () => {
     ).toBe('scheduled');
     expect(q.upsertJobScheduler).toHaveBeenCalledWith(
       'collect',
-      { pattern: '0 9-21 * * 1-5', tz: 'Africa/Casablanca' },
+      { pattern: '0 10,14,18 * * 1-5', tz: 'Africa/Casablanca' },
       { name: 'collect', opts: { attempts: 1 } },
     );
     expect(q.removeJobScheduler).not.toHaveBeenCalled();
   });
 
-  it('gives LinkedIn jobs a one-hour window and posts their hourly window', () => {
+  it('gives LinkedIn jobs a 24-hour window and posts their hourly window', () => {
     expect(channelJobsConfig[Channel.LINKEDIN_JOB_BOARD].window).toEqual({
-      initialHours: 1,
+      initialHours: 24,
       overlapMinutes: 0,
-      maximumHours: 1,
+      maximumHours: 24,
     });
     expect(channelJobsConfig[Channel.LINKEDIN_POSTS]).toMatchObject({
       schedule: { pattern: '0 * * * *', timezone: 'Africa/Casablanca' },

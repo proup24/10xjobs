@@ -7,6 +7,7 @@ const sdk = vi.hoisted(() => {
     start: vi.fn(),
     get: vi.fn(),
     runs: vi.fn(),
+    validateInput: vi.fn(),
   };
   const log = { get: vi.fn() };
   const run = { get: vi.fn(), abort: vi.fn(), waitForFinish: vi.fn() };
@@ -27,8 +28,9 @@ const sdk = vi.hoisted(() => {
     constructor(
       readonly statusCode: number,
       readonly httpMethod = 'get',
+      message = `HTTP ${statusCode}`,
     ) {
-      super(`HTTP ${statusCode}`);
+      super(message);
     }
   }
   actor.runs.mockReturnValue(runs);
@@ -118,6 +120,7 @@ describe('ApifyActorProvider', () => {
       costUsd: null,
       runId: 'run-1',
       keyValueStoreId: null,
+      statusMessage: null,
     });
     expect(sdk.actor.call).toHaveBeenCalledWith(
       { queries: 'q' },
@@ -269,6 +272,20 @@ describe('ApifyActorProvider', () => {
     expect(result.keyValueStoreId).toBe('kv-1');
   });
 
+  it("returns the run's status message, null when it has none", async () => {
+    sdk.dataset.listItems.mockReturnValue(listing([]));
+    sdk.actor.call.mockResolvedValue(
+      run('SUCCEEDED', { statusMessage: 'Finished! Total 0 results' }),
+    );
+    expect(
+      (await provider.run('a/b', {}, { maxChargeUsd: 1 })).statusMessage,
+    ).toBe('Finished! Total 0 results');
+    sdk.actor.call.mockResolvedValue(run('SUCCEEDED'));
+    expect(
+      (await provider.run('a/b', {}, { maxChargeUsd: 1 })).statusMessage,
+    ).toBeNull();
+  });
+
   it("runLog returns null when the log can't be read", async () => {
     sdk.log.get.mockRejectedValue(new Error('boom'));
     expect(await provider.runLog('run-1')).toBeNull();
@@ -276,5 +293,46 @@ describe('ApifyActorProvider', () => {
     expect(await provider.runLog('run-1')).toBe('line');
     sdk.log.get.mockResolvedValue(undefined);
     expect(await provider.runLog('run-1')).toBeNull();
+  });
+
+  describe('validateInput', () => {
+    it('is valid when the form accepts the input', async () => {
+      sdk.actor.validateInput.mockResolvedValue(true);
+      await expect(provider.validateInput('a/b', { x: 1 })).resolves.toEqual({
+        valid: true,
+      });
+      expect(sdk.actor.validateInput).toHaveBeenCalledWith({ x: 1 });
+    });
+
+    it("gives the form's own message for a 400", async () => {
+      sdk.actor.validateInput.mockRejectedValue(
+        new sdk.ApifyApiError(
+          400,
+          'post',
+          '"postedLimit" "1h" is not supported',
+        ),
+      );
+      await expect(provider.validateInput('a/b', {})).resolves.toEqual({
+        valid: false,
+        reason: '"postedLimit" "1h" is not supported',
+      });
+    });
+
+    it('says the input does not fit when the answer is false', async () => {
+      sdk.actor.validateInput.mockResolvedValue(false);
+      await expect(provider.validateInput('a/b', {})).resolves.toEqual({
+        valid: false,
+        reason: 'the input does not fit the input form',
+      });
+    });
+
+    it('throws any other error', async () => {
+      sdk.actor.validateInput.mockRejectedValue(
+        new sdk.ApifyApiError(503, 'post'),
+      );
+      await expect(provider.validateInput('a/b', {})).rejects.toThrow(
+        'HTTP 503',
+      );
+    });
   });
 });

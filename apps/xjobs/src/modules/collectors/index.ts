@@ -9,6 +9,7 @@ export { LinkedinPostsCollector } from './providers/linkedin-posts.collector';
 export {
   ApifyActorProvider,
   ApifyRunError,
+  type InputCheck,
 } from './providers/apify/apify.provider';
 export { SearchNotStartedError } from './utils/search-not-started';
 export type {

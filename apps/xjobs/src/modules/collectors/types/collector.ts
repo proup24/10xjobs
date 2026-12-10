@@ -62,6 +62,8 @@ export interface SegmentResult {
    * did not report); set, the run is stored but no cursor moves.
    */
   incomplete?: string | null;
+  /** The actor's status message for the run; stored as the run's error when it returned no rows. */
+  statusMessage?: string | null;
 }
 
 /** How a channel's actor runs; the values live in the channel's job config. */

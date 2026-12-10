@@ -1,7 +1,6 @@
 import { Channel } from 'src/common/enums';
 import {
   linkedinMemberWords,
-  mergedExperienceLevel,
   mergedLinkedinKeyword,
 } from 'src/modules/collectors/providers/mappers/linkedin-job-board.mapper';
 import { linkedinKeyword } from 'src/modules/queries/channels/linkedin_keyword';
@@ -86,14 +85,10 @@ export function halfKeywords(group: GroupCandidate): {
 
 /**
  * The params the three runs search with: the first member's place and work
- * type, and the union of the members' levels (`mergedExperienceLevel`), as
- * the collector does.
+ * type, as the collector does (the new search takes no level).
  */
 export function searchParams(group: GroupCandidate): Record<string, unknown> {
-  return {
-    ...group.members[0].params,
-    experienceLevel: mergedExperienceLevel(group.members),
-  };
+  return { ...group.members[0].params };
 }
 
 /** Three runs, each reserving its charge cap. */

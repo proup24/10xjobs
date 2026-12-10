@@ -11,7 +11,6 @@ import { ApifyActorProvider } from './apify/apify.provider';
 import {
   harvestGroupKey,
   type HarvestJobSearchInput,
-  mergedExperienceLevel,
   linkedinBoardKeyword,
   toHarvestJobSearchInput,
 } from './mappers/linkedin-job-board.mapper';
@@ -21,7 +20,7 @@ import {
  * group builders by their search (`harvestGroupKey`: place and work type,
  * every experience level merged into one search), so a segment runs one
  * search and every item the run returns belongs to every member. The input
- * never depends on the segment's window: the actor is asked for the last hour.
+ * never depends on the segment's window: the actor is asked for the past 24 hours.
  * Nothing is matched by text, and the run's `maxItems` and charge cap bound
  * that one search alone.
  */
@@ -46,14 +45,23 @@ export class LinkedinJobBoardCollector {
       (first) =>
         toHarvestJobSearchInput(
           linkedinBoardKeyword(segment.queries),
-          {
-            ...first.params,
-            experienceLevel: mergedExperienceLevel(segment.queries),
-          },
+          first.params,
           rows,
         ),
       harvestGroupKey,
     );
+  }
+
+  /** The actor and the input `collect` sends for the segment; throws like `input`. */
+  inputFor(segment: SegmentSearch): {
+    actor: string;
+    input: Record<string, unknown>;
+  } {
+    const config = LinkedinJobBoardCollector.config;
+    return {
+      actor: config.actor,
+      input: { ...this.input(segment, config.maxRowsPerSearch) },
+    };
   }
 
   async collect(segment: SegmentSearch): Promise<SegmentResult> {
@@ -61,14 +69,14 @@ export class LinkedinJobBoardCollector {
     const rows = config.maxRowsPerSearch;
     const maxChargeUsd = config.maxRunChargeUsd;
     // Throws for a place with no geoId; that failure must reach the caller.
-    const input = this.input(segment, rows);
-    const { items, costUsd, runId } = await this.actor.run(
+    const { input } = this.inputFor(segment);
+    const { items, costUsd, runId, statusMessage } = await this.actor.run(
       config.actor,
-      { ...input },
+      input,
       { maxChargeUsd },
     );
 
-    // The actor reports no position; dataset order is newest first.
+    // The actor reports no position; `rank` is dataset order (the new search has no sort).
     const found = items.map((payload, i) => ({ rank: i + 1, payload }));
     // Full only at the row limit; LinkedIn's total is stored, never judged.
     const truncated = items.length >= rows;
@@ -77,6 +85,7 @@ export class LinkedinJobBoardCollector {
       unattributed: [],
       truncatedQueryIds: truncated ? segment.queries.map(({ id }) => id) : [],
       fetched: items.length,
+      statusMessage,
       searchTotals: searchTotals(items[0]),
       costUsd,
       capped: reachedChargeCap(costUsd, maxChargeUsd),

@@ -19,14 +19,14 @@ Same as the earlier phases: each slice is a short brief covering the goal, what 
 
 ## Slices
 
-| #   | Slice                                                     | Status |
-| --- | --------------------------------------------------------- | ------ |
-| 01  | [Job board on the new search](01-job-board-new-search.md) | Brief  |
-| 02  | [Searches over the row cap](02-searches-over-row-cap.md)  | Brief  |
-| 03  | [Cadence from data](03-cadence-from-data.md)              | Brief  |
-| 04  | [Manual run in the engine](04-manual-run-engine.md)       | Brief  |
-| 05  | [Manual run page](05-manual-run-page.md)                  | Brief  |
-| 06  | [Through to matches](06-through-to-matches.md)            | Brief  |
+| #   | Slice                                                     | Status             |
+| --- | --------------------------------------------------------- | ------------------ |
+| 01  | [Job board on the new search](01-job-board-new-search.md) | Building (PR #231) |
+| 02  | [Searches over the row cap](02-searches-over-row-cap.md)  | Brief              |
+| 03  | [Cadence from data](03-cadence-from-data.md)              | Brief              |
+| 04  | [Manual run in the engine](04-manual-run-engine.md)       | Brief              |
+| 05  | [Manual run page](05-manual-run-page.md)                  | Brief              |
+| 06  | [Through to matches](06-through-to-matches.md)            | Brief              |
 
 **Slice 01 comes first** _(user)_: collection has been down since 2026-12-04, and every later slice assumes 24-hour runs work.
 

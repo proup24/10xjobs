@@ -19,6 +19,7 @@ import {
   type SegmentResult,
   ApifyActorProvider,
   ApifyRunError,
+  type InputCheck,
 } from 'src/modules/collectors';
 import {
   type BatchFile,
@@ -52,16 +53,19 @@ import { channelJobsConfig } from './config';
 import { IngestQueue } from '../ingest';
 import { canHalve, halve, nextParts } from './splits';
 import { CollectionSummary, SegmentOutcome } from './types';
+
+/** A run stored this tick, as the all-empty rule sees it. */
+interface StoredRun {
+  runId: string;
+  fetched: number;
+  /** Stopped by our own charge limit: it may have fetched 0 rows for lack of money. */
+  capped: boolean;
+  statusMessage: string | null;
+}
 const HOUR_MS = 3_600_000;
 
 /** Scheduler id and job name of a channel's recurring collect job. */
 export const COLLECT_JOB = 'collect';
-
-/**
- * Each LinkedIn job board search asks only for the last hour, and segments run
- * one after another: a tick longer than this leaves postings uncollected.
- */
-const LINKEDIN_JOB_BOARD_TICK_LIMIT_MS = 60 * 60_000;
 
 /** An Indeed run is not started with less than this left of the day's budget. */
 const INDEED_MIN_LEFT_USD = 0.001;
@@ -201,6 +205,19 @@ export class CollectionService {
           });
       }
 
+    const rejection = await this.checkInputForm(
+      channel,
+      segments,
+      until,
+      budget,
+    );
+    if (rejection) {
+      this.logSummary(summary, until);
+      throw rejection;
+    }
+    /** Every run stored this tick, halves included. */
+    const stored: StoredRun[] = [];
+
     for (const [index, segment] of segments.entries()) {
       if (this.stopping) {
         const left = segments.slice(index);
@@ -221,29 +238,35 @@ export class CollectionService {
         summary,
         groups.get(segment.key),
         budget,
+        stored,
       );
     }
 
-    if (isLinkedinJobBoard(channel)) {
+    // Skipped and failed segments are not in the list: only stored runs count.
+    // A run our own charge limit stopped may be empty for lack of money, so the
+    // rule needs one uncapped run; any run with rows, capped or not, saves the tick.
+    const counted = stored.filter(({ capped }) => !capped);
+    const allEmpty =
+      channelJobsConfig[channel].failWhenAllEmpty &&
+      counted.length > 0 &&
+      stored.every(({ fetched }) => fetched === 0);
+    if (allEmpty) {
+      await this.segments.markRunsFailed(
+        counted.map(({ runId }) => runId),
+        `Every run of this tick returned 0 rows; the actor may have rejected the input. Status: ${counted[0].statusMessage ?? 'none'}`,
+      );
+    }
+
+    if (!allEmpty && isLinkedinJobBoard(channel)) {
       await this.rememberSplits(channel, groups, remembered, until);
       // Only a tick that reached every group knows which splits are stale.
       if (summary.segmentsDeferred === 0)
         await this.pruneSplits(channel, [...groups.keys()]);
     }
 
-    const durationMs = Date.now() - until.getTime();
-    this.logger.log(
-      [...Object.entries(summary), ['durationMs', durationMs]]
-        .map(([key, value]) => `${key}=${value}`)
-        .join(' '),
-    );
-    if (
-      isLinkedinJobBoard(channel) &&
-      durationMs > LINKEDIN_JOB_BOARD_TICK_LIMIT_MS
-    )
-      this.logger.warn(
-        `${channel} collection took ${Math.round(durationMs / 60_000)} minutes, over 60: jobs may be missed, because each search asks only for the last hour`,
-      );
+    this.logSummary(summary, until);
+    if (allEmpty)
+      throw new Error(`${channel} tick failed: every run returned 0 rows`);
     // Runs that happened: stored or failed. Skips and deferrals (shutdown, daily
     // budget) are not runs, so they never cancel one that did happen.
     if (summary.segmentsFailed > 0 && summary.batches === 0)
@@ -251,6 +274,70 @@ export class CollectionService {
         `${channel} collection failed for all ${summary.segmentsFailed} segments`,
       );
     return summary;
+  }
+
+  private logSummary(summary: CollectionSummary, until: Date): void {
+    const durationMs = Date.now() - until.getTime();
+    this.logger.log(
+      [...Object.entries(summary), ['durationMs', durationMs]]
+        .map(([key, value]) => `${key}=${value}`)
+        .join(' '),
+    );
+  }
+
+  /**
+   * Asks the actor's input form (free, no run starts) whether it accepts the
+   * input of the tick's first segment, which every other segment shares in
+   * shape. A rejection records every planned segment as failed at no cost and
+   * returns the error to throw before any run or split. A check that cannot run does not stop the
+   * tick.
+   */
+  private async checkInputForm(
+    channel: Channel,
+    segments: SearchSegment[],
+    until: Date,
+    budget: DailyBudget | undefined,
+  ): Promise<Error | undefined> {
+    if (segments.length === 0) return;
+    const config = channelJobsConfig[channel];
+    const first = segments[0];
+    let check: InputCheck;
+    let actor: string;
+    try {
+      const search = buildSearch(
+        channel,
+        first,
+        segmentWindow(first.members, until, config.window),
+        chargesFromBudget(channel) && budget
+          ? Math.min(budget.leftUsd, config.run.maxRunChargeUsd)
+          : undefined,
+      );
+      const built = this.inputFor(search);
+      if (!built) return;
+      actor = built.actor;
+      check = await this.apify.validateInput(built.actor, built.input);
+    } catch (error) {
+      this.logger.warn(
+        `${channel} input form check could not run: ${message(error)}`,
+      );
+      return;
+    }
+    if (check.valid) return;
+    const error = new Error(
+      `Input rejected by ${actor}'s input form: ${check.reason}`,
+    );
+    for (const segment of segments) {
+      const window = segmentWindow(segment.members, until, config.window);
+      const failed = buildRun(
+        randomUUID(),
+        segment,
+        buildSearch(channel, segment, window),
+        new Date(),
+      );
+      failed.costMicroUsd = 0;
+      await this.recordFailure(failed, error);
+    }
+    return new Error(`${channel} input rejected: ${check.reason}`);
   }
 
   /**
@@ -307,9 +394,9 @@ export class CollectionService {
    * board run asks for the channel's one row limit. A full run of more than
    * one keyword unit (`canHalve`: one member each, except harvestapi's
    * same-keyword levels) was stored without moving cursors: it is halved and
-   * each half run at once over the same hour, down to one unit. A full run of
+   * each half run at once over the same window, down to one unit. A full run of
    * one unit moved its cursors like any other, and older postings of that
-   * hour are lost (unless it was capped, which keeps its cursors). Every run
+   * window are lost (unless it was capped, which keeps its cursors). Every run
    * of a tick starts here, so a check before each run (shutdown, spend)
    * covers splits too.
    */
@@ -320,6 +407,7 @@ export class CollectionService {
     summary: CollectionSummary,
     group: GroupTally | undefined,
     budget: DailyBudget | undefined,
+    stored: StoredRun[],
   ): Promise<void> {
     if (this.stopping) {
       summary.segmentsDeferred += 1;
@@ -358,6 +446,12 @@ export class CollectionService {
       return;
     }
     summary.batches += 1;
+    stored.push({
+      runId: outcome.runId as string,
+      fetched: outcome.fetched,
+      capped: outcome.capped ?? false,
+      statusMessage: outcome.statusMessage ?? null,
+    });
 
     // Judged on the members the run searched: its claim may have dropped some.
     const searched = outcome.searched;
@@ -368,14 +462,22 @@ export class CollectionService {
         group.split = true;
       }
       for (const half of halve(searched))
-        await this.collectSegment(channel, half, until, summary, group, budget);
+        await this.collectSegment(
+          channel,
+          half,
+          until,
+          summary,
+          group,
+          budget,
+          stored,
+        );
       return;
     }
     if (group) group.maxReturned = Math.max(group.maxReturned, outcome.fetched);
-    // A capped run kept its cursors, so the next tick re-covers the hour: nothing is lost.
+    // A capped run kept its cursors, so the next tick re-covers the window: nothing is lost.
     if (splittable && outcome.truncated && !outcome.capped)
       this.logger.warn(
-        `${segment.key} is full at ${boardRun(channel).maxRowsPerSearch} rows; older postings in this hour are lost`,
+        `${segment.key} is full at ${boardRun(channel).maxRowsPerSearch} rows; older postings in this window are lost`,
       );
   }
 
@@ -640,6 +742,9 @@ export class CollectionService {
         this.logger.warn(
           `Segment ${segment.key} run is incomplete (${result.incomplete}); its ${result.fetched} rows are stored and the window is searched again next tick`,
         );
+      } else if (result.fetched === 0) {
+        // A run that found nothing keeps the actor's reason, such as a rejected input.
+        run.error = result.statusMessage ?? null;
       }
       batch = buildBatch(search, result, run.id);
       const full = result.truncatedQueryIds.length > 0;
@@ -694,6 +799,8 @@ export class CollectionService {
       truncated: result.truncatedQueryIds.length > 0,
       capped: run.capped,
       fetched: result.fetched,
+      runId,
+      statusMessage: result.statusMessage ?? null,
       searched: owned,
     };
   }
@@ -779,6 +886,22 @@ export class CollectionService {
       advance,
     );
     return itemCount;
+  }
+
+  /** The actor and input a segment's run would send; null where there is no form to check. */
+  private inputFor(
+    segment: SegmentSearch,
+  ): { actor: string; input: Record<string, unknown> } | null {
+    switch (segment.channel) {
+      case Channel.LINKEDIN_JOB_BOARD:
+        return this.linkedinJobs.inputFor(segment);
+      case Channel.LINKEDIN_POSTS:
+        return this.linkedinPosts.inputFor(segment);
+      case Channel.INDEED:
+        return this.indeed.inputFor(segment);
+      default:
+        return null;
+    }
   }
 
   private fetch(segment: SegmentSearch): Promise<SegmentResult> {

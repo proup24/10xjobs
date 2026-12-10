@@ -60,7 +60,7 @@ export class LinkedinJobBoardCheapCollector {
     const rows = config.maxRowsPerSearch;
     const maxChargeUsd = config.maxRunChargeUsd;
     const input = this.input(segment, rows);
-    const { items, costUsd, runId } = await this.actor.run(
+    const { items, costUsd, runId, statusMessage } = await this.actor.run(
       config.actor,
       input,
       {
@@ -77,6 +77,7 @@ export class LinkedinJobBoardCheapCollector {
       unattributed: [],
       truncatedQueryIds: truncated ? segment.queries.map(({ id }) => id) : [],
       fetched: items.length,
+      statusMessage,
       searchTotals: null,
       costUsd,
       capped: reachedChargeCap(costUsd, maxChargeUsd),
