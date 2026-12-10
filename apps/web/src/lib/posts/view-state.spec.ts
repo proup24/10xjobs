@@ -18,6 +18,14 @@ describe('readPostsViewState', () => {
   });
 });
 
+describe('held list', () => {
+  it('reads ?list=held', () => {
+    expect(readPostsViewState(new URLSearchParams('list=held')).list).toBe(
+      'held',
+    );
+  });
+});
+
 describe('postsViewStateHref', () => {
   const base = {
     list: 'matches',

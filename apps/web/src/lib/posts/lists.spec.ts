@@ -1,7 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { matchRow } from '@/components/matches/test-fixtures';
-import { failedReasons, pickFailedReason, toListRow } from './lists';
+import type { PostDetails } from './load';
+import {
+  failedReasons,
+  pickFailedReason,
+  reviewDestination,
+  toListRow,
+} from './lists';
 
 const role = (over: Parameters<typeof matchRow>[0]) =>
   matchRow({ kind: 'post_role', ...over });
@@ -60,5 +66,42 @@ describe('toListRow', () => {
 
   it('keeps null facts null', () => {
     expect(toListRow(role({ facts: null })).facts).toBeNull();
+  });
+});
+
+describe('reviewDestination', () => {
+  const d = (email: unknown, value: string, confidence: string) =>
+    ({
+      howToApply: { kinds: ['email'], email, links: [] },
+      verdict: { value, reason: 'hiring', confidence },
+    }) as unknown as PostDetails;
+
+  it('is held_sure for a sure hiring post with an email', () => {
+    expect(reviewDestination(d('Jo@Acme.com', 'hiring', 'sure'))).toBe(
+      'held_sure',
+    );
+  });
+
+  it('is held_unsure for an unsure hiring post with an email', () => {
+    expect(reviewDestination(d('jo@acme.com', 'hiring', 'unsure'))).toBe(
+      'held_unsure',
+    );
+  });
+
+  it('is matches without a usable address', () => {
+    expect(reviewDestination(d(null, 'hiring', 'sure'))).toBe('matches');
+    expect(reviewDestination(d('not an address', 'hiring', 'sure'))).toBe(
+      'matches',
+    );
+  });
+
+  it('is matches when the verdict is not hiring', () => {
+    expect(reviewDestination(d('jo@acme.com', 'not_hiring', 'sure'))).toBe(
+      'matches',
+    );
+  });
+
+  it('is matches for no details', () => {
+    expect(reviewDestination(null)).toBe('matches');
   });
 });

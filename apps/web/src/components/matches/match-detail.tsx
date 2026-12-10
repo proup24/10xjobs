@@ -97,10 +97,14 @@ function ReviewReason({
   row,
   onDecide,
   onReport,
+  approveLabel = 'Move to matches',
+  approvedText = DECIDED.qualified,
 }: {
   row: MatchRow;
   onDecide?: Decide;
   onReport?: Report;
+  approveLabel?: string;
+  approvedText?: string;
 }) {
   const [pending, setPending] = useState(false);
   const field = row.reviewField ?? '';
@@ -121,7 +125,7 @@ function ReviewReason({
       result = { status: 'failed' };
     }
     if (result.status === 'saved') {
-      toast.success(DECIDED[choice]);
+      toast.success(choice === 'qualified' ? approvedText : DECIDED[choice]);
       return true;
     }
     toast.error(
@@ -186,7 +190,7 @@ function ReviewReason({
               }
             }}
           >
-            Move to matches
+            {approveLabel}
           </Button>
           <ConfirmDialog
             trigger={
@@ -388,6 +392,8 @@ export function MatchDetail({
   scope,
   onBack,
   sendHeld = false,
+  approveLabel,
+  approvedText,
 }: {
   /** The job's rows, one per matching profile; non-empty. */
   rows: MatchRow[];
@@ -414,6 +420,9 @@ export function MatchDetail({
   onBack?: () => void;
   /** The role's email is held by the send fit: the line of the check that held it says so (posts). */
   sendHeld?: boolean;
+  /** The review approve button's text and its toast; "Move to matches" by default. */
+  approveLabel?: string;
+  approvedText?: string;
 }) {
   const [profileId, setProfileId] = useState(rows[0]?.profileId);
   // The caller chose which rows to show; a closed job it passes still shows.
@@ -523,6 +532,8 @@ export function MatchDetail({
           row={shown}
           onDecide={onDecide}
           onReport={onReport}
+          approveLabel={approveLabel}
+          approvedText={approvedText}
         />
       )}
 

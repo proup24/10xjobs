@@ -83,6 +83,7 @@ const FIXED: Record<string, string> = {
     "Not emailed automatically: the location isn't confirmed for you",
   lead_stack_uncovered:
     "Not emailed automatically: its main technology isn't in your skills",
+  not_sure: 'Unsure hiring post: email it yourself',
 };
 
 /** The email that covers a role (`email_covering`), as the posts page reads it. */
@@ -137,11 +138,11 @@ export function coveredText(c: Covering): string {
     : `Other role of a post held for you to review${t}`;
 }
 
-/** Where the detail's link to a covering role goes: Applications once sent, else Posts. */
+/** Where the detail's link to a covering role goes: Applications once sent, else Held. */
 export function coveringHref(c: Covering, state: PostsViewState): string {
   return c.status === 'sent'
     ? appViewHref({ status: 'applied', job: c.jobId })
-    : postsViewStateHref({ ...state, list: 'matches', job: c.jobId });
+    : postsViewStateHref({ ...state, list: 'held', job: c.jobId });
 }
 
 /** The codes of a role the send fit holds back: not holds, the user may email it by hand. */
@@ -169,7 +170,7 @@ export function fitBlock(
 
 /**
  * Why a post role is not emailed, as words, from a `post_email_block` code. Null when the page
- * already says why (not_sure, not_qualified, no_email, rescued, group_decided, and email_settled
+ * already says why (not_qualified, no_email, rescued, group_decided, and email_settled
  * for a sent email, which Applications shows) and for any code this does not know: a raw code
  * is never shown.
  */

@@ -14,6 +14,8 @@ export type EmptyKind =
   | { kind: 'draft'; finishHref: string }
   | { kind: 'no-matches-24h'; weekHref: string }
   | { kind: 'no-matches-7d' }
+  | { kind: 'no-held-24h'; weekHref: string }
+  | { kind: 'no-held-7d' }
   | { kind: 'no-listing-search' }
   | { kind: 'no-review-24h'; weekHref: string }
   | { kind: 'no-review-7d' }
@@ -100,6 +102,14 @@ const TEXT: Record<EmptyKind['kind'], [string, string | null]> = {
   'no-matches-7d': [
     'No matches yet',
     "New jobs are matched as they're collected.",
+  ],
+  'no-held-24h': [
+    'Nothing held in the last 24 hours',
+    'Posts that match you but were not emailed show here, with why.',
+  ],
+  'no-held-7d': [
+    'Nothing held',
+    'Posts that match you but were not emailed show here, with why.',
   ],
   'no-listing-search': [
     'No job board search is on',

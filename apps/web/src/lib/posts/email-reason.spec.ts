@@ -39,6 +39,7 @@ describe('emailReasonText', () => {
     ['webhook_sent', 'Sent to your webhook'],
     ['old_extraction', 'Read by an older version; not emailed'],
     ['group_pending', 'Another post of this listing is being emailed'],
+    ['not_sure', 'Unsure hiring post: email it yourself'],
   ])('%s', (code, text) => {
     expect(emailReasonText(code, {})).toBe(text);
   });
@@ -49,7 +50,6 @@ describe('emailReasonText', () => {
   });
 
   it.each([
-    'not_sure',
     'not_qualified',
     'no_email',
     'rescued',

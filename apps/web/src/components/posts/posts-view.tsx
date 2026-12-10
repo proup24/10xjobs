@@ -21,7 +21,7 @@ import {
   profileItems,
   profileLabels as labelsOf,
 } from '@/lib/lists/profile-items';
-import { useJobDetail } from '@/lib/lists/use-job-detail';
+import { useBlockedAddress, useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListView } from '@/lib/lists/use-list-view';
 import { useNow } from '@/lib/lists/use-now';
 import { usePagedList } from '@/lib/lists/use-paged-list';
@@ -39,7 +39,7 @@ import {
 } from '@/lib/posts/email-reason';
 import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
-import { pickFailedReason } from '@/lib/posts/lists';
+import { pickFailedReason, reviewDestination } from '@/lib/posts/lists';
 import {
   postsViewStateHref,
   readPostsView,
@@ -58,6 +58,7 @@ type Profile = { id: string; label: string; state: 'draft' | 'published' };
 
 const LISTS: { value: PostList; label: string }[] = [
   { value: 'matches', label: 'Matches' },
+  { value: 'held', label: 'Held' },
   { value: 'review', label: 'Review' },
   { value: 'disqualified', label: 'Disqualified' },
   { value: 'junk', label: 'Junk' },
@@ -66,12 +67,14 @@ const LISTS: { value: PostList; label: string }[] = [
 type DayKind = Extract<EmptyKind, { weekHref: string }>['kind'];
 type WeekKind =
   | 'no-matches-7d'
+  | 'no-held-7d'
   | 'no-review-7d'
   | 'no-disqualified-7d'
   | 'no-junk-7d';
 
 const EMPTY: Record<PostList, { day: DayKind; week: WeekKind }> = {
   matches: { day: 'no-matches-24h', week: 'no-matches-7d' },
+  held: { day: 'no-held-24h', week: 'no-held-7d' },
   review: { day: 'no-review-24h', week: 'no-review-7d' },
   disqualified: { day: 'no-disqualified-24h', week: 'no-disqualified-7d' },
   junk: { day: 'no-junk-24h', week: 'no-junk-7d' },
@@ -124,7 +127,8 @@ function UnblockControls({ rows }: { rows: MatchRow[] }) {
  * The open post's rescue button: Undo rescue on a rescued post with no decision; Rescue on a
  * Junk post or a Disqualified role (not one a Junk rescue of its post covers). On a role rejected for a blocked author, Unblock comes
  * instead (it names the author from the check, so the list rows carry no checks), nor on one the user moved out of Review (`post_rescue` refuses it: its raw
- * outcome is still review).
+ * outcome is still review). A role on Disqualified for its blocked address gets none: a hand
+ * send would be refused anyway.
  */
 function rescueControl(f: {
   jobId: string;
@@ -132,6 +136,8 @@ function rescueControl(f: {
   rows: MatchRow[];
   details: PostDetails | null;
   rescues: RescueRow[];
+  /** Disqualified for its blocked contact address: a hand send would be refused anyway. */
+  blockedAddress: boolean;
   onClose: () => void;
 }): React.ReactNode {
   const { jobId, onClose } = f;
@@ -146,6 +152,8 @@ function rescueControl(f: {
   if (f.list === 'junk' && f.details && f.rows.length === 0)
     return <RescueControls jobId={jobId} mode="rescue" onClose={onClose} />;
   if (f.list !== 'disqualified' || f.rows.length === 0) return null;
+  if (f.blockedAddress || f.details?.emailReason === 'blocked_address')
+    return null;
   if (f.rows.some((r) => r.reviewChoice != null)) return null;
   if (f.rows.some((r) => hasFailed(r.checks, 'blockedAuthor')))
     return <UnblockControls rows={f.rows} />;
@@ -153,9 +161,11 @@ function rescueControl(f: {
 }
 
 /**
- * The open role's Email by hand button: a Matches post role, not rescued and with no decision,
- * that the send fit holds back (or skipped for it at deploy, `email_settled`), with no hand email
- * under way (none, cancelled, or skipped and surely not sent).
+ * The open role's Email by hand button: a Matches or Held post role, not rescued and with no
+ * decision, that another email covers, that the send fit holds back (or skipped for it at deploy,
+ * `email_settled`), or that the user approved though the post is not surely hiring (`not_sure`:
+ * the dialog then asks), with no hand email under way (none, cancelled, or skipped and surely
+ * not sent). The hand rules (`email_hand_options`) still refuse what they refuse.
  */
 function handSendControl(f: {
   jobId: string;
@@ -169,7 +179,11 @@ function handSendControl(f: {
   onSent: (jobId: string) => Promise<() => Promise<void>>;
 }): React.ReactNode {
   const { details, handEmail } = f;
-  if (f.list !== 'matches' || details?.kind !== 'post_role' || details.rescue)
+  if (
+    (f.list !== 'matches' && f.list !== 'held') ||
+    details?.kind !== 'post_role' ||
+    details.rescue
+  )
     return null;
   if (!f.rows.every((r) => r.decisionStatus == null)) return null;
   const ctx = emailContextFor(f.emailEnv ?? NO_EMAIL_ENV, {
@@ -177,8 +191,12 @@ function handSendControl(f: {
     profileIds: f.profileIds,
     profileLabels: f.profileLabels,
   });
+  // `not_sure` is any verdict short of hiring + sure: only Held holds approved unsure hiring
+  // posts (on Matches it may be a not-hiring post, which the hand rules refuse).
+  const unsure = details.emailReason === 'not_sure' && f.list === 'held';
   if (
     details.emailReason !== 'covered' &&
+    !unsure &&
     !fitBlock(details.emailReason, ctx.settled)
   )
     return null;
@@ -197,6 +215,7 @@ function handSendControl(f: {
           ? parseCovering(details.covering)
           : null
       }
+      unsure={unsure}
     />
   );
 }
@@ -285,6 +304,7 @@ function PostListPane({
 function OpenPost({
   jobId,
   state,
+  params,
   profiles,
   labels,
   profileLabels,
@@ -299,6 +319,8 @@ function OpenPost({
 }: {
   jobId: string;
   state: PostsViewState;
+  /** The open list's read, for the open role's list facts (a blocked address). */
+  params: ListParams;
   profiles: Profile[];
   labels: Labels;
   profileLabels: Record<string, string>;
@@ -311,11 +333,14 @@ function OpenPost({
   onDecideJob: DecideJob;
   onHandSent: (jobId: string) => Promise<() => Promise<void>>;
 }) {
+  const listedBlocked = useBlockedAddress(params, jobId);
+  const blockedAddress = state.list === 'disqualified' && listedBlocked;
   const { selected, allRows, details, handEmail, rescues } = useJobDetail(
     'posts',
     jobId,
     state.list,
     { userId, profiles },
+    blockedAddress,
   );
   // In one profile, show that profile's reasons when it matched the job.
   const own = selected?.filter((r) => r.profileId === state.profile) ?? [];
@@ -349,6 +374,7 @@ function OpenPost({
     rows: detailRows,
     details,
     rescues,
+    blockedAddress,
     onClose,
   });
   const handSend = handSendControl({
@@ -375,8 +401,14 @@ function OpenPost({
   // A live rescue with no decision is decided like any match, match rows or none (a Junk
   // rescue has none).
   const openRescue = rescues.find((r) => r.jobId === jobId);
+  // Held and Matches are decided alike, except while the role's hand email is live: the claim
+  // skips an email whose job was decided, so a decision would cancel it. Cancel email comes first.
+  const emailLive =
+    handEmail?.status === 'pending' || handEmail?.status === 'sending';
+  const decides =
+    (state.list === 'matches' || state.list === 'held') && !emailLive;
   const decidableRescue =
-    state.list === 'matches' &&
+    decides &&
     Boolean(details?.rescue) &&
     openRescue !== undefined &&
     openRescue.decisionStatus == null;
@@ -407,8 +439,21 @@ function OpenPost({
         <MatchEmpty kind="not-found" />
       </div>
     );
+  const destination = reviewDestination(details);
+  const approve =
+    state.list !== 'review'
+      ? {}
+      : destination === 'held_sure'
+        ? {
+            approveLabel: 'Approve, email it',
+            approvedText: 'Approved, in Held',
+          }
+        : destination === 'held_unsure'
+          ? { approveLabel: 'Move to Held', approvedText: 'Moved to Held' }
+          : {};
   return (
     <MatchDetail
+      {...approve}
       rows={detailRows}
       labels={labels}
       profileLabels={profileLabels}
@@ -420,7 +465,7 @@ function OpenPost({
       sendHeld={sendHeld}
       onDecide={state.list === 'review' && !decided ? decide : undefined}
       onDecideJob={
-        !decided && (state.list === 'matches' || state.list === 'review')
+        !decided && (decides || state.list === 'review')
           ? onDecideJob
           : undefined
       }
@@ -566,6 +611,7 @@ export function PostsView({
             <OpenPost
               jobId={state.job}
               state={state}
+              params={params}
               profiles={profiles}
               labels={labels}
               profileLabels={profileLabels}

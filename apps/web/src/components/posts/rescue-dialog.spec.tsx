@@ -456,6 +456,9 @@ describe('Confirm', () => {
       ),
     );
     expect(push).toHaveBeenCalledWith('/posts');
+    // The emailed role lands in Held, being emailed, not in Matches.
+    expect(toast.success).toHaveBeenCalledWith('In Held, being emailed');
+    expect(toast.success).not.toHaveBeenCalledWith('Moved to Matches');
   });
 
   it('a hand send reads the email env again, and so does its Undo', async () => {

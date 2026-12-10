@@ -32,7 +32,8 @@ import {
  * toast's Undo restores them too. The answer may come after the user moved on (`current` is the
  * view the URL has then): it opens or closes nothing unless the decided job is still open, and a
  * job decision opens the next job only in the list it was picked from. A hand-sent role
- * (`handSent`) leaves and opens the next job the same way, with no save and no toast.
+ * (`handSent`) leaves and opens the next job the same way, with no save and no toast; from Held
+ * it stays (it is still held, now being emailed) and the lists and counts are read again.
  */
 const sameList = (a: ListParams, b: ListParams) =>
   listKey(a).join('|') === listKey(b).join('|');
@@ -60,7 +61,7 @@ export function useListDecisions(
    */
   const leave = async (jobId: string, everywhere: boolean) => {
     const lists: ListName[] = everywhere
-      ? [...new Set<ListName>([params.list, 'matches', 'review'])]
+      ? [...new Set<ListName>([params.list, 'matches', 'held', 'review'])]
       : [params.list];
     await Promise.all([
       everywhere
@@ -156,9 +157,15 @@ export function useListDecisions(
 
   // A hand-sent role leaves Matches and Review like a decided job, with nothing saved here (the
   // email is its own action) and no toast (the Send's toast has the Undo): `putBack` is its undo.
+  // Sent from Held, it stays in Held ("Being emailed") and open: the lists, the counts and its
+  // detail are read again, and an Undo reads them again too (it is held either way).
   const handSent =
     (visibleJobIds: string[]) =>
     async (jobId: string): Promise<() => Promise<void>> => {
+      if (params.list === 'held') {
+        void invalidate(jobId);
+        return () => invalidate(jobId);
+      }
       const undo = await leave(jobId, true);
       openNext(visibleJobIds, jobId);
       void invalidate(jobId, true);

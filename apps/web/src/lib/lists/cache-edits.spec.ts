@@ -74,6 +74,7 @@ const page = (
 const cursor = (jobId: string): Cursor => ({ k1: 'a', k2: 'b', jobId });
 const counts = (matches: { '24h': number; '7d': number }): Counts => ({
   matches,
+  held: { '24h': 7, '7d': 8 },
   review: { '24h': 1, '7d': 2 },
   disqualified: { '24h': 3, '7d': 4 },
   junk: { '24h': 5, '7d': 6 },
@@ -478,22 +479,24 @@ describe('dropJob', () => {
       { ...disq, window: '7d' },
       { ...disq, profile: 'p1' },
       { ...posts, list: 'junk' },
+      { ...posts, list: 'held' },
       { ...posts, list: 'matches' },
       { ...board, list: 'review' },
     ];
     for (const p of keys) qc.setQueryData(listKey(p), pages(['A', 'X']));
     const counts = {
       matches: { '24h': 2, '7d': 2 },
+      held: { '24h': 2, '7d': 2 },
       review: { '24h': 2, '7d': 2 },
       disqualified: { '24h': 2, '7d': 2 },
       junk: { '24h': 2, '7d': 2 },
     };
     qc.setQueryData(countsKey(posts), counts);
     qc.setQueryData(countsKey({ ...posts, profile: 'p1' }), counts);
-    dropJob(qc, 'posts', 'X', ['review', 'disqualified', 'junk']);
-    for (const p of keys.slice(0, 4)) expect(ids(qc, p)).toEqual(['A']);
-    expect(ids(qc, keys[4])).toEqual(['A', 'X']);
+    dropJob(qc, 'posts', 'X', ['review', 'disqualified', 'junk', 'held']);
+    for (const p of keys.slice(0, 5)) expect(ids(qc, p)).toEqual(['A']);
     expect(ids(qc, keys[5])).toEqual(['A', 'X']);
+    expect(ids(qc, keys[6])).toEqual(['A', 'X']);
     const all = qc.getQueryData<Counts>(countsKey(posts));
     expect(all?.disqualified).toEqual({ '24h': 1, '7d': 1 });
     expect(all?.junk).toEqual({ '24h': 1, '7d': 1 });
@@ -514,6 +517,7 @@ describe('dropJob', () => {
     for (const p of keys) qc.setQueryData(listKey(p), pages(['A', 'X']));
     const counts = {
       matches: { '24h': 2, '7d': 2 },
+      held: { '24h': 2, '7d': 2 },
       review: { '24h': 2, '7d': 2 },
       disqualified: { '24h': 0, '7d': 0 },
       junk: { '24h': 0, '7d': 0 },
@@ -536,7 +540,9 @@ describe('Applications', () => {
     ({ jobId, status, reason: null, note: null }) as unknown as DecisionRow;
   const appPage = (rows: DecisionRow[], next: AppPage['next'] = null) => ({
     rows,
-    emails: Object.fromEntries(rows.map((r) => [r.jobId, { maybeSent: false }])),
+    emails: Object.fromEntries(
+      rows.map((r) => [r.jobId, { maybeSent: false }]),
+    ),
     next,
   });
   const ids = (qc: QueryClient, status: 'applied' | 'dismissed' | 'expired') =>
@@ -627,12 +633,12 @@ describe('Applications', () => {
       });
     setViewed(qc, 'applications', 'B');
     for (const p of [board, posts])
-      expect(
-        qc.getQueryData<Pages>(listKey(p))?.pages[0].jobs[0].viewed,
-      ).toBe(true);
+      expect(qc.getQueryData<Pages>(listKey(p))?.pages[0].jobs[0].viewed).toBe(
+        true,
+      );
   });
 
-  it('a Matches or posts decision also invalidates the job\'s Applications detail', async () => {
+  it("a Matches or posts decision also invalidates the job's Applications detail", async () => {
     for (const scope of ['board', 'indeed', 'posts'] as const) {
       const qc = new QueryClient();
       qc.setQueryData(['job', 'applications', 'J1'], 1);

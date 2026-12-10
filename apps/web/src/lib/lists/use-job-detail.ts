@@ -1,8 +1,12 @@
 'use client';
 
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import type { EmailRecord } from '@/lib/applications/emails';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { publishedRows, type MatchRow } from '@/lib/matches/group';
 import type { JobPosting } from '@/lib/matches/postings';
 import type { HandEmail } from '@/lib/posts/hand-send';
@@ -16,7 +20,13 @@ import {
   selectedFor,
   type JobDetail,
 } from './job-detail';
-import { jobKey, type DetailScope, type PageScope } from './keys';
+import { cachedBlockedAddress } from './cache-edits';
+import {
+  jobKey,
+  type DetailScope,
+  type ListParams,
+  type PageScope,
+} from './keys';
 
 type Client = ReturnType<typeof createSupabaseBrowserClient>;
 
@@ -59,13 +69,17 @@ export function useJobDetail(
     userId: string;
     profiles: { id: string; state: 'draft' | 'published' }[];
   },
+  /** Disqualified: the job is listed there for its blocked address. */
+  blockedAddress = false,
 ): OpenJob {
   const [supabase] = useState(createSupabaseBrowserClient);
   const { data } = useSuspenseQuery(
     detailQuery(supabase, who.userId, scope, jobId),
   );
   return {
-    selected: jobId ? selectedFor(data, jobId, list, who.profiles) : null,
+    selected: jobId
+      ? selectedFor(data, jobId, list, who.profiles, blockedAddress)
+      : null,
     allRows: publishedRows(data.rows, who.profiles),
     details: data.details,
     handEmail: data.handEmail,
@@ -118,4 +132,18 @@ export function useAppDecision(
     enabled: jobId !== null,
   });
   return jobId === null ? null : data?.decision;
+}
+
+/**
+ * Whether the list's cached pages hold the job as a blocked-address row (Disqualified), kept up
+ * to date with the cache. False while the list is not cached.
+ */
+export function useBlockedAddress(p: ListParams, jobId: string): boolean {
+  const qc = useQueryClient();
+  const read = () => cachedBlockedAddress(qc, p, jobId);
+  return useSyncExternalStore(
+    (onChange) => qc.getQueryCache().subscribe(onChange),
+    read,
+    read,
+  );
 }

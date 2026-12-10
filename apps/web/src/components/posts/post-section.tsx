@@ -168,11 +168,14 @@ function HowToApply({
       : null;
   // Only words that agree with the engine's own code.
   const fit = found && found.code === block ? found : null;
+  // `not_sure` is any verdict short of hiring + sure: only on Held is it an approved unsure
+  // hiring post (as the row has it).
+  const unsureElsewhere = emailReason === 'not_sure' && state.list !== 'held';
   const why = emailPending
     ? waitingText(emailReason, emailCtx)
     : fit
       ? sendFitText(fit, techLabel ?? ((c) => c))
-      : emailReason
+      : emailReason && !unsureElsewhere
         ? emailReasonText(emailReason, emailCtx)
         : null;
   return (
@@ -183,7 +186,10 @@ function HowToApply({
             <li className="flex flex-wrap items-center gap-2">
               <span className="break-all">{email}</span>
               {emailPending && <Badge variant="secondary">Email pending</Badge>}
-              {covering && <Badge variant="warning">Held</Badge>}
+              {/* Inside Held the list already says it. */}
+              {covering && state.list === 'matches' && (
+                <Badge variant="warning">Held</Badge>
+              )}
               {covering ? (
                 <TextLink href={coveringHref(covering, state)}>
                   {`${coveredText(covering)} →`}

@@ -95,22 +95,35 @@ export function PostRow({
     .filter(Boolean)
     .join(' · ');
   const how = applyWord(extras?.applyKinds);
-  const reason = list === 'disqualified' ? failedReason : null;
+  // A blocked-address role is on Disqualified for its address alone: no failed check to show.
+  const blocked = list === 'disqualified' && Boolean(item.blockedAddress);
+  const reason = blocked
+    ? emailReasonText('blocked_address')
+    : list === 'disqualified'
+      ? failedReason
+      : null;
   const code = extras?.emailReason ?? null;
   const emailCtx = emailContextFor(emailEnv, {
     jobId: item.jobId,
     profileIds: item.profileIds,
     profileLabels,
   });
-  // A hold shows under the Email pending badge; a reason it will not go, on Matches only.
-  const waiting = extras?.emailPending ? waitingText(code, emailCtx) : null;
+  // A live hand email is Being emailed: no automatic email's words beside it.
+  const handLive = Boolean(extras?.handLive);
+  const pending = !handLive && Boolean(extras?.emailPending);
+  // A hold shows under the Email pending badge; a reason it will not go, on Matches and Held.
+  const reasonList = !handLive && (list === 'matches' || list === 'held');
+  const waiting = pending ? waitingText(code, emailCtx) : null;
   const covering =
-    list === 'matches' && code === 'covered'
-      ? parseCovering(extras?.covering)
-      : null;
+    reasonList && code === 'covered' ? parseCovering(extras?.covering) : null;
+  // `not_sure` is any verdict short of hiring + sure: only on Held is it an approved unsure
+  // hiring post (a Matches role may be a rescued not-hiring post).
   const notEmailed = covering
     ? coveredText(covering)
-    : list === 'matches' && code && !isEmailHold(code)
+    : reasonList &&
+        code &&
+        !isEmailHold(code) &&
+        (code !== 'not_sure' || list === 'held')
       ? emailReasonText(code, emailCtx)
       : null;
   const age = job
@@ -166,10 +179,12 @@ export function PostRow({
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        {extras?.emailPending && (
-          <Badge variant="secondary">Email pending</Badge>
+        {handLive && <Badge variant="secondary">Being emailed</Badge>}
+        {pending && <Badge variant="secondary">Email pending</Badge>}
+        {/* Inside Held the list already says it. */}
+        {covering && list === 'matches' && (
+          <Badge variant="warning">Held</Badge>
         )}
-        {covering && <Badge variant="warning">Held</Badge>}
         {item.rescueOrigin && <Badge variant="success">Rescued</Badge>}
         {job?.unverified && <Badge variant="warning">Unverified</Badge>}
         {showProfiles &&

@@ -2,7 +2,7 @@ import type { Tab } from '@/lib/matches/group';
 import { defaultProfile, knownProfile } from '@/lib/matches/view-state';
 
 /** Which list the page shows. */
-export type PostList = 'matches' | 'review' | 'disqualified' | 'junk';
+export type PostList = 'matches' | 'held' | 'review' | 'disqualified' | 'junk';
 
 export type PostsViewState = {
   list: PostList;
@@ -20,7 +20,7 @@ const baseDefaults: PostsViewState = {
   job: null,
 };
 
-const LISTS: PostList[] = ['matches', 'review', 'disqualified', 'junk'];
+const LISTS: PostList[] = ['matches', 'held', 'review', 'disqualified', 'junk'];
 
 export function readPostsViewState(
   params: URLSearchParams,

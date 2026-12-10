@@ -1,4 +1,6 @@
+import { normalizeAddress } from '@xjobs/email';
 import type { MatchRow } from '@/lib/matches/group';
+import type { PostDetails } from './load';
 
 function firstFailed(checks: unknown): string | null {
   if (!Array.isArray(checks)) return null;
@@ -65,4 +67,20 @@ export function toListRow(row: MatchRow): MatchRow {
     conflicts: null,
     facts,
   } as unknown as MatchRow;
+}
+
+/**
+ * Where approving a Review role sends it: Held when it has an email address and a hiring
+ * verdict (sure: the email goes out; unsure: it waits for the user's say), else Matches. The
+ * web can't see blocked addresses, so a blocked one still reads as Held.
+ */
+export function reviewDestination(
+  details: PostDetails | null,
+): 'held_sure' | 'held_unsure' | 'matches' {
+  const how = asObj(details?.howToApply);
+  const verdict = asObj(details?.verdict);
+  const email = typeof how?.email === 'string' ? how.email : null;
+  if (!email || normalizeAddress(email) === null) return 'matches';
+  if (verdict?.value !== 'hiring') return 'matches';
+  return verdict.confidence === 'sure' ? 'held_sure' : 'held_unsure';
 }

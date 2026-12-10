@@ -833,6 +833,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
   const cursor: Cursor = { k1: 'a', k2: 'b', jobId: 'j2' };
   const counts: Counts = {
     matches: { '24h': 3, '7d': 4 },
+    held: { '24h': 0, '7d': 0 },
     review: { '24h': 0, '7d': 1 },
     disqualified: { '24h': 0, '7d': 0 },
     junk: { '24h': 0, '7d': 0 },

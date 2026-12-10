@@ -151,6 +151,50 @@ describe('fetchListPage', () => {
     expect(r.items[0].job?.rows[0].checks).toBeNull();
   });
 
+  it('held reads details with outcome qualified', async () => {
+    const { supabase, calls } = stub({
+      match_list_page: () => page(['A']),
+      match_details: () => [
+        matchRow({ jobId: 'A', outcome: 'qualified', kind: 'post_role' }),
+      ],
+    });
+    const r = await fetchListPage(supabase, posts('held'), null);
+    expect(calls.find((c) => c.fn === 'match_details')!.args.p_outcome).toBe(
+      'qualified',
+    );
+    expect(r.items.map((i) => i.jobId)).toEqual(['A']);
+  });
+
+  it('a disqualified blocked-address row reads as qualified and keeps page order', async () => {
+    const { supabase, calls } = stub({
+      match_list_page: () => [
+        { ...page(['A'])[0], blockedAddress: false },
+        { ...page(['B'])[0], blockedAddress: true },
+        { ...page(['C'])[0], blockedAddress: false },
+      ],
+      match_details: (args) =>
+        (args.p_job_ids as string[]).map((jobId) =>
+          matchRow({
+            jobId,
+            outcome: args.p_outcome as 'qualified' | 'rejected',
+            kind: 'post_role',
+          }),
+        ),
+    });
+    const r = await fetchListPage(supabase, posts('disqualified'), null);
+    const outcomes = calls
+      .filter((c) => c.fn === 'match_details')
+      .map((c) => [c.args.p_outcome, c.args.p_job_ids]);
+    expect(outcomes).toContainEqual(['rejected', ['A', 'C']]);
+    expect(outcomes).toContainEqual(['qualified', ['B']]);
+    expect(r.items.map((i) => i.jobId)).toEqual(['A', 'B', 'C']);
+    expect(r.items.map((i) => i.blockedAddress ?? false)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+
   it('a rescue with no match rows becomes a rescue item', async () => {
     const rescue = {
       jobId: 'R',
@@ -224,6 +268,17 @@ describe('fetchCounts and fetchSources', () => {
     const c = await fetchCounts(supabase, board);
     expect(c.matches).toEqual({ '24h': 2, '7d': 5 });
     expect(c.junk).toEqual({ '24h': 0, '7d': 0 });
+    expect(c.held).toEqual({ '24h': 0, '7d': 0 });
+  });
+
+  it('counts the held list', async () => {
+    const { supabase } = stub({
+      match_list_counts: () => [{ list: 'held', count24h: 3, count7d: 108 }],
+    });
+    expect((await fetchCounts(supabase, board)).held).toEqual({
+      '24h': 3,
+      '7d': 108,
+    });
   });
 
   it('sources are labelled and sorted by label', async () => {

@@ -44,6 +44,7 @@ import {
 } from '@/components/matches/test-fixtures';
 import {
   cancelHandSendAction,
+  decideReviewAction,
   decideJobAction,
   handSendAction,
   loadEmailEnvAction,
@@ -248,6 +249,7 @@ const MATCHES: PostListItem[] = [
 ];
 const LISTS: Record<ListName, PostListItem[]> = {
   matches: MATCHES,
+  held: [],
   review: items(REVIEW),
   disqualified: items([REJECTED[1]]),
   junk: groupJunk(JUNK),
@@ -258,6 +260,7 @@ const FAILED = {
 };
 const COUNTS = {
   matches: { '24h': 2, '7d': 2 },
+  held: { '24h': 3, '7d': 108 },
   review: { '24h': 1, '7d': 1 },
   disqualified: { '24h': 1, '7d': 1 },
   junk: { '24h': 1, '7d': 1 },
@@ -287,6 +290,8 @@ function renderView(
     details?: PostDetails | null;
     rescues?: RescueRow[];
     junk?: JunkRow[];
+    /** The list's items in place of the default ones. */
+    list?: PostListItem[];
     extras?: Record<string, PostExtras>;
     emailEnv?: EmailEnv;
     handEmail?: {
@@ -318,9 +323,10 @@ function renderView(
   if (!open.unseeded?.includes('list'))
     seedList(
       p,
-      state.list === 'junk' && open.junk
-        ? groupJunk(open.junk)
-        : LISTS[state.list],
+      open.list ??
+        (state.list === 'junk' && open.junk
+          ? groupJunk(open.junk)
+          : LISTS[state.list]),
       open.extras ?? EXTRAS,
     );
   if (!open.unseeded?.includes('counts')) qc.setQueryData(countsKey(p), COUNTS);
@@ -529,6 +535,7 @@ describe('PostsView on the query layer', () => {
     renderView({}, { unseeded: ['counts'] });
     expect(await listOptions()).toEqual([
       'Matches (–)',
+      'Held (–)',
       'Review (–)',
       'Disqualified (–)',
       'Junk (–)',
@@ -684,10 +691,11 @@ describe('PostsView', () => {
     expect(nav.parentElement?.className).toContain('hidden md:block');
   });
 
-  it('shows the four lists with their counts in the List select', async () => {
+  it('shows the five lists with their counts in the List select', async () => {
     renderView();
     expect(await listOptions()).toEqual([
       'Matches (2)',
+      'Held (108)',
       'Review (1)',
       'Disqualified (1)',
       'Junk (1)',
@@ -944,6 +952,279 @@ describe('PostsView', () => {
     const rows = rowsOf('Review');
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getByText('Unsure role')).toBeTruthy();
+  });
+
+  describe('Held rows', () => {
+    const HELD_ROW = post({
+      jobId: 'h1',
+      title: 'Held role',
+      postedAt: hoursAgo(2),
+    });
+    const heldExtras = (over: Partial<PostExtras>) => ({
+      ...EXTRAS,
+      h1: {
+        ...EXTRAS.q1,
+        jobId: 'h1',
+        emailPending: false,
+        ...over,
+      } as PostExtras,
+    });
+    const held = (
+      over: Partial<PostExtras>,
+      list: 'held' | 'matches' = 'held',
+    ) => {
+      renderView(
+        { list },
+        { list: items([HELD_ROW]), extras: heldExtras(over) },
+      );
+      return rowsOf(list === 'held' ? 'Held' : 'Matches')[0];
+    };
+
+    it('a Held row shows its reason line', () => {
+      const row = held({ emailReason: 'too_old' });
+      expect(within(row).getByText('Too old to email')).toBeTruthy();
+    });
+
+    it('a covered Held row shows the covering line and no Held badge; on Matches the badge stays', () => {
+      const covered = { emailReason: 'covered', covering: COPY };
+      let row = held(covered);
+      expect(
+        within(row).getByText("Same ad as Sue's post, emailed Nov 10"),
+      ).toBeTruthy();
+      expect(within(row).queryByText('Held')).toBeNull();
+      cleanup();
+      row = held(covered, 'matches');
+      expect(within(row).getByText('Held')).toBeTruthy();
+    });
+
+    it('a Held row with a live hand email shows Being emailed, not Email pending', () => {
+      const row = held({
+        handLive: true,
+        emailPending: true,
+        emailReason: 'daily_cap',
+      });
+      expect(within(row).getByText('Being emailed')).toBeTruthy();
+      expect(within(row).queryByText('Email pending')).toBeNull();
+      expect(within(row).queryByText(/Waiting/)).toBeNull();
+    });
+
+    it('an unsure hiring post on Held says to email it yourself', () => {
+      const row = held({ emailReason: 'not_sure' });
+      expect(
+        within(row).getByText('Unsure hiring post: email it yourself'),
+      ).toBeTruthy();
+    });
+
+    it('an unsure hiring post on Matches has no line (a not-hiring post reads not_sure too)', () => {
+      const row = held({ emailReason: 'not_sure' }, 'matches');
+      expect(within(row).queryByText(/Unsure hiring post/)).toBeNull();
+    });
+
+    describe('while its hand email is live', () => {
+      const openHeld = (status: string | null) =>
+        renderView(
+          { list: 'held', job: 'h1' },
+          {
+            list: items([HELD_ROW]),
+            extras: heldExtras({ emailReason: 'not_sure' }),
+            selected: [HELD_ROW],
+            details: detailsOf({ jobId: 'h1', emailReason: 'not_sure' }),
+            rescues: [],
+            handEmail: status
+              ? { id: 'send-1', status, maybeSent: false, reason: null }
+              : null,
+          },
+        );
+      const decideButtons = () =>
+        ['Applied', 'Not for me', 'Expired'].map((name) =>
+          within(screen.getByRole('article')).queryByRole('button', { name }),
+        );
+
+      it.each(['pending', 'sending'])(
+        'a %s hand email hides the decide buttons (a decision would cancel it)',
+        (status) => {
+          openHeld(status);
+          expect(decideButtons().every((b) => b === null)).toBe(true);
+          expect(screen.getByText('Emailing soon')).toBeTruthy();
+        },
+      );
+
+      it.each(['sent', 'cancelled'])(
+        'a %s hand email leaves the decide buttons',
+        (status) => {
+          openHeld(status);
+          expect(decideButtons().every((b) => b !== null)).toBe(true);
+        },
+      );
+    });
+
+    it('an open Held role has the decide buttons', () => {
+      renderView(
+        { list: 'held', job: 'h1' },
+        {
+          list: items([HELD_ROW]),
+          extras: heldExtras({ emailReason: 'too_old' }),
+          selected: [HELD_ROW],
+          rescues: [],
+        },
+      );
+      const article = within(screen.getByRole('article'));
+      for (const name of ['Applied', 'Not for me', 'Expired'])
+        expect(article.getByRole('button', { name })).toBeTruthy();
+    });
+  });
+
+  describe('the Review button names where the role goes', () => {
+    const openReview = (email: string | null, confidence = 'sure') =>
+      renderView(
+        { list: 'review', job: 'rv1' },
+        {
+          list: items(REVIEW),
+          selected: REVIEW,
+          details: detailsOf({
+            jobId: 'rv1',
+            howToApply: { kinds: ['email'], email, links: [] },
+            verdict: { value: 'hiring', reason: 'hiring', confidence },
+          }),
+        },
+      );
+
+    it('says "Approve, email it" for a sure hiring role with an address', async () => {
+      vi.mocked(decideReviewAction).mockResolvedValue({ status: 'saved' });
+      openReview('jo@acme.com');
+      const article = within(screen.getByRole('article'));
+      expect(
+        article.queryByRole('button', { name: 'Move to matches' }),
+      ).toBeNull();
+      fireEvent.click(
+        article.getByRole('button', { name: 'Approve, email it' }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('Approved, in Held'),
+      );
+    });
+
+    it('says "Move to Held" for an unsure hiring role with an address', async () => {
+      vi.mocked(decideReviewAction).mockResolvedValue({ status: 'saved' });
+      openReview('jo@acme.com', 'unsure');
+      fireEvent.click(
+        within(screen.getByRole('article')).getByRole('button', {
+          name: 'Move to Held',
+        }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('Moved to Held'),
+      );
+    });
+
+    it('keeps "Move to matches" for a not-hiring post with an address', () => {
+      renderView(
+        { list: 'review', job: 'rv1' },
+        {
+          list: items(REVIEW),
+          selected: REVIEW,
+          details: detailsOf({
+            jobId: 'rv1',
+            emailReason: 'not_sure',
+            howToApply: { kinds: ['email'], email: 'jo@acme.com', links: [] },
+            verdict: { value: 'not_hiring', reason: 'no', confidence: 'sure' },
+          }),
+        },
+      );
+      const article = within(screen.getByRole('article'));
+      expect(
+        article.getByRole('button', { name: 'Move to matches' }),
+      ).toBeTruthy();
+      expect(
+        article.queryByRole('button', { name: 'Move to Held' }),
+      ).toBeNull();
+    });
+
+    it('keeps "Move to matches" for a role with no address', async () => {
+      vi.mocked(decideReviewAction).mockResolvedValue({ status: 'saved' });
+      openReview(null);
+      fireEvent.click(
+        within(screen.getByRole('article')).getByRole('button', {
+          name: 'Move to matches',
+        }),
+      );
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('Moved to matches'),
+      );
+    });
+  });
+
+  describe('Blocked addresses on Disqualified', () => {
+    const BLOCKED_ROW = post({
+      jobId: 'b1',
+      title: 'Blocked role',
+      postedAt: hoursAgo(2),
+    });
+    const blockedItem: PostListItem = {
+      ...items([BLOCKED_ROW])[0],
+      blockedAddress: true,
+    };
+    // Keyed off blockedAddress: the row's code may be another one.
+    const extras = {
+      ...EXTRAS,
+      b1: {
+        ...EXTRAS.q1,
+        jobId: 'b1',
+        emailPending: false,
+        emailReason: 'too_old',
+      },
+    };
+
+    it('a blocked-address row says Address blocked', () => {
+      renderView({ list: 'disqualified' }, { list: [blockedItem], extras });
+      const [row] = rowsOf('Disqualified');
+      expect(within(row).getByText('Address blocked')).toBeTruthy();
+      expect(within(row).queryByText('Too old to email')).toBeNull();
+    });
+
+    it('its open detail shows its qualified rows and no Rescue', () => {
+      renderView(
+        { list: 'disqualified', job: 'b1' },
+        {
+          list: [blockedItem],
+          extras,
+          selected: [BLOCKED_ROW],
+          details: detailsOf({ jobId: 'b1' }),
+          rescues: [],
+        },
+      );
+      const article = within(screen.getByRole('article'));
+      expect(article.getByText(/Why it matched/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Rescue' })).toBeNull();
+    });
+
+    it('a detail whose email is blocked_address offers no Rescue', () => {
+      renderView(
+        { list: 'disqualified', job: 'd1' },
+        {
+          selected: [
+            post({ jobId: 'd1', title: 'Junior role', outcome: 'rejected' }),
+          ],
+          details: detailsOf({ jobId: 'd1', emailReason: 'blocked_address' }),
+          rescues: [],
+        },
+      );
+      expect(
+        within(screen.getByRole('article')).getByText(/Why it matched/),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Rescue' })).toBeNull();
+    });
+  });
+
+  it('shows the Held empty states', () => {
+    renderView({ list: 'held' });
+    expect(screen.getByText('Nothing held in the last 24 hours')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Last 7 days' })).toBeTruthy();
+  });
+
+  it('shows the Held week empty state', () => {
+    renderView({ list: 'held', tab: '7d' });
+    expect(screen.getByText('Nothing held')).toBeTruthy();
   });
 
   it('shows the Junk empty state for a quiet day', () => {
@@ -1321,6 +1602,88 @@ describe('PostsView', () => {
         expect(emailByHand()).toBeNull();
       });
 
+      describe('on Held', () => {
+        const openHeld = (over: Partial<PostDetails>) =>
+          renderView(
+            { list: 'held', job: 'q1' },
+            {
+              list: items(QUALIFIED),
+              selected: QUALIFIED,
+              details: detailsOf(over),
+              rescues: [],
+            },
+          );
+
+        it('shows for an approved unsure hiring post, and the dialog asks Send anyway', async () => {
+          vi.mocked(loadHandOptionsAction).mockResolvedValue({
+            addresses: ['jobs@acme.test'],
+            title: 'Go engineer',
+            company: null,
+            profiles: [
+              {
+                id: P1,
+                label: 'Backend',
+                hasResume: true,
+                resumeFilename: 'ada-backend.pdf',
+                template: { subject: 'Application to {role}', body: 'Hi' },
+              },
+            ],
+            values: { name: 'Ada', linkedin: 'https://linkedin.com/in/ada' },
+            sendingOn: true,
+            paused: false,
+            pausedReason: null,
+            missing: [],
+            from: 'ada@gmail.com',
+          });
+          openHeld({ emailReason: 'not_sure' });
+          fireEvent.click(emailByHand()!);
+          const dialog = await screen.findByRole('dialog');
+          expect(
+            await within(dialog).findByText(
+              "The system isn't sure this post is hiring. Send anyway?",
+            ),
+          ).toBeTruthy();
+        });
+
+        it('shows for a role the send fit holds back, with no unsure warning', async () => {
+          vi.mocked(loadHandOptionsAction).mockResolvedValue(null);
+          openHeld({ emailReason: 'location_unconfirmed' });
+          fireEvent.click(emailByHand()!);
+          const dialog = await screen.findByRole('dialog');
+          expect(
+            within(dialog).queryByText(/isn't sure this post is hiring/),
+          ).toBeNull();
+        });
+
+        it('shows Send anyway… for a covered role', () => {
+          openHeld({ emailReason: 'covered', covering: COPY });
+          expect(
+            screen.getByRole('button', { name: 'Send anyway…' }),
+          ).toBeTruthy();
+        });
+
+        it('does not show for a role too old to email', () => {
+          openHeld({ emailReason: 'too_old' });
+          expect(emailByHand()).toBeNull();
+        });
+      });
+
+      it('does not show for a not_sure role on Matches (only Held offers it)', () => {
+        open({ emailReason: 'not_sure' });
+        expect(emailByHand()).toBeNull();
+      });
+
+      it('does not show for an unsure hiring post on Review', () => {
+        renderView(
+          { list: 'review', job: 'q1' },
+          {
+            selected: QUALIFIED,
+            details: detailsOf({ emailReason: 'not_sure' }),
+          },
+        );
+        expect(emailByHand()).toBeNull();
+      });
+
       it('does not show while a hand email is pending', () => {
         open(
           { emailReason: 'location_unconfirmed' },
@@ -1508,6 +1871,147 @@ describe('PostsView', () => {
             hiddenRows().some((r) => within(r).queryByText('Go engineer')),
           ).toBe(false),
         );
+      });
+    });
+
+    describe('a hand Send from Held', () => {
+      const heldRow = () =>
+        rowsOf('Held').find((r) => within(r).queryByText('Go engineer'));
+      const openJob = () =>
+        new URLSearchParams(window.location.search).get('job');
+      const called = (fn: string) =>
+        rpc.mock.calls.some(([name]) => name === fn);
+      const undo = () =>
+        (
+          vi.mocked(toast.success).mock.calls.at(-1)?.[1] as unknown as {
+            action: { onClick(): Promise<void> };
+          }
+        ).action.onClick();
+      beforeEach(() => {
+        vi.mocked(toast.success).mockClear();
+        vi.mocked(loadHandOptionsAction).mockResolvedValue({
+          addresses: ['jobs@acme.test'],
+          title: 'Go engineer',
+          company: null,
+          profiles: [
+            {
+              id: P1,
+              label: 'Backend',
+              hasResume: true,
+              resumeFilename: 'ada-backend.pdf',
+              template: { subject: 'Application to {role}', body: 'Hi' },
+            },
+          ],
+          values: { name: 'Ada', linkedin: 'https://linkedin.com/in/ada' },
+          sendingOn: true,
+          paused: false,
+          pausedReason: null,
+          missing: [],
+          from: 'ada@gmail.com',
+        });
+        vi.mocked(handSendAction).mockResolvedValue({
+          ok: true,
+          id: 'send-1',
+          dueAt: '2026-11-30T10:00:30Z',
+        });
+        vi.mocked(cancelHandSendAction).mockResolvedValue('cancelled');
+        // The refetches never end here: what stays on screen is the cache as the Send left it.
+        rpc.mockImplementation(async (fn: string) =>
+          fn === 'match_list_page' || fn === 'match_list_counts'
+            ? new Promise(() => undefined)
+            : { data: [], error: null },
+        );
+        window.matchMedia = ((query: string) => ({
+          matches: true,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })) as unknown as typeof window.matchMedia;
+      });
+      afterEach(() => {
+        delete (window as Partial<Window>).matchMedia;
+      });
+
+      it('keeps the row in Held and open through Send and Undo, and reads the counts again', async () => {
+        renderView(
+          { list: 'held', job: 'q1' },
+          {
+            list: items(QUALIFIED),
+            extras: {
+              ...EXTRAS,
+              q1: { ...EXTRAS.q1, emailReason: 'not_sure' },
+            },
+            selected: QUALIFIED,
+            details: detailsOf({ emailReason: 'not_sure' }),
+            rescues: [],
+          },
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Email by hand' }));
+        const dialog = await screen.findByRole('dialog');
+        const send = within(dialog).getByRole('button', { name: 'Send' });
+        await waitFor(() => expect(send.hasAttribute('disabled')).toBe(false));
+        rpc.mockClear();
+        fireEvent.click(send);
+        await waitFor(() => expect(toast.success).toHaveBeenCalled());
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        // No flicker: the row never left.
+        expect(heldRow()).toBeTruthy();
+        expect(openJob()).toBe('q1');
+        // The detail as its refetch reads it: the email is live, so no decide buttons (a
+        // decision would cancel the email); Cancel email is the control.
+        const key = jobKey('posts', 'q1');
+        // 'q1' is no uuid, so a real refetch reads nothing: the detail is set by hand, and
+        // kept fresh so a mount does not read it again.
+        const detailWith = (status: string) => {
+          qc.setQueryDefaults(key, { staleTime: Infinity });
+          act(() => {
+            qc.setQueryData(key, {
+              rows: QUALIFIED,
+              details: detailsOf({ emailReason: 'not_sure' }),
+              handEmail: {
+                id: 'send-1',
+                status,
+                maybeSent: false,
+                reason: null,
+              },
+              rescues: [],
+              postings: [],
+              decision: null,
+              email: null,
+            });
+          });
+        };
+        await waitFor(() =>
+          expect(qc.getQueryState(key)?.fetchStatus).toBe('idle'),
+        );
+        detailWith('pending');
+        const article = () => within(screen.getByRole('article'));
+        expect(
+          await screen.findByRole('button', { name: 'Cancel email' }),
+        ).toBeTruthy();
+        expect(article().queryByRole('button', { name: 'Applied' })).toBeNull();
+        await waitFor(() => expect(called('match_list_counts')).toBe(true));
+        // Nothing was taken off the counts: the refetch alone changes them.
+        expect(await listOptions()).toContain('Held (108)');
+        fireEvent.keyDown(document.activeElement ?? document.body, {
+          key: 'Escape',
+        });
+
+        rpc.mockClear();
+        await act(async () => {
+          await undo();
+        });
+        expect(cancelHandSendAction).toHaveBeenCalledWith('send-1');
+        expect(heldRow()).toBeTruthy();
+        expect(openJob()).toBe('q1');
+        await waitFor(() => expect(called('match_list_counts')).toBe(true));
+        await waitFor(() =>
+          expect(qc.getQueryState(key)?.fetchStatus).toBe('idle'),
+        );
+        detailWith('cancelled');
+        expect(
+          await screen.findByRole('button', { name: 'Applied' }),
+        ).toBeTruthy();
       });
     });
 

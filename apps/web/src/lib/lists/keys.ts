@@ -7,7 +7,7 @@ export const MORE_PAGE = 10;
 export type PageScope = 'board' | 'indeed' | 'posts';
 /** A scope a job's detail is read in: a list page, or Applications. */
 export type DetailScope = PageScope | 'applications';
-export type ListName = 'matches' | 'review' | 'disqualified' | 'junk';
+export type ListName = 'matches' | 'held' | 'review' | 'disqualified' | 'junk';
 
 export type ListParams = {
   scope: PageScope;

@@ -107,20 +107,25 @@ const effective = (r: MatchRow) => r.reviewChoice ?? r.outcome;
 
 /**
  * The open job's rows for a list, published profiles only; null on Junk (a Junk post has no
- * match row to show). On Matches, the qualified rows (a review row moved to Matches included),
- * or all of a rescued job's rows; on Review and Disqualified, the rows that are in that list.
+ * match row to show). On Matches and Held, the qualified rows (a review row moved to Matches
+ * included), or all of a rescued job's rows; on Review and Disqualified, the rows that are in
+ * that list. A Disqualified role there for its blocked address (`blockedAddress`) has no
+ * rejected row: its qualified rows, as the list read them.
  */
 export function selectedFor(
   detail: JobDetail,
   jobId: string,
   list: PostList,
   profiles: { id: string; state: 'draft' | 'published' }[],
+  blockedAddress = false,
 ): MatchRow[] | null {
   if (list === 'junk') return null;
   const rows = publishedRows(detail.rows, profiles);
   if (list === 'review') return rows.filter((r) => effective(r) === 'review');
   if (list === 'disqualified')
-    return rows.filter((r) => effective(r) === 'rejected');
+    return rows.filter(
+      (r) => effective(r) === (blockedAddress ? 'qualified' : 'rejected'),
+    );
   const rescued = detail.rescues.some((r) => r.jobId === jobId);
   return rescued ? rows : rows.filter((r) => effective(r) === 'qualified');
 }

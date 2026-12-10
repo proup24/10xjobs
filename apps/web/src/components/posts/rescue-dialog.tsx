@@ -525,7 +525,7 @@ export function RescueControls({
             setUndoing(false);
             if (result.status === 'saved') {
               // The post leaves Matches; a later page keeps it after a page-one refetch.
-              dropJob(qc, 'posts', jobId, ['matches']);
+              dropJob(qc, 'posts', jobId, ['matches', 'held']);
               void invalidate();
             } else refused(result);
           }}
@@ -535,12 +535,13 @@ export function RescueControls({
       </div>
     );
 
-  const leave = () => {
+  // `emailed`: an email was queued, so the role lands in Held, being emailed, not in Matches.
+  const leave = (emailed = false) => {
     onClose();
-    // The post leaves the list it was rescued from (and any other but Matches), on any page.
-    dropJob(qc, 'posts', jobId, ['review', 'disqualified', 'junk']);
+    // The post leaves the list it was rescued from (Held included, and any other but Matches), on any page.
+    dropJob(qc, 'posts', jobId, ['review', 'disqualified', 'junk', 'held']);
     void invalidate();
-    toast.success('Moved to Matches');
+    toast.success(emailed ? 'In Held, being emailed' : 'Moved to Matches');
   };
 
   return (
@@ -598,15 +599,15 @@ export function RescueControls({
           rescued.current = false;
           // The new send words the other posts' email reasons (same address today, same role).
           void qc.invalidateQueries({ queryKey: emailEnvKey() });
-          leave();
+          leave(true);
           toast.success(`Emailing ${choice.address} in 30s`, {
             duration: 30_000,
             action: {
               label: 'Undo',
               onClick: async () => {
                 if ((await cancelHand(sent.id)) === 'cancelled') {
-                  // The role was hidden from Matches while its email was live: read the lists
-                  // (and the job) again.
+                  // The role was in Held while its email was live; cancelled, it goes back to
+                  // Matches: read the lists (and the job) again.
                   void invalidate();
                   void qc.invalidateQueries({ queryKey: emailEnvKey() });
                 }

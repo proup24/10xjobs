@@ -70,6 +70,11 @@ export type PostListItem = {
   job: MatchedJob | null;
   /** The newest decision of the item's match rows; Disqualified sorts on it. */
   decidedAt: Date | null;
+  /**
+   * Disqualified only: the role is there for its blocked contact address (`match_list_page`),
+   * not for a rejection; its rows are its qualified ones.
+   */
+  blockedAddress?: boolean;
 };
 
 function newestFirst(a: PostListItem, b: PostListItem): number {

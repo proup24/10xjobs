@@ -172,6 +172,38 @@ describe('Email by hand', () => {
     expect(disabled(sendButton())).toBe(true);
   });
 
+  it('for an unsure hiring post it asks Send anyway above Send', async () => {
+    vi.mocked(loadHandOptionsAction).mockResolvedValue(options());
+    render(
+      <QueryClientProvider client={qc}>
+        <HandSendControls jobId={JOB} onSent={onSent} unsure />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Email by hand' }));
+    await screen.findByRole('dialog');
+    await waitFor(() => expect(disabled(sendButton())).toBe(false));
+    const warning = screen.getByText(
+      "The system isn't sure this post is hiring. Send anyway?",
+    );
+    // Above Send: the warning comes first in the dialog.
+    expect(
+      warning.compareDocumentPosition(sendButton()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(sendButton());
+    await waitFor(() =>
+      expect(handSendAction).toHaveBeenCalledWith(
+        expect.objectContaining({ jobId: JOB, confirm: [] }),
+      ),
+    );
+  });
+
+  it('a sure post has no unsure warning', async () => {
+    await openDialog(options());
+    await waitFor(() => expect(disabled(sendButton())).toBe(false));
+    expect(screen.queryByText(/isn't sure this post is hiring/)).toBeNull();
+  });
+
   it('shows the fields with no Also email checkbox', async () => {
     await openDialog(options());
     expect(await screen.findByLabelText('Role title')).toBeTruthy();
