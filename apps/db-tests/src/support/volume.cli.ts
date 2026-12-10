@@ -1,6 +1,7 @@
 /** Entry point of `pnpm --filter @xjobs/db-tests db:volume`; see volume.ts. */
 import {
   cleanupVolume,
+  HELD_TIMING_VOLUME,
   seedVolume,
   VOLUME_EMAIL,
   volumeUser,
@@ -16,7 +17,10 @@ async function main(argv: string[]): Promise<void> {
   const email = at >= 0 ? argv[at + 1] : VOLUME_EMAIL;
   const userId = await volumeUser(email);
   const started = Date.now();
-  const profileId = await seedVolume(userId);
+  const profileId = await seedVolume(
+    userId,
+    argv.includes('--held') ? HELD_TIMING_VOLUME : undefined,
+  );
   console.log(
     `Seeded ${email} (user ${userId}, profile ${profileId}) in ${Date.now() - started} ms.`,
   );

@@ -201,6 +201,7 @@ const EXTRAS: Record<string, PostExtras> = {
     authorKey: 'bob',
     rescued: false,
     covering: null,
+    handLive: false,
   },
   r1: {
     jobId: 'r1',
@@ -212,6 +213,7 @@ const EXTRAS: Record<string, PostExtras> = {
     authorKey: 'ann',
     rescued: true,
     covering: null,
+    handLive: false,
   },
 };
 

@@ -24,6 +24,11 @@ afterAll(async () => {
   await cleanupTestUsers();
 });
 
+type CountRow = {
+  list: string;
+  count24h: number;
+  count7d: number;
+};
 type Counts = Record<string, { count24h: number; count7d: number }>;
 type PageRow = { jobId: string; k1: string; k2: string };
 
@@ -45,10 +50,22 @@ async function counts(
   });
   expect(error).toBeNull();
   return Object.fromEntries(
-    ((data ?? []) as { list: string; count24h: number; count7d: number }[]).map(
-      (r) => [r.list, { count24h: r.count24h, count7d: r.count7d }],
-    ),
+    ((data ?? []) as CountRow[]).map((r) => [
+      r.list,
+      { count24h: r.count24h, count7d: r.count7d },
+    ]),
   );
+}
+
+/** match_list_counts' rows, in order, every column. */
+async function countRows(user: TestUser, scope: string): Promise<CountRow[]> {
+  const { data, error } = await user.client.rpc('match_list_counts', {
+    p_scope: scope,
+    p_profile_id: null,
+    p_source: null,
+  });
+  expect(error).toBeNull();
+  return (data ?? []) as CountRow[];
 }
 
 /** Pages a list to the end, ten at a time, and returns every job id. */
@@ -153,6 +170,7 @@ describe('match_list_counts and match_list_sources', () => {
     const c = await counts(user, 'posts');
     expect(Object.keys(c).sort()).toEqual([
       'disqualified',
+      'held',
       'junk',
       'matches',
       'review',
@@ -168,7 +186,7 @@ describe('match_list_counts and match_list_sources', () => {
     }
   });
 
-  it('a pending hand email lowers the posts Matches counts', async () => {
+  it('a pending hand email moves a role from the posts Matches counts to Held', async () => {
     const { user, profileId } = await userWithProfile();
     await enablePostSearch(profileId);
     const post = await seedPost({
@@ -203,8 +221,120 @@ describe('match_list_counts and match_list_sources', () => {
       },
     );
     const c = await counts(user, 'posts');
-    expect(c.matches.count7d).toBe(1);
-    expect(c.matches.count24h).toBe(1);
+    expect(c.matches).toEqual({ count24h: 1, count7d: 1 });
+    expect(c.held).toEqual({ count24h: 1, count7d: 1 });
+  });
+
+  it('posts counts list held between matches and review', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'a', email: null },
+        { roleKey: 'h', email: 'jobs@acme.test' },
+      ],
+    });
+    const a = await seedPostRole(post, 'a');
+    const h = await seedPostRole(post, 'h');
+    for (const role of [a, h]) {
+      const { error } = await admin()
+        .from('normalized_jobs')
+        .update({ postedAt: ago(HOUR) })
+        .eq('id', role.jobId);
+      expect(error).toBeNull();
+      await seedMatchOn(user.id, profileId, role);
+    }
+    const rows = await countRows(user, 'posts');
+    expect(rows.map((r) => r.list)).toEqual([
+      'matches',
+      'held',
+      'review',
+      'disqualified',
+      'junk',
+    ]);
+    expect(rows).toEqual([
+      {
+        list: 'matches',
+        count24h: 1,
+        count7d: 1,
+      },
+      { list: 'held', count24h: 1, count7d: 1 },
+      { list: 'review', count24h: 0, count7d: 0 },
+      {
+        list: 'disqualified',
+        count24h: 0,
+        count7d: 0,
+      },
+      { list: 'junk', count24h: 0, count7d: 0 },
+    ]);
+    for (const list of ['matches', 'held']) {
+      expect((await pageAll(user, 'posts', list, '7d')).length).toBe(
+        rows.find((r) => r.list === list)?.count7d,
+      );
+    }
+  });
+
+  it('posts counts equal the pages for every list, placed keys included', async () => {
+    const { user, profileId } = await userWithProfile();
+    await enablePostSearch(profileId);
+    const post = await seedPost({
+      verdict: 'hiring',
+      roles: [
+        { roleKey: 'm', email: null },
+        { roleKey: 'h', email: 'jobs@acme.test' },
+        { roleKey: 'b', email: 'blocked@acme.test' },
+        { roleKey: 'x', email: null },
+        { roleKey: 'r', email: 'jobs@acme.test' },
+        { roleKey: 'v', email: null },
+        { roleKey: 'o', email: 'jobs@acme.test' },
+      ],
+    });
+    const role = async (key: string, posted: number, opts = {}) => {
+      const r = await seedPostRole(post, key);
+      const { error } = await admin()
+        .from('normalized_jobs')
+        .update({ postedAt: ago(posted) })
+        .eq('id', r.jobId);
+      expect(error).toBeNull();
+      await seedMatchOn(user.id, profileId, r, opts);
+      return r;
+    };
+    await role('m', HOUR);
+    await role('h', HOUR);
+    await role('b', 2 * DAY);
+    const x = await role('x', HOUR);
+    await role('r', HOUR, { outcome: 'rejected' });
+    await role('v', HOUR, { outcome: 'review', review: SENIORITY });
+    await role('o', 3 * DAY);
+    const block = await admin()
+      .from('blocked_addresses')
+      .insert({ userId: user.id, address: 'blocked@acme.test' });
+    expect(block.error).toBeNull();
+    // A live hand email moves a no-email role to Held.
+    await seedSend(
+      { user, profileId },
+      {
+        to: 'a@acme.test',
+        ago: '1 hour',
+        status: 'pending',
+        source: 'hand',
+        job: { jobId: x.jobId, postJobId: post.jobId },
+      },
+    );
+
+    const c = await counts(user, 'posts');
+    expect(c).toMatchObject({
+      matches: { count24h: 1, count7d: 1 },
+      held: { count24h: 2, count7d: 3 },
+      review: { count24h: 1, count7d: 1 },
+      disqualified: { count24h: 1, count7d: 2 },
+    });
+    for (const list of ['matches', 'held', 'review', 'disqualified'])
+      for (const window of ['24h', '7d'] as const)
+        expect((await pageAll(user, 'posts', list, window)).length).toBe(
+          window === '24h' ? c[list].count24h : c[list].count7d,
+        );
   });
 
   it('a source filter narrows the counts', async () => {
@@ -275,7 +405,11 @@ describe('match_list_counts and match_list_sources', () => {
     expect(c.error).toBeNull();
     expect(c.data).toEqual(
       expect.arrayContaining([
-        { list: 'matches', count24h: expect.any(Number), count7d: 1 },
+        {
+          list: 'matches',
+          count24h: expect.any(Number),
+          count7d: 1,
+        },
       ]),
     );
     const s = await user.client.rpc('match_list_sources', {

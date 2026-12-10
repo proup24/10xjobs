@@ -1147,6 +1147,99 @@ describe('hand send of a fit-blocked role (send fit)', () => {
   });
 });
 
+describe('hand send of an approved unsure hiring role', () => {
+  /**
+   * A user's role whose post is hiring but unsure, sent to review on seniority; `approved`: the
+   * user settled the review as qualified.
+   */
+  const seedUnsure = async (approved: boolean): Promise<Emailable> => {
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    await sql(
+      `UPDATE public.job_extractions SET "verdictConfidence" = 'unsure' WHERE id = $1`,
+      [e.post.extractionId],
+    );
+    await sql(
+      `UPDATE public.job_matches SET outcome = 'review', "reviewRule" = 'seniority',
+              "reviewField" = 'seniority' WHERE id = $1`,
+      [e.matchId],
+    );
+    if (approved) {
+      const { error } = await e.user.client.from('match_reviews').insert({
+        userId: e.user.id,
+        profileId: e.profileId,
+        matchId: e.matchId,
+        jobId: e.role.jobId,
+        choice: 'qualified',
+        rule: 'seniority',
+        field: 'seniority',
+      });
+      expect(error).toBeNull();
+    }
+    return e;
+  };
+
+  const claim = async (c: pg.Client, id: string) => {
+    await c.query(
+      `UPDATE public.email_sends SET "dueAt" = now() - interval '1 second' WHERE id = $1`,
+      [id],
+    );
+    return (
+      await c.query<{ result: string; reason: string | null }>(
+        `SELECT * FROM public.email_claim($1, true)`,
+        [id],
+      )
+    ).rows[0];
+  };
+
+  it('email_hand_unsure is true only for an approved unsure hiring role', async () => {
+    const unsure = (e: Emailable) =>
+      sql(`SELECT public.email_hand_unsure($1, $2) AS u`, [
+        e.user.id,
+        e.role.jobId,
+      ]).then((r) => r.rows[0].u as boolean);
+    const approved = await seedUnsure(true);
+    expect(await unsure(approved)).toBe(true);
+    expect(await unsure(await seedUnsure(false))).toBe(false);
+    // A sure post is not unsure; a not_hiring one is not hiring.
+    expect(await unsure(await seedEmailable())).toBe(false);
+    await sql(
+      `UPDATE public.job_extractions SET verdict = 'not_hiring' WHERE id = $1`,
+      [approved.post.extractionId],
+    );
+    expect(await unsure(approved)).toBe(false);
+  });
+
+  it('email_hand_options is offered for an approved unsure role', async () => {
+    const e = await seedUnsure(true);
+    const { data, error } = await e.user.client.rpc('email_hand_options', {
+      p_job: e.role.jobId,
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({
+      addresses: ['Jobs@Acme.test'],
+      title: 'Senior Backend Engineer',
+      profiles: [{ id: e.profileId, hasResume: true }],
+    });
+  });
+
+  it('an approved unsure role can be sent by hand and its row is claimed', async () => {
+    const e = await seedUnsure(true);
+    const r = await withSendingOn(async (c) => {
+      const sent = await handSend(c, e.user.id, sendArgs(e));
+      if (!sent.ok) return { sent, claim: null };
+      return { sent, claim: await claim(c, sent.id) };
+    });
+    expect(r.sent).toMatchObject({ ok: true });
+    expect(r.claim).toEqual({ result: 'sending', reason: null });
+  });
+
+  it('an unapproved unsure role (still in review) is refused not_rescued', async () => {
+    const e = await seedUnsure(false);
+    const r = await withSendingOn((c) => handSend(c, e.user.id, sendArgs(e)));
+    expect(r).toEqual({ ok: false, reason: 'not_rescued' });
+  });
+});
+
 describe('warnings', () => {
   const ALL = ['covered', 'same_role', 'address_today', 'address_week'];
 
