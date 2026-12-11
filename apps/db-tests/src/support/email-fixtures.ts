@@ -245,6 +245,8 @@ export async function seedSend(
     mainStack?: string[];
     /** The warning codes a hand send confirmed. */
     confirmed?: string[];
+    /** email_sends.reason (a skipped row's code, for example). */
+    reason?: string | null;
   },
 ): Promise<string> {
   let job = opts.job;
@@ -263,9 +265,9 @@ export async function seedSend(
       `INSERT INTO public.email_sends
          ("userId", "profileId", "jobId", "postJobId", source, status, "toAddress", "toNormalized",
           "roleTitle", "titleKey", "roleKind", seniority, "mainStack", "maybeSent",
-          confirmed, "claimedAt", "sentAt", "dueAt", "createdAt", "updatedAt")
+          confirmed, reason, "claimedAt", "sentAt", "dueAt", "createdAt", "updatedAt")
        VALUES ($1, $2, $3, $4, $5, $6, $7, public.normalize_email_address($7),
-               $8, public.email_title_key($8), $9, $10, $11, $12, $14,
+               $8, public.email_title_key($8), $9, $10, $11, $12, $14, $16,
                now() - $13::interval,
                CASE WHEN $6 = 'sent' THEN now() - $13::interval END,
                now() - $15::interval, now() - $15::interval, now())
@@ -286,6 +288,7 @@ export async function seedSend(
         opts.ago,
         opts.confirmed ?? [],
         opts.createdAgo ?? opts.ago,
+        opts.reason ?? null,
       ],
     );
     return rows[0].id;

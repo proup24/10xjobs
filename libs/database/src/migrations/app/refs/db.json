@@ -85,6 +85,7 @@
     "hand-send-leaves-list",
     "held-copies-functions",
     "held-list",
-    "unsure-hand-send"
+    "unsure-hand-send",
+    "hand-send-retry"
   ]
 }

@@ -1240,6 +1240,188 @@ describe('hand send of an approved unsure hiring role', () => {
   });
 });
 
+describe('retry after a skip', () => {
+  const RETRY_REASONS = [
+    'old_extraction',
+    'sending_off',
+    'paused',
+    'no_gmail',
+    'no_resume',
+    'daily_cap',
+    'address_today',
+    'address_week',
+    'too_old',
+  ];
+
+  /** A row of e's user's (or `by`'s) about e's role, `ago` before now. */
+  const rowOn = (
+    e: Emailable,
+    opts: {
+      ago: string;
+      status: 'sent' | 'failed' | 'skipped' | 'cancelled';
+      reason?: string | null;
+      source?: 'auto' | 'hand';
+      maybeSent?: boolean;
+      by?: Emailable;
+    },
+  ) =>
+    seedSend(opts.by ?? e, {
+      to: e.address,
+      ago: opts.ago,
+      status: opts.status,
+      reason: opts.reason ?? null,
+      source: opts.source,
+      maybeSent: opts.maybeSent,
+      job: { jobId: e.role.jobId, postJobId: e.post.jobId },
+    });
+
+  const retry = (e: Emailable) =>
+    sql(`SELECT public.email_hand_retry($1, $2) AS r`, [
+      e.user.id,
+      e.role.jobId,
+    ]).then((r) => r.rows[0].r as boolean);
+
+  /** The hand send's answer and e's user's hand pending rows after it. */
+  const tryHandSend = (e: Emailable) =>
+    withSendingOn(async (c) => {
+      const sent = await handSend(c, e.user.id, sendArgs(e));
+      const pending = (await sendsOf(c, e.user.id)).filter(
+        (s) => s.source === 'hand' && s.status === 'pending',
+      );
+      return { sent, pending: pending.length };
+    });
+
+  it('no row of the role opens nothing', async () => {
+    expect(
+      await retry(await seedEmailable({ descriptionText: POST_TEXT })),
+    ).toBe(false);
+  });
+
+  it('each retry reason reopens hand send: options load, the send is queued', async () => {
+    for (const reason of RETRY_REASONS) {
+      const e = await seedEmailable({ descriptionText: POST_TEXT });
+      await rowOn(e, { ago: '1 hour', status: 'skipped', reason });
+      expect(await retry(e), reason).toBe(true);
+      const { data, error } = await e.user.client.rpc('email_hand_options', {
+        p_job: e.role.jobId,
+      });
+      expect(error, reason).toBeNull();
+      expect(data, reason).toMatchObject({ addresses: ['Jobs@Acme.test'] });
+      const r = await tryHandSend(e);
+      expect(r.sent, reason).toMatchObject({ ok: true });
+      expect(r.pending, reason).toBe(1);
+    }
+  });
+
+  it('a cancelled row reopens it, auto or hand', async () => {
+    for (const source of ['auto', 'hand'] as const) {
+      const e = await seedEmailable({ descriptionText: POST_TEXT });
+      await rowOn(e, { ago: '1 hour', status: 'cancelled', source });
+      expect(await retry(e), source).toBe(true);
+      const r = await tryHandSend(e);
+      expect(r.sent, source).toMatchObject({ ok: true });
+      expect(r.pending, source).toBe(1);
+    }
+  });
+
+  it('a job reason stays closed', async () => {
+    for (const reason of [
+      'blocked_address',
+      'same_role',
+      'group_decided',
+      'covered',
+    ]) {
+      const e = await seedEmailable({ descriptionText: POST_TEXT });
+      await rowOn(e, { ago: '1 hour', status: 'skipped', reason });
+      expect(await retry(e), reason).toBe(false);
+      const r = await tryHandSend(e);
+      expect(r.sent, reason).toEqual({ ok: false, reason: 'not_rescued' });
+      expect(r.pending, reason).toBe(0);
+    }
+  });
+
+  it('the newest row decides', async () => {
+    const closed = await seedEmailable({ descriptionText: POST_TEXT });
+    await rowOn(closed, {
+      ago: '2 hours',
+      status: 'skipped',
+      reason: 'old_extraction',
+    });
+    await rowOn(closed, {
+      ago: '1 hour',
+      status: 'skipped',
+      reason: 'blocked_address',
+    });
+    expect(await retry(closed)).toBe(false);
+    expect((await tryHandSend(closed)).sent).toEqual({
+      ok: false,
+      reason: 'not_rescued',
+    });
+
+    const open = await seedEmailable({ descriptionText: POST_TEXT });
+    await rowOn(open, {
+      ago: '2 hours',
+      status: 'skipped',
+      reason: 'blocked_address',
+    });
+    await rowOn(open, {
+      ago: '1 hour',
+      status: 'skipped',
+      reason: 'old_extraction',
+    });
+    expect(await retry(open)).toBe(true);
+    expect((await tryHandSend(open)).sent).toMatchObject({ ok: true });
+  });
+
+  it('a sent row after the skip closes it', async () => {
+    const sent = await seedEmailable({ descriptionText: POST_TEXT });
+    await rowOn(sent, {
+      ago: '2 hours',
+      status: 'skipped',
+      reason: 'old_extraction',
+    });
+    await rowOn(sent, { ago: '1 hour', status: 'sent', source: 'hand' });
+    expect(await retry(sent)).toBe(false);
+    const a = await tryHandSend(sent);
+    expect(a.sent.ok).toBe(false);
+    expect(['not_rescued', 'role_emailed']).toContain(
+      (a.sent as { reason: string }).reason,
+    );
+    expect(a.pending).toBe(0);
+
+    // A maybe-sent failure never reopens, even under a newer retry skip.
+    const maybe = await seedEmailable({ descriptionText: POST_TEXT });
+    await rowOn(maybe, { ago: '2 hours', status: 'failed', maybeSent: true });
+    await rowOn(maybe, {
+      ago: '1 hour',
+      status: 'skipped',
+      reason: 'old_extraction',
+    });
+    expect(await retry(maybe)).toBe(false);
+    const b = await tryHandSend(maybe);
+    expect(b.sent.ok).toBe(false);
+    expect(['not_rescued', 'role_emailed']).toContain(
+      (b.sent as { reason: string }).reason,
+    );
+    expect(b.pending).toBe(0);
+  });
+
+  it("another user's skipped row opens nothing", async () => {
+    const e = await seedEmailable({ descriptionText: POST_TEXT });
+    const other = await seedEmailable();
+    await rowOn(e, {
+      ago: '1 hour',
+      status: 'skipped',
+      reason: 'old_extraction',
+      by: other,
+    });
+    expect(await retry(e)).toBe(false);
+    const r = await tryHandSend(e);
+    expect(r.sent).toEqual({ ok: false, reason: 'not_rescued' });
+    expect(r.pending).toBe(0);
+  });
+});
+
 describe('warnings', () => {
   const ALL = ['covered', 'same_role', 'address_today', 'address_week'];
 
@@ -1572,7 +1754,7 @@ describe('warnings', () => {
 });
 
 describe('hand send grants', () => {
-  it('the client RPCs are for signed-in users; email_hand_block and email_hand_fit_blocked are engine-only', async () => {
+  it('the client RPCs are for signed-in users; email_hand_block, email_hand_fit_blocked and email_hand_retry are engine-only', async () => {
     const fns = [
       ['email_hand_options(uuid)', true],
       ['email_hand_send(uuid, text, text, uuid, text[])', true],
@@ -1580,6 +1762,7 @@ describe('hand send grants', () => {
       ['email_hand_block(uuid, uuid, text, uuid, text, text[], uuid)', false],
       ['email_hand_warnings(uuid, uuid, text, text, uuid)', false],
       ['email_hand_fit_blocked(uuid, uuid)', false],
+      ['email_hand_retry(uuid, uuid)', false],
     ] as const;
     const rows = await withCatalog(async (c) => {
       const out: unknown[] = [];
@@ -1615,7 +1798,7 @@ describe('hand send grants', () => {
     expect(rows[0]).toEqual({ send: null, block: null, same: null });
   });
 
-  it('email_hand_warnings and email_hand_block are not callable by a signed-in user; email_hand_send with 5 arguments is', async () => {
+  it('email_hand_warnings, email_hand_block and email_hand_retry are not callable by a signed-in user; email_hand_send with 5 arguments is', async () => {
     const e = await seedRescuedRole();
     for (const [fn, args] of [
       [
@@ -1640,6 +1823,7 @@ describe('hand send grants', () => {
           p_row: null,
         },
       ],
+      ['email_hand_retry', { p_user: e.user.id, p_job: e.role.jobId }],
     ] as const) {
       const { error } = await e.user.client.rpc(fn as never, args as never);
       expect(error, fn).not.toBeNull();

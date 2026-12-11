@@ -1,0 +1,7 @@
+{
+  "from": "28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe",
+  "to": "28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe",
+  "providedInvariants": ["hand-send-retry"],
+  "createdAt": "2026-12-11T01:36:37.493Z",
+  "migrationHash": "bd45d0dead1cd64052207910b81faa19cd2741e1412ff844edde5fc1c7db1e92"
+}
