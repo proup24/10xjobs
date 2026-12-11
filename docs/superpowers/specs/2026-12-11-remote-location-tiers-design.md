@@ -153,17 +153,17 @@ A stated requirement still rejects a tier-3 job. "Remote (US), must be authorize
 - The check `profiles_locations_nonempty` goes: a profile with no hybrid or onsite place and an empty "OK too" list is valid (remote open to where the user lives or can work).
 - **"OK too" holds regions and countries only** (my call, after the builder check): matching compares countries, so an "OK too" city would accept the whole country anyway. The picker offers no cities there, and `assert_places` refuses them for this column.
 - **Migration:** each profile's `remoteAlsoOk` = its `locations.remote`, with each city turned into its country, minus any country equal to one of its user's work places, order kept, duplicates dropped. Then the `remote` key is removed from `locations`. For the owner (no remote cities), every profile keeps its list minus `MA`.
-- **Users with no residence:** no guess. The web app shows a prompt to set "I live in" (on Matches and on the profile page) until it is answered. Until then, their work places are only their authorizations, so a remote job can reach tier 1 only through `anywhere` or an authorization. On dev today, 2 of 5 users have a residence, and every published profile belongs to a user who has one.
+- **Users with no residence:** no guess, and nothing new to build: publishing a profile already requires a residence (`ELIGIBILITY_REQUIRED`), so every published profile's user has one. On dev today, 2 of 5 users have a residence, and every published profile belongs to one of them. (Updated while planning.)
 - **Web profile form** (`apps/web`, following `apps/web/DESIGN.md`): the place rows lose the Remote toggle. Each picked place becomes Hybrid and/or On-site only. A new section, "Remote jobs from these places are OK too", sits under a line showing where the user lives and can work (with a link to edit them). The search switch copy "it has no remote places" goes away.
 
 ### Searches
 
-`QUERY_SEARCH_RECIPE_VERSION` is bumped, followed by `db:regenerate`. Every place `queries` read from `locations.remote` now reads the profile's **remote search places**: the user's work places plus `remoteAlsoOk`, deduplicated.
+Every place `queries` read from `locations.remote` now reads the profile's **remote search places**: the user's work places plus `remoteAlsoOk`, deduplicated. The engine builds them where it turns a profile into search input (`toQuerySearchInput`), so the recipe builders and `QUERY_SEARCH_RECIPE_VERSION` do not change, and no `db:regenerate` is needed (updated while planning).
 
 - LinkedIn job board (`steps/combinations.ts`): one remote search per remote search place, as today per remote place.
 - Indeed (`indeed/recipes.ts`): remote searches always run, since every profile is open to remote, plus whole-site searches for remote search places with a market row.
 - Posts (`posts/recipes.ts`): the English remote post search always runs.
-- Searches built per profile now depend on user data (residence and authorizations), so a change to them must mark the user's profiles' searches stale. The builder decides how: for example, a `searchesVersion` reset by the existing eligibility trigger.
+- Searches built per profile now depend on user data (residence and authorizations), so the eligibility trigger also bumps the user's profiles' `matchVersion`, which makes the search sync rebuild them.
 
 ### Matches, webhooks and emails
 
@@ -208,7 +208,7 @@ Added for coverage:
 
 Three PRs to `main`, one after another, each opened only after the one before it merges (never stacked). The order is my call, after the builder check: matching moves first on translated readings, and the prompts change last. That way no PR ever needs to map the new scope back to `placeStrictness`, and the email switch (below) turns off only once.
 
-1. **Profile and searches.** The `remoteAlsoOk` column and migration, the web form, the residence prompt, and searches from remote search places (recipe bump, then `db:regenerate`). The old matcher reads `work places + remoteAlsoOk` as its remote list, which is today's list for the owner, so matching does not move.
+1. **Profile and searches.** The `remoteAlsoOk` column and migration, the web form, the residence prompt, and searches from remote search places. The old matcher reads `work places + remoteAlsoOk` as its remote list, which is today's list for the owner, so matching does not move.
 2. **Matching on translated readings.** Facts gain `scope`, `scopeSource` and `companyLocation` by translating every v4 extraction (the processor still writes v4; nothing reads `placeStrictness` after this PR). It also brings tiers, `locationTier`, the stated-only work authorization, the Matches sort and labels, webhooks and the send fit, plus the cleanup: `limitsBindPerson`, `residence.ts`, `no-sponsorship.ts` and the `LIMITS_BIND_PERSON_SINCE` config. `MATCHER_VERSION` and `FACTS_VERSION` are bumped, so the sweep re-decides everything. The prompts are untouched, so automatic emails keep running, with the tier 1–2 bar.
 3. **Reading.** Schema v5, both prompts (listing hints included) and golden sets, and facts reading v5 natively; translation stays for v4 rows. Run `processor:eval` (listings and `--posts`, about $3) before merge. `FACTS_VERSION` is bumped again.
 
