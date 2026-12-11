@@ -32,6 +32,7 @@ import {
   emailContextFor,
   emailRow,
   fitBlock,
+  handRetry,
   NO_EMAIL_ENV,
   parseCovering,
   reviewedRule,
@@ -197,7 +198,8 @@ function handSendControl(f: {
   if (
     details.emailReason !== 'covered' &&
     !unsure &&
-    !fitBlock(details.emailReason, ctx.settled)
+    !fitBlock(details.emailReason, ctx.settled) &&
+    !(details.emailReason === 'email_settled' && handRetry(ctx.settled))
   )
     return null;
   if (

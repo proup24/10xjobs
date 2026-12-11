@@ -1515,6 +1515,58 @@ describe('PostsView', () => {
         expect(emailByHand()).toBeTruthy();
       });
 
+      const settledEnv = (
+        row: {
+          status: string;
+          reason?: string;
+          maybeSent?: boolean;
+        }[],
+      ) => ({
+        ...NO_EMAIL_ENV,
+        settled: row.map((r) => ({
+          jobId: 'q1',
+          maybeSent: false,
+          ...r,
+        })),
+      });
+
+      it('a role skipped old_extraction offers Email by hand', () => {
+        open(
+          { emailReason: 'email_settled' },
+          {
+            emailEnv: settledEnv([
+              { status: 'skipped', reason: 'old_extraction' },
+            ]),
+          },
+        );
+        expect(emailByHand()).toBeTruthy();
+      });
+
+      it('a role skipped blocked_address offers no Email by hand', () => {
+        open(
+          { emailReason: 'email_settled' },
+          {
+            emailEnv: settledEnv([
+              { status: 'skipped', reason: 'blocked_address' },
+            ]),
+          },
+        );
+        expect(emailByHand()).toBeNull();
+      });
+
+      it('a role with a sent row shows no Email by hand', () => {
+        open(
+          { emailReason: 'email_settled' },
+          {
+            emailEnv: settledEnv([
+              { status: 'skipped', reason: 'old_extraction' },
+              { status: 'sent' },
+            ]),
+          },
+        );
+        expect(emailByHand()).toBeNull();
+      });
+
       it('names the technologies when opened from Review', async () => {
         const unit = (
           code: string,

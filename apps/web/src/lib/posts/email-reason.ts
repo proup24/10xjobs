@@ -145,6 +145,31 @@ export function coveringHref(c: Covering, state: PostsViewState): string {
     : postsViewStateHref({ ...state, list: 'held', job: c.jobId });
 }
 
+/**
+ * Skip reasons that say nothing about the job itself; a role whose newest settled row is one of
+ * these (or a cancelled row) can be emailed by hand again. Mirrors `email_hand_retry`.
+ */
+export const HAND_RETRY_REASONS = [
+  'old_extraction',
+  'sending_off',
+  'paused',
+  'no_gmail',
+  'no_resume',
+  'daily_cap',
+  'address_today',
+  'address_week',
+  'too_old',
+] as const;
+
+export function handRetry(settled: EmailReasonContext['settled']): boolean {
+  if (!settled) return false;
+  if (settled.status === 'cancelled') return true;
+  return (
+    settled.status === 'skipped' &&
+    (HAND_RETRY_REASONS as readonly string[]).includes(settled.reason ?? '')
+  );
+}
+
 /** The codes of a role the send fit holds back: not holds, the user may email it by hand. */
 export const FIT_CODES = [
   'location_unconfirmed',

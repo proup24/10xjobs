@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   EMAIL_HOLD_CODES,
+  HAND_RETRY_REASONS,
+  handRetry,
   isEmailHold,
   emailContextFor,
   emailReasonText,
@@ -227,6 +229,44 @@ describe('hold codes', () => {
     expect(body).toBeDefined();
     const sql = [...(body as string).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
     expect([...EMAIL_HOLD_CODES].sort()).toEqual(sql.sort());
+  });
+});
+
+const RETRY_MIGRATION = resolve(
+  __dirname,
+  '../../../../../libs/database/src/migrations/app/20261210T1200_hand_send_retry/migration.ts',
+);
+
+describe('hand retry reasons', () => {
+  it('match email_hand_retry in the migration', () => {
+    const source = readFileSync(RETRY_MIGRATION, 'utf8');
+    const body =
+      /FUNCTION public\.email_hand_retry[\s\S]*?s\.reason IN \(([^)]*)\)/.exec(
+        source,
+      )?.[1];
+    expect(body).toBeDefined();
+    const sql = [...(body as string).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect([...HAND_RETRY_REASONS]).toEqual(sql);
+  });
+
+  it('handRetry opens on a cancelled row and each listed skip', () => {
+    expect(handRetry({ status: 'cancelled', maybeSent: false })).toBe(true);
+    for (const reason of HAND_RETRY_REASONS)
+      expect(handRetry({ status: 'skipped', maybeSent: false, reason })).toBe(
+        true,
+      );
+  });
+
+  it('handRetry stays closed otherwise', () => {
+    expect(
+      handRetry({
+        status: 'skipped',
+        maybeSent: false,
+        reason: 'blocked_address',
+      }),
+    ).toBe(false);
+    expect(handRetry({ status: 'sent', maybeSent: false })).toBe(false);
+    expect(handRetry(undefined)).toBe(false);
   });
 });
 
