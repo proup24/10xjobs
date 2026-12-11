@@ -164,9 +164,10 @@ function rescueControl(f: {
 /**
  * The open role's Email by hand button: a Matches or Held post role, not rescued and with no
  * decision, that another email covers, that the send fit holds back (or skipped for it at deploy,
- * `email_settled`), or that the user approved though the post is not surely hiring (`not_sure`:
- * the dialog then asks), with no hand email under way (none, cancelled, or skipped and surely
- * not sent). The hand rules (`email_hand_options`) still refuse what they refuse.
+ * `email_settled`, which `handRetry` also opens when its newest email was cancelled or skipped for
+ * a reason that is not about the job), or that the user approved though the post is not surely
+ * hiring (`not_sure`: the dialog then asks), with no hand email under way (none, cancelled, or
+ * skipped and surely not sent). The hand rules (`email_hand_options`) still refuse what they refuse.
  */
 function handSendControl(f: {
   jobId: string;
