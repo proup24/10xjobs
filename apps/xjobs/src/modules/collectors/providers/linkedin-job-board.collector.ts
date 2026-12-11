@@ -33,6 +33,11 @@ export class LinkedinJobBoardCollector {
     // stops a runaway run.
     maxRunChargeUsd: 1.1,
     maxRowsPerSearch: 1000,
+    // harvestapi returned about 1.6 rows a second on 2026-12-10, so 1,000
+    // rows take about 10 minutes. The 300-second default aborted every run
+    // over about 450 rows, which Apify still charged, and none of its rows
+    // were kept.
+    waitSecs: 900,
   };
 
   readonly channel = Channel.LINKEDIN_JOB_BOARD;
@@ -73,7 +78,7 @@ export class LinkedinJobBoardCollector {
     const { items, costUsd, runId, statusMessage } = await this.actor.run(
       config.actor,
       input,
-      { maxChargeUsd },
+      { maxChargeUsd, waitSecs: config.waitSecs },
     );
 
     // The actor reports no position; `rank` is dataset order (the new search has no sort).
