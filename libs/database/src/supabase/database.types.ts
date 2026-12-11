@@ -3101,6 +3101,10 @@ export type Database = {
         Args: { p_job: string; p_user: string };
         Returns: boolean;
       };
+      email_hand_retry: {
+        Args: { p_job: string; p_user: string };
+        Returns: boolean;
+      };
       email_hand_send: {
         Args: {
           p_address: string;
