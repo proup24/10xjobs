@@ -4337,6 +4337,13 @@
                   "kind": "scalar"
                 }
               },
+              "locationTier": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              },
               "matcherVersion": {
                 "nullable": false,
                 "type": {
@@ -4553,6 +4560,9 @@
                 },
                 "jobId": {
                   "column": "jobId"
+                },
+                "locationTier": {
+                  "column": "locationTier"
                 },
                 "matcherVersion": {
                   "column": "matcherVersion"
@@ -14530,6 +14540,11 @@
             "job_matches": {
               "checks": [
                 {
+                  "expression": "\"locationTier\" IS NULL OR \"locationTier\" BETWEEN 1 AND 4",
+                  "name": "job_matches_location_tier_d84b8c76",
+                  "prefix": "job_matches_location_tier"
+                },
+                {
                   "expression": "outcome IN ('qualified','rejected','review')",
                   "name": "job_matches_outcome_df17b99b",
                   "prefix": "job_matches_outcome"
@@ -14600,6 +14615,11 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "locationTier": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": true
                 },
                 "matcherVersion": {
                   "codecId": "pg/int4@1",
@@ -19483,7 +19503,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9"
+    "storageHash": "aaa11b24a3a8c137e6f06f355340d0fe3eef9bf8d51f8301b0117f5f9c4c7bfc"
   },
   "execution": {
     "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",

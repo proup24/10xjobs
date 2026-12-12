@@ -120,9 +120,7 @@ describe('factLines', () => {
   it('keeps the top-level fact when no opening states one', () => {
     const facts = {
       arrangement: { code: 'hybrid', label: 'Hybrid' },
-      openings: [
-        { arrangements: [{ code: 'unstated', label: 'Not stated' }] },
-      ],
+      openings: [{ arrangements: [{ code: 'unstated', label: 'Not stated' }] }],
     };
     expect(arrangementLine(facts)).toBe('Hybrid');
   });
@@ -222,6 +220,109 @@ describe('factLines', () => {
       source: 'description',
     });
     expect(stated.places).toEqual({ text: 'France', source: 'linkedin' });
+  });
+
+  describe('places from the hiring scope (facts version 11)', () => {
+    const US = { kind: 'country', code: 'US', label: 'United States' };
+    const CET = { fromUtc: 1, toUtc: 2, label: 'CET' };
+    const remote = (scope: unknown, extra: Record<string, unknown> = {}) => ({
+      arrangements: [{ code: 'remote', label: 'Remote' }],
+      places: [],
+      scope,
+      timezones: [],
+      arrangementSource: 'description',
+      placesSource: 'description',
+      scopeSource: 'description',
+      ...extra,
+    });
+    const placesOf = (...openings: unknown[]) =>
+      factLines({ ...noSalary, facts: { openings } }).places;
+
+    it('words a scope open anywhere as Anywhere', () => {
+      expect(
+        placesOf(remote({ kind: 'anywhere', places: [], quote: 'anywhere' })),
+      ).toEqual({ text: 'Anywhere', source: 'description' });
+    });
+    it('shows the stated scope places, never Anywhere, with the time zones', () => {
+      expect(
+        placesOf(
+          remote(
+            { kind: 'stated', places: [US], quote: 'Remote (US)' },
+            { timezones: [CET] },
+          ),
+        ),
+      ).toEqual({ text: 'United States (CET)', source: 'description' });
+    });
+    it('marks a hinted scope as probable', () => {
+      expect(
+        placesOf(remote({ kind: 'hinted', places: [US], quote: '401(k)' })),
+      ).toEqual({ text: 'probably United States', source: 'description' });
+    });
+    it('says nothing for an unstated scope, and only the time zones with them', () => {
+      expect(
+        placesOf(remote({ kind: 'unstated', places: [], quote: '' })),
+      ).toBeNull();
+      expect(
+        placesOf(
+          remote(
+            { kind: 'unstated', places: [], quote: '' },
+            { timezones: [CET] },
+          ),
+        ),
+      ).toEqual({ text: 'CET', source: 'description' });
+    });
+    it('shows office places for hybrid and onsite, then the remote scope', () => {
+      expect(
+        placesOf({
+          ...remote({ kind: 'stated', places: [US], quote: 'US' }),
+          arrangements: [
+            { code: 'hybrid', label: 'Hybrid' },
+            { code: 'remote', label: 'Remote' },
+          ],
+          places: [{ kind: 'city', name: 'Paris' }],
+        }),
+      ).toEqual({
+        text: 'Paris; remote: United States',
+        source: 'description',
+      });
+      expect(
+        placesOf({
+          ...remote({ kind: 'unstated', places: [], quote: '' }),
+          arrangements: [{ code: 'onsite', label: 'Onsite' }],
+          places: [{ kind: 'city', name: 'Paris' }],
+        }),
+      ).toEqual({ text: 'Paris', source: 'description' });
+    });
+    it('marks the line from LinkedIn when the shown scope came from the listing', () => {
+      expect(
+        placesOf(
+          remote(
+            { kind: 'stated', places: [US], quote: 'United States' },
+            { scopeSource: 'linkedin' },
+          ),
+        ),
+      ).toEqual({ text: 'United States', source: 'linkedin' });
+      // A LinkedIn placesSource with no office place shown marks nothing.
+      expect(
+        placesOf(
+          remote(
+            { kind: 'stated', places: [US], quote: 'US' },
+            { placesSource: 'linkedin' },
+          ),
+        ),
+      ).toEqual({ text: 'United States', source: 'description' });
+    });
+    it('keeps an old (version 10) opening with no scope as before', () => {
+      expect(
+        placesOf({
+          arrangements: [{ code: 'remote', label: 'Remote' }],
+          places: [],
+          placeStrictness: 'unstated',
+          timezones: [CET],
+          placesSource: 'linkedin',
+        }),
+      ).toEqual({ text: 'Anywhere (CET)', source: 'linkedin' });
+    });
   });
 
   it('takes the facts salary before the listing columns', () => {

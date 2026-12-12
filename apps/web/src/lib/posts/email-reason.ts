@@ -367,10 +367,24 @@ export function sendFitText(
   techLabel: (code: string) => string,
 ): string {
   const head = 'Not emailed automatically:';
-  if (fit.code === 'location_unconfirmed')
-    return fit.why === 'no_place'
-      ? `${head} the post doesn't say where the job is`
-      : `${head} the location isn't confirmed for you`;
+  if (fit.code === 'location_unconfirmed') {
+    switch (fit.why) {
+      case 'also_ok':
+        return fit.reason
+          ? `${head} ${fit.reason}`
+          : `${head} the location isn't confirmed for you`;
+      case 'unrecognised': {
+        const region = fit.reason?.split(':').slice(1).join(':').trim();
+        return region
+          ? `${head} the region it hires in (${region}) wasn't recognised`
+          : `${head} the region it hires in wasn't recognised`;
+      }
+      case 'no_place':
+        return `${head} the post doesn't say where the job is`;
+      default:
+        return `${head} the location isn't confirmed for you`;
+    }
+  }
   if (fit.missing.length === 0)
     return `${head} its main technology isn't in your skills`;
   const verb = fit.missing.length === 1 ? "isn't" : "aren't";

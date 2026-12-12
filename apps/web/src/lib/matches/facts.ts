@@ -53,13 +53,49 @@ function placeName(v: unknown): string | null {
   return str(p.label) ?? str(p.name) ?? str(p.code);
 }
 
-function opening(v: unknown): string | null {
+/**
+ * Who an opening hires remotely, worded: "Anywhere" for a scope open anywhere, the scope's
+ * places when stated, "probably …" when only hinted; null when unstated or absent.
+ */
+function scopeText(scope: Obj | null): string | null {
+  if (!scope) return null;
+  if (scope.kind === 'anywhere') return 'Anywhere';
+  const names = unique(arr(scope.places).map(placeName));
+  if (names.length === 0) return null;
+  if (scope.kind === 'stated') return names.join(', ');
+  if (scope.kind === 'hinted') return `probably ${names.join(', ')}`;
+  return null;
+}
+
+/** One opening's place text, and whether a part it shows came from the listing. */
+function opening(v: unknown): { text: string; listed: boolean } | null {
   const o = obj(v);
   const places = unique(arr(o?.places).map(placeName));
   const zones = unique(arr(o?.timezones).map((z) => str(obj(z)?.label)));
-  if (places.length === 0 && zones.length === 0) return null;
-  const where = places.length ? places.join(', ') : 'Anywhere';
-  return zones.length ? `${where} (${zones.join(', ')})` : where;
+  const scope = obj(o?.scope);
+  if (!scope) {
+    // Facts built before hiring scopes (version 10): places held the remote places too.
+    if (places.length === 0 && zones.length === 0) return null;
+    const where = places.length ? places.join(', ') : 'Anywhere';
+    return {
+      text: zones.length ? `${where} (${zones.join(', ')})` : where,
+      listed: o?.placesSource === 'linkedin',
+    };
+  }
+  // Office places (hybrid, onsite), then who can be hired remotely.
+  const office = places.length ? places.join(', ') : null;
+  const remote = scopeText(scope);
+  const where =
+    office && remote ? `${office}; remote: ${remote}` : (office ?? remote);
+  const listed =
+    (office !== null && o?.placesSource === 'linkedin') ||
+    (remote !== null && o?.scopeSource === 'linkedin');
+  if (where === null)
+    return zones.length ? { text: zones.join(', '), listed } : null;
+  return {
+    text: zones.length ? `${where} (${zones.join(', ')})` : where,
+    listed,
+  };
 }
 
 function money(n: number): string {
@@ -158,7 +194,8 @@ export function factLines(
     (x): x is string => x !== null,
   );
   const openings = arr(f?.openings);
-  const places = unique(openings.map(opening));
+  const shown = openings.map(opening);
+  const places = unique(shown.map((o) => o?.text ?? null));
   const stated = label(f?.arrangement);
   const arrangement = arrangementLine(row.facts);
   const salary = salaryLine(row);
@@ -181,7 +218,7 @@ export function factLines(
     ),
     places: line(
       places.length ? places.join('; ') : null,
-      fromListing(openings, 'placesSource') ? 'linkedin' : 'description',
+      shown.some((o) => o?.listed) ? 'linkedin' : 'description',
     ),
     contractType: line(label(f?.contractType), obj(f?.contractType)?.source),
     engagement: line(label(f?.engagement), obj(f?.engagement)?.source),
@@ -196,11 +233,9 @@ export function factLines(
   };
 }
 
-/** Whether any opening took that part (its arrangement or its places) from the listing. */
-const fromListing = (
-  openings: unknown[],
-  part: 'arrangementSource' | 'placesSource',
-): boolean => openings.some((o) => obj(o)?.[part] === 'linkedin');
+/** Whether any opening took its arrangement from the listing. */
+const fromListing = (openings: unknown[], part: 'arrangementSource'): boolean =>
+  openings.some((o) => obj(o)?.[part] === 'linkedin');
 
 const CONFLICT_FIELDS = [
   'arrangement',

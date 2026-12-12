@@ -1588,7 +1588,10 @@ describe('PostsView', () => {
                   {
                     rule: 'location',
                     outcome: 'pass',
-                    detail: [{ places: [{ kind: 'country', code: 'FR' }] }],
+                    detail: {
+                      tier: 1,
+                      openings: [{ places: [{ kind: 'country', code: 'FR' }] }],
+                    },
                   },
                   {
                     rule: 'stack',

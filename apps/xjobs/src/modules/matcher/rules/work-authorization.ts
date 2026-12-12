@@ -14,13 +14,6 @@ const MET_BY: Record<Requirement['kind'], string[]> = {
   clearance: ['clearance'],
 };
 
-/**
- * The authorization kinds that meet a requirement derived from no sponsorship: the user must
- * already be able to work there, by a permit, citizenship or residency. Residence alone and
- * sponsorship acceptance never do.
- */
-const DERIVED_MET_BY = ['work-permit', 'citizenship', 'residency'];
-
 /** Kinds a job's visa sponsorship can make up for. */
 const SPONSORABLE = new Set<string>(['work-permit', 'residency']);
 
@@ -67,10 +60,9 @@ function meets(
   req: Requirement,
   eligibility: MatchProfile['eligibility'],
   idx: PlaceIndex,
-  metBy: string[] = MET_BY[req.kind],
 ): Overlap {
   const held = eligibility.authorizations
-    .filter((a) => metBy.includes(a.kind))
+    .filter((a) => MET_BY[req.kind].includes(a.kind))
     .map((a) => a.place);
   if (req.kind === 'residency' && eligibility.residenceCountry !== null)
     held.push(eligibility.residenceCountry);
@@ -89,13 +81,12 @@ function classify(
   requirements: Requirement[],
   eligibility: MatchProfile['eligibility'],
   idx: PlaceIndex,
-  acceptedKinds?: string[],
 ) {
   const met: Requirement[] = [];
   const unmet: Requirement[] = [];
   const unclear: Requirement[] = [];
   for (const r of requirements) {
-    const o = meets(r, eligibility, idx, acceptedKinds);
+    const o = meets(r, eligibility, idx);
     if (o === 'no') unmet.push(r);
     else if (o === 'maybe') unclear.push(r);
     else met.push(r);
@@ -103,13 +94,9 @@ function classify(
   return { met, unmet, unclear };
 }
 
-const NO_SPONSORSHIP = '(the job offers no sponsorship)';
-
 /**
  * Every work authorization the job requires, met by the user's authorizations (through
- * the place hierarchy) or `residenceCountry`, or made up for by sponsorship. Requirements
- * derived from no sponsorship are alternatives, met by a work permit, citizenship or residency
- * authorization; sponsorship cannot rescue them.
+ * the place hierarchy) or `residenceCountry`, or made up for by sponsorship.
  */
 export function checkWorkAuthorization(
   facts: JobFactsDocument,
@@ -123,11 +110,7 @@ export function checkWorkAuthorization(
     jobValue: value,
     profileValue: eligibility,
   };
-  const all = value?.requirements ?? [];
-  // Requirements derived from no sponsorship are alternatives (one place is enough), unlike
-  // the ones the posting states, which must all be met.
-  const requirements = all.filter((r) => !r.derived);
-  const derived = all.filter((r) => r.derived);
+  const requirements = value?.requirements ?? [];
   // Requirements and sponsorship share one confidence: when it is unsure either may be
   // wrong, so a failure could pass and a pass could fail.
   const sureness = restsOn(
@@ -135,41 +118,6 @@ export function checkWorkAuthorization(
       ? 'workAuthorization'
       : null,
   );
-  // Invariant: a job never has both explicit and derived requirements (derivation needs
-  // `requirements: []`), so a derived pass or fail below never skips explicit ones.
-  if (derived.length > 0) {
-    const group = classify(derived, eligibility, idx, DERIVED_MET_BY);
-    const detail = { unmet: group.unmet, unclear: group.unclear };
-    const places = (rs: Requirement[]) =>
-      rs.length === 1
-        ? label(rs[0])
-        : `work-permit in any of ${rs.map((r) => r.place).join(', ')}`;
-    if (group.met.length === 0) {
-      if (group.unclear.length > 0)
-        return {
-          ...base,
-          outcome: 'unknown',
-          reason: `cannot tell whether you meet ${places(group.unclear)} ${NO_SPONSORSHIP}`,
-          detail,
-          ...restsOn(null),
-        };
-      return {
-        ...base,
-        outcome: 'fail',
-        reason: `you don't meet ${places(group.unmet)} ${NO_SPONSORSHIP}`,
-        detail,
-        ...sureness,
-      };
-    }
-    if (requirements.length === 0)
-      return {
-        ...base,
-        outcome: 'pass',
-        reason: `you meet ${label(group.met[0])} ${NO_SPONSORSHIP}`,
-        detail,
-        ...sureness,
-      };
-  }
   if (!value || requirements.length === 0)
     return {
       ...base,
@@ -177,10 +125,7 @@ export function checkWorkAuthorization(
       // location check covers. On an unsure fact a requirement may have been missed,
       // so the pass rests on it and marks the match unverified.
       outcome: 'pass',
-      reason:
-        value?.sponsorship === 'no'
-          ? `the job offers no sponsorship but names no place to check`
-          : 'job states no work authorization requirement',
+      reason: 'job states no work authorization requirement',
       ...sureness,
     };
   const { unmet, unclear } = classify(requirements, eligibility, idx);
