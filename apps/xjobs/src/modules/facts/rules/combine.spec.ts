@@ -1090,6 +1090,51 @@ describe('combineFacts', () => {
     ]);
   });
 
+  it('scope: a silent description with a remote listing builds one opening with the listing place as stated scope', () => {
+    const { facts } = combine(
+      doc({ arrangementValue: 'unstated', openings: [opening()] }),
+      listing({
+        arrangement: 'remote',
+        place: { kind: 'country', code: 'US' },
+        locationText: 'United States',
+      }),
+    );
+    expect(facts.openings).toHaveLength(1);
+    expect(facts.openings[0]).toMatchObject({
+      arrangements: ['remote'],
+      places: [],
+      scope: { kind: 'stated', places: [{ kind: 'country', code: 'US' }] },
+      scopeSource: 'linkedin',
+    });
+  });
+
+  it('scope: a worldwide listing place is scope anywhere, on the silent and the non-silent branch', () => {
+    const worldwide = { kind: 'worldwide' as const };
+    const silent = combine(
+      doc({ arrangementValue: 'unstated', openings: [opening()] }),
+      listing({ arrangement: 'remote', place: worldwide }),
+    ).facts;
+    expect(silent.openings[0]).toMatchObject({
+      places: [],
+      scope: { kind: 'anywhere', places: [] },
+      scopeSource: 'linkedin',
+    });
+    const nonSilent = combine(
+      doc({
+        arrangementValue: 'remote',
+        openings: [opening({ arrangements: ['remote'], quote: 'remote' })],
+      }),
+      listing({ arrangement: 'remote', place: worldwide }),
+    ).facts;
+    expect(nonSilent.openings[0]).toMatchObject({
+      places: [],
+      scope: { kind: 'anywhere', places: [] },
+      scopeSource: 'linkedin',
+    });
+    expect(jobFactsDocumentSchema.parse(silent)).toEqual(silent);
+    expect(jobFactsDocumentSchema.parse(nonSilent)).toEqual(nonSilent);
+  });
+
   it('scope: a remote-only opening with a stated or anywhere scope keeps it', () => {
     for (const placeStrictness of ['limit', 'implied'] as const) {
       const { facts } = combine(
