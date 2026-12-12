@@ -306,8 +306,12 @@ describe('ProcessorService', () => {
     openings: [
       {
         arrangements: ['remote'],
-        places: [{ kind: 'city', name: 'London', countryCode }],
-        placeStrictness: 'limit',
+        places: [],
+        scope: {
+          kind: 'stated',
+          places: [{ kind: 'city', name: 'London', countryCode }],
+          quote: '',
+        },
         timezones: [],
         quote: '',
         confidence: 'sure',
@@ -319,8 +323,12 @@ describe('ProcessorService', () => {
     openings: [
       {
         arrangements: ['remote'],
-        places: [{ kind: 'region', code: 'EMEA' }],
-        placeStrictness: 'unstated',
+        places: [],
+        scope: {
+          kind: 'unstated',
+          places: [{ kind: 'region', code: 'EMEA' }],
+          quote: '',
+        },
         timezones: [],
         quote: '',
         confidence: 'sure',
@@ -337,7 +345,7 @@ describe('ProcessorService', () => {
     addJob();
     await expect(service().process('job-1')).resolves.toBe('processed');
     expect(extraction.calls[1].req.retryErrors?.join('\n')).toContain(
-      'openings.0.places.0.countryCode',
+      'openings.0.scope.places.0.countryCode',
     );
     expect(repo.attempts.map((a) => [a.step, a.outcome])).toEqual([
       ['generation', 'invalid'],
@@ -362,13 +370,15 @@ describe('ProcessorService', () => {
     addJob();
     await expect(service().process('job-1')).resolves.toBe('processed');
     expect(extraction.calls[1].req.retryErrors).toEqual([
-      'openings.0.places.0.countryCode: "XX" is not an approved countries code',
+      'openings.0.scope.places.0.countryCode: "XX" is not an approved countries code',
     ]);
     expect(repo.attempts.map((a) => [a.step, a.outcome])).toEqual([
       ['generation', 'invalid'],
       ['generation_retry', 'ok'],
     ]);
-    expect(repo.attempts[0].error).toContain('openings.0.places.0.countryCode');
+    expect(repo.attempts[0].error).toContain(
+      'openings.0.scope.places.0.countryCode',
+    );
   });
 
   it('a final document check failure takes the retry, then processes', async () => {
@@ -380,7 +390,7 @@ describe('ProcessorService', () => {
     addJob();
     await expect(service().process('job-1')).resolves.toBe('processed');
     expect(extraction.calls[1].req.retryErrors?.join('\n')).toContain(
-      'openings.0.placeStrictness',
+      'openings.0.scope.places',
     );
     expect(repo.attempts.map((a) => a.outcome)).toEqual(['invalid', 'ok']);
   });
@@ -394,7 +404,7 @@ describe('ProcessorService', () => {
     await expect(service().process('job-1')).resolves.toBe('failed');
     expect(extraction.calls).toHaveLength(3);
     expect(job().processingStatus).toBe('failed');
-    expect(job().processingError).toContain('openings.0.placeStrictness');
+    expect(job().processingError).toContain('openings.0.scope.places');
     expect(repo.attempts.map((a) => [a.step, a.outcome])).toEqual([
       ['generation', 'invalid'],
       ['generation_retry', 'invalid'],
@@ -564,8 +574,12 @@ describe('ProcessorService', () => {
           openings: [
             {
               arrangements: ['remote'],
-              places: [{ kind: 'city', name: 'Berlin', countryCode: 'DE' }],
-              placeStrictness: 'limit',
+              places: [],
+              scope: {
+                kind: 'stated',
+                places: [{ kind: 'city', name: 'Berlin', countryCode: 'DE' }],
+                quote: '',
+              },
               timezones: [],
               quote: '',
               confidence: 'sure',

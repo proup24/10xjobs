@@ -1,4 +1,15 @@
-import type { ExtractionDocument, Fact, ModelOutput } from '../schema';
+import type {
+  ExtractionDocument,
+  Fact,
+  ModelOutput,
+  NamedPlace,
+} from '../schema';
+
+type ModelPlace = ModelOutput['openings'][number]['places'][number];
+
+/** A model place as a document place: a city's id is looked up when the document is saved. */
+const withCityId = (p: ModelPlace): NamedPlace =>
+  p.kind === 'city' ? { ...p, cityId: null } : p;
 
 interface ModelFact<T> {
   value: T | null;
@@ -34,11 +45,14 @@ export function resolveFacts(args: {
     arrangement: generated(output.arrangement),
     openings: output.openings.map((o) => ({
       ...o,
-      places: o.places.map((p) =>
-        p.kind === 'city' ? { ...p, cityId: null } : p,
-      ),
+      places: o.places.map(withCityId),
+      scope: { ...o.scope, places: o.scope.places.map(withCityId) },
       decidedBy: 'generator' as const,
     })),
+    companyLocation: {
+      ...output.companyLocation,
+      places: output.companyLocation.places.map(withCityId),
+    },
     contractType: generated(output.contractType),
     engagement: generated(output.engagement),
     contractMonths: generated(output.contractMonths),

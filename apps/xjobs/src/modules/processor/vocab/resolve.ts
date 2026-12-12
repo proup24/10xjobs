@@ -1,5 +1,5 @@
 import { ExtractionInvalidError } from '../models/errors';
-import type { ExtractionDocument, Term } from '../schema';
+import { documentPlaces, type ExtractionDocument, type Term } from '../schema';
 import type { ListName } from './lists';
 
 export interface VocabSnapshot {
@@ -82,30 +82,29 @@ export function resolveTerms(
     requireCode('junkFlags', f.code, `junkFlags.value.${i}.code`),
   );
 
-  doc.openings.forEach((opening, i) => {
+  doc.openings.forEach((opening, i) =>
     opening.arrangements.forEach((a, j) =>
       requireCode('arrangements', a, `openings.${i}.arrangements.${j}`),
-    );
-    opening.places.forEach((place, j) => {
-      const path = `openings.${i}.places.${j}`;
-      if (place.kind === 'region')
-        requireCode('regions', place.code, `${path}.code`);
-      else if (place.kind === 'country')
-        requireCode('countries', place.code, `${path}.code`);
-      else if (place.kind === 'city') {
-        if (place.countryCode === null) {
-          doc.unmatched.push({ list: 'cities', text: place.name, at: path });
-          return;
-        }
-        requireCode('countries', place.countryCode, `${path}.countryCode`);
-        const id = `${place.name.toLowerCase()}|${place.countryCode}`;
-        if (!seenCities.has(id)) {
-          seenCities.add(id);
-          cities.push({ name: place.name, countryCode: place.countryCode });
-        }
+    ),
+  );
+  for (const { place, path } of documentPlaces(doc)) {
+    if (place.kind === 'region')
+      requireCode('regions', place.code, `${path}.code`);
+    else if (place.kind === 'country')
+      requireCode('countries', place.code, `${path}.code`);
+    else {
+      if (place.countryCode === null) {
+        doc.unmatched.push({ list: 'cities', text: place.name, at: path });
+        continue;
       }
-    });
-  });
+      requireCode('countries', place.countryCode, `${path}.countryCode`);
+      const id = `${place.name.toLowerCase()}|${place.countryCode}`;
+      if (!seenCities.has(id)) {
+        seenCities.add(id);
+        cities.push({ name: place.name, countryCode: place.countryCode });
+      }
+    }
+  }
 
   (doc.techStack.value?.requirements ?? []).forEach((r, i) =>
     resolveTerm(r.technology, `techStack.requirements.${i}.technology`),

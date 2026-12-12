@@ -7,6 +7,7 @@ import {
 } from '../../processor/schema/extraction';
 import { confidenceSchema } from '../../processor/schema/fact';
 import {
+  SCOPE_KINDS,
   languageSchema,
   rangeSchema,
   salarySchema,
@@ -37,12 +38,7 @@ const sourcedFactSchema = <T extends z.ZodType>(value: T) =>
     quote: z.string(),
   });
 
-export const SCOPE_KINDS = [
-  'anywhere',
-  'stated',
-  'hinted',
-  'unstated',
-] as const;
+export { SCOPE_KINDS };
 export type ScopeKind = (typeof SCOPE_KINDS)[number];
 
 /** Who can be hired for the opening's remote work. */
@@ -60,14 +56,13 @@ export type HiringScope = z.infer<typeof hiringScopeSchema>;
  * its arrangement, its places and its scope can come from different sources.
  * `confidence` describes the description-sourced parts; a part from the listing is sure.
  */
-const factOpeningSchema = openingSchema
-  .omit({ decidedBy: true, placeStrictness: true })
-  .extend({
-    scope: hiringScopeSchema,
-    arrangementSource: factSourceSchema,
-    placesSource: factSourceSchema,
-    scopeSource: factSourceSchema,
-  });
+const factOpeningSchema = openingSchema.omit({ decidedBy: true }).extend({
+  places: z.array(placeSchema),
+  scope: hiringScopeSchema,
+  arrangementSource: factSourceSchema,
+  placesSource: factSourceSchema,
+  scopeSource: factSourceSchema,
+});
 
 /** An opening's cross-field problems, with paths relative to the opening. */
 function factOpeningIssues(o: {

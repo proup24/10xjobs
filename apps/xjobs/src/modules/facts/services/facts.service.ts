@@ -21,12 +21,15 @@ export type BuildResult =
     }
   | {
       status: 'skipped';
-      /** `invalid_document`: a v3 row whose stored document does not parse. */
+      /** `invalid_document`: a v3–v5 row whose stored document does not parse. */
       reason: 'no_extraction' | 'old_schema' | 'invalid_document';
     };
 
 /** Clock token; defaults to the current time. Tests provide their own. */
 export const FACTS_CLOCK = Symbol('FACTS_CLOCK');
+
+/** The extraction schema versions facts are built from. */
+const FACTS_SCHEMA_VERSIONS: ReadonlySet<number> = new Set([3, 4, 5]);
 
 /** The vocabulary changes only through db:vocab, so it may be stale. */
 const VOCAB_TTL_MS = 10 * 60_000;
@@ -54,10 +57,15 @@ export class FactsService {
   async build(jobId: string): Promise<BuildResult> {
     const inputs = await this.repo.loadInputs(jobId);
     if (!inputs) return { status: 'skipped', reason: 'no_extraction' };
-    if (inputs.schemaVersion !== 3 && inputs.schemaVersion !== 4)
+    if (!FACTS_SCHEMA_VERSIONS.has(inputs.schemaVersion))
       return { status: 'skipped', reason: 'old_schema' };
+    // v5 is read as is; v4 and v3 (the same openings) are translated by combineFacts.
     const stored = parseStoredDocument(inputs.extraction);
-    if (stored?.version !== 3 && stored?.version !== 4) {
+    if (
+      stored?.version !== 5 &&
+      stored?.version !== 4 &&
+      stored?.version !== 3
+    ) {
       this.logger.warn(
         `job ${jobId}: extraction ${inputs.extractionId} is schema v${inputs.schemaVersion} but its document is not a valid document of that version; no facts built`,
       );

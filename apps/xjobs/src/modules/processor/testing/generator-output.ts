@@ -26,13 +26,18 @@ export function generatorOutput(patch: Record<string, unknown> = {}) {
     openings: [
       {
         arrangements: ['remote'],
-        places: [{ kind: 'region', code: 'EMEA' }],
-        placeStrictness: 'limit',
+        places: [],
+        scope: {
+          kind: 'stated',
+          places: [{ kind: 'region', code: 'EMEA' }],
+          quote: 'remote in EMEA',
+        },
         timezones: [],
         quote: 'remote in EMEA',
         confidence: 'sure',
       },
     ],
+    companyLocation: { places: [], quote: '' },
     contractType: mf('full_time', 'Full-time'),
     engagement: mf('employee', 'employee'),
     contractMonths: mf(null),

@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureDocument } from '../schema/fixture.testing';
+import { fixtureDocumentV4 } from '../schema/fixture-v4.testing';
 import { fixtureDocumentV1 } from '../schema/fixture-v1.testing';
 import { fixtureDocumentV3 } from '../schema/fixture-v3.testing';
 import { fixtureDocumentV2 } from '../schema/fixture-v2.testing';
 import { readStoredData } from './processor.repository';
 
 describe('readStoredData', () => {
-  it('reads a current row as v4', () => {
+  it('reads a current row as v5', () => {
     expect(readStoredData(fixtureDocument())).toEqual({
-      schemaVersion: 4,
+      schemaVersion: 5,
       data: fixtureDocument(),
+    });
+  });
+
+  it('reads a row stored at v4 as v4', () => {
+    expect(readStoredData(fixtureDocumentV4())).toEqual({
+      schemaVersion: 4,
+      data: fixtureDocumentV4(),
     });
   });
 

@@ -1,4 +1,5 @@
-import type { Opening, Place } from '../../processor/schema/extraction';
+import type { Place } from '../../processor/schema/extraction';
+import type { OpeningV4 as Opening } from '../../processor/schema/extraction-v4';
 import type { HiringScope } from '../schema/facts';
 
 const NO_SCOPE: HiringScope = { kind: 'unstated', places: [], quote: '' };

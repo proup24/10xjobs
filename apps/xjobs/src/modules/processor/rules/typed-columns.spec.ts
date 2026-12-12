@@ -15,10 +15,24 @@ describe('deriveTypedColumns', () => {
     expect(cols.worldwide).toBe(false);
   });
 
-  it('flags worldwide', () => {
+  it('flags an anywhere scope as worldwide', () => {
     const doc = fixtureDocument();
-    doc.openings[0].places = [{ kind: 'worldwide' }];
+    doc.openings[0].scope = { kind: 'anywhere', places: [], quote: '' };
     expect(deriveTypedColumns(doc).worldwide).toBe(true);
+  });
+
+  it('reads office, scope and company places', () => {
+    const doc = fixtureDocument();
+    doc.openings[0].places = [
+      { kind: 'city', name: 'Paris', countryCode: 'FR', cityId: 'c-paris' },
+    ];
+    doc.companyLocation.places = [
+      { kind: 'city', name: 'Berlin', countryCode: 'DE', cityId: 'c-berlin' },
+    ];
+    const cols = deriveTypedColumns(doc);
+    expect(cols.regionCodes).toEqual(['EMEA']);
+    expect(cols.countryCodes).toEqual(['DE', 'FR']);
+    expect(cols.cityIds).toEqual(['c-berlin', 'c-paris']);
   });
 
   it('splits tags by kind and keeps unresolved terms out of every column', () => {
@@ -108,7 +122,7 @@ describe('deriveTypedColumns', () => {
 
   it('keeps an unknown region code and adds no countries', () => {
     const doc = fixtureDocument();
-    doc.openings[0].places = [{ kind: 'region', code: 'APAC' }];
+    doc.openings[0].scope.places = [{ kind: 'region', code: 'APAC' }];
     const cols = deriveTypedColumns(doc);
     expect(cols.regionCodes).toEqual(['APAC']);
     expect(cols.countryCodes).toEqual([]);

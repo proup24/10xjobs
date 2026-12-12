@@ -121,7 +121,7 @@ describe('postDocumentSchema', () => {
   });
 });
 
-describe('implied places, and the legacy placeHint', () => {
+describe('hinted scopes, and the legacy placeHint', () => {
   it('reads a stored role that still carries a placeHint, and drops it', () => {
     for (const legacy of [
       { places: [{ kind: 'country', code: 'IN' }], quote: 'IndiaHiring' },
@@ -136,26 +136,30 @@ describe('implied places, and the legacy placeHint', () => {
     }
   });
 
-  it('accepts an implied opening with places, refuses one without', () => {
+  it('accepts a hinted scope with places, refuses one without', () => {
     const withPlaces = hiring((d) => {
-      const o = d.roles[0].facts.openings[0];
-      o.placeStrictness = 'implied';
-      o.places = [{ kind: 'country', code: 'IN' }];
+      d.roles[0].facts.openings[0].scope = {
+        kind: 'hinted',
+        places: [{ kind: 'country', code: 'IN' }],
+        quote: '12-18 LPA',
+      };
     });
     expect(ok(withPlaces)).toBe(true);
     const without = hiring((d) => {
-      const o = d.roles[0].facts.openings[0];
-      o.placeStrictness = 'implied';
-      o.places = [];
+      d.roles[0].facts.openings[0].scope = {
+        kind: 'hinted',
+        places: [],
+        quote: '12-18 LPA',
+      };
     });
     const r = postDocumentSchema.safeParse(without);
     expect(r.success).toBe(false);
     expect(JSON.stringify(r.error?.issues)).toContain(
-      'placeStrictness is unstated exactly when places is empty',
+      'scope.places is non-empty exactly when kind is stated or hinted',
     );
   });
 
-  it('the post model output has no placeHint and allows implied', () => {
+  it('the post model output has no placeHint and allows a hinted scope', () => {
     const schema = postModelOutputSchema(seedOptions());
     const role = {
       ...generatorOutput(),
@@ -179,12 +183,15 @@ describe('implied places, and the legacy placeHint', () => {
       roles: [r],
     });
     expect(schema.safeParse(post(role)).success).toBe(true);
-    const implied = structuredClone(role) as {
-      openings: { placeStrictness: string; places: unknown[] }[];
+    const hinted = structuredClone(role) as {
+      openings: { scope: unknown }[];
     };
-    implied.openings[0].placeStrictness = 'implied';
-    implied.openings[0].places = [{ kind: 'country', code: 'IN' }];
-    expect(schema.safeParse(post(implied)).success).toBe(true);
+    hinted.openings[0].scope = {
+      kind: 'hinted',
+      places: [{ kind: 'country', code: 'IN' }],
+      quote: '12-18 LPA',
+    };
+    expect(schema.safeParse(post(hinted)).success).toBe(true);
     expect(schema.safeParse(post({ ...role, placeHint: null })).success).toBe(
       false,
     );

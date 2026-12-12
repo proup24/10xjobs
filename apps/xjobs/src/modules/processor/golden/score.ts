@@ -1,5 +1,12 @@
 import type { NewAttempt } from '../repositories/processor.repository';
-import type { Confidence, DecidedBy, ExtractionDocument } from '../schema';
+import { translateOpening } from 'src/modules/facts/rules/scope';
+import {
+  documentPlaces,
+  type Confidence,
+  type DecidedBy,
+  type ExtractionDocument,
+  type OpeningV4,
+} from '../schema';
 import type {
   DraftedKey,
   GoldenCase,
@@ -356,7 +363,14 @@ function scoreOpeningPlaces(
   const want = placeKeys(
     c.expected.openings.flatMap((opening) => opening.places),
   );
-  const got = placeKeys(doc.openings.flatMap((opening) => opening.places));
+  // Until the golden labels move to v5 (they still hold v4 places, company places and
+  // worldwide included), every place of the document is compared, an anywhere scope as worldwide.
+  const got = placeKeys([
+    ...documentPlaces(doc).map((p) => p.place),
+    ...(doc.openings.some((o) => o.scope.kind === 'anywhere')
+      ? [{ kind: 'worldwide' as const }]
+      : []),
+  ]);
   facts.openingPlaces = {
     correct: sameSet(want, got) ? 1 : 0,
     total: 1,
@@ -375,15 +389,35 @@ const openingsConfidence = (doc: ExtractionDocument): Confidence =>
     ? 'sure'
     : 'unsure';
 
-/** Each opening's `placeStrictness`, compared as a sorted multiset. */
+/** A golden v4 opening's hiring scope kind, by the facts' translation. */
+function goldenScopeKind(
+  o: NonNullable<GoldenCase['expected']['openings']>[number],
+): string {
+  return translateOpening({
+    arrangements: o.arrangements,
+    places: o.places.map((p) =>
+      p.kind === 'city' ? { ...p, cityId: null } : p,
+    ),
+    placeStrictness: o.placeStrictness as OpeningV4['placeStrictness'],
+    timezones: [],
+    quote: '',
+    confidence: 'sure',
+    decidedBy: 'generator',
+  }).scope.kind;
+}
+
+/**
+ * Each opening's hiring scope kind, compared as a sorted multiset. The golden
+ * labels still hold v4 strictness, translated here as facts translate a v4 row.
+ */
 function scoreOpeningStrictness(
   doc: ExtractionDocument,
   c: GoldenCase,
   facts: FactScores['facts'],
 ): void {
   if (!c.expected.openings) return;
-  const want = c.expected.openings.map((o) => o.placeStrictness).sort();
-  const got = doc.openings.map((o) => o.placeStrictness).sort();
+  const want = c.expected.openings.map(goldenScopeKind).sort();
+  const got = doc.openings.map((o) => o.scope.kind).sort();
   facts.openingStrictness = {
     correct:
       want.length === got.length && want.every((v, i) => v === got[i]) ? 1 : 0,

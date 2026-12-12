@@ -5,7 +5,6 @@ import type { DatabaseTransaction } from '@xjobs/database';
 import { FACTS_VERSION } from 'src/modules/facts/config/facts.config';
 import { RatesRepository } from 'src/modules/rates';
 import { hasLinkedInSourceSql } from 'src/modules/processor';
-import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import type { Place } from 'src/modules/users/types/place.types';
 import {
   MATCH_BACKFILL_DAYS,
@@ -141,8 +140,8 @@ const TIMESTAMP = 'pg/timestamptz-date@1';
 /**
  * What makes a job matchable, over `normalized_jobs j` joined with its
  * current extraction `e`: an active, processed, open LinkedIn job or LinkedIn
- * post role seen within the backfill window, with a current-schema (v3)
- * extraction. `processed` keeps archived roles out; a `post` job is never
+ * post role seen within the backfill window, with a v5 extraction or a v4 one
+ * (facts translate it). `processed` keeps archived roles out; a `post` job is never
  * matched (its roles are). The LinkedIn source test is the correlated one:
  * inside the OR, `id IN (linkedInJobIds)` would hash every LinkedIn source.
  */
@@ -151,7 +150,7 @@ function matchable(raw: Raw) {
     AND ((j.kind = 'job' AND ${hasLinkedInSourceSql(raw, 'j')}) OR j.kind = 'post_role')
     AND j."processingStatus" = 'processed' AND NOT j.closed
     AND j."lastSeenAt" >= now() - make_interval(days => ${MATCH_BACKFILL_DAYS}::int)
-    AND e."schemaVersion" = ${EXTRACTION_SCHEMA_VERSION}::int`.returns(BOOL);
+    AND e."schemaVersion" IN (4, 5)`.returns(BOOL);
 }
 
 /**

@@ -24,13 +24,14 @@ function output(patch: Record<string, unknown> = {}): ModelOutput {
     openings: [
       {
         arrangements: ['remote'],
-        places: [{ kind: 'worldwide' }],
-        placeStrictness: 'mention',
+        places: [],
+        scope: { kind: 'anywhere', places: [], quote: '' },
         timezones: [],
         quote: '',
         confidence: 'sure',
       },
     ],
+    companyLocation: { places: [], quote: '' },
     contractType: mf('full_time'),
     engagement: mf('employee'),
     contractMonths: mf(null),
@@ -146,6 +147,36 @@ describe('resolveFacts', () => {
     expect(doc.openings[0]).toMatchObject({
       decidedBy: 'generator',
       confidence: 'sure',
+    });
+  });
+
+  it('gives every city a null id: office, scope and company places', () => {
+    const lyon = { kind: 'city', name: 'Lyon', countryCode: 'FR' };
+    const doc = resolve(
+      output({
+        openings: [
+          {
+            arrangements: ['hybrid', 'remote'],
+            places: [lyon],
+            scope: { kind: 'hinted', places: [lyon], quote: 'interview' },
+            timezones: [],
+            quote: '',
+            confidence: 'sure',
+          },
+        ],
+        companyLocation: { places: [lyon], quote: 'HQ in Lyon' },
+      }),
+    );
+    const withId = { ...lyon, cityId: null };
+    expect(doc.openings[0].places).toEqual([withId]);
+    expect(doc.openings[0].scope).toEqual({
+      kind: 'hinted',
+      places: [withId],
+      quote: 'interview',
+    });
+    expect(doc.companyLocation).toEqual({
+      places: [withId],
+      quote: 'HQ in Lyon',
     });
   });
 });

@@ -120,8 +120,12 @@ describe('ExtractionPipeline', () => {
       openings: [
         {
           arrangements: ['remote'],
-          places: [{ kind: 'region', code: 'EMEA' }],
-          placeStrictness: 'unstated',
+          places: [],
+          scope: {
+            kind: 'unstated',
+            places: [{ kind: 'region', code: 'EMEA' }],
+            quote: '',
+          },
           timezones: [],
           quote: '',
           confidence: 'sure',
@@ -136,7 +140,7 @@ describe('ExtractionPipeline', () => {
     await run();
 
     expect(extraction.calls[1].req.retryErrors?.join('\n')).toContain(
-      'openings.0.placeStrictness',
+      'openings.0.scope.places',
     );
     expect(steps()).toEqual([
       ['generation', 'invalid'],

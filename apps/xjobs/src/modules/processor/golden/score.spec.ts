@@ -152,7 +152,7 @@ describe('scoreCase', () => {
 
   it('lists opening places as compared, and required codes missed or added', () => {
     const doc = fixtureDocument();
-    doc.openings[0].places = [{ kind: 'worldwide' }];
+    doc.openings[0].scope = { kind: 'anywhere', places: [], quote: '' };
     doc.techStack.value!.requirements = doc.techStack.value!.requirements.map(
       (r) =>
         r.technology.code === 'sql'
@@ -192,41 +192,50 @@ describe('openingPlaces confidence', () => {
 });
 
 describe('location inference facts', () => {
-  /** A document whose one opening is India, implied by a pay clue. */
-  function impliedDoc() {
+  /** A document whose one opening is India, hinted by a pay clue. */
+  function hintedDoc() {
     const doc = fixtureDocument();
-    doc.openings[0].places = [{ kind: 'country', code: 'IN' }];
-    doc.openings[0].placeStrictness = 'implied';
+    doc.openings[0].scope = {
+      kind: 'hinted',
+      places: [{ kind: 'country', code: 'IN' }],
+      quote: '12-18 LPA',
+    };
     doc.openings[0].quote = '12-18 LPA';
     return doc;
   }
+  // Golden labels are still v4 until they are relabelled: implied reads as hinted, label as stated.
   const opening = (placeStrictness: string) => ({
     arrangements: ['remote'],
     places: [{ kind: 'country' as const, code: 'IN' }],
     placeStrictness,
   });
 
-  it('scores an implied opening against an implied label as right', () => {
+  it('scores a hinted opening against an implied label as right', () => {
     const c = matchingCase();
     c.expected.openings = [opening('implied')];
-    expect(scoreCase(impliedDoc(), c).facts.openingStrictness).toMatchObject({
+    expect(scoreCase(hintedDoc(), c).facts.openingStrictness).toMatchObject({
       correct: 1,
-      want: ['implied'],
-      got: ['implied'],
+      want: ['hinted'],
+      got: ['hinted'],
     });
   });
 
-  it('scores an implied opening against a label as wrong', () => {
+  it('scores a hinted opening against a label as wrong', () => {
     const c = matchingCase();
     c.expected.openings = [opening('label')];
-    expect(scoreCase(impliedDoc(), c).facts.openingStrictness).toMatchObject({
+    expect(scoreCase(hintedDoc(), c).facts.openingStrictness).toMatchObject({
       correct: 0,
+      want: ['stated'],
+      got: ['hinted'],
     });
   });
 
-  it('compares opening strictness as a multiset', () => {
-    const doc = impliedDoc();
-    doc.openings.push({ ...doc.openings[0], placeStrictness: 'label' });
+  it('compares opening scope kinds as a multiset', () => {
+    const doc = hintedDoc();
+    doc.openings.push({
+      ...doc.openings[0],
+      scope: { ...doc.openings[0].scope, kind: 'stated' },
+    });
     const c = matchingCase();
     c.expected.openings = [opening('label'), opening('implied')];
     expect(scoreCase(doc, c).facts.openingStrictness?.correct).toBe(1);
@@ -286,7 +295,8 @@ describe('location inference facts', () => {
       {
         arrangements: ['remote'],
         places: [{ kind: 'region', code: 'EMEA' }],
-        placeStrictness: 'label',
+        // A mention reads as an unstated scope: a contradiction of the document's stated one.
+        placeStrictness: 'mention',
         timezones: [{ fromUtc: 4, toUtc: 4 }],
       },
     ];

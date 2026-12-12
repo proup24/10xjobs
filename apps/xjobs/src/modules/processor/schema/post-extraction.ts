@@ -64,9 +64,7 @@ const roleFields = {
 export function postModelOutputSchema(options: ListOptions) {
   return z.strictObject({
     verdict: verdictSchema,
-    roles: z.array(
-      buildModelOutput(options, { impliedPlaces: true }).extend(roleFields),
-    ),
+    roles: z.array(buildModelOutput(options).extend(roleFields)),
   });
 }
 

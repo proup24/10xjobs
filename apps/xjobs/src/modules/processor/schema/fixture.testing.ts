@@ -34,14 +34,19 @@ export function fixtureDocument(): ExtractionDocument {
     openings: [
       {
         arrangements: ['remote'],
-        places: [{ kind: 'region', code: 'EMEA' }],
-        placeStrictness: 'limit',
+        places: [],
+        scope: {
+          kind: 'stated',
+          places: [{ kind: 'region', code: 'EMEA' }],
+          quote: 'Remote in EMEA',
+        },
         timezones: [{ fromUtc: 0, toUtc: 3, label: 'CET' }],
         quote: 'Remote in EMEA',
         confidence: 'sure',
         decidedBy: 'generator',
       },
     ],
+    companyLocation: { places: [], quote: '' },
     contractType: fact('full_time'),
     engagement: fact('employee'),
     contractMonths: fact(null),
