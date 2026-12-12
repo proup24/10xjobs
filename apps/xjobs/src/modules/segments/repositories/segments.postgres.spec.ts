@@ -109,7 +109,7 @@ describe.skipIf(!url)('segment claims in PostgreSQL', () => {
     await db?.close();
   });
   beforeEach(async () => {
-    await sql`TRUNCATE collection_batches, search_segment_runs, query_search_builder CASCADE`;
+    await sql`TRUNCATE collection_batches, search_segment_runs, query_search_builder, collection_ticks CASCADE`;
   });
 
   describe('spentMicroUsd', () => {
@@ -395,6 +395,99 @@ describe.skipIf(!url)('segment claims in PostgreSQL', () => {
       await repo.wake(Channel.LINKEDIN_POSTS, new Set(), cursor);
 
       expect((await load(a))?.claimRunId).toBe(id);
+    });
+  });
+  describe('recordTick', () => {
+    const ticks = () =>
+      db.orm.public.CollectionTick.select(
+        'channel',
+        'tickAt',
+        'plannedQueryIds',
+        'doneQueryIds',
+        'finishedAt',
+      ).all();
+    const [a, b, c] = [randomUUID(), randomUUID(), randomUUID()];
+
+    it('recordTick stores one row per channel and tick time', async () => {
+      await repo.recordTick({
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        tickAt: t0,
+        plannedQueryIds: [a, b],
+        doneQueryIds: [a],
+        finishedAt: t1,
+      });
+      await repo.recordTick({
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        tickAt: t1,
+        plannedQueryIds: [a],
+        doneQueryIds: [],
+        finishedAt: t2,
+      });
+      await repo.recordTick({
+        channel: Channel.INDEED,
+        tickAt: t0,
+        plannedQueryIds: [c],
+        doneQueryIds: [c],
+        finishedAt: t1,
+      });
+
+      const rows = await ticks();
+      expect(
+        [...rows].sort(
+          (x, y) =>
+            x.channel.localeCompare(y.channel) ||
+            +new Date(x.tickAt) - +new Date(y.tickAt),
+        ),
+      ).toEqual([
+        {
+          channel: Channel.INDEED,
+          tickAt: t0,
+          plannedQueryIds: [c],
+          doneQueryIds: [c],
+          finishedAt: t1,
+        },
+        {
+          channel: Channel.LINKEDIN_JOB_BOARD,
+          tickAt: t0,
+          plannedQueryIds: [a, b],
+          doneQueryIds: [a],
+          finishedAt: t1,
+        },
+        {
+          channel: Channel.LINKEDIN_JOB_BOARD,
+          tickAt: t1,
+          plannedQueryIds: [a],
+          doneQueryIds: [],
+          finishedAt: t2,
+        },
+      ]);
+    });
+
+    it('recordTick on the same channel and tick time replaces it', async () => {
+      await repo.recordTick({
+        channel: Channel.LINKEDIN_POSTS,
+        tickAt: t0,
+        plannedQueryIds: [a],
+        doneQueryIds: [],
+        finishedAt: t1,
+      });
+      await repo.recordTick({
+        channel: Channel.LINKEDIN_POSTS,
+        tickAt: t0,
+        plannedQueryIds: [a, b],
+        doneQueryIds: [b],
+        finishedAt: t2,
+      });
+
+      expect(await ticks()).toEqual([
+        {
+          channel: Channel.LINKEDIN_POSTS,
+          tickAt: t0,
+          plannedQueryIds: [a, b],
+          doneQueryIds: [b],
+          finishedAt: t2,
+        },
+      ]);
     });
   });
 });

@@ -5,6 +5,7 @@ export {
   type SearchesState,
 } from './activity.repository';
 export {
+  COUNTED_CHANNEL,
   pausedBuildersCte,
   pausedScopesCte,
   SEARCH_SCOPES,

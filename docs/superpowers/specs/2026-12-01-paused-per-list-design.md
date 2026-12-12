@@ -209,3 +209,7 @@ new shape breaks the old notice _(plan, 2026-12-01; was three PRs)_.
   null counts as sending; a decision on a Junk post keeps posts running; a profile edit keeps
   all three running; Resume per scope; deploy-day copy; a shared builder whose
   owners are paused in different scopes; Greenhouse and Ashby never paused.
+
+## Amended 2026-12-12
+
+The pause rule here is replaced by [2026-12-12 pause after ticks](2026-12-12-pause-after-ticks-design.md): a scope pauses after new matches plus N clean weekday collection ticks with no activity, and `SEARCH_PAUSE_AFTER_HOURS` is removed.

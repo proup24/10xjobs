@@ -870,13 +870,32 @@ describe('engine client admin review', () => {
 });
 
 const SCOPES_VIEW = {
-  board: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
-  indeed: { paused: false, lastActiveAt: null },
-  posts: { paused: true, lastActiveAt: null, gmail: 'expired' },
+  board: {
+    paused: true,
+    lastActiveAt: '2026-11-20T10:00:00.000Z',
+    newMatches: 7,
+    newMatchesSince: '2026-12-09T08:00:00.000Z',
+    ticks: 6,
+  },
+  indeed: {
+    paused: false,
+    lastActiveAt: null,
+    newMatches: 0,
+    newMatchesSince: null,
+    ticks: 0,
+  },
+  posts: {
+    paused: true,
+    lastActiveAt: null,
+    newMatches: 1,
+    newMatchesSince: '2026-12-10T08:00:00.000Z',
+    ticks: 3,
+    gmail: 'expired',
+  },
 };
 
 describe('engine client searches', () => {
-  it('searchesState maps the three scopes', async () => {
+  it('searchesState maps the new fields and the three scopes', async () => {
     const { client, fetchMock } = setup(() =>
       json(200, { status: 'success', data: SCOPES_VIEW }),
     );
@@ -916,6 +935,14 @@ describe('engine client searches', () => {
   it('searchesState rejects a malformed body', async () => {
     const { client } = setup(() =>
       json(200, { status: 'success', data: { paused: 'yes' } }),
+    );
+    expect(await client.searchesState()).toEqual({ kind: 'unavailable' });
+  });
+
+  it('searchesState rejects a scope without ticks', async () => {
+    const { ticks: _ticks, ...board } = SCOPES_VIEW.board;
+    const { client } = setup(() =>
+      json(200, { status: 'success', data: { ...SCOPES_VIEW, board } }),
     );
     expect(await client.searchesState()).toEqual({ kind: 'unavailable' });
   });

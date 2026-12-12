@@ -45,6 +45,7 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 21  | [Post location inference](21-post-location-inference.md)                       | Enrich  | Building                                                                              |
 | 22  | [Company dismissals](22-company-dismissals.md)                                 | Match   | Data look first                                                                       |
 | 23  | [Dismissal report](23-dismissal-report.md)                                     | Ops     | Idea                                                                                  |
+| 24  | [Pause after ticks](24-pause-after-ticks.md)                                   | Harvest | Building                                                                              |
 
 ## Follow-ups from slice 02
 

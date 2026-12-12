@@ -28,6 +28,10 @@
       "model": "CollectionBatch",
       "namespace": "public"
     },
+    "collection_ticks": {
+      "model": "CollectionTick",
+      "namespace": "public"
+    },
     "companies": {
       "model": "Company",
       "namespace": "public"
@@ -1108,6 +1112,95 @@
               },
               "namespaceId": "public",
               "table": "collection_batches"
+            }
+          },
+          "CollectionTick": {
+            "fields": {
+              "channel": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "Channel",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "doneQueryIds": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "finishedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "plannedQueryIds": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "tickAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "channel": {
+                  "column": "channel"
+                },
+                "doneQueryIds": {
+                  "column": "doneQueryIds"
+                },
+                "finishedAt": {
+                  "column": "finishedAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "plannedQueryIds": {
+                  "column": "plannedQueryIds"
+                },
+                "tickAt": {
+                  "column": "tickAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "collection_ticks"
             }
           },
           "Company": {
@@ -10781,6 +10874,11 @@
               "namespaceId": "public",
               "tableName": "collection_batches"
             },
+            "collection_ticks": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "collection_ticks"
+            },
             "companies": {
               "kind": "rls",
               "namespaceId": "public",
@@ -11631,6 +11729,90 @@
                 {
                   "columns": [
                     "segmentRunId"
+                  ]
+                }
+              ]
+            },
+            "collection_ticks": {
+              "checks": [
+                {
+                  "expression": "\"channel\" IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY', 'LINKEDIN_POSTS', 'GREEN_HOUSE', 'ASHBY', 'INDEED')",
+                  "name": "collection_ticks_channel_check_b2699671",
+                  "prefix": "collection_ticks_channel_check"
+                },
+                {
+                  "expression": "array_position(\"doneQueryIds\", NULL) IS NULL",
+                  "name": "collection_ticks_doneQueryIds_elem_not_null_a73de9d6",
+                  "prefix": "collection_ticks_doneQueryIds_elem_not_null"
+                },
+                {
+                  "expression": "array_position(\"plannedQueryIds\", NULL) IS NULL",
+                  "name": "collection_ticks_plannedQueryIds_elem_not_null_a899ca4b",
+                  "prefix": "collection_ticks_plannedQueryIds_elem_not_null"
+                }
+              ],
+              "columns": {
+                "channel": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "Channel",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "doneQueryIds": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
+                "finishedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "plannedQueryIds": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
+                "tickAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "channel",
+                    "tickAt"
                   ]
                 }
               ]
@@ -19462,10 +19644,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e379961d3cf11e29c7d1b111c062de38ab0c7f5caac737fea8dc254ddf21ab48"
+    "storageHash": "08095c8e991384c7e4f1c419bb6188515fca0b9d580a5bb5727e2caf1bc31f25"
   },
   "execution": {
-    "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",
+    "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",
     "mutations": {
       "defaults": [
         {
@@ -19538,6 +19720,17 @@
           },
           "ref": {
             "entry": "collection_batches",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "collection_ticks",
             "field": "id",
             "namespace": "public"
           }

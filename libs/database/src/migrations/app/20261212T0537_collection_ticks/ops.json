@@ -1,0 +1,138 @@
+[
+  {
+    "id": "table.collection_ticks",
+    "label": "Create table \"collection_ticks\"",
+    "summary": "Creates table \"collection_ticks\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "collection_ticks"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"collection_ticks\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"collection_ticks\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"collection_ticks\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"collection_ticks\"",
+        "sql": "CREATE TABLE \"public\".\"collection_ticks\" (\n  \"channel\" text NOT NULL,\n  \"doneQueryIds\" uuid[] NOT NULL,\n  \"finishedAt\" timestamptz(3) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"plannedQueryIds\" uuid[] NOT NULL,\n  \"tickAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"collection_ticks_channel_check_b2699671\" CHECK (\"channel\" IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY', 'LINKEDIN_POSTS', 'GREEN_HOUSE', 'ASHBY', 'INDEED')),\n  CONSTRAINT \"collection_ticks_doneQueryIds_elem_not_null_a73de9d6\" CHECK (array_position(\"doneQueryIds\", NULL) IS NULL),\n  CONSTRAINT \"collection_ticks_plannedQueryIds_elem_not_null_a899ca4b\" CHECK (array_position(\"plannedQueryIds\", NULL) IS NULL)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"collection_ticks\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"collection_ticks\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"collection_ticks\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.collection_ticks.collection_ticks_channel_tickAt_key",
+    "label": "Add unique constraint on \"collection_ticks\" (channel, tickAt)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "collection_ticks_channel_tickAt_key",
+        "table": "collection_ticks"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"collection_ticks_channel_tickAt_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "collection_ticks_channel_tickAt_key",
+          "public",
+          "\"public\".\"collection_ticks\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"collection_ticks_channel_tickAt_key\" on \"collection_ticks\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"collection_ticks_channel_tickAt_key\"",
+        "sql": "ALTER TABLE \"public\".\"collection_ticks\" ADD CONSTRAINT \"collection_ticks_channel_tickAt_key\" UNIQUE (\"channel\", \"tickAt\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"collection_ticks_channel_tickAt_key\" exists on (channel, tickAt)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "collection_ticks_channel_tickAt_key",
+          "public",
+          "\"public\".\"collection_ticks\"",
+          "u",
+          "[\"channel\",\"tickAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.collection_ticks",
+    "label": "Enable row-level security on \"collection_ticks\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "collection_ticks"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"collection_ticks\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "collection_ticks"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"collection_ticks\"",
+        "sql": "ALTER TABLE \"public\".\"collection_ticks\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"collection_ticks\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "collection_ticks"
+        ]
+      }
+    ]
+  }
+]

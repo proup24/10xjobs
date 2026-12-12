@@ -210,14 +210,6 @@ const adminShape = {
 };
 
 /**
- * Hours without activity before a user's searches pause (spec: paused searches).
- * Read by the API (state and resume) and by the workers (collection).
- */
-const searchPauseShape = {
-  SEARCH_PAUSE_AFTER_HOURS: z.coerce.number().int().min(1).max(168).default(24),
-};
-
-/**
  * The processor's settings, read by the worker processes and by the API (its
  * testing endpoints). The credentials are optional here: without one,
  * `worker-all` skips the processor and the endpoints that call models refuse.
@@ -295,7 +287,6 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
     XJOBS_RUN_SCHEDULES: booleanFlag.default(false),
     ...processorEnvironmentShape,
     ...adminShape,
-    ...searchPauseShape,
   })
   .superRefine((env, ctx) => {
     requireStorage(env, ctx);
@@ -344,7 +335,6 @@ export const environmentSchema = databaseEnvironmentSchema
     ...collectionBudgetShape,
     ...processorEnvironmentShape,
     ...adminShape,
-    ...searchPauseShape,
     /** Mounts the operator routes (processor, matcher, query search); local only. */
     XJOBS_OPERATOR_ENDPOINTS: booleanFlag.default(false),
     /** Set by Nx in development to receive the server's ready signal. */

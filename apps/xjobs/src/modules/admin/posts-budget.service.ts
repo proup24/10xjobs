@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Channel } from 'src/common/enums';
-import type { EnvironmentVariables } from 'src/config';
 import type { QuerySearchBuilderRow } from 'src/database';
+import { pauseTicks } from 'src/infrastructure/jobs/steps/collect/pause-ticks';
 import { ActivityRepository } from 'src/modules/activity';
 import { QuerySearchService } from 'src/modules/queries';
 import {
@@ -68,7 +67,6 @@ export class PostsBudgetReportService {
     private readonly budget: PostsBudgetService,
     private readonly queries: QuerySearchService,
     private readonly activity: ActivityRepository,
-    private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
   async view(now: Date): Promise<PostsBudgetView> {
@@ -128,10 +126,9 @@ export class PostsBudgetReportService {
     now: Date,
   ): Promise<{ searches: PostsBudgetSearchView[]; pausedBuilders: number }> {
     const channel = Channel.LINKEDIN_POSTS;
-    const hours = this.config.get('SEARCH_PAUSE_AFTER_HOURS', { infer: true });
     let paused: Set<string> | null;
     try {
-      paused = await this.activity.pausedBuilderIds(channel, now, hours);
+      paused = await this.activity.pausedBuilderIds(channel, now, pauseTicks());
     } catch (error) {
       this.logger.warn(
         `Paused post builders could not be read (${error instanceof Error ? error.message : String(error)}); listing all but those already paused`,

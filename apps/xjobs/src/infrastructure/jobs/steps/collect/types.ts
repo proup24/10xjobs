@@ -38,6 +38,8 @@ export interface SegmentOutcome {
   truncated: boolean;
   /** The run stopped at its cost cap, so it kept its cursors. Absent when nothing was stored. */
   capped?: boolean;
+  /** The stored run did not search its whole window (`partial`). Absent when nothing was stored. */
+  incomplete?: boolean;
   /** Rows the stored run returned. */
   fetched: number;
   /** The stored run's id; absent when nothing was stored. */
@@ -46,4 +48,6 @@ export interface SegmentOutcome {
   statusMessage?: string | null;
   /** The members actually searched, once claimed; null when nothing was searched. */
   searched: SearchSegment | null;
+  /** Members the claim dropped because their cursor already covered the window. */
+  coveredIds: string[];
 }

@@ -7,7 +7,6 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -15,13 +14,20 @@ import {
   CurrentUser,
 } from 'src/common/decorators';
 import { UserGuard } from 'src/common/guards';
+import { pauseTicks } from 'src/infrastructure/jobs/steps/collect/pause-ticks';
 import { ENGINE_KEY_AND_BEARER } from 'src/swagger/security';
 import { ActivityRepository, type SearchesStates } from './activity.repository';
 import type { GmailState, SearchScope } from './activity.sql';
 import { ResumeSearchesDto } from './dto/resume-searches.dto';
 import { SearchesStateResponseDto } from './dto/searches-state.response.dto';
 
-type ScopeView = { paused: boolean; lastActiveAt: string | null };
+type ScopeView = {
+  paused: boolean;
+  lastActiveAt: string | null;
+  newMatches: number;
+  newMatchesSince: string | null;
+  ticks: number;
+};
 type SearchesView = Record<SearchScope, ScopeView> & {
   posts: ScopeView & { gmail: GmailState };
 };
@@ -30,6 +36,9 @@ function view(states: SearchesStates): SearchesView {
   const scopeView = (scope: SearchScope): ScopeView => ({
     paused: states[scope].paused,
     lastActiveAt: states[scope].lastActiveAt?.toISOString() ?? null,
+    newMatches: states[scope].newMatches,
+    newMatchesSince: states[scope].newMatchesSince?.toISOString() ?? null,
+    ticks: states[scope].ticks,
   });
   return {
     board: scopeView('board'),
@@ -46,22 +55,16 @@ function view(states: SearchesStates): SearchesView {
 @Controller('me/searches')
 @UseGuards(UserGuard)
 export class SearchesController {
-  constructor(
-    private readonly activity: ActivityRepository,
-    private readonly config: ConfigService<
-      { SEARCH_PAUSE_AFTER_HOURS: number },
-      true
-    >,
-  ) {}
+  constructor(private readonly activity: ActivityRepository) {}
 
   @ApiSuccessResponse(SearchesStateResponseDto, {
     description:
-      "Per scope (board, indeed, posts): whether the user's searches are paused, and their last activity",
+      "Per scope (board, indeed, posts): whether the user's searches are paused, their last activity, the new matches since the pause clock started and the clean ticks counted since",
   })
   @Get()
   async state(@CurrentUser() userId: string): Promise<SearchesView> {
     return view(
-      await this.activity.userStates(userId, new Date(), this.hours()),
+      await this.activity.userStates(userId, new Date(), pauseTicks()),
     );
   }
 
@@ -78,10 +81,6 @@ export class SearchesController {
   ): Promise<SearchesView> {
     const now = new Date();
     await this.activity.resume(userId, body.scope, now);
-    return view(await this.activity.userStates(userId, now, this.hours()));
-  }
-
-  private hours(): number {
-    return this.config.get('SEARCH_PAUSE_AFTER_HOURS', { infer: true });
+    return view(await this.activity.userStates(userId, now, pauseTicks()));
   }
 }
