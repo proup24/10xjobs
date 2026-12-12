@@ -759,6 +759,35 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       expect((await states(b.userId)).board.paused).toBe(false);
     });
 
+    it('a builder shared by two users: one done, one failed builder each', async () => {
+      // X is linked to A and B. A2 finishes in every tick; B2 is planned and never finishes.
+      const a = await waitingUser('board', { ticks: 0 });
+      const b = await seedUser();
+      const bProfile = await seedProfile(b);
+      await seedMatch(b, bProfile, await seedJob());
+      await link(bProfile, a.builderId);
+      const x = a.builderId;
+      const a2 = await seedBuilder();
+      await link(a.profileId, a2);
+      const b2 = await seedBuilder();
+      await link(bProfile, b2);
+      for (const tickAt of THRICE_DAILY)
+        await tick(BOARD, tickAt, [x, a2, b2], [x, a2]);
+      expect((await states(a.userId)).board).toMatchObject({
+        paused: true,
+        ticks: 6,
+      });
+      expect((await states(b)).board).toMatchObject({
+        paused: false,
+        newMatches: 1,
+        ticks: 0,
+      });
+      const pausedBoard = await pausedIn(BOARD);
+      expect(pausedBoard).toContain(a2);
+      expect(pausedBoard).not.toContain(x);
+      expect(pausedBoard).toEqual([a2]);
+    });
+
     it('a builder linked after the tick does not spoil it', async () => {
       const u = await waitingUser('board');
       const later = await seedBuilder();
@@ -788,6 +817,20 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       for (const tickAt of [...hours(8, 12, 21), ...hours(9, 2, 9)])
         await tick(POSTS, tickAt, [u.builderId], [u.builderId]);
       expect(await pausedIn(POSTS)).toEqual([u.builderId]);
+    });
+
+    it('a Sunday tick does not count', async () => {
+      const u = await waitingUser('board', { ticks: 5 });
+      // The match is decided on Friday, so a Sunday afternoon tick falls after it.
+      await exec(
+        db.raw
+          .sql`UPDATE job_matches SET "decidedAt" = ${utc(4, 12).toISOString()}::timestamptz WHERE "userId" = ${u.userId}::uuid`,
+      );
+      await tick(BOARD, utc(6, 14), [u.builderId], [u.builderId]);
+      expect(await paused()).toEqual([]);
+      expect((await states(u.userId)).board.ticks).toBe(5);
+      await tick(BOARD, THRICE_DAILY[5]!, [u.builderId], [u.builderId]);
+      expect(await paused()).toEqual([u.builderId]);
     });
 
     it('a trial channel tick does not count for board', async () => {
