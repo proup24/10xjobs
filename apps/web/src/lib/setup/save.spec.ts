@@ -34,11 +34,11 @@ const terms: TermsAnswers = {
   places: [
     {
       place: { kind: 'region', code: 'EU' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 240,
@@ -216,12 +216,12 @@ describe('saveTerms', () => {
     const result = await saveTerms(
       f.supabase,
       U,
-      { ...terms, places: [] },
+      { ...terms, contractTypes: [] },
       quiet,
     );
     expect(result).toMatchObject({
       status: 'invalid',
-      errors: { places: 'Add at least one place' },
+      errors: { contractTypes: 'Pick at least one contract type' },
     });
     expect(f.calls).toEqual([]);
   });

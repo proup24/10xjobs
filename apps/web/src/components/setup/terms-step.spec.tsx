@@ -32,11 +32,11 @@ const initial: TermsAnswers = {
   places: [
     {
       place: { kind: 'country', code: 'FR' },
-      remote: true,
       hybrid: false,
       onsite: true,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 240,
@@ -55,6 +55,8 @@ describe('TermsStep', () => {
         initial={initial}
         lists={LISTS}
         hasProfile={false}
+        eligibility={null}
+        eligibilityHref="/setup/eligibility"
         onSave={vi.fn()}
       />,
     );
@@ -70,6 +72,8 @@ describe('TermsStep', () => {
         initial={initial}
         lists={LISTS}
         hasProfile={false}
+        eligibility={null}
+        eligibilityHref="/setup/eligibility"
         onSave={onSave}
       />,
     );
@@ -88,6 +92,8 @@ describe('TermsStep', () => {
         initial={initial}
         lists={LISTS}
         hasProfile={false}
+        eligibility={null}
+        eligibilityHref="/setup/eligibility"
         onSave={onSave}
       />,
     );

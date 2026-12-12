@@ -1,0 +1,279 @@
+[
+  {
+    "id": "dropCheckConstraint.profiles.profiles_locations_nonempty_dfbcb81c",
+    "label": "Drop check constraint \"profiles_locations_nonempty_dfbcb81c\" on \"profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profiles_locations_nonempty_dfbcb81c",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profiles_locations_nonempty_dfbcb81c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_locations_nonempty_dfbcb81c",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"profiles_locations_nonempty_dfbcb81c\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"profiles_locations_nonempty_dfbcb81c\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" DROP CONSTRAINT \"profiles_locations_nonempty_dfbcb81c\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"profiles_locations_nonempty_dfbcb81c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_locations_nonempty_dfbcb81c",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profiles_locations_nonempty_dfbcb81c\" on \"profiles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.profiles.remoteAlsoOk",
+    "label": "Add column \"remoteAlsoOk\" to \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "remoteAlsoOk",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"remoteAlsoOk\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "remoteAlsoOk"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"remoteAlsoOk\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"remoteAlsoOk\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD COLUMN \"remoteAlsoOk\" jsonb DEFAULT '[]'::jsonb NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"remoteAlsoOk\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "remoteAlsoOk"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"remoteAlsoOk\" on \"profiles\""
+        }
+      },
+      {
+        "description": "verify column \"remoteAlsoOk\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "remoteAlsoOk",
+          "jsonb"
+        ]
+      },
+      {
+        "description": "verify column \"remoteAlsoOk\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "remoteAlsoOk",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.remote_also_ok_move",
+    "invariantId": "remote-also-ok-move",
+    "label": "Move locations.remote into remoteAlsoOk (city to country, work places dropped)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "move remote places",
+        "sql": "-- Work places: the residence country and each work-permit, citizenship or residency place\n-- (never clearance). A remote place there is dropped: the user can work there anyway.\nUPDATE public.profiles p\n   SET \"remoteAlsoOk\" = COALESCE((\n         SELECT jsonb_agg(m.place ORDER BY m.ord)\n           FROM (\n             SELECT r.place, r.ord, row_number() OVER (PARTITION BY r.place ORDER BY r.ord) AS rn\n               FROM (\n                 -- A city becomes its country (a city with no row is dropped).\n                 SELECT CASE WHEN e.value ->> 'kind' = 'city'\n                             THEN jsonb_build_object('kind', 'country', 'code', upper(c.\"countryCode\"))\n                             ELSE e.value END AS place,\n                        e.ord\n                   FROM jsonb_array_elements(p.locations -> 'remote') WITH ORDINALITY AS e(value, ord)\n                   LEFT JOIN public.cities c\n                          ON e.value ->> 'kind' = 'city' AND c.id::text = lower(e.value ->> 'id')\n                  WHERE e.value ->> 'kind' <> 'city' OR c.id IS NOT NULL\n               ) r\n           ) m\n          WHERE m.rn = 1\n            AND NOT (m.place ->> 'kind' = 'country' AND upper(m.place ->> 'code') IN (\n                  SELECT upper(u.\"residenceCountry\") FROM public.users u\n                   WHERE u.id = p.\"userId\" AND u.\"residenceCountry\" IS NOT NULL\n                  UNION\n                  SELECT upper(w.place) FROM public.work_authorizations w\n                   WHERE w.\"userId\" = p.\"userId\"\n                     AND w.kind IN ('work-permit', 'citizenship', 'residency')))\n       ), '[]'::jsonb),\n       locations = jsonb_set(p.locations, '{remote}', '[]'::jsonb),\n       -- Every profile gets remote searches from the residence now, so every profile's searches\n       -- rebuild once. The matchVersion trigger sets OLD + 1 itself when a row changes, so a moved\n       -- row is bumped once too.\n       \"matchVersion\" = p.\"matchVersion\" + 1;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "functions.assert_remote_also_ok",
+    "invariantId": "remote-also-ok-assert",
+    "label": "assert_remote_also_ok(field, places)",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create assert_remote_also_ok",
+        "sql": "CREATE OR REPLACE FUNCTION public.assert_remote_also_ok(field text, places jsonb)\n RETURNS void\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n  IF places IS NULL THEN\n    RETURN;\n  END IF;\n  IF jsonb_typeof(places) <> 'array' THEN\n    RAISE EXCEPTION USING ERRCODE = 'check_violation',\n      MESSAGE = format('%s: must be an array', field);\n  END IF;\n  -- Only a region or a country: a city or worldwide gets its own message before the shared check.\n  IF jsonb_path_exists(places, '$[*] ? (@.type() == \"object\" && (@.kind == \"city\" || @.kind == \"worldwide\"))') THEN\n    RAISE EXCEPTION USING ERRCODE = 'check_violation',\n      MESSAGE = format('%s: only a region or a country is allowed', field);\n  END IF;\n  -- The shape, duplicate, limit and code checks are assert_places' own.\n  PERFORM public.assert_places(field, jsonb_build_object(\n    'remote', places, 'hybrid', '[]'::jsonb, 'onsite', '[]'::jsonb));\nEND $function$;\nREVOKE EXECUTE ON FUNCTION public.assert_remote_also_ok(text, jsonb) FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "trigger.profiles_check_codes_remote_also_ok",
+    "invariantId": "remote-also-ok-check-codes",
+    "label": "profiles_check_codes: check remoteAlsoOk",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace profiles_check_codes()",
+        "sql": "CREATE OR REPLACE FUNCTION public.profiles_check_codes()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n  ins boolean := TG_OP = 'INSERT';\nBEGIN\n  IF NEW.position IS NOT NULL AND (ins OR NEW.position IS DISTINCT FROM OLD.position) THEN\n    PERFORM public.assert_codes('profiles.position', 'role_kinds', ARRAY[NEW.position::text]);\n  END IF;\n  IF ins OR NEW.seniorities IS DISTINCT FROM OLD.seniorities THEN\n    PERFORM public.assert_codes('profiles.seniorities', 'seniorities', NEW.seniorities::text[]);\n  END IF;\n  IF ins OR NEW.engagements IS DISTINCT FROM OLD.engagements THEN\n    PERFORM public.assert_codes('profiles.engagements', 'engagements', NEW.engagements::text[]);\n  END IF;\n  IF ins OR NEW.\"contractTypes\" IS DISTINCT FROM OLD.\"contractTypes\" THEN\n    PERFORM public.assert_codes('profiles.contractTypes', 'contract_types', NEW.\"contractTypes\");\n  END IF;\n  IF ins OR NEW.locations IS DISTINCT FROM OLD.locations THEN\n    PERFORM public.assert_places('profiles.locations', NEW.locations);\n  END IF;\n  IF ins OR NEW.\"remoteAlsoOk\" IS DISTINCT FROM OLD.\"remoteAlsoOk\" THEN\n    PERFORM public.assert_remote_also_ok('profiles.remoteAlsoOk', NEW.\"remoteAlsoOk\");\n  END IF;\n  IF ins OR NEW.languages IS DISTINCT FROM OLD.languages THEN\n    PERFORM public.assert_languages('profiles.languages', NEW.languages);\n  END IF;\n  IF NEW.\"salaryCurrency\" IS NOT NULL AND (ins OR NEW.\"salaryCurrency\" IS DISTINCT FROM OLD.\"salaryCurrency\") THEN\n    PERFORM public.assert_codes('profiles.salaryCurrency', 'iso_currencies', ARRAY[NEW.\"salaryCurrency\"]);\n  END IF;\n  IF ins OR NEW.\"acceptedCurrencies\" IS DISTINCT FROM OLD.\"acceptedCurrencies\" THEN\n    PERFORM public.assert_codes('profiles.acceptedCurrencies', 'iso_currencies', NEW.\"acceptedCurrencies\");\n  END IF;\n  RETURN NEW;\nEND $function$;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "grants.remote_also_ok",
+    "invariantId": "remote-also-ok-grants",
+    "label": "remoteAlsoOk column grants like locations",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "grant insert and update on remoteAlsoOk",
+        "sql": "GRANT INSERT (\"remoteAlsoOk\") ON public.profiles TO authenticated;\nGRANT UPDATE (\"remoteAlsoOk\") ON public.profiles TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "functions.bump_eligibility_version_profiles",
+    "invariantId": "remote-also-ok-bump-eligibility",
+    "label": "bump_eligibility_version(): also bump the user profiles matchVersion",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace bump_eligibility_version()",
+        "sql": "CREATE OR REPLACE FUNCTION public.bump_eligibility_version()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n  IF TG_TABLE_NAME = 'users' THEN\n    -- BEFORE UPDATE, only when residenceCountry or acceptsSponsorship changed (see WHEN).\n    NEW.\"eligibilityVersion\" := OLD.\"eligibilityVersion\" + 1;\n    UPDATE public.profiles SET \"matchVersion\" = \"matchVersion\" + 1 WHERE \"userId\" = NEW.id;\n    RETURN NEW;\n  END IF;\n  -- work_authorizations and blocked_authors (AFTER each row): OLD is null on insert, NEW on delete.\n  UPDATE public.users SET \"eligibilityVersion\" = \"eligibilityVersion\" + 1\n    WHERE id IN (OLD.\"userId\", NEW.\"userId\");\n  -- Blocked authors rematch through eligibilityVersion alone: no search rebuild.\n  IF TG_TABLE_NAME = 'work_authorizations' THEN\n    UPDATE public.profiles SET \"matchVersion\" = \"matchVersion\" + 1\n      WHERE \"userId\" IN (OLD.\"userId\", NEW.\"userId\");\n  END IF;\n  RETURN NULL;\nEND $function$;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.profiles.profiles_locations_remote_empty_9754ea11",
+    "label": "Add check constraint \"profiles_locations_remote_empty_9754ea11\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profiles_locations_remote_empty_9754ea11",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profiles_locations_remote_empty_9754ea11\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_locations_remote_empty_9754ea11",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profiles_locations_remote_empty_9754ea11\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"profiles_locations_remote_empty_9754ea11\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD CONSTRAINT \"profiles_locations_remote_empty_9754ea11\" CHECK (jsonb_array_length(\"locations\" -> 'remote') = 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"profiles_locations_remote_empty_9754ea11\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "profiles_locations_remote_empty_9754ea11",
+          "public",
+          "\"public\".\"profiles\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

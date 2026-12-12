@@ -54,17 +54,16 @@ const terms: TermsAnswers = {
   places: [
     {
       place: { kind: 'region', code: 'EU' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
     {
       place: { kind: 'city', id: BERLIN },
-      remote: false,
       hybrid: true,
       onsite: true,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 240,
@@ -238,8 +237,7 @@ describe('jobSchema', () => {
 describe('termsSchema', () => {
   const row = (over: Partial<TermsAnswers['places'][number]>) => ({
     place: { kind: 'country', code: 'DE' } as const,
-    remote: true,
-    hybrid: false,
+    hybrid: true,
     onsite: false,
     ...over,
   });
@@ -252,13 +250,39 @@ describe('termsSchema', () => {
     expect(paths(termsSchema, { ...terms, salary: null })).toEqual([]);
   });
 
-  it('needs at least one place', () => {
-    expect(paths(termsSchema, { ...terms, places: [] })).toEqual(['places']);
+  it('accepts no places at all and no OK-too places', () => {
+    expect(paths(termsSchema, { ...terms, places: [] })).toEqual([]);
+  });
+
+  it('refuses a Worldwide or repeated OK-too place', () => {
+    expect(
+      paths(termsSchema, {
+        ...terms,
+        remoteAlsoOk: [
+          { kind: 'region', code: 'GLOBAL' },
+          { kind: 'country', code: 'US' },
+          { kind: 'country', code: 'US' },
+        ],
+      }),
+    ).toEqual(['remoteAlsoOk.0', 'remoteAlsoOk.2']);
+  });
+
+  it('refuses a city as an OK-too place', () => {
+    const r = termsSchema.safeParse({
+      ...terms,
+      remoteAlsoOk: [
+        { kind: 'city', id: '0b8f5c1e-1d2a-4c3b-9e4f-5a6b7c8d9e0f' },
+      ],
+    });
+    expect(r.success).toBe(false);
   });
 
   it('needs at least one arrangement per row', () => {
     expect(
-      paths(termsSchema, { ...terms, places: [row({ remote: false })] }),
+      paths(termsSchema, {
+        ...terms,
+        places: [row({ hybrid: false, onsite: false })],
+      }),
     ).toEqual(['places.0']);
   });
 
@@ -405,6 +429,32 @@ describe('termsSchema', () => {
 });
 
 describe('parseDraft', () => {
+  it('reads a draft saved with remote rows: the flag goes, remote-only rows too', () => {
+    const old = {
+      ...terms,
+      places: [
+        {
+          place: { kind: 'country', code: 'DE' },
+          remote: true,
+          hybrid: true,
+          onsite: false,
+        },
+        {
+          place: { kind: 'country', code: 'FR' },
+          remote: true,
+          hybrid: false,
+          onsite: false,
+        },
+      ],
+      remoteAlsoOk: undefined,
+    };
+    const draft = parseDraft({ version: 1, terms: old });
+    expect(draft?.terms?.places).toEqual([
+      { place: { kind: 'country', code: 'DE' }, hybrid: true, onsite: false },
+    ]);
+    expect(draft?.terms?.remoteAlsoOk).toEqual([]);
+  });
+
   it('an old draft without the key still parses, as false', () => {
     const { acceptsOtherPostingLanguages: _, ...old } = jobAnswers;
     expect(
@@ -432,8 +482,7 @@ describe('parseDraft', () => {
   it('parseDraft drops worldwide rows', () => {
     const emea = {
       place: { kind: 'region', code: 'EMEA' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     };
     const worldwide = { ...emea, place: { kind: 'worldwide' } };
@@ -448,8 +497,7 @@ describe('parseDraft', () => {
   it('keeps the job answers when worldwide was the only place', () => {
     const worldwide = {
       place: { kind: 'worldwide' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     };
     expect(
@@ -521,8 +569,7 @@ describe('parseNewProfileDraft', () => {
   it('drops worldwide rows', () => {
     const emea = {
       place: { kind: 'region', code: 'EMEA' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     };
     const worldwide = { ...emea, place: { kind: 'worldwide' } };
@@ -538,8 +585,7 @@ describe('parseNewProfileDraft', () => {
   it('keeps the job answers when worldwide was the only place', () => {
     const worldwide = {
       place: { kind: 'worldwide' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     };
     expect(

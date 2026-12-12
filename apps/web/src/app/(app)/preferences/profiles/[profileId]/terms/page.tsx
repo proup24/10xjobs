@@ -2,7 +2,11 @@ import { notFound } from 'next/navigation';
 import { TermsSection } from '@/components/preferences/sections';
 import { SECTION_TITLES, preferencesTitle } from '@/lib/preferences/titles';
 import { PublishedNotice } from '@/components/preferences/published-notice';
-import { loadProfileSync, loadSetupProfile } from '@/lib/setup/load';
+import {
+  loadEligibility,
+  loadProfileSync,
+  loadSetupProfile,
+} from '@/lib/setup/load';
 import { saveProfileTermsAction } from '../../../actions';
 import { preferenceLists } from '../../../data';
 import { requireOwnProfile } from '../../../guard';
@@ -19,10 +23,11 @@ export default async function Page({
   const { supabase, profileId } = await requireOwnProfile(
     (await params).profileId,
   );
-  const [stored, sync, lists] = await Promise.all([
+  const [stored, sync, lists, eligibility] = await Promise.all([
     loadSetupProfile(supabase, profileId),
     loadProfileSync(supabase, profileId),
     preferenceLists(),
+    loadEligibility(supabase),
   ]);
   if (!stored) notFound();
   return (
@@ -30,6 +35,8 @@ export default async function Page({
       {sync?.published && <PublishedNotice applying={sync.applying} />}
       <TermsSection
         initial={stored.terms}
+        eligibility={eligibility}
+        eligibilityHref="/preferences/eligibility"
         lists={{
           regions: lists.regions,
           countries: lists.countries,

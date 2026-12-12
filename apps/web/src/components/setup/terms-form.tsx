@@ -24,6 +24,8 @@ import {
 import { Switch } from '@/components/ui/switch';
 import {
   termsSchema,
+  type EligibilityAnswers,
+  type Place,
   type PlaceRow,
   type TermsAnswers,
 } from '@/lib/setup/answers';
@@ -31,7 +33,8 @@ import { NOTICE_OPTIONS, timezonePrefill } from '@/lib/setup/options';
 import type { SaveResult } from '@/lib/setup/save';
 import { issueErrors } from './form-errors';
 import { useDirty } from './use-dirty';
-import { PlaceRows, placeOptions } from './place-rows';
+import { PlaceRows, RemoteAlsoOkPicker, placeOptions } from './place-rows';
+import { TextLink } from '@/components/ui/text';
 import { SalaryFields, type SalaryDraft } from './salary-fields';
 import type { StepStatus } from './step-status';
 import { notifySaveFailed } from './step-frame';
@@ -73,6 +76,10 @@ type Props = {
     engagements: PickerOption[];
     currencies: PickerOption[];
   };
+  /** Step 2's answers (null before they were saved): where the user lives and can work. */
+  eligibility: EligibilityAnswers | null;
+  /** Where the eligibility step is edited from this form. */
+  eligibilityHref: string;
   /** True when the profile already exists: Continue edits it instead of creating it. */
   hasProfile: boolean;
   onSave: (input: unknown) => Promise<SaveResult>;
@@ -164,6 +171,30 @@ function CheckGroup({
   );
 }
 
+const WORK_KINDS = new Set(['work-permit', 'citizenship', 'residency']);
+
+/** Where the user lives and can work, in one sentence; a clearance is not a right to work. */
+function livingLine(
+  eligibility: EligibilityAnswers | null,
+  lists: { regions: PickerOption[]; countries: PickerOption[] },
+): string {
+  if (!eligibility) return 'Add where you live in the eligibility step.';
+  const name = (code: string) =>
+    [...lists.countries, ...lists.regions].find((c) => c.value === code)
+      ?.label ?? code;
+  const living = eligibility.residenceCountry;
+  const work = [
+    ...new Set(
+      eligibility.authorizations
+        .filter((a) => WORK_KINDS.has(a.kind) && a.place !== living)
+        .map((a) => a.place),
+    ),
+  ].map(name);
+  return work.length > 0
+    ? `You live in ${name(living)} and can work in ${work.join(', ')}.`
+    : `You live in ${name(living)}.`;
+}
+
 const toSalaryDraft = (salary: TermsAnswers['salary']): SalaryDraft =>
   salary && {
     min: String(salary.min),
@@ -177,6 +208,8 @@ export function TermsForm({
   initial,
   lists,
   hasProfile,
+  eligibility,
+  eligibilityHref,
   onSave,
   onSaved,
   onStatusChange,
@@ -184,6 +217,9 @@ export function TermsForm({
 }: Props) {
   const ids = useId();
   const [places, setPlaces] = useState<PlaceRow[]>(initial?.places ?? []);
+  const [remoteAlsoOk, setRemoteAlsoOk] = useState<Place[]>(
+    initial?.remoteAlsoOk ?? [],
+  );
   const [timezone, setTimezone] = useState<TimezoneValue | null>(
     initial && {
       current: initial.timezoneCurrent,
@@ -218,6 +254,7 @@ export function TermsForm({
   // The raw time zone, not the shown one: the browser prefill is not an edit.
   const { dirty, markClean, snapshot } = useDirty({
     places,
+    remoteAlsoOk,
     timezone,
     contractTypes,
     engagements,
@@ -245,6 +282,7 @@ export function TermsForm({
     const tz = shownTimezone;
     const answers = {
       places,
+      remoteAlsoOk,
       timezoneCurrent: tz.current ?? Number.NaN,
       timezoneMin: tz.min ?? Number.NaN,
       timezoneMax: tz.max ?? Number.NaN,
@@ -307,13 +345,35 @@ export function TermsForm({
         <FieldSet>
           <FieldLegend variant="label">Where you'd work</FieldLegend>
           <FieldDescription>
-            Add each place, then pick remote, hybrid or on-site for it.
+            Add each place you'd go to, then pick hybrid or on-site for it.
+            Leave it empty if you only want remote jobs.
           </FieldDescription>
           <PlaceRows
             value={places}
             onChange={setPlaces}
             options={options}
             errors={errors}
+          />
+        </FieldSet>
+
+        <FieldSet>
+          <FieldLegend variant="label">
+            Remote jobs from these places are OK too
+          </FieldLegend>
+          <FieldDescription>
+            Jobs open to where you live or can work always count. Add places
+            whose remote jobs you&apos;d take even if they may ask for work
+            authorization.
+          </FieldDescription>
+          <p className="text-sm">
+            {livingLine(eligibility, lists)}{' '}
+            <TextLink href={eligibilityHref}>Change your eligibility</TextLink>
+          </p>
+          <RemoteAlsoOkPicker
+            value={remoteAlsoOk}
+            onChange={setRemoteAlsoOk}
+            options={options}
+            error={errors.remoteAlsoOk}
           />
         </FieldSet>
 

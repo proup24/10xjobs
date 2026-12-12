@@ -4,7 +4,7 @@ import { XIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError } from '@/components/ui/field';
-import { Picker, type PickerOption } from '@/components/ui/picker';
+import { MultiPicker, Picker, type PickerOption } from '@/components/ui/picker';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
   ARRANGEMENTS,
@@ -18,7 +18,6 @@ import {
 export type PlaceOption = PickerOption & { place: Place; kind: string | null };
 
 const ARRANGEMENT_LABELS: Record<ArrangementKey, string> = {
-  remote: 'Remote',
   hybrid: 'Hybrid',
   onsite: 'On-site',
 };
@@ -64,8 +63,8 @@ type Props = {
 };
 
 /**
- * The place search and one row per picked place: kind badge, label, Remote / Hybrid /
- * On-site toggles and a remove button. Stacks below `sm`.
+ * The place search and one row per picked place: kind badge, label, Hybrid / On-site
+ * toggles and a remove button. Stacks below `sm`.
  */
 export function PlaceRows({ value, onChange, options, errors = {} }: Props) {
   const byKey = new Map(options.map((o) => [o.value, o]));
@@ -75,10 +74,7 @@ export function PlaceRows({ value, onChange, options, errors = {} }: Props) {
   function add(key: string | null) {
     const option = key === null ? undefined : byKey.get(key);
     if (!option) return;
-    onChange([
-      ...value,
-      { place: option.place, remote: false, hybrid: false, onsite: false },
-    ]);
+    onChange([...value, { place: option.place, hybrid: false, onsite: false }]);
   }
 
   return (
@@ -129,7 +125,6 @@ export function PlaceRows({ value, onChange, options, errors = {} }: Props) {
                         placeKey(r.place) === key
                           ? {
                               ...r,
-                              remote: next.includes('remote'),
                               hybrid: next.includes('hybrid'),
                               onsite: next.includes('onsite'),
                             }
@@ -162,5 +157,45 @@ export function PlaceRows({ value, onChange, options, errors = {} }: Props) {
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Places whose remote jobs are OK too: regions and countries only (no cities, no
+ * Worldwide). `options` is from `placeOptions`; the city options are left out here.
+ */
+export function RemoteAlsoOkPicker({
+  value,
+  onChange,
+  options,
+  error,
+}: {
+  value: Place[];
+  onChange: (value: Place[]) => void;
+  options: PlaceOption[];
+  error?: string;
+}) {
+  const offered = options.filter((o) => o.place.kind !== 'city');
+  const byKey = new Map(offered.map((o) => [o.value, o]));
+  return (
+    <Field invalid={Boolean(error)}>
+      <MultiPicker
+        aria-label="Remote jobs OK too"
+        options={offered}
+        value={value.map(placeKey)}
+        onValueChange={(keys) =>
+          onChange(
+            keys.flatMap((k) => {
+              const place = byKey.get(k)?.place;
+              return place ? [place] : [];
+            }),
+          )
+        }
+        placeholder="Search a region or country"
+        emptyText="No place found"
+        aria-invalid={error ? true : undefined}
+      />
+      <FieldError>{error}</FieldError>
+    </Field>
   );
 }

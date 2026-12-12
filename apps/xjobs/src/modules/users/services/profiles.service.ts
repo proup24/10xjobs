@@ -27,6 +27,11 @@ import { ProfilesRepository } from '../repositories/profiles.repository';
 import { describeError } from 'src/utils';
 import { UsersService } from './users.service';
 import { allPlaces, placeTexts } from './place-labels';
+import {
+  remoteSearchPlaces,
+  workPlaceCodes,
+  type CodePlace,
+} from '../rules/work-places';
 import type {
   Place,
   PlaceLabels,
@@ -49,6 +54,10 @@ export function toProfileView(profile: ProfileWithSkills): ProfileView {
     resumeSha256,
     resumeUploadedAt,
     locations,
+    remoteAlsoOk,
+    // Read through the profile's user, not shown with it.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    user,
     languages,
     contractTypes,
     salaryMin,
@@ -73,6 +82,7 @@ export function toProfileView(profile: ProfileWithSkills): ProfileView {
     ...columns,
     // jsonb columns the database checks into these shapes (assert_places, assert_languages).
     locations: locations as PlacesByArrangement,
+    remoteAlsoOk: remoteAlsoOk as CodePlace[],
     languages: languages as SpokenLanguage[],
     contractTypes: [...contractTypes],
     // All three or none (profiles_salary_all_or_none).
@@ -114,7 +124,7 @@ export function toQuerySearchInput(
   labels: PlaceLabels,
   markets: readonly IndeedMarket[] = [],
 ): QuerySearchProfileInput {
-  const places = profilePlaces(profile);
+  const places = profilePlaces(profile, (code) => labels.regions.has(code));
   return {
     position: profile.position,
     locations: placeTexts(places, labels),
@@ -162,22 +172,45 @@ function placeCountries(
   };
 }
 
-/** The jsonb `locations` column, which the database checks into this shape (assert_places). */
-function profilePlaces(profile: ProfileWithSkills): PlacesByArrangement {
-  return profile.locations as PlacesByArrangement;
+/**
+ * The places a profile searches: the jsonb `locations` column (which the
+ * database checks into this shape, assert_places) with remote filled from
+ * where the user can work and the places they also accept.
+ */
+function profilePlaces(
+  profile: ProfileWithSkills,
+  isRegion: (code: string) => boolean,
+): PlacesByArrangement {
+  return {
+    ...(profile.locations as PlacesByArrangement),
+    remote: remoteSearchPlaces(
+      workPlaceCodes(
+        profile.user.residenceCountry,
+        profile.user.authorizations,
+      ),
+      profile.remoteAlsoOk as CodePlace[],
+      isRegion,
+    ),
+  };
 }
 
 /** The labels of every place the profile lists. */
-export function labelsFor(
-  profiles: Pick<ProfilesRepository, 'placeLabels'>,
+export async function labelsFor(
+  profiles: Pick<ProfilesRepository, 'placeLabels' | 'regionCodes'>,
   profile: ProfileWithSkills,
 ): Promise<PlaceLabels> {
-  return profiles.placeLabels(allPlaces(profilePlaces(profile)));
+  const regions = await profiles.regionCodes();
+  return profiles.placeLabels(
+    allPlaces(profilePlaces(profile, (code) => regions.has(code))),
+  );
 }
 
 /** The search input of a profile: its place labels and the Indeed markets, read together. */
 export async function searchInputFor(
-  profiles: Pick<ProfilesRepository, 'placeLabels' | 'indeedMarkets'>,
+  profiles: Pick<
+    ProfilesRepository,
+    'placeLabels' | 'regionCodes' | 'indeedMarkets'
+  >,
   profile: ProfileWithSkills,
 ): Promise<QuerySearchProfileInput> {
   const [labels, markets] = await Promise.all([
@@ -233,7 +266,7 @@ export const profileFolder = (userId: string, profileId: string): string =>
 export interface RegenerateDeps {
   profiles: Pick<
     ProfilesRepository,
-    'listPublished' | 'placeLabels' | 'indeedMarkets'
+    'listPublished' | 'placeLabels' | 'regionCodes' | 'indeedMarkets'
   >;
   querySearch: Pick<
     QuerySearchService,

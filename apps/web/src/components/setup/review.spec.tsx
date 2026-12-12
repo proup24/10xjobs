@@ -82,17 +82,16 @@ const terms: TermsAnswers = {
   places: [
     {
       place: { kind: 'region', code: 'EU' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
     {
       place: { kind: 'city', id: CITY },
-      remote: false,
       hybrid: true,
       onsite: true,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 330,
@@ -104,14 +103,14 @@ const terms: TermsAnswers = {
   acceptedCurrencies: ['EUR'],
 };
 
-function setup() {
+function setup(termsOverride: Partial<typeof terms> = {}) {
   return render(
     <Review
       profileId="p1"
       about={about}
       eligibility={eligibility}
       job={job}
-      terms={terms}
+      terms={{ ...terms, ...termsOverride }}
       resume={{ filename: 'cv.pdf', sizeBytes: 123_456 }}
       lists={lists}
     />,
@@ -124,6 +123,13 @@ const card = (title: string) =>
     .closest('[data-slot="card"]') as HTMLElement;
 
 describe('Review', () => {
+  it('says remote only when there are no hybrid or on-site places', () => {
+    setup({ places: [] });
+    const row = within(card('Location and terms')).getByText("Where you'd work")
+      .parentElement as HTMLElement;
+    expect(within(row).getByText('Remote only')).toBeTruthy();
+  });
+
   it('one card per step with an Edit link to its path', () => {
     setup();
     const steps = [
@@ -204,7 +210,7 @@ describe('Review', () => {
     expect(j.getByText('English: Fluent')).toBeTruthy();
 
     const t = within(card('Location and terms'));
-    expect(t.getByText('European Union: Remote')).toBeTruthy();
+    expect(t.getByText('European Union: Hybrid')).toBeTruthy();
     expect(t.getByText('Berlin, Germany: Hybrid, On-site')).toBeTruthy();
     expect(t.getByText('UTC+1, working with UTC−2 to UTC+5:30')).toBeTruthy();
     expect(t.getByText('Full Time')).toBeTruthy();

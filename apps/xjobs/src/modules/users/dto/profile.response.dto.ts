@@ -38,6 +38,25 @@ export class ProfileResponseDto implements ProfileView {
   @ApiProperty({ type: LocationsDto })
   locations!: LocationsDto;
 
+  @ApiProperty({
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['region', 'country'] },
+        code: { type: 'string' },
+      },
+      required: ['kind', 'code'],
+    },
+    example: [
+      { kind: 'region', code: 'EMEA' },
+      { kind: 'country', code: 'US' },
+    ],
+    description:
+      'Regions and countries remote jobs are also searched in, besides where the user lives and can work',
+  })
+  remoteAlsoOk!: { kind: 'region' | 'country'; code: string }[];
+
   @ApiProperty()
   yearsOfExperience!: number;
 

@@ -53,6 +53,10 @@ describe('the migration strips worldwide from existing profiles', () => {
       try {
         // Worldwide can no longer be written through the trigger: skip triggers
         // to stage rows as they were before the migration.
+        // The remote-empty check (a later migration) would refuse the staged rows.
+        await c.query(
+          'ALTER TABLE public.profiles DROP CONSTRAINT profiles_locations_remote_empty_9754ea11',
+        );
         await c.query("SET LOCAL session_replication_role = 'replica'");
         for (const [id, locations] of [
           [mixed, { remote: [ww, emea], hybrid: [ww, fr], onsite: [] }],
@@ -110,6 +114,10 @@ describe('the migration names profiles that lose remote search', () => {
       c.on('notice', (n) => notices.push(n.message ?? ''));
       await c.query('BEGIN');
       try {
+        // The remote-empty check (a later migration) would refuse the staged rows.
+        await c.query(
+          'ALTER TABLE public.profiles DROP CONSTRAINT profiles_locations_remote_empty_9754ea11',
+        );
         await c.query("SET LOCAL session_replication_role = 'replica'");
         for (const [id, locations] of [
           [lost, { remote: [ww], hybrid: [fr], onsite: [] }],

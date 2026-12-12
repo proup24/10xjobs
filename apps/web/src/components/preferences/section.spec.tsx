@@ -218,18 +218,17 @@ const TERMS: TermsAnswers = {
   places: [
     {
       place: { kind: 'region', code: 'WEU' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
     {
       place: { kind: 'city', id: CITY },
-      remote: false,
       hybrid: true,
       onsite: true,
     },
   ],
   // Not the test machine's offset, so a prefill would show as a change.
+  remoteAlsoOk: [],
   timezoneCurrent: 330,
   timezoneMin: -120,
   timezoneMax: 540,
@@ -264,6 +263,8 @@ describe('Section with the real profile forms', () => {
               initial={TERMS}
               lists={TERMS_LISTS}
               hasProfile
+              eligibility={null}
+              eligibilityHref="/preferences/eligibility"
               onSave={onSave}
             />
           )}

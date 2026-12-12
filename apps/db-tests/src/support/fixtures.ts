@@ -5,13 +5,14 @@ import { admin } from './admin.js';
 export const profileFields = () => ({
   position: 'backend_engineer',
   contractTypes: ['full_time'],
+  // Remote is always empty in locations (its places live in remoteAlsoOk).
   locations: {
-    remote: [
+    remote: [],
+    hybrid: [],
+    onsite: [
       { kind: 'region', code: 'MENA' },
       { kind: 'country', code: 'MA' },
     ],
-    hybrid: [],
-    onsite: [],
   },
   languages: [
     { lang: 'en', level: 'fluent' },

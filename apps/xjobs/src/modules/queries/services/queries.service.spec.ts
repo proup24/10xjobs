@@ -6,7 +6,7 @@ import {
   isLinkedinJobBoard,
 } from 'src/common/enums';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { LOCATIONS_REQUIRED, SKILLS_REQUIRED } from '../steps';
+import { SKILLS_REQUIRED } from '../steps';
 import type { QuerySearchProfileInput, QuerySearchRecipe } from '../types';
 import { FakeQuerySearchRepository } from '../testing/fakes';
 import { MOCK_PROFILES } from '../testing/profiles.fixture';
@@ -129,15 +129,14 @@ describe('QuerySearchService', () => {
       expect(recipes.every((r) => r.location === 'europe')).toBe(true);
     });
 
-    it('rejects a profile with no location', async () => {
+    it('builds no recipe for a profile with no location', async () => {
       const { service } = await setup();
-      const expand = () =>
+      expect(
         service.expand({
           ...profile,
           locations: { remote: [], hybrid: [], onsite: [] },
-        });
-      expect(expand).toThrow(BadRequestException);
-      expect(expand).toThrow(LOCATIONS_REQUIRED);
+        }),
+      ).toEqual([]);
     });
 
     it('languages change the recipe hash', async () => {

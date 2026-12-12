@@ -14,7 +14,12 @@ import {
   POST_MAX_AGE_DAYS,
 } from '../config/matcher.config';
 import type { Decision, MatchContext } from '../rules/decide';
-import { loadPlaceIndex } from './place-index';
+import { loadPlaceIndex, loadRegionCodes } from './place-index';
+import {
+  remoteSearchPlaces,
+  workPlaceCodes,
+  type CodePlace,
+} from 'src/modules/users/rules/work-places';
 import type {
   Check,
   MatchEligibility,
@@ -295,6 +300,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const userIds = new Set(profiles.map((p) => p.userId));
     const eligibility = await this.loadEligibility(userIds);
     const blocked = await this.loadBlockedAuthors(userIds);
+    const regionCodes = await loadRegionCodes(this.db);
     return profiles.map((p) => ({
       id: p.id,
       matchVersion: p.matchVersion,
@@ -304,7 +310,18 @@ export class PrismaMatcherRepository extends MatcherRepository {
       yearsOfExperience: p.yearsOfExperience,
       timezoneMin: p.timezoneMin,
       timezoneMax: p.timezoneMax,
-      locations: p.locations as unknown as PlacesByArrangement,
+      // The old location rule still reads remote places from here: the places the user can work, then the OK-too ones.
+      locations: {
+        ...(p.locations as unknown as PlacesByArrangement),
+        remote: remoteSearchPlaces(
+          workPlaceCodes(
+            eligibility.get(p.userId)?.eligibility.residenceCountry ?? null,
+            eligibility.get(p.userId)?.eligibility.authorizations ?? [],
+          ),
+          p.remoteAlsoOk as unknown as CodePlace[],
+          (code) => regionCodes.has(code),
+        ),
+      },
       skills: skills.get(p.id) ?? [],
       salaryMin: p.salaryMin,
       salaryCurrency: p.salaryCurrency,

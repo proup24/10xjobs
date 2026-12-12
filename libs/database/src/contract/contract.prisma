@@ -554,8 +554,10 @@ model Profile {
   noticePeriodDays   Int
   // Codes from contract_types.
   contractTypes      String[]
-  // { remote, hybrid, onsite } arrays of { kind: region | country | city } places.
+  // { remote, hybrid, onsite } arrays of { kind: region | country | city } places; remote is always empty (see remoteAlsoOk).
   locations          Jsonb
+  // Remote "OK too" places: region or country only (assert_remote_also_ok).
+  remoteAlsoOk       Jsonb                 @default(json`[]`)
   // [{ lang: ISO 639-1 code, level: native | fluent | working }].
   languages          Jsonb
   // Minimum salary: all three set, or none.
@@ -607,8 +609,8 @@ model Profile {
   @@check(expression: sql`"salaryPeriod" IN ('hour','day','month','year')`, name: "profiles_salary_period")
   @@check(expression: sql`("acceptsAnyCurrency" AND cardinality("acceptedCurrencies") = 0) OR (NOT "acceptsAnyCurrency" AND cardinality("acceptedCurrencies") > 0)`, name: "profiles_currencies_any_xor_list")
   @@check(expression: sql`cardinality("contractTypes") > 0`, name: "profiles_contract_types_nonempty")
-  // At least one place overall; the profiles_check_codes trigger checks the shape first.
-  @@check(expression: sql`jsonb_path_exists("locations", '$.*[*]')`, name: "profiles_locations_nonempty")
+  // Remote is no longer a locations arrangement: its places live in remoteAlsoOk. The profiles_check_codes trigger checks the shape first.
+  @@check(expression: sql`jsonb_array_length("locations" -> 'remote') = 0`, name: "profiles_locations_remote_empty")
   // The BEFORE trigger (assert_languages) refuses a non-array first, so this only adds the non-empty rule.
   @@check(expression: sql`jsonb_typeof("languages") = 'array' AND jsonb_array_length("languages") > 0`, name: "profiles_languages_nonempty")
   // Value-list codes are checked by the profiles_check_codes trigger (assert_codes, assert_places, assert_languages).

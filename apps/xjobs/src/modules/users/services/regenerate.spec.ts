@@ -13,9 +13,10 @@ describe('regeneratePublished', () => {
   it('regenerates every published profile, then retires outdated builders', async () => {
     const calls: string[] = [];
     const locations = { remote: [], hybrid: [], onsite: [] };
+    const user = { residenceCountry: null, authorizations: [] };
     const published = [
-      { id: 'p1', locations },
-      { id: 'p2', locations },
+      { id: 'p1', locations, user, remoteAlsoOk: [] },
+      { id: 'p2', locations, user, remoteAlsoOk: [] },
     ] as never[];
     const result = await regeneratePublished(
       {
@@ -23,6 +24,7 @@ describe('regeneratePublished', () => {
           listPublished: async () => published,
           placeLabels: noLabels,
           indeedMarkets: async () => [],
+          regionCodes: async () => new Set<string>(),
         },
         querySearch: {
           recipesFor: () => [{}] as never,
@@ -58,6 +60,8 @@ describe('regeneratePublished', () => {
         seniorities: ['senior'],
         languages: [{ lang: 'en', level: 'fluent' }],
         locations: { remote: [], hybrid: [], onsite },
+        remoteAlsoOk: [],
+        user: { residenceCountry: null, authorizations: [] },
         techStack: [
           {
             technology: 'go',
@@ -73,6 +77,7 @@ describe('regeneratePublished', () => {
     await regeneratePublished({
       profiles: {
         indeedMarkets: async () => [],
+        regionCodes: async () => new Set<string>(),
         listPublished: async () => published,
         placeLabels: async (places) => {
           asked.push(places);
@@ -109,7 +114,10 @@ describe('regeneratePublished', () => {
 
   it('regenerate sets searchesVersion', async () => {
     const locations = { remote: [], hybrid: [], onsite: [] };
-    const published = [{ id: 'p1', locations, matchVersion: 7 }] as never[];
+    const user = { residenceCountry: null, authorizations: [] };
+    const published = [
+      { id: 'p1', locations, user, remoteAlsoOk: [], matchVersion: 7 },
+    ] as never[];
     const versions: number[] = [];
     await regeneratePublished(
       {
@@ -117,6 +125,7 @@ describe('regeneratePublished', () => {
           listPublished: async () => published,
           placeLabels: noLabels,
           indeedMarkets: async () => [],
+          regionCodes: async () => new Set<string>(),
         },
         querySearch: {
           recipesFor: () => [{}] as never,
@@ -135,10 +144,11 @@ describe('regeneratePublished', () => {
   it('keeps going past a profile that throws, and still retires', async () => {
     const calls: string[] = [];
     const locations = { remote: [], hybrid: [], onsite: [] };
+    const user = { residenceCountry: null, authorizations: [] };
     const published = [
-      { id: 'p1', locations },
-      { id: 'p2', locations },
-      { id: 'p3', locations },
+      { id: 'p1', locations, user, remoteAlsoOk: [] },
+      { id: 'p2', locations, user, remoteAlsoOk: [] },
+      { id: 'p3', locations, user, remoteAlsoOk: [] },
     ] as never[];
     const error = vi
       .spyOn(Logger.prototype, 'error')
@@ -149,6 +159,7 @@ describe('regeneratePublished', () => {
           listPublished: async () => published,
           placeLabels: noLabels,
           indeedMarkets: async () => [],
+          regionCodes: async () => new Set<string>(),
         },
         querySearch: {
           recipesFor: () => [{}] as never,
@@ -185,12 +196,13 @@ describe('regeneratePublished', () => {
 
   it('counts switches on per key', async () => {
     const locations = { remote: [], hybrid: [], onsite: [] };
+    const user = { residenceCountry: null, authorizations: [] };
     const off = { boardSearch: false, postSearch: false, indeedSearch: false };
     const published = [
-      { id: 'p1', locations, ...off, postSearch: true },
-      { id: 'p2', locations, ...off },
+      { id: 'p1', locations, user, remoteAlsoOk: [], ...off, postSearch: true },
+      { id: 'p2', locations, user, remoteAlsoOk: [], ...off },
       // Skipped by the swap: not counted.
-      { id: 'p3', locations, ...off, postSearch: true },
+      { id: 'p3', locations, user, remoteAlsoOk: [], ...off, postSearch: true },
     ] as never[];
     const flagsSeen: unknown[] = [];
     const expected: unknown[] = [];
@@ -200,6 +212,7 @@ describe('regeneratePublished', () => {
           listPublished: async () => published,
           placeLabels: noLabels,
           indeedMarkets: async () => [],
+          regionCodes: async () => new Set<string>(),
         },
         querySearch: {
           recipesFor: (_input, flags) => {

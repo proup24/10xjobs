@@ -82,7 +82,7 @@ describe('profileLabels', () => {
 });
 
 describe('loadProfileList', () => {
-  it('maps rows and picks the first place, remote before hybrid before onsite', async () => {
+  it('maps rows and picks the first place: OK-too first, then hybrid before onsite, a stored remote place ignored', async () => {
     const f = fakeSupabase({
       reply: () => ({
         data: [
@@ -107,6 +107,7 @@ describe('loadProfileList', () => {
             postSearch: true,
             boardSearch: false,
             indeedSearch: false,
+            remoteAlsoOk: [{ kind: 'region', code: 'EU' }],
             locations: {
               remote: [{ kind: 'region', code: 'EU' }],
               hybrid: [{ kind: 'country', code: 'DE' }],

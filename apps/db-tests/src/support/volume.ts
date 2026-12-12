@@ -127,11 +127,11 @@ async function seedRows(
   const profile = await c.query<{ id: string }>(
     `INSERT INTO public.profiles (id, "userId", position, "contractTypes", locations, languages,
        "yearsOfExperience", "timezoneCurrent", "timezoneMin", "timezoneMax", engagements,
-       seniorities, "noticePeriodDays", state, "publishedAt", "boardSearch", "postSearch")
+       seniorities, "noticePeriodDays", state, "publishedAt", "boardSearch", "postSearch", "remoteAlsoOk")
      VALUES (gen_random_uuid(), $1, 'backend_engineer', '{full_time}',
-       '{"remote":[{"kind":"country","code":"MA"}],"hybrid":[],"onsite":[]}',
+       '{"remote":[],"hybrid":[],"onsite":[]}',
        '[{"lang":"en","level":"fluent"}]', 6, 60, -240, 240, '{employee}', '{senior}', 30,
-       'published', now(), true, true)
+       'published', now(), true, true, '[{"kind":"country","code":"MA"}]')
      RETURNING id`,
     [userId],
   );

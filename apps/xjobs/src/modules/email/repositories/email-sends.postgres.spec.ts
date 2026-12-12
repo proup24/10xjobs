@@ -95,7 +95,7 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
            state, "publishedAt", "resumeKey", "resumeFilename", "createdAt", "updatedAt")
         VALUES (${profileId}::uuid, ${userId}::uuid, 'backend_engineer', 6, 60, -60, 180,
           '{employee}', '{senior}', 30, '{full_time}',
-          '{"remote":[{"kind":"region","code":"EMEA"}],"hybrid":[],"onsite":[]}'::jsonb, '[{"lang":"en","level":"fluent"}]'::jsonb,
+          '{"remote":[],"hybrid":[],"onsite":[]}'::jsonb, '[{"lang":"en","level":"fluent"}]'::jsonb,
           'published', now(), ${`${userId}/${profileId}/resume.pdf`}, 'sam.pdf', now(), now())`,
     );
     if (opts.template)

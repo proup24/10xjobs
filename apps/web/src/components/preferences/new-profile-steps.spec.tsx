@@ -50,11 +50,11 @@ const TERMS: TermsAnswers = {
   places: [
     {
       place: { kind: 'country', code: 'FR' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 240,
@@ -81,7 +81,13 @@ describe('NewProfileTermsStep', () => {
   function setup(onSave: (input: unknown) => Promise<CreateResult>) {
     render(
       <UnsavedChangesProvider>
-        <NewProfileTermsStep initial={TERMS} lists={LISTS} onSave={onSave} />
+        <NewProfileTermsStep
+          initial={TERMS}
+          lists={LISTS}
+          eligibility={null}
+          eligibilityHref="/preferences/eligibility"
+          onSave={onSave}
+        />
       </UnsavedChangesProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));

@@ -104,10 +104,8 @@ export function SearchSwitch({ profileId, view, onEnabledChange }: Props) {
     });
   }
 
-  const noSearches = view.key === 'posts' && view.searches === 0;
   // Only while the switch is on: a user who turns posts off is not paused.
-  const paused =
-    view.key === 'posts' && enabled && !noSearches && pausedUntil !== null;
+  const paused = view.key === 'posts' && enabled && pausedUntil !== null;
 
   return (
     <Field orientation="horizontal">
@@ -116,12 +114,6 @@ export function SearchSwitch({ profileId, view, onEnabledChange }: Props) {
         <FieldLabel htmlFor={id}>{copy.label}</FieldLabel>
         <FieldDescription>
           <span>{copy.description}</span>
-          {noSearches && (
-            <span className="mt-1 block">
-              No post searches for this profile: English posts are searched for
-              remote work only, and it has no remote places.
-            </span>
-          )}
           {paused && (
             <span className="mt-1 block">
               Post searches are paused until {pausedAt} because today&apos;s

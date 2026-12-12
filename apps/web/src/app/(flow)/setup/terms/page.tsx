@@ -1,6 +1,6 @@
-import { setupStepTitle } from '@/lib/setup/steps';
+import { setupStepTitle, stepPath } from '@/lib/setup/steps';
 import { TermsStep } from '@/components/setup/terms-step';
-import { loadSetupProfile } from '@/lib/setup/load';
+import { loadEligibility, loadSetupProfile } from '@/lib/setup/load';
 import { loadValueLists } from '@/lib/setup/value-lists';
 import { requireSetupStep } from '../guard';
 import { saveTermsAction } from '../actions';
@@ -11,11 +11,12 @@ export const metadata = { title: setupStepTitle('terms') };
 
 export default async function Page() {
   const { supabase, snapshot } = await requireSetupStep('terms');
-  const [stored, lists] = await Promise.all([
+  const [stored, lists, eligibility] = await Promise.all([
     snapshot.profile
       ? loadSetupProfile(supabase, snapshot.profile.id)
       : Promise.resolve(null),
     loadValueLists(supabase),
+    loadEligibility(supabase),
   ]);
   const initial = snapshot.profile
     ? (stored?.terms ?? null)
@@ -31,6 +32,8 @@ export default async function Page() {
         engagements: lists.engagements,
         currencies: lists.currencies,
       }}
+      eligibility={eligibility}
+      eligibilityHref={stepPath('eligibility')}
       hasProfile={snapshot.profile !== null}
       onSave={saveTermsAction}
     />

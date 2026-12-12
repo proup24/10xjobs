@@ -1,0 +1,13 @@
+{
+  "from": "28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe",
+  "to": "5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9",
+  "providedInvariants": [
+    "remote-also-ok-assert",
+    "remote-also-ok-bump-eligibility",
+    "remote-also-ok-check-codes",
+    "remote-also-ok-grants",
+    "remote-also-ok-move"
+  ],
+  "createdAt": "2026-12-12T00:50:33.464Z",
+  "migrationHash": "3826687de6f00d662a1e36719f5f137e38bc9a5fce0e45cd894a97d934bed15d"
+}

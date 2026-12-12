@@ -16,9 +16,11 @@ import {
   PROFILE_PUBLISHED,
   ProfilesService,
   RESUMES_BUCKET,
+  labelsFor,
   toProfileView,
   toQuerySearchInput,
 } from './profiles.service';
+import type { CodePlace } from '../rules/work-places';
 import { allPlaces } from './place-labels';
 import {
   QUERY_SEARCH_RECIPE_VERSION,
@@ -38,7 +40,7 @@ const profileInput: ProfileInput = {
   position: 'backend_engineer',
   languages: [{ lang: 'en', level: 'fluent' }],
   locations: {
-    remote: [{ kind: 'region', code: 'MENA' }],
+    remote: [],
     hybrid: [],
     onsite: [],
   },
@@ -146,7 +148,10 @@ describe('ProfilesService', () => {
     const profile = (await profiles.findById(userId, id))!;
     const input = toQuerySearchInput(
       profile,
-      await profiles.placeLabels(allPlaces(toProfileView(profile).locations)),
+      await profiles.placeLabels([
+        ...allPlaces(toProfileView(profile).locations),
+        { kind: 'country', code: 'MA' },
+      ]),
     );
     expect(input.seniorities).toEqual([Seniority.senior, Seniority.staff]);
   });
@@ -177,8 +182,9 @@ describe('ProfilesService', () => {
       userId,
       {
         ...profileInput,
+        remoteAlsoOk: [{ kind: 'region', code: 'MENA' }],
         locations: {
-          remote: [{ kind: 'region', code: 'MENA' }],
+          remote: [],
           hybrid: [],
           onsite: [{ kind: 'country', code: 'MA' }],
         },
@@ -191,7 +197,7 @@ describe('ProfilesService', () => {
       cities: new Map(),
     });
     expect(input.locations).toEqual({
-      remote: ['Middle East and North Africa'],
+      remote: ['Morocco', 'Middle East and North Africa'],
       hybrid: [],
       onsite: ['Morocco'],
     });
@@ -202,11 +208,12 @@ describe('ProfilesService', () => {
       userId,
       {
         ...profileInput,
+        remoteAlsoOk: [
+          { kind: 'country', code: 'MA' },
+          { kind: 'region', code: 'EMEA' },
+        ],
         locations: {
-          remote: [
-            { kind: 'country', code: 'MA' },
-            { kind: 'region', code: 'EMEA' },
-          ],
+          remote: [],
           hybrid: [],
           onsite: [{ kind: 'city', id: 'c1' }],
         },
@@ -225,6 +232,111 @@ describe('ProfilesService', () => {
     });
   });
 
+  describe('remote places from where the user can work', () => {
+    const owner = {
+      residenceCountry: 'MA',
+      authorizations: [],
+    };
+    const alsoOk: CodePlace[] = [
+      'EMEA',
+      'EUROPE',
+      'EEA',
+      'LATAM',
+      'AFRICA',
+      'MIDDLE_EAST',
+      'UK',
+      'EU',
+      'NORTH_AFRICA',
+      'MENA',
+    ]
+      .map((code): CodePlace => ({ kind: 'region', code }))
+      .concat([
+        { kind: 'country', code: 'US' },
+        { kind: 'country', code: 'CA' },
+      ]);
+    const labels = {
+      regions: new Map(
+        alsoOk
+          .filter((p) => p.kind === 'region')
+          .map((p) => [p.code, `${p.code} label`] as [string, string]),
+      ),
+      countries: new Map([
+        ['MA', 'Morocco'],
+        ['US', 'United States'],
+        ['CA', 'Canada'],
+      ]),
+      cities: new Map(),
+    };
+
+    it("searches the owner's residence first, then the also-OK places", async () => {
+      const profile = await profiles.add(
+        userId,
+        { ...profileInput, remoteAlsoOk: alsoOk },
+        [skill('nodejs', 8)],
+      );
+      profile.user = owner;
+      const input = toQuerySearchInput(profile, labels);
+      expect(input.locations.remote).toHaveLength(13);
+      expect(input.locations.remote[0]).toBe('Morocco');
+      const countries = input.placeCountries?.remote.map((c) => c.countryCode);
+      expect(countries).toEqual(expect.arrayContaining(['MA', 'US', 'CA']));
+    });
+
+    it('searches only the residence when nothing else is OK', async () => {
+      const profile = await profiles.add(
+        userId,
+        { ...profileInput, remoteAlsoOk: [] },
+        [skill('nodejs', 8)],
+      );
+      profile.user = owner;
+      expect(toQuerySearchInput(profile, labels).locations.remote).toEqual([
+        'Morocco',
+      ]);
+    });
+
+    it('adds the places the user can work, as a region when it is one', async () => {
+      const profile = await profiles.add(
+        userId,
+        { ...profileInput, remoteAlsoOk: [] },
+        [skill('nodejs', 8)],
+      );
+      profile.user = {
+        residenceCountry: 'MA',
+        authorizations: [
+          { kind: 'work-permit', place: 'EU' },
+          { kind: 'clearance', place: 'US' },
+        ],
+      };
+      const input = toQuerySearchInput(profile, labels);
+      expect(input.locations.remote).toEqual(['Morocco', 'EU label']);
+    });
+
+    it('labelsFor loads the labels of the work places', async () => {
+      profiles.labels = labels;
+      const profile = await profiles.add(
+        userId,
+        { ...profileInput, remoteAlsoOk: [] },
+        [skill('nodejs', 8)],
+      );
+      profile.user = {
+        residenceCountry: 'MA',
+        authorizations: [{ kind: 'work-permit', place: 'EU' }],
+      };
+      const loaded = await labelsFor(profiles, profile);
+      expect(loaded.countries.get('MA')).toBe('Morocco');
+      expect(loaded.regions.get('EU')).toBe('EU label');
+    });
+
+    it('shows remoteAlsoOk on the profile view', async () => {
+      const profile = await profiles.add(
+        userId,
+        { ...profileInput, remoteAlsoOk: alsoOk },
+        [skill('nodejs', 8)],
+      );
+      expect(toProfileView(profile).remoteAlsoOk).toEqual(alsoOk);
+    });
+  });
+
   it('carries the markets given', async () => {
     const profile = await create();
     const markets = [
@@ -239,7 +351,7 @@ describe('ProfilesService', () => {
       profile,
       {
         regions: new Map([['MENA', 'MENA']]),
-        countries: new Map(),
+        countries: new Map([['MA', 'Morocco']]),
         cities: new Map(),
       },
       markets,
@@ -631,10 +743,11 @@ describe('ProfilesService', () => {
         { lang: 'fr', level: 'fluent' },
       ],
       locations: {
-        remote: [{ kind: 'region', code: 'EMEA' }],
+        remote: [],
         hybrid: [{ kind: 'country', code: 'MA' }],
         onsite: [{ kind: 'country', code: 'MA' }],
       },
+      remoteAlsoOk: [{ kind: 'region', code: 'EMEA' }],
     };
     const ownerSkills = [
       'typescript',
@@ -1169,24 +1282,6 @@ describe('ProfilesService', () => {
         ]);
       });
 
-      it('publish with the board off and no location is rejected', async () => {
-        const { id } = await profiles.add(
-          userId,
-          {
-            ...ownerInput,
-            locations: { remote: [], hybrid: [], onsite: [] },
-          },
-          ownerSkills,
-        );
-        await open.setSearchSwitch(userId, id, 'board', false);
-        await open.setSearchSwitch(userId, id, 'posts', true);
-        await expect(open.publish(userId, id)).rejects.toThrow(
-          BadRequestException,
-        );
-        expect((await profiles.findById(userId, id))?.state).toBe('draft');
-        expect(querySearches.links).toHaveLength(0);
-      });
-
       it('publish with the board off attaches no board builders', async () => {
         const { id } = await createOwner();
         await open.setSearchSwitch(userId, id, 'board', false);
@@ -1210,9 +1305,10 @@ describe('ProfilesService', () => {
           },
           [skill('nodejs', 8)],
         );
+        // Remote always searches the residence (Morocco) now: one post search.
         await expect(open.searchSwitches(userId, english.id)).resolves.toEqual([
           BOARD_VIEW,
-          { key: 'posts', enabled: false, searches: 0, pausedUntil: null },
+          { key: 'posts', enabled: false, searches: 1, pausedUntil: null },
           { key: 'indeed', enabled: false, searches: 0, pausedUntil: null },
         ]);
       });
