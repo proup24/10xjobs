@@ -35,8 +35,16 @@ export abstract class VocabRepository {
   abstract bumpOccurrences(list: ListName, codes: string[]): Promise<void>;
   /** Proposed terms, most sighted first. */
   abstract listProposed(list: ListName): Promise<ProposedTerm[]>;
-  /** Makes a proposed term approved; false (nothing changed) when it is missing or already approved. */
-  abstract approve(list: ListName, code: string): Promise<boolean>;
+  /**
+   * Makes a proposed term approved; false (nothing changed) when it is missing
+   * or already approved. `language` marks an approved tech tag as a
+   * general-purpose programming language (`tech_tags.isLanguage`).
+   */
+  abstract approve(
+    list: ListName,
+    code: string,
+    options?: { language?: boolean },
+  ): Promise<boolean>;
   /**
    * Adds the proposed term's label (lower-case) to the approved target's
    * aliases and deletes the proposed row. Throws when the source is not
@@ -176,7 +184,9 @@ export class PrismaVocabRepository extends VocabRepository {
             occurrences: n,
             firstSeenAt: now,
             approvedAt: null,
-            ...(list === 'techTags' ? { family: null, implies: [] } : {}),
+            ...(list === 'techTags'
+              ? { family: null, implies: [], isLanguage: false }
+              : {}),
           });
         } else if (existing.status === 'proposed') {
           const aliases =
@@ -288,7 +298,13 @@ export class PrismaVocabRepository extends VocabRepository {
       );
   }
 
-  async approve(list: ListName, code: string): Promise<boolean> {
+  async approve(
+    list: ListName,
+    code: string,
+    options: { language?: boolean } = {},
+  ): Promise<boolean> {
+    if (options.language && list !== 'techTags')
+      throw new Error(`${list}: only techTags take --language`);
     return inRetriedTransaction(this.database, async (tx) => {
       const table = listTables(tx)[list];
       const row = await table.where({ code }).forNoKeyUpdate().first();
@@ -296,6 +312,10 @@ export class PrismaVocabRepository extends VocabRepository {
       await table
         .where({ code })
         .updateAll({ status: 'approved', approvedAt: new Date() });
+      if (options.language)
+        await tx.orm.public.TechTag.where({ code }).updateAll({
+          isLanguage: true,
+        });
       return true;
     });
   }

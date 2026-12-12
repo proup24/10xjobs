@@ -153,8 +153,6 @@ describe('profile codes are checked against the value lists', () => {
       userId: a.id,
       profileId,
       technology: proposedTech,
-      domain: 'backend',
-      mastery: 5,
     });
     expectCheckViolation(error, 'profile_skills.technology');
   });

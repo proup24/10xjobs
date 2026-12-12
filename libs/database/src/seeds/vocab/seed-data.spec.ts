@@ -106,6 +106,51 @@ describe('processor seed data', () => {
     }
   });
 
+  it('marks only general-purpose languages as isLanguage', () => {
+    const languages = Object.entries(SEED_TECH_EXTRAS)
+      .filter(([, extra]) => extra.isLanguage)
+      .map(([code]) => code)
+      .sort();
+    expect(languages).toEqual(
+      [
+        'cpp',
+        'csharp',
+        'dart',
+        'elixir',
+        'go',
+        'java',
+        'javascript',
+        'kotlin',
+        'php',
+        'python',
+        'ruby',
+        'rust',
+        'scala',
+        'swift',
+        'typescript',
+      ].sort(),
+    );
+    for (const code of ['sql', 'html', 'css', 'bash', 'powershell'])
+      expect(SEED_TECH_EXTRAS[code]?.isLanguage ?? false).toBe(false);
+  });
+
+  it.each([
+    ['fastapi', 'python'],
+    ['django', 'python'],
+    ['flask', 'python'],
+    ['spring', 'java'],
+    ['laravel', 'php'],
+    ['rails', 'ruby'],
+    ['dotnet', 'csharp'],
+    ['nestjs', 'nodejs'],
+    ['express', 'nodejs'],
+    ['nodejs', 'javascript'],
+    ['nextjs', 'react'],
+    ['react_native', 'react'],
+  ])('%s implies %s', (framework, implied) => {
+    expect(SEED_TECH_EXTRAS[framework].implies).toContain(implied);
+  });
+
   it.each(LIST_NAMES)('no duplicate codes or aliases within %s', (list) => {
     const lowerCodes = codes(list).map((c) => c.toLowerCase());
     expect(new Set(codes(list)).size).toBe(codes(list).length);

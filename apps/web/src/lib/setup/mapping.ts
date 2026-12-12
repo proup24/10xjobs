@@ -1,4 +1,3 @@
-import { SkillDomain } from '@xjobs/database/enums';
 import type { Database } from '@xjobs/database/types';
 import { z } from 'zod';
 import {
@@ -60,42 +59,7 @@ export type ProfileWrite = Omit<
   remoteAlsoOk: Place[];
 };
 
-export type SkillWrite = Pick<
-  SkillRow,
-  'technology' | 'domain' | 'mastery' | 'importance'
->;
-
-type Rating = NonNullable<TechAnswer['rating']>;
-
-const DOMAIN_BY_POSITION: Readonly<Record<string, SkillDomain>> = {
-  backend_engineer: SkillDomain.backend,
-  frontend_engineer: SkillDomain.frontend,
-  fullstack_engineer: SkillDomain.fullstack,
-  mobile_engineer: SkillDomain.mobile,
-  devops_engineer: SkillDomain.devops,
-  site_reliability_engineer: SkillDomain.devops,
-  platform_engineer: SkillDomain.devops,
-  cloud_engineer: SkillDomain.devops,
-  data_engineer: SkillDomain.data,
-  ml_engineer: SkillDomain.ml,
-  ai_engineer: SkillDomain.ml,
-  security_engineer: SkillDomain.security,
-  qa_engineer: SkillDomain.qa,
-};
-
-/** The domain every skill takes from the position; anything unlisted is backend. */
-export function domainFor(position: string): SkillDomain {
-  return Object.hasOwn(DOMAIN_BY_POSITION, position)
-    ? DOMAIN_BY_POSITION[position]
-    : SkillDomain.backend;
-}
-
-export const ratingToMastery = (rating: Rating): number => rating * 2;
-
-export const masteryToRating = (mastery: number): Rating =>
-  Math.min(5, Math.max(1, Math.round(mastery / 2))) as Rating;
-
-export const DEFAULT_IMPORTANCE = 5;
+export type SkillWrite = Pick<SkillRow, 'technology' | 'isMain'>;
 
 /** The profile columns step 3 owns. */
 export function jobColumns(
@@ -117,20 +81,12 @@ export function jobColumns(
   };
 }
 
-/** Step 3's techs as skill rows; every tech must be rated (the schema guarantees it). */
+/** Step 3's techs as skill rows. */
 export function jobSkills(job: JobAnswers): SkillWrite[] {
-  const domain = domainFor(job.position);
-  return job.techs.map((tech) => {
-    if (tech.rating === null) {
-      throw new Error(`tech ${tech.code} has no rating`);
-    }
-    return {
-      technology: tech.code,
-      domain,
-      mastery: ratingToMastery(tech.rating),
-      importance: DEFAULT_IMPORTANCE,
-    };
-  });
+  return job.techs.map((tech) => ({
+    technology: tech.code,
+    isMain: tech.main,
+  }));
 }
 
 /** A fresh place object, so no stray key reaches the database. */
@@ -205,22 +161,13 @@ function readLanguages(json: ProfileRow['languages']): JobAnswers['languages'] {
   return out;
 }
 
-/**
- * One tech row per technology (the engine may store one under several domains, keeping
- * the highest mastery).
- */
+/** One tech row per technology, main when any of its rows is. */
 function readTechs(skills: SkillRow[]): TechAnswer[] {
-  const mastery = new Map<string, number>();
+  const main = new Map<string, boolean>();
   for (const s of skills) {
-    mastery.set(
-      s.technology,
-      Math.max(mastery.get(s.technology) ?? -Infinity, s.mastery),
-    );
+    main.set(s.technology, (main.get(s.technology) ?? false) || s.isMain);
   }
-  return [...mastery].map(([code, m]) => ({
-    code,
-    rating: masteryToRating(m),
-  }));
+  return [...main].map(([code, isMain]) => ({ code, main: isMain }));
 }
 
 /** Place rows by identity, in first-seen order. A stored `remote` list is ignored. */

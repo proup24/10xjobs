@@ -41,7 +41,7 @@ const SAVED: JobAnswers = {
   position: 'backend_engineer',
   yearsOfExperience: 6,
   seniorities: ['senior'],
-  techs: [{ code: 'postgresql', rating: 4 }],
+  techs: [{ code: 'postgresql', main: true }],
   languages: [{ lang: 'en', level: 'fluent' }],
   acceptsOtherPostingLanguages: false,
 };
@@ -97,16 +97,13 @@ describe('JobForm', () => {
     expect(screen.getByText(STACK_COPY)).toBeTruthy();
   });
 
-  it('picking a tech adds an unrated row', async () => {
+  it('picking a tech adds a row that is not main stack', async () => {
     setup();
     await pick('Add a tech', 'postg', 'PostgreSQL');
-    const group = await screen.findByRole('radiogroup', {
-      name: 'PostgreSQL mastery',
+    const main = await screen.findByRole('switch', {
+      name: 'PostgreSQL main stack',
     });
-    const checked = group.querySelectorAll(
-      '[role="radio"][aria-checked="true"]',
-    );
-    expect(checked.length).toBe(0);
+    expect(main.getAttribute('aria-checked')).toBe('false');
     expect(
       screen.getByRole('button', { name: 'Remove PostgreSQL' }),
     ).toBeTruthy();
@@ -119,20 +116,22 @@ describe('JobForm', () => {
     expect(screen.queryByRole('option', { name: 'PostgreSQL' })).toBeNull();
   });
 
-  it('continue with an unrated tech shows "Rate PostgreSQL"', async () => {
+  it('continue with no main-stack tech shows the message', async () => {
     const { onSave } = setup({
       ...SAVED,
-      techs: [{ code: 'postgresql', rating: null }],
+      techs: [{ code: 'postgresql', main: false }],
     });
     submit();
-    expect(await screen.findByText('Rate PostgreSQL')).toBeTruthy();
+    expect(
+      await screen.findByText('Mark at least one main-stack technology'),
+    ).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
   });
 
   it('only concept techs shows "Add at least one tech we can search for"', async () => {
     const { onSave } = setup({
       ...SAVED,
-      techs: [{ code: 'saas', rating: 3 }],
+      techs: [{ code: 'saas', main: true }],
     });
     submit();
     expect(

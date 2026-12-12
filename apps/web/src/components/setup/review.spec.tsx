@@ -71,8 +71,8 @@ const job: JobAnswers = {
   yearsOfExperience: 7,
   seniorities: ['senior'],
   techs: [
-    { code: 'typescript', rating: 5 },
-    { code: 'postgresql', rating: 3 },
+    { code: 'typescript', main: true },
+    { code: 'postgresql', main: false },
   ],
   languages: [{ lang: 'en', level: 'fluent' }],
   acceptsOtherPostingLanguages: false,
@@ -204,9 +204,9 @@ describe('Review', () => {
     expect(j.getByText('Backend Engineer')).toBeTruthy();
     expect(j.getByText('7 years')).toBeTruthy();
     expect(j.getByText('Senior')).toBeTruthy();
-    expect(j.getByText('TypeScript 5/5')).toBeTruthy();
+    expect(j.getByText('TypeScript (main)')).toBeTruthy();
     expect(j.queryByText(/searched/)).toBeNull();
-    expect(j.getByText('PostgreSQL 3/5')).toBeTruthy();
+    expect(j.getByText('PostgreSQL')).toBeTruthy();
     expect(j.getByText('English: Fluent')).toBeTruthy();
 
     const t = within(card('Location and terms'));

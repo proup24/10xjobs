@@ -149,7 +149,13 @@ export const processorListsSeed: Seed = {
       for (const term of SEED[list]) {
         const extras =
           list === 'techTags'
-            ? (SEED_TECH_EXTRAS[term.code] ?? { family: null, implies: [] })
+            ? {
+                isLanguage: false,
+                ...(SEED_TECH_EXTRAS[term.code] ?? {
+                  family: null,
+                  implies: [],
+                }),
+              }
             : list === 'roleKinds'
               ? { isEngineering: ENGINEERING_ROLE_KINDS.includes(term.code) }
               : {};

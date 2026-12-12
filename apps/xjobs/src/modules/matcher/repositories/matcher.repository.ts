@@ -139,6 +139,13 @@ const JSONB = 'pg/jsonb@1';
 const TIMESTAMP = 'pg/timestamptz-date@1';
 
 /**
+ * What the old stack rules read for every profile skill until they read the
+ * main-stack mark: profiles no longer store mastery or importance.
+ */
+const INTERIM_SKILL_MASTERY = 10;
+const INTERIM_SKILL_IMPORTANCE = 5;
+
+/**
  * What makes a job matchable, over `normalized_jobs j` joined with its
  * current extraction `e`: an active, processed, open LinkedIn job or LinkedIn
  * post role seen within the backfill window, with a current-schema (v3)
@@ -291,8 +298,8 @@ export class PrismaMatcherRepository extends MatcherRepository {
       const list = skills.get(s.profileId) ?? [];
       list.push({
         technology: s.technology,
-        mastery: s.mastery,
-        importance: s.importance,
+        mastery: INTERIM_SKILL_MASTERY,
+        importance: INTERIM_SKILL_IMPORTANCE,
       });
       skills.set(s.profileId, list);
     }

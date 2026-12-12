@@ -1,5 +1,5 @@
 {
-  "hash": "aaa11b24a3a8c137e6f06f355340d0fe3eef9bf8d51f8301b0117f5f9c4c7bfc",
+  "hash": "e379961d3cf11e29c7d1b111c062de38ab0c7f5caac737fea8dc254ddf21ab48",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -99,6 +99,11 @@
     "match-tiers-keys",
     "match-tiers-page",
     "match-tiers-rows",
-    "match-tiers-send-fit"
+    "match-tiers-send-fit",
+    "stack-skills-from-draft",
+    "stack-skills-from-setup",
+    "stack-skills-merge-seed",
+    "stack-skills-replace-skills",
+    "stack-skills-tag-data"
   ]
 }

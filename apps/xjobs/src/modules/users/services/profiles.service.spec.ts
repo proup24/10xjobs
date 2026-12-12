@@ -5,12 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import {
-  Engagement,
-  Seniority,
-  SkillDomain,
-  isLinkedinJobBoard,
-} from 'src/common/enums';
+import { Engagement, Seniority, isLinkedinJobBoard } from 'src/common/enums';
 import {
   ELIGIBILITY_REQUIRED,
   PROFILE_PUBLISHED,
@@ -59,14 +54,8 @@ const profileInput: ProfileInput = {
 
 const skill = (
   technology: SkillInput['technology'],
-  mastery: number,
-  importance = 5,
-): SkillInput => ({
-  technology,
-  domain: SkillDomain.backend,
-  mastery,
-  importance,
-});
+  isMain = true,
+): SkillInput => ({ technology, isMain });
 
 const NEXT_DAY = new Date('2026-11-28T00:00:00.000Z');
 
@@ -136,14 +125,14 @@ describe('ProfilesService', () => {
   });
 
   /** Seeds a draft, as the web app's direct insert does. */
-  const create = (techStack = [skill('nodejs', 8)]) =>
+  const create = (techStack = [skill('nodejs')]) =>
     profiles.add(userId, profileInput, techStack);
 
   it('passes the whole seniority set to query search', async () => {
     const { id } = await profiles.add(
       userId,
       { ...profileInput, seniorities: [Seniority.senior, Seniority.staff] },
-      [skill('nodejs', 8)],
+      [skill('nodejs')],
     );
     const profile = (await profiles.findById(userId, id))!;
     const input = toQuerySearchInput(
@@ -154,6 +143,24 @@ describe('ProfilesService', () => {
       ]),
     );
     expect(input.seniorities).toEqual([Seniority.senior, Seniority.staff]);
+  });
+
+  it('passes the skills to query search as technology and main-stack mark', async () => {
+    const profile = await profiles.add(userId, profileInput, [
+      skill('nodejs'),
+      skill('go', false),
+    ]);
+    const input = toQuerySearchInput(
+      profile,
+      await profiles.placeLabels([
+        ...allPlaces(toProfileView(profile).locations),
+        { kind: 'country', code: 'MA' },
+      ]),
+    );
+    expect(input.skills).toEqual([
+      { technology: 'nodejs', isMain: true },
+      { technology: 'go', isMain: false },
+    ]);
   });
 
   it('passes the spoken languages to query search as lowercased codes', async () => {
@@ -167,7 +174,7 @@ describe('ProfilesService', () => {
           { lang: 'fr', level: 'working' },
         ],
       },
-      [skill('nodejs', 8)],
+      [skill('nodejs')],
     );
     const input = toQuerySearchInput(profile, {
       regions: new Map([['MENA', 'Middle East and North Africa']]),
@@ -189,7 +196,7 @@ describe('ProfilesService', () => {
           onsite: [{ kind: 'country', code: 'MA' }],
         },
       },
-      [skill('nodejs', 8)],
+      [skill('nodejs')],
     );
     const input = toQuerySearchInput(profile, {
       regions: new Map([['MENA', 'Middle East and North Africa']]),
@@ -218,7 +225,7 @@ describe('ProfilesService', () => {
           onsite: [{ kind: 'city', id: 'c1' }],
         },
       },
-      [skill('nodejs', 8)],
+      [skill('nodejs')],
     );
     const input = toQuerySearchInput(profile, {
       regions: new Map([['EMEA', 'EMEA']]),
@@ -272,7 +279,7 @@ describe('ProfilesService', () => {
       const profile = await profiles.add(
         userId,
         { ...profileInput, remoteAlsoOk: alsoOk },
-        [skill('nodejs', 8)],
+        [skill('nodejs')],
       );
       profile.user = owner;
       const input = toQuerySearchInput(profile, labels);
@@ -286,7 +293,7 @@ describe('ProfilesService', () => {
       const profile = await profiles.add(
         userId,
         { ...profileInput, remoteAlsoOk: [] },
-        [skill('nodejs', 8)],
+        [skill('nodejs')],
       );
       profile.user = owner;
       expect(toQuerySearchInput(profile, labels).locations.remote).toEqual([
@@ -298,7 +305,7 @@ describe('ProfilesService', () => {
       const profile = await profiles.add(
         userId,
         { ...profileInput, remoteAlsoOk: [] },
-        [skill('nodejs', 8)],
+        [skill('nodejs')],
       );
       profile.user = {
         residenceCountry: 'MA',
@@ -316,7 +323,7 @@ describe('ProfilesService', () => {
       const profile = await profiles.add(
         userId,
         { ...profileInput, remoteAlsoOk: [] },
-        [skill('nodejs', 8)],
+        [skill('nodejs')],
       );
       profile.user = {
         residenceCountry: 'MA',
@@ -331,7 +338,7 @@ describe('ProfilesService', () => {
       const profile = await profiles.add(
         userId,
         { ...profileInput, remoteAlsoOk: alsoOk },
-        [skill('nodejs', 8)],
+        [skill('nodejs')],
       );
       expect(toProfileView(profile).remoteAlsoOk).toEqual(alsoOk);
     });
@@ -359,20 +366,20 @@ describe('ProfilesService', () => {
     expect(input.indeedMarkets).toEqual(markets);
   });
 
-  it('sorts the stack by importance then mastery', async () => {
+  it('returns each skill as its technology and main-stack mark, main first, then technology', async () => {
     const view = toProfileView(
-      await create([skill('rust', 5, 2), skill('go', 5, 9)]),
+      await create([
+        skill('rust', false),
+        skill('nestjs'),
+        skill('go', false),
+        skill('aws'),
+      ]),
     );
-    expect(view.techStack.map((s) => s.technology)).toEqual(['go', 'rust']);
-  });
-
-  it('keeps an explicit importance of 0 and sorts it last', async () => {
-    const view = toProfileView(
-      await create([skill('rust', 9, 0), skill('go', 1, 1)]),
-    );
-    expect(view.techStack.map((s) => [s.technology, s.importance])).toEqual([
-      ['go', 1],
-      ['rust', 0],
+    expect(view.techStack).toEqual([
+      { technology: 'aws', isMain: true },
+      { technology: 'nestjs', isMain: true },
+      { technology: 'go', isMain: false },
+      { technology: 'rust', isMain: false },
     ]);
   });
 
@@ -388,12 +395,8 @@ describe('ProfilesService', () => {
       expect(view).not.toHaveProperty(hidden);
   });
 
-  it('views hide the storage key and sort equal importance by mastery', async () => {
-    const stored = await create([
-      skill('go', 9),
-      skill('rust', 4),
-      skill('java', 7),
-    ]);
+  it('views hide the storage key and sort equal marks by technology', async () => {
+    const stored = await create([skill('rust'), skill('go'), skill('java')]);
     const view = toProfileView({
       ...stored,
       resumeKey: 'u/p/secret.pdf',
@@ -417,7 +420,7 @@ describe('ProfilesService', () => {
   });
 
   describe('publishing', () => {
-    const stack = [skill('nodejs', 8), skill('go', 5)];
+    const stack = [skill('nodejs'), skill('go')];
 
     it.each([
       [null, false],
@@ -522,8 +525,8 @@ describe('ProfilesService', () => {
       ).toBe(true);
     });
 
-    it('refuses to publish a profile whose skills all have importance 0, leaving it a draft', async () => {
-      const { id } = await create([skill('go', 5, 0)]);
+    it('refuses to publish a profile with no main skill, leaving it a draft', async () => {
+      const { id } = await create([skill('go', false)]);
       await expect(service.publish(userId, id)).rejects.toThrow(
         BadRequestException,
       );
@@ -543,7 +546,7 @@ describe('ProfilesService', () => {
   });
 
   describe('deleting a published profile', () => {
-    const stack = [skill('nodejs', 8)];
+    const stack = [skill('nodejs')];
 
     it('deletePublished releases searches and deletes', async () => {
       const { id } = await create(stack);
@@ -758,12 +761,7 @@ describe('ProfilesService', () => {
       'nestjs',
       'aws',
       'postgresql',
-    ].map((t) => ({
-      technology: t,
-      domain: SkillDomain.fullstack,
-      mastery: 10,
-      importance: 5,
-    }));
+    ].map((t) => ({ technology: t, isMain: true }));
     const createOwner = () => profiles.add(userId, ownerInput, ownerSkills);
     const linkedPosts = (id: string) =>
       querySearches.links.filter(
@@ -1303,7 +1301,7 @@ describe('ProfilesService', () => {
               onsite: [{ kind: 'country', code: 'MA' }],
             },
           },
-          [skill('nodejs', 8)],
+          [skill('nodejs')],
         );
         // Remote always searches the residence (Morocco) now: one post search.
         await expect(open.searchSwitches(userId, english.id)).resolves.toEqual([

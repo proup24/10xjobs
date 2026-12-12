@@ -1,0 +1,650 @@
+[
+  {
+    "id": "column.public.profile_skills.isMain",
+    "label": "Add column \"isMain\" to \"profile_skills\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "isMain",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"isMain\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "isMain"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"isMain\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"isMain\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" ADD COLUMN \"isMain\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"isMain\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "isMain"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"isMain\" on \"profile_skills\""
+        }
+      },
+      {
+        "description": "verify column \"isMain\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "isMain",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"isMain\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "isMain",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.tech_tags.isLanguage",
+    "label": "Add column \"isLanguage\" to \"tech_tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "isLanguage",
+        "table": "tech_tags"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"isLanguage\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "tech_tags",
+          "isLanguage"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"isLanguage\" on \"tech_tags\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"isLanguage\"",
+        "sql": "ALTER TABLE \"public\".\"tech_tags\" ADD COLUMN \"isLanguage\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"isLanguage\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "tech_tags",
+          "isLanguage"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"isLanguage\" on \"tech_tags\""
+        }
+      },
+      {
+        "description": "verify column \"isLanguage\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "tech_tags",
+          "isLanguage",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"isLanguage\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "tech_tags",
+          "isLanguage",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.tech_tags_language_implies",
+    "invariantId": "stack-skills-tag-data",
+    "label": "tech_tags: mark languages and add framework implies",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tech_tags"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "tech_tags: mark languages and add framework implies",
+        "sql": "UPDATE public.tech_tags t\n   SET \"isLanguage\" = true\n WHERE t.code IN ('java', 'csharp', 'php', 'go', 'python', 'typescript', 'javascript', 'ruby', 'kotlin', 'scala', 'swift', 'rust', 'c', 'cpp', 'elixir', 'dart', 'objective_c', 'clojure', 'haskell', 'erlang', 'perl', 'r', 'lua', 'groovy', 'fsharp', 'ocaml', 'zig', 'julia')\n   AND t.status = 'approved'\n   AND NOT t.\"isLanguage\";\n\nUPDATE public.tech_tags t\n   SET implies = t.implies || r.target\n  FROM (VALUES ('fastapi', 'python'), ('django', 'python'), ('flask', 'python'), ('spring', 'java'), ('spring_boot', 'java'), ('laravel', 'php'), ('symfony', 'php'), ('rails', 'ruby'), ('dotnet', 'csharp'), ('aspnet', 'csharp'), ('nestjs', 'nodejs'), ('express', 'nodejs'), ('nodejs', 'javascript'), ('nextjs', 'react'), ('react_native', 'react')) AS r(source, target)\n WHERE t.code = r.source\n   AND t.status = 'approved'\n   AND NOT (r.target = ANY (t.implies))\n   AND EXISTS (SELECT 1 FROM public.tech_tags x WHERE x.code = r.target AND x.status = 'approved');"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "data.profile_skills_merge_seed",
+    "invariantId": "stack-skills-merge-seed",
+    "label": "profile_skills: merge copies across domains and seed isMain",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profile_skills"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "profile_skills: merge copies across domains and seed isMain",
+        "sql": "ALTER TABLE public.profile_skills DISABLE TRIGGER bump_profile_match_version;\n\n-- Merge: one row per (profileId, technology), the oldest; it is main if any copy is.\nUPDATE public.profile_skills ps\n   SET \"isMain\" = true\n WHERE NOT ps.\"isMain\"\n   AND EXISTS (SELECT 1 FROM public.profile_skills o\n                WHERE o.\"profileId\" = ps.\"profileId\" AND o.technology = ps.technology AND o.\"isMain\");\nDELETE FROM public.profile_skills ps\n WHERE EXISTS (SELECT 1 FROM public.profile_skills k\n                WHERE k.\"profileId\" = ps.\"profileId\" AND k.technology = ps.technology\n                  AND (k.\"createdAt\", k.id) < (ps.\"createdAt\", ps.id));\n\n-- Seed: a language, or a skill whose tag has a language family (a family with a language in\n-- it: a language or a framework of one), is main. vendor_platform has no language, so\n-- Salesforce is not; Scala has no family but is a language, so it is.\nUPDATE public.profile_skills ps\n   SET \"isMain\" = true\n  FROM public.tech_tags t\n WHERE t.code = ps.technology\n   AND NOT ps.\"isMain\"\n   AND (t.\"isLanguage\"\n        OR t.family IN (SELECT l.family FROM public.tech_tags l\n                         WHERE l.\"isLanguage\" AND l.family IS NOT NULL));\n\n-- A profile left with no main skill would reject every job with a main stack: all its skills\n-- are main instead, for the owner to correct.\nUPDATE public.profile_skills ps\n   SET \"isMain\" = true\n WHERE NOT EXISTS (SELECT 1 FROM public.profile_skills m\n                    WHERE m.\"profileId\" = ps.\"profileId\" AND m.\"isMain\");\n\nUPDATE public.profiles p\n   SET \"matchVersion\" = p.\"matchVersion\" + 1\n WHERE EXISTS (SELECT 1 FROM public.profile_skills s WHERE s.\"profileId\" = p.id);\n\nALTER TABLE public.profile_skills ENABLE TRIGGER bump_profile_match_version;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "dropConstraint.profile_skills.profile_skills_profileId_technology_domain_key",
+    "label": "Drop constraint \"profile_skills_profileId_technology_domain_key\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "profile_skills_profileId_technology_domain_key",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profile_skills_profileId_technology_domain_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_profileId_technology_domain_key",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"profile_skills_profileId_technology_domain_key\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"profile_skills_profileId_technology_domain_key\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" DROP CONSTRAINT \"profile_skills_profileId_technology_domain_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"profile_skills_profileId_technology_domain_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_profileId_technology_domain_key",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profile_skills_profileId_technology_domain_key\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.profile_skills.profile_skills_domain_check_5fdc18af",
+    "label": "Drop check constraint \"profile_skills_domain_check_5fdc18af\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profile_skills_domain_check_5fdc18af",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profile_skills_domain_check_5fdc18af\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_domain_check_5fdc18af",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"profile_skills_domain_check_5fdc18af\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"profile_skills_domain_check_5fdc18af\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" DROP CONSTRAINT \"profile_skills_domain_check_5fdc18af\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"profile_skills_domain_check_5fdc18af\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_domain_check_5fdc18af",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profile_skills_domain_check_5fdc18af\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.profile_skills.profile_skills_importance_range_c5238a16",
+    "label": "Drop check constraint \"profile_skills_importance_range_c5238a16\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profile_skills_importance_range_c5238a16",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profile_skills_importance_range_c5238a16\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_importance_range_c5238a16",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"profile_skills_importance_range_c5238a16\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"profile_skills_importance_range_c5238a16\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" DROP CONSTRAINT \"profile_skills_importance_range_c5238a16\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"profile_skills_importance_range_c5238a16\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_importance_range_c5238a16",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profile_skills_importance_range_c5238a16\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropCheckConstraint.profile_skills.profile_skills_mastery_range_06062a09",
+    "label": "Drop check constraint \"profile_skills_mastery_range_06062a09\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profile_skills_mastery_range_06062a09",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profile_skills_mastery_range_06062a09\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_mastery_range_06062a09",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"profile_skills_mastery_range_06062a09\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"profile_skills_mastery_range_06062a09\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" DROP CONSTRAINT \"profile_skills_mastery_range_06062a09\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"profile_skills_mastery_range_06062a09\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_mastery_range_06062a09",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profile_skills_mastery_range_06062a09\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.profile_skills.importance",
+    "label": "Drop column \"importance\" from \"profile_skills\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "importance",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"importance\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "importance"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"importance\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"importance\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" DROP COLUMN \"importance\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"importance\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "importance"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"importance\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.profile_skills.mastery",
+    "label": "Drop column \"mastery\" from \"profile_skills\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "mastery",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"mastery\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "mastery"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"mastery\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"mastery\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" DROP COLUMN \"mastery\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"mastery\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "mastery"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"mastery\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.profile_skills.domain",
+    "label": "Drop column \"domain\" from \"profile_skills\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "domain",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"domain\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "domain"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"domain\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"domain\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" DROP COLUMN \"domain\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"domain\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "domain"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"domain\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.profile_skills.profile_skills_profileId_technology_key",
+    "label": "Add unique constraint on \"profile_skills\" (profileId, technology)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "profile_skills_profileId_technology_key",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profile_skills_profileId_technology_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profile_skills_profileId_technology_key",
+          "public",
+          "\"public\".\"profile_skills\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profile_skills_profileId_technology_key\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"profile_skills_profileId_technology_key\"",
+        "sql": "ALTER TABLE \"public\".\"profile_skills\" ADD CONSTRAINT \"profile_skills_profileId_technology_key\" UNIQUE (\"profileId\", \"technology\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"profile_skills_profileId_technology_key\" exists on (profileId, technology)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "profile_skills_profileId_technology_key",
+          "public",
+          "\"public\".\"profile_skills\"",
+          "u",
+          "[\"profileId\",\"technology\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.replace_profile_skills_is_main",
+    "invariantId": "stack-skills-replace-skills",
+    "label": "replace_profile_skills: skills are {technology, isMain}",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profile_skills"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace_profile_skills: skills are {technology, isMain}",
+        "sql": "CREATE OR REPLACE FUNCTION public.replace_profile_skills(p_profile_id uuid, p_skills jsonb) RETURNS void\n  LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$\nBEGIN\n  -- Lock the caller's draft or published profile so concurrent calls (double submit, two tabs)\n  -- run one after the other: the second waits, then its delete sees the first one's rows.\n  -- Not the caller's profile (missing, another user's): P0002, nothing written.\n  PERFORM 1\n     FROM public.profiles p\n    WHERE p.id = p_profile_id AND p.\"userId\" = (SELECT auth.uid()) AND p.state IN ('draft', 'published')\n      FOR NO KEY UPDATE;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'no profile of yours to replace the skills of';\n  END IF;\n\n  DELETE FROM public.profile_skills ps\n   WHERE ps.\"profileId\" = p_profile_id AND ps.\"userId\" = (SELECT auth.uid());\n\n  INSERT INTO public.profile_skills (\"id\", \"userId\", \"profileId\", \"technology\", \"isMain\")\n  SELECT gen_random_uuid(), (SELECT auth.uid()), p_profile_id, s.technology, COALESCE(s.\"isMain\", false)\n    FROM jsonb_to_recordset(p_skills) AS s(technology text, \"isMain\" boolean);\nEND $$;\nREVOKE EXECUTE ON FUNCTION public.replace_profile_skills(uuid, jsonb) FROM PUBLIC, anon;\nGRANT EXECUTE ON FUNCTION public.replace_profile_skills(uuid, jsonb) TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "functions.create_profile_from_setup_is_main",
+    "invariantId": "stack-skills-from-setup",
+    "label": "create_profile_from_setup: skills are {technology, isMain}",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create_profile_from_setup: skills are {technology, isMain}",
+        "sql": "CREATE OR REPLACE FUNCTION public.create_profile_from_setup(p_profile jsonb, p_skills jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE\n  draft_id uuid;\n  existing_id uuid;\n  profile_id uuid := gen_random_uuid();\n  p public.profiles;\nBEGIN\n  -- The lock makes a second call (double submit, another tab) wait, then find no draft.\n  SELECT d.id INTO draft_id\n    FROM public.profile_setup_drafts d\n   WHERE d.\"userId\" = auth.uid()\n     FOR UPDATE;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'no setup draft to create a profile from';\n  END IF;\n\n  -- A profile already exists (a draft saved again after a concurrent creation, or a\n  -- profile made outside setup): setup is over, so end the stray draft and return the\n  -- oldest profile instead of creating a second one.\n  SELECT pr.id INTO existing_id\n    FROM public.profiles pr\n   WHERE pr.\"userId\" = auth.uid()\n   ORDER BY pr.\"createdAt\", pr.id\n   LIMIT 1;\n  IF FOUND THEN\n    DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n    RETURN existing_id;\n  END IF;\n\n  p := jsonb_populate_record(null::public.profiles, p_profile);\n  -- Only the columns authenticated may insert; state, publishedAt and timestamps take their defaults.\n  INSERT INTO public.profiles (\n    \"id\", \"userId\", \"position\", \"yearsOfExperience\", \"timezoneCurrent\", \"timezoneMin\", \"timezoneMax\",\n    \"engagements\", \"seniorities\", \"noticePeriodDays\", \"contractTypes\", \"locations\", \"languages\",\n    \"salaryMin\", \"salaryCurrency\", \"salaryPeriod\", \"acceptsAnyCurrency\", \"acceptedCurrencies\",\n    \"acceptsOtherPostingLanguages\", \"remoteAlsoOk\"\n  ) VALUES (\n    profile_id, auth.uid(), p.\"position\", p.\"yearsOfExperience\", p.\"timezoneCurrent\", p.\"timezoneMin\", p.\"timezoneMax\",\n    p.\"engagements\", p.\"seniorities\", p.\"noticePeriodDays\", p.\"contractTypes\", p.\"locations\", p.\"languages\",\n    p.\"salaryMin\", p.\"salaryCurrency\", p.\"salaryPeriod\",\n    -- An omitted key keeps the column default (true, '{}') instead of becoming null.\n    COALESCE(p.\"acceptsAnyCurrency\", true), COALESCE(p.\"acceptedCurrencies\", '{}'::text[]),\n    COALESCE(p.\"acceptsOtherPostingLanguages\", false),\n    COALESCE(p.\"remoteAlsoOk\", '[]'::jsonb)\n  );\n\n  INSERT INTO public.profile_skills (\"id\", \"userId\", \"profileId\", \"technology\", \"isMain\")\n  SELECT gen_random_uuid(), auth.uid(), profile_id, s.technology, COALESCE(s.\"isMain\", false)\n    FROM jsonb_to_recordset(p_skills) AS s(technology text, \"isMain\" boolean);\n\n  DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n  RETURN profile_id;\nEND $function$;\nREVOKE EXECUTE ON FUNCTION public.create_profile_from_setup(jsonb, jsonb) FROM PUBLIC, anon;\nGRANT EXECUTE ON FUNCTION public.create_profile_from_setup(jsonb, jsonb) TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "functions.create_profile_from_draft_is_main",
+    "invariantId": "stack-skills-from-draft",
+    "label": "create_profile_from_draft: skills are {technology, isMain}",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create_profile_from_draft: skills are {technology, isMain}",
+        "sql": "CREATE OR REPLACE FUNCTION public.create_profile_from_draft(p_profile_id uuid, p_profile jsonb, p_skills jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE\n  draft_id uuid;\n  draft_answers jsonb;\n  p public.profiles;\nBEGIN\n  -- The lock makes a second call (double submit, another tab) wait here, then find the\n  -- draft gone and the profile there.\n  SELECT d.id, d.answers INTO draft_id, draft_answers\n    FROM public.profile_setup_drafts d\n   WHERE d.\"userId\" = auth.uid()\n     FOR UPDATE;\n\n  -- Already created (a repeated or concurrent call): return the same id. Only the caller's\n  -- own profile counts, so another user's id is never returned. A draft for this same\n  -- profile (saved again after creation) is ended; any other draft is left alone.\n  PERFORM 1\n     FROM public.profiles pr\n    WHERE pr.id = p_profile_id\n      AND pr.\"userId\" = auth.uid();\n  IF FOUND THEN\n    IF draft_id IS NOT NULL AND draft_answers->>'newProfileId' = p_profile_id::text THEN\n      DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n    END IF;\n    RETURN p_profile_id;\n  END IF;\n\n  -- The draft must be a new-profile draft for exactly this id; the client can't forge either.\n  IF draft_id IS NULL\n     OR draft_answers->'version' IS DISTINCT FROM '2'::jsonb\n     OR draft_answers->>'newProfileId' IS DISTINCT FROM p_profile_id::text THEN\n    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'no new-profile draft to create a profile from';\n  END IF;\n\n  -- Checked under the draft lock, so two flows of the same user can't both pass it.\n  IF (SELECT count(*) FROM public.profiles pr WHERE pr.\"userId\" = auth.uid()) >= 5 THEN\n    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'You can have at most 5 profiles';\n  END IF;\n\n  p := jsonb_populate_record(null::public.profiles, p_profile);\n  -- Only the columns authenticated may insert; state, publishedAt and timestamps take their defaults.\n  INSERT INTO public.profiles (\n    \"id\", \"userId\", \"position\", \"yearsOfExperience\", \"timezoneCurrent\", \"timezoneMin\", \"timezoneMax\",\n    \"engagements\", \"seniorities\", \"noticePeriodDays\", \"contractTypes\", \"locations\", \"languages\",\n    \"salaryMin\", \"salaryCurrency\", \"salaryPeriod\", \"acceptsAnyCurrency\", \"acceptedCurrencies\",\n    \"acceptsOtherPostingLanguages\", \"remoteAlsoOk\"\n  ) VALUES (\n    p_profile_id, auth.uid(), p.\"position\", p.\"yearsOfExperience\", p.\"timezoneCurrent\", p.\"timezoneMin\", p.\"timezoneMax\",\n    p.\"engagements\", p.\"seniorities\", p.\"noticePeriodDays\", p.\"contractTypes\", p.\"locations\", p.\"languages\",\n    p.\"salaryMin\", p.\"salaryCurrency\", p.\"salaryPeriod\",\n    -- An omitted key keeps the column default (true, '{}') instead of becoming null.\n    COALESCE(p.\"acceptsAnyCurrency\", true), COALESCE(p.\"acceptedCurrencies\", '{}'::text[]),\n    COALESCE(p.\"acceptsOtherPostingLanguages\", false),\n    COALESCE(p.\"remoteAlsoOk\", '[]'::jsonb)\n  );\n\n  INSERT INTO public.profile_skills (\"id\", \"userId\", \"profileId\", \"technology\", \"isMain\")\n  SELECT gen_random_uuid(), auth.uid(), p_profile_id, s.technology, COALESCE(s.\"isMain\", false)\n    FROM jsonb_to_recordset(p_skills) AS s(technology text, \"isMain\" boolean);\n\n  DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n  RETURN p_profile_id;\nEND $function$;\nREVOKE EXECUTE ON FUNCTION public.create_profile_from_draft(uuid, jsonb, jsonb) FROM PUBLIC, anon;\nGRANT EXECUTE ON FUNCTION public.create_profile_from_draft(uuid, jsonb, jsonb) TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

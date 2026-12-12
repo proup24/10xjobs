@@ -67,9 +67,7 @@ describe('profile writes during a search swap', () => {
   const replaceSkills = (id: string) =>
     a.client.rpc('replace_profile_skills', {
       p_profile_id: id,
-      p_skills: [
-        { technology: 'go', domain: 'devops', mastery: 6, importance: 5 },
-      ],
+      p_skills: [{ technology: 'go', isMain: true }],
     });
 
   beforeAll(async () => {

@@ -6,34 +6,29 @@ type Requirement = {
 
 /**
  * The (at most two) technologies the fit line must name: the post's main and
- * must technologies that the profile also lists, by importance then mastery.
- * Returns labels.
+ * must technologies that the profile also lists, main before must, then by
+ * label; never a nice-to-have. Returns labels.
  */
 export function pickTech(
   requirements: Requirement[],
-  skills: { technology: string; mastery: number }[],
+  skills: { technology: string }[],
   labels: Map<string, string>,
 ): string[] {
-  const mastery = new Map<string, number>();
-  for (const s of skills) {
-    mastery.set(
-      s.technology,
-      Math.max(mastery.get(s.technology) ?? 0, s.mastery),
-    );
-  }
-  const importance = new Map<string, number>();
+  const listed = new Set(skills.map((s) => s.technology));
+  const main = new Map<string, boolean>();
   for (const r of requirements) {
     const code = r.technology.code;
-    if (code === null || r.kind === 'nice' || !mastery.has(code)) continue;
-    importance.set(code, Math.max(importance.get(code) ?? 0, r.importance));
+    if (code === null || r.kind === 'nice' || !listed.has(code)) continue;
+    main.set(code, main.get(code) === true || r.kind === 'main');
   }
-  return [...importance.keys()]
+  const label = (code: string) => labels.get(code) ?? code;
+  return [...main]
+    .map(([code, isMain]) => ({ label: label(code), main: isMain }))
     .sort(
       (a, b) =>
-        importance.get(b)! - importance.get(a)! ||
-        mastery.get(b)! - mastery.get(a)! ||
-        (a < b ? -1 : a > b ? 1 : 0),
+        Number(b.main) - Number(a.main) ||
+        (a.label < b.label ? -1 : a.label > b.label ? 1 : 0),
     )
     .slice(0, 2)
-    .map((code) => labels.get(code) ?? code);
+    .map(({ label }) => label);
 }

@@ -1,4 +1,3 @@
-import { SkillDomain } from 'src/common/enums';
 import type {
   LocationsByArrangement,
   QuerySearchProfileInput,
@@ -7,13 +6,11 @@ import type {
 } from '../types';
 import { sortKeys } from '../utils';
 
-const skill = (
-  technology: string,
-  domain: SkillDomain,
-  importance: number,
-  mastery: number,
-): RankedSkill => ({ technology, domain, importance, mastery });
-const { backend, frontend, fullstack, devops, data, ml, qa } = SkillDomain;
+/** A profile skill; main-stack skills are searched first. */
+const skill = (technology: string, isMain = false): RankedSkill => ({
+  technology,
+  isMain,
+});
 const locations = (
   partial: Partial<LocationsByArrangement>,
 ): LocationsByArrangement => ({
@@ -29,9 +26,9 @@ const remoteBackendMa: QuerySearchProfileInput = {
   languages: ['en'],
   locations: locations({ remote: ['EMEA', 'European Union'] }),
   skills: [
-    skill('nestjs', backend, 9, 8),
-    skill('typescript', fullstack, 9, 7),
-    skill('postgresql', backend, 6, 9),
+    skill('nestjs', true),
+    skill('typescript', true),
+    skill('postgresql'),
   ],
 };
 
@@ -40,7 +37,7 @@ const onsiteFrontendParis: QuerySearchProfileInput = {
   seniorities: ['mid'],
   languages: ['en'],
   locations: locations({ onsite: ['Paris, France'] }),
-  skills: [skill('react', frontend, 9, 8), skill('nextjs', frontend, 8, 7)],
+  skills: [skill('react', true), skill('nextjs')],
 };
 
 /** Realistic mock profiles for the generation scenarios. */
@@ -55,40 +52,36 @@ export const MOCK_PROFILES = {
       hybrid: ['Austin, United States'],
       remote: ['North America'],
     }),
-    skills: [
-      skill('kubernetes', devops, 9, 9),
-      skill('terraform', devops, 9, 9),
-      skill('aws', devops, 9, 8),
-    ],
+    skills: [skill('kubernetes', true), skill('terraform', true), skill('aws')],
   },
   unstatedSeniority: {
     position: 'data_engineer',
     seniorities: ['unstated'],
     languages: ['en'],
     locations: locations({ remote: ['Asia Pacific'] }),
-    skills: [skill('python', data, 7, 7)],
+    skills: [skill('python', true)],
   },
   onsiteOnlyCasablanca: {
     position: 'backend_engineer',
     seniorities: ['junior'],
     languages: ['en'],
     locations: locations({ onsite: ['Casablanca, Morocco'] }),
-    skills: [skill('go', backend, 8, 6), skill('nodejs', backend, 5, 5)],
+    skills: [skill('go', true), skill('nodejs')],
   },
   remoteWorldwide: {
     position: 'ml_engineer',
     seniorities: ['principal'],
     languages: ['en'],
     locations: locations({ remote: ['Worldwide'] }),
-    skills: [skill('pytorch', ml, 9, 9), skill('python', ml, 8, 9)],
+    skills: [skill('pytorch', true), skill('python')],
   },
-  /** Nothing to search: every builder needs a skill domain. */
+  /** No main-stack skill: publish is refused. */
   noRankedSkills: {
     position: 'qa_engineer',
     seniorities: ['senior'],
     languages: ['en'],
     locations: locations({ remote: ['Spain'], onsite: ['Madrid, Spain'] }),
-    skills: [skill('python', qa, 0, 6)],
+    skills: [skill('python')],
   },
   /** Concept tags only: no tech with search wording, so nothing is searched. */
   conceptTagsOnly: {
@@ -96,17 +89,14 @@ export const MOCK_PROFILES = {
     seniorities: ['senior'],
     languages: ['en'],
     locations: locations({ remote: ['EMEA'] }),
-    skills: [
-      skill('saas', backend, 10, 9),
-      skill('microservices', backend, 9, 9),
-    ],
+    skills: [skill('saas', true), skill('microservices', true)],
   },
   leadTechLead: {
     position: 'tech_lead',
     seniorities: ['lead'],
     languages: ['en'],
     locations: locations({ onsite: ['London, United Kingdom'] }),
-    skills: [skill('typescript', fullstack, 9, 9)],
+    skills: [skill('typescript', true)],
   },
   tiesAndDuplicates: {
     position: 'backend_engineer',
@@ -114,11 +104,12 @@ export const MOCK_PROFILES = {
     languages: ['en'],
     locations: locations({ remote: ['European Union', 'european union '] }),
     skills: [
-      skill('go', devops, 5, 5),
-      skill('rust', backend, 5, 5),
-      // The same technology under a second domain, ranked higher: backend wins.
-      skill('go', backend, 8, 1),
-      skill('java', backend, 0, 9),
+      skill('rust'),
+      skill('go'),
+      // The same technology listed twice: kept once, main.
+      skill('go', true),
+      // A main concept tag: never searched.
+      skill('saas', true),
     ],
   },
   messyLocation: {

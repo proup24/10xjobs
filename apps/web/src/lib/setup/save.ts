@@ -202,7 +202,7 @@ export async function saveEligibility(
   );
 }
 
-/** Step 3 on a given profile (draft or published): its columns and skills (domain follows the position). */
+/** Step 3 on a given profile (draft or published): its columns and skills. */
 export async function saveProfileJob(
   supabase: Client,
   profileId: string,
@@ -235,8 +235,7 @@ export async function saveProfileJob(
 }
 
 /**
- * Step 3. With a profile, its columns and skills (every skill takes the position's
- * domain); without one, the draft's `job`, keeping its `terms`.
+ * Step 3. With a profile, its columns and skills; without one, the draft's `job`, keeping its `terms`.
  */
 export async function saveJob(
   supabase: Client,

@@ -7206,19 +7206,6 @@
                   }
                 }
               },
-              "domain": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                },
-                "valueSet": {
-                  "entityKind": "enum",
-                  "entityName": "SkillDomain",
-                  "namespaceId": "public",
-                  "plane": "domain"
-                }
-              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -7226,17 +7213,10 @@
                   "kind": "scalar"
                 }
               },
-              "importance": {
+              "isMain": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
-              "mastery": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/int4@1",
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
@@ -7313,17 +7293,11 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
-                "domain": {
-                  "column": "domain"
-                },
                 "id": {
                   "column": "id"
                 },
-                "importance": {
-                  "column": "importance"
-                },
-                "mastery": {
-                  "column": "mastery"
+                "isMain": {
+                  "column": "isMain"
                 },
                 "profileId": {
                   "column": "profileId"
@@ -8837,6 +8811,13 @@
                   "kind": "scalar"
                 }
               },
+              "isLanguage": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "label": {
                 "nullable": false,
                 "type": {
@@ -8879,6 +8860,9 @@
                 },
                 "implies": {
                   "column": "implies"
+                },
+                "isLanguage": {
+                  "column": "isLanguage"
                 },
                 "label": {
                   "column": "label"
@@ -16583,23 +16567,6 @@
               ]
             },
             "profile_skills": {
-              "checks": [
-                {
-                  "expression": "\"domain\" IN ('backend', 'frontend', 'fullstack', 'mobile', 'devops', 'data', 'ml', 'security', 'qa')",
-                  "name": "profile_skills_domain_check_5fdc18af",
-                  "prefix": "profile_skills_domain_check"
-                },
-                {
-                  "expression": "importance BETWEEN 0 AND 10",
-                  "name": "profile_skills_importance_range_c5238a16",
-                  "prefix": "profile_skills_importance_range"
-                },
-                {
-                  "expression": "mastery BETWEEN 0 AND 10",
-                  "name": "profile_skills_mastery_range_06062a09",
-                  "prefix": "profile_skills_mastery_range"
-                }
-              ],
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -16613,34 +16580,18 @@
                     "precision": 3
                   }
                 },
-                "domain": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false,
-                  "valueSet": {
-                    "entityKind": "valueSet",
-                    "entityName": "SkillDomain",
-                    "namespaceId": "public",
-                    "plane": "storage"
-                  }
-                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
-                "importance": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
+                "isMain": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
                   "default": {
                     "kind": "literal",
-                    "value": 5
+                    "value": false
                   },
-                  "nullable": false
-                },
-                "mastery": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
                   "nullable": false
                 },
                 "profileId": {
@@ -16743,8 +16694,7 @@
                 {
                   "columns": [
                     "profileId",
-                    "technology",
-                    "domain"
+                    "technology"
                   ]
                 }
               ]
@@ -18502,6 +18452,15 @@
                   },
                   "nullable": false
                 },
+                "isLanguage": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "label": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -19503,7 +19462,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "aaa11b24a3a8c137e6f06f355340d0fe3eef9bf8d51f8301b0117f5f9c4c7bfc"
+    "storageHash": "e379961d3cf11e29c7d1b111c062de38ab0c7f5caac737fea8dc254ddf21ab48"
   },
   "execution": {
     "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",

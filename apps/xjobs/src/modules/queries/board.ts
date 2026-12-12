@@ -38,7 +38,7 @@ export function boardRecipes(
   const profile = assertSearchable(input);
   const roles = roleWords(profile.position, profile.languages);
   const combinations = locationCombinations(profile, (channel) =>
-    technologySets(profile.skills, channel, roles),
+    technologySets(profile.skills, profile.position, channel, roles),
   );
   return dedupeBySearch(dedupeByHash(combinations.map(toRecipe)));
 }

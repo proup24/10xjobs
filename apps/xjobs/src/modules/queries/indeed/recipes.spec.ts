@@ -43,14 +43,7 @@ const input = (
     seniorities: ['senior'],
     languages: ['en'],
     locations: { remote, hybrid: [], onsite: [] },
-    skills: [
-      {
-        technology: 'nestjs',
-        domain: SkillDomain.backend,
-        importance: 9,
-        mastery: 8,
-      },
-    ],
+    skills: [{ technology: 'nestjs', isMain: true }],
     placeCountries: {
       remote: [],
       hybrid: [],

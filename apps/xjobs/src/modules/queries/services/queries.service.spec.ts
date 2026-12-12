@@ -2,7 +2,6 @@ import {
   Arrangement,
   Channel,
   Seniority,
-  SkillDomain,
   isLinkedinJobBoard,
 } from 'src/common/enums';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -35,24 +34,9 @@ const profile: QuerySearchProfileInput = {
   seniorities: [Seniority.senior],
   languages: ['en'],
   skills: [
-    {
-      technology: 'nestjs',
-      domain: SkillDomain.backend,
-      importance: 9,
-      mastery: 5,
-    },
-    {
-      technology: 'typescript',
-      domain: SkillDomain.backend,
-      importance: 8,
-      mastery: 5,
-    },
-    {
-      technology: 'postgresql',
-      domain: SkillDomain.backend,
-      importance: 7,
-      mastery: 5,
-    },
+    { technology: 'nestjs', isMain: true },
+    { technology: 'typescript', isMain: true },
+    { technology: 'postgresql', isMain: false },
   ],
 };
 
@@ -169,12 +153,12 @@ describe('QuerySearchService', () => {
       expect(as(recipes, Channel.LINKEDIN_JOB_BOARD_BEBITY)).toEqual(main);
     });
 
-    it('rejects a profile with no skill above importance 0', async () => {
+    it('rejects a profile with no main-stack skill', async () => {
       const { service } = await setup();
       const expand = () =>
         service.expand({
           ...profile,
-          skills: profile.skills.map((skill) => ({ ...skill, importance: 0 })),
+          skills: profile.skills.map((skill) => ({ ...skill, isMain: false })),
         });
       expect(expand).toThrow(BadRequestException);
       expect(expand).toThrow(SKILLS_REQUIRED);

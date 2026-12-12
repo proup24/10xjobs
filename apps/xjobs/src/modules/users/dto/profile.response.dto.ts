@@ -95,7 +95,7 @@ export class ProfileResponseDto implements ProfileView {
 
   @ApiProperty({
     type: [SkillResponseDto],
-    description: 'Ordered by importance, then mastery',
+    description: 'Main skills first, then technology',
   })
   techStack!: SkillResponseDto[];
 

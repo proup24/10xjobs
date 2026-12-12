@@ -130,8 +130,8 @@ const draftInput = (
   ],
   postingLanguages: { codes: ['en'], confident: true },
   skills: [
-    { technology: 'ts', mastery: 8 },
-    { technology: 'pg', mastery: 6 },
+    { technology: 'ts', isMain: true },
+    { technology: 'pg', isMain: false },
   ],
   techLabels: new Map([
     ['ts', 'TypeScript'],
