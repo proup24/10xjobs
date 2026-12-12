@@ -2,7 +2,7 @@
 
 Date: 2026-12-12. Owner decisions 2026-12-11/12. Applies to every channel (LinkedIn job board, Indeed, Greenhouse, Ashby, LinkedIn post roles).
 
-Companion: [remote location tiers](2026-12-11-remote-location-tiers-design.md) (branch `docs/remote-location-tiers`). Location ships first; the two share one extraction schema bump and one reprocess (see "Shipping").
+Companion: [remote location tiers](2026-12-11-remote-location-tiers-design.md) (branch `docs/remote-location-tiers`). Location ships first; the two share one extraction schema bump and nothing is reread (see "Shipping").
 
 ## Why
 
@@ -15,7 +15,7 @@ The score (importance × mastery over a 0.4 bar) can't be predicted by the user 
 
 What dev shows (2026-12-12):
 
-- With today's readings, the Twilio Flex job's main stack is JavaScript, TypeScript and React (Twilio Flex is only `must`), and the NetSuite Developer job's main stack is JavaScript, Node.js and SuiteScript. A "main stack overlap" rule alone passes both. They are rejected only once the prompt reads "main" as the platform the job is built on, so this change needs a prompt change and a reprocess.
+- With today's readings, the Twilio Flex job's main stack is JavaScript, TypeScript and React (Twilio Flex is only `must`), and the NetSuite Developer job's main stack is JavaScript, Node.js and SuiteScript. A "main stack overlap" rule alone passes both. They are rejected only once the prompt reads "main" as the platform the job is built on, so this change needs a prompt change. Nothing is reread (owner, 2026-12-12): jobs read before the change keep their old `main`, and the fix applies to jobs read after location PR 3.
 - Of 21,122 extractions in 30 days, 5,319 (25%) have requirements but no `main` one, and 2,066 (10%) have no requirement at all.
 - Every profile skill has mastery 10 or 8 and importance 5, and each profile uses one domain for all its skills. Dropping those fields loses nothing.
 - `tech_tags.implies` is sparse: `fastapi` implies nothing, so a profile listing FastAPI but not Python "lacks" Python.
@@ -98,8 +98,8 @@ Each is a matcher test on the new reading, and the reading itself is a golden ca
 
 ## Approaches considered
 
-- **A. Matching on today's readings now; the reading change rides location's PR 3 (chosen).** Stack PR 1 (vocabulary and profiles) and stack PR 2 (matcher and display) work on v4 readings; the prompt and schema change goes into the location spec's reading PR, which already bumps the schema to v5, turns the email switch off once, and is followed by one reprocess. Java-on-React rejects as soon as PR 2 deploys; Twilio and NetSuite only after the reprocess.
-- **B. A separate stack reading PR after location's PR 3.** Cleaner PR boundaries, but a second schema bump, a second email re-key and a second reprocess.
+- **A. Matching on today's readings now; the reading change rides location's PR 3 (chosen).** Stack PR 1 (vocabulary and profiles) and stack PR 2 (matcher and display) work on v4 readings; the prompt and schema change goes into the location spec's reading PR, which already bumps the schema to v5, turns the email switch off once, and needs no rereading. Java-on-React rejects as soon as PR 2 deploys; Twilio- and NetSuite-like jobs only once they are read with the new prompt.
+- **B. A separate stack reading PR after location's PR 3.** Cleaner PR boundaries, but a second schema bump, and a second email re-key.
 - **C. Fold everything into location's PR 3.** One huge PR, and location waits for all the stack work.
 
 ## Shipping
@@ -110,15 +110,15 @@ Never stacked: each PR opens after the one before it merges.
 2. **Stack PR 1, vocabulary and profiles.** `tech_tags.isLanguage` and the `implies` rows; `profile_skills` migration (drop three columns, add `isMain`, merge, seed); RPCs and grants that name the dropped columns; profile form and setup; search ranking, recipe bump. The old matcher keeps running: it reads mastery as 10 for every skill until PR 2 (my call, so no interim break). After merge: `db:regenerate`, then the owner corrects each profile's main stack.
 3. **Stack PR 2, matcher and display.** Needs `locationTier` (after location PR 2). Rules 1–2, `stackMissing`, the sort, cards, detail, posts page, webhooks, README "Tech stack". `MATCHER_VERSION` bump re-decides everything on v4 readings.
 4. **Location PR 3, reading (shared).** Schema v5 also drops `importance`, `domain` and `years`, and both prompts (`system.prompt.ts`, `post-system.prompt.ts`) teach the new `main` (decision 1). `stackIssues` loses the band and years checks; duplicates key on technology only. "1 to 3 main" is taught by the prompt, not enforced by a retry (my call: a retry check costs calls and moves the golden bars). The stack golden cases (table above) join both golden sets, and the bars must hold (`processor:eval`, listings and `--posts`).
-5. **One reprocess after location PR 3.** The location spec says "no reprocessing" (its decision 11); this spec adds one, which also gives location its listing hints on recent jobs. Owner, 2026-12-12: `db:reprocess` of the open, in-scope jobs processed in the last 5 days (about 2,000 on dev on 12-12, at 0.012–0.02 USD each, so about 25–40 USD of subscription capacity). This needs a `--since` (or `--days`) flag on `db:reprocess`, which the location PR 3 builder adds. Then the owner re-keys `EMAIL_SENDING_KEY` once.
+5. **No rereading** (owner, 2026-12-12, after weighing a 5-day reprocess). Readings from before location PR 3 keep their old `main` and are matched by the new rules as they are; the location spec's "no reprocessing" (its decision 11) stands. Then the owner re-keys `EMAIL_SENDING_KEY` once, as the location spec already plans.
 
-The location spec and plan must be updated to carry step 4's stack part and step 5; whoever builds location PR 3 is told.
+The location spec and plan must be updated to carry step 4's stack part; whoever builds location PR 3 is told.
 
 ## Rollout checks
 
 - After stack PR 1: each owner profile shows the seeded main stack; the owner corrects it; searches regenerate with the same count as before.
 - After stack PR 2: the 39 stack dismissals from the last 30 days re-decided: how many now reject and by which rule (Java/.NET/PHP ones should); `db:match-shares` review share for stack not above today's.
-- After the reprocess: the Twilio Flex and NetSuite jobs reject by rule 1; spot-check 20 recent readings for a sensible `main` (1–3 entries, platforms as main); `db:vocab techTags list` for new uncoded technologies worth approving.
+- After location PR 3, on newly read jobs: platform jobs like Twilio Flex and NetSuite reject by rule 1; spot-check 20 recent readings for a sensible `main` (1–3 entries, platforms as main); `db:vocab techTags list` for new uncoded technologies worth approving.
 
 ## Left to the builder
 
