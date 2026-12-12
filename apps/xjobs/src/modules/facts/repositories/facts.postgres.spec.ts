@@ -316,6 +316,44 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     );
   });
 
+  it('markStale also marks a job whose country appears only in its hiring scope or company places', async () => {
+    const scoped = await job({ countryCode: 'DE' });
+    const company = await job({ countryCode: 'DE' });
+    const elsewhere = await job({ countryCode: 'DE' });
+    for (const j of [scoped, company, elsewhere]) await repo.save(saved(j));
+    const set = async (j: { jobId: string }, path: string, value: unknown) =>
+      db.execute(
+        db.raw
+          .sql`UPDATE job_facts SET facts = jsonb_set(facts, ${path}::text[], ${JSON.stringify(value)}::jsonb)
+          WHERE "jobId" = ${j.jobId}::uuid`
+          .affectedCount()
+          .build(),
+      );
+    await set(scoped, '{openings,0,scope}', {
+      kind: 'stated',
+      places: [{ kind: 'city', name: 'Lyon', countryCode: 'FR', cityId: null }],
+      quote: 'Remote (Lyon)',
+    });
+    await set(company, '{companyLocation}', {
+      places: [{ kind: 'country', code: 'FR' }],
+      quote: 'HQ in France',
+    });
+    await set(elsewhere, '{openings,0,scope}', {
+      kind: 'stated',
+      places: [{ kind: 'country', code: 'DE' }],
+      quote: 'Remote (DE)',
+    });
+    expect(await repo.markStale({ countryCode: 'FR' })).toBe(2);
+    const stale = await db.query(
+      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
+        .returnsRow({ jobId: 'pg/uuid@1' })
+        .build(),
+    );
+    expect(stale.map((r) => r.jobId).sort()).toEqual(
+      [scoped.jobId, company.jobId].sort(),
+    );
+  });
+
   it('markStale sets builtAt to -infinity for the country only', async () => {
     const fr = await job({ countryCode: 'FR' });
     const de = await job({ countryCode: 'DE' });

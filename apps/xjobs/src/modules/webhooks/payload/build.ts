@@ -401,13 +401,13 @@ const EXAMPLE_INPUT: PayloadInput = {
     id: NIL,
     unverified: false,
     stackScore: 0.72,
-    locationTier: 3,
+    locationTier: 1,
     trigger: 'decision',
     checks: [
       {
         rule: 'location',
         outcome: 'pass',
-        reason: 'Remote in Europe fits your remote places',
+        reason: 'hires in EMEA, which includes where you live or can work (MA)',
       },
     ],
   },

@@ -59,8 +59,8 @@ There are two events:
     "id": "...",
     "unverified": false,
     "stackScore": 0.72,
-    "locationTier": 3,
-    "reasons": [{ "check": "location", "outcome": "pass", "summary": "Remote in Europe fits your remote places" }]
+    "locationTier": 1,
+    "reasons": [{ "check": "location", "outcome": "pass", "summary": "hires in EMEA, which includes where you live or can work (MA)" }]
   },
   "email": null,
   "job": {
