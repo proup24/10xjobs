@@ -66,7 +66,7 @@ export interface GoldenFacts {
   yearsRequired: GoldenRange | null;
   contractMonths: number | null;
   openings: GoldenOpening[];
-  /** Places that describe only the company; scored only when set. */
+  /** Places that describe only the company; absent when never labelled, and then not scored. */
   companyLocation?: GoldenPlace[];
   requirements: GoldenRequirement[];
   groups: { id: string; min: number }[];

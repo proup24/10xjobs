@@ -91,7 +91,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      '36932b87093f34667c1939612e12dd2cb74c1e37f3034ed45a387e1688099f05',
+      '33b4774f1c9be7abe898fe41899ea8361d9a6bb8fddab882ca42ea76be07818f',
     );
   });
 
@@ -182,6 +182,9 @@ describe('hiring scope (schema v5)', () => {
     );
     expect(SYSTEM_PROMPT).toContain('and so does "CTC" on its own');
     expect(SYSTEM_PROMPT).toContain('Nor is a salary in dollars');
+    expect(SYSTEM_PROMPT).toContain(
+      'A single pay range for one country, such as a US pay-transparency range, is neither a stated scope nor a hint.',
+    );
     expect(SYSTEM_PROMPT).toContain(
       'Any other currency, US dollars and euros included, sets no place',
     );

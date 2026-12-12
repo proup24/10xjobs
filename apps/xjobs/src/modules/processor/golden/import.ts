@@ -229,7 +229,9 @@ export function translateCase(raw: Json, seed: Seed): ImportResult {
       )
     : [goldenOpeningFromV4(['unstated'], [], 'unstated')];
   expected.openings = translated.map((t) => t.opening);
-  expected.companyLocation = translated.flatMap((t) => t.company);
+  // Only a career-hub `mention` labelled company places; elsewhere they were never judged.
+  if (openings.some((o) => o.placeStrictness === 'mention'))
+    expected.companyLocation = translated.flatMap((t) => t.company);
 
   const rk = e.roleKind;
   if (rk) {

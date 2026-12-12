@@ -74,7 +74,7 @@ A place the posting names goes in one of three fields:
 
 \`scope.places\` lists the places for \`"stated"\` and \`"hinted"\`, and is \`[]\` exactly for \`"anywhere"\` and \`"unstated"\`. \`scope.quote\` holds the words that set the scope, verbatim; \`""\` for \`"unstated"\`.
 
-Words about where the job or the team is name the role's own place, as a location line does: "the position is based in Herndon", "join our Vancouver based team", "This job can be filled in Lyon". Naming where the people hired are is \`"stated"\` too: "we're looking for engineers in Belo Horizonte", "engineers in Madrid and across Spain", "if you're an engineer in Lisbon". The words say where the person hired is, not where the company hires or works, so they are not \`companyLocation\`. Pay ranges listed per country ("US employees (any location)", "Canadian employees (any location)") name the countries the company hires in: \`"stated"\` on those countries, \`sure\`.
+Words about where the job or the team is name the role's own place, as a location line does: "the position is based in Herndon", "join our Vancouver based team", "This job can be filled in Lyon". Naming where the people hired are is \`"stated"\` too: "we're looking for engineers in Belo Horizonte", "engineers in Madrid and across Spain", "if you're an engineer in Lisbon". The words say where the person hired is, not where the company hires or works, so they are not \`companyLocation\`. Pay ranges listed for two or more countries ("US employees (any location)", "Canadian employees (any location)") name the countries the company hires in: \`"stated"\` on those countries, \`sure\`. A single pay range for one country, such as a US pay-transparency range, is neither a stated scope nor a hint.
 
 Which field a place for the role goes in depends on the opening's arrangements:
 
@@ -96,7 +96,7 @@ Notice-period or joining wording ("immediate joiners", "notice period of 30 days
 
 - A stated place always wins: \`"hinted"\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none ("401(k)/RRSP match" names the US and Canada): the scope stays \`"unstated"\`.
 - The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [], scope hinted [country IN] }\`, scope quote "12-18 LPA". "Remote" with a "401(k) match" benefit -> \`{ ["remote"], [], scope hinted [country US] }\`. An in-person interview states no arrangement.
-- A clue sets the scope of an opening that offers remote or states no arrangement. A hybrid or onsite opening that names no office takes the clue's place as its \`places\` too: "Work Mode: Hybrid ... Budget: ₹1.10 LPM" -> \`{ ["hybrid"], [country IN], scope unstated }\`.
+- A clue sets the scope of an opening that offers remote or states no arrangement. A hybrid or onsite opening that names no office takes the clue's place as its \`places\`; with no remote part, its scope stays \`"unstated"\`: "Work Mode: Hybrid ... Budget: ₹1.10 LPM" -> \`{ ["hybrid"], [country IN], scope unstated }\`.
 
 ### timezones
 

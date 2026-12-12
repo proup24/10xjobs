@@ -16,9 +16,9 @@ describe('golden set', () => {
   });
 
   it('labels every opening in the v5 shape (places and a hiring scope)', () => {
+    expect(text).not.toContain('placeStrictness');
+    expect(text).not.toContain('"worldwide"');
     for (const c of cases) {
-      expect(text).not.toContain('placeStrictness');
-      expect(text).not.toContain('"worldwide"');
       for (const o of c.expected.openings ?? []) {
         const placed = o.scope.kind === 'stated' || o.scope.kind === 'hinted';
         expect(o.scope.places.length > 0, c.id).toBe(placed);
@@ -41,6 +41,9 @@ describe('golden set', () => {
     ]);
     // "Toronto, Ontario (Hybrid/Remote)": the office, no stated scope.
     expect(byId('1537').openings?.[1].scope.kind).toBe('unstated');
+    // Company places are labelled only where v4 judged a place a mention.
+    expect(byId('7398')).not.toHaveProperty('companyLocation');
+    expect(byId('7319').companyLocation).toEqual([]);
     // A 401(k) and no stated place.
     expect(byId('7398').openings?.[0].scope).toEqual({
       kind: 'hinted',
