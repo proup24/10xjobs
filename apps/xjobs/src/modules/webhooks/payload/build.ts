@@ -184,15 +184,37 @@ function placeName(place: unknown, labels: Labels): string | null {
   }
 }
 
+/**
+ * An opening's places as the payload has always meant them: its office places, then who it
+ * hires remotely (a stated or hinted scope's places; a scope open anywhere reads as a
+ * worldwide place). Facts built before scopes held the remote places in `places` already.
+ */
+function openingPlaces(o: Record<string, unknown>): unknown[] {
+  const office = Array.isArray(o.places) ? o.places : [];
+  const scope = isObject(o.scope) ? o.scope : null;
+  if (!scope) return office;
+  if (scope.kind === 'anywhere') return [...office, { kind: 'worldwide' }];
+  if (
+    (scope.kind === 'stated' || scope.kind === 'hinted') &&
+    Array.isArray(scope.places)
+  )
+    return [...office, ...scope.places];
+  return office;
+}
+
 /** One entry per arrangement of each opening; null when the job's openings are unknown. */
 function locations(facts: unknown, labels: Labels) {
   const openings = isObject(facts) ? facts.openings : null;
   if (!Array.isArray(openings)) return null;
   return openings.flatMap((o) => {
     if (!isObject(o) || !Array.isArray(o.arrangements)) return [];
-    const places = (Array.isArray(o.places) ? o.places : [])
-      .map((p) => placeName(p, labels))
-      .filter((p): p is string => p !== null);
+    const places = [
+      ...new Set(
+        openingPlaces(o)
+          .map((p) => placeName(p, labels))
+          .filter((p): p is string => p !== null),
+      ),
+    ];
     return o.arrangements
       .filter((a): a is string => typeof a === 'string')
       .map((arrangement) => ({

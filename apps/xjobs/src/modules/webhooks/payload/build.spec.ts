@@ -304,6 +304,75 @@ describe('buildMatchPayload edge cases', () => {
     ]);
   });
 
+  describe('remote hiring places (facts with a scope)', () => {
+    const locationsOf = (...openings: unknown[]) =>
+      buildMatchPayload(input({ facts: { openings } }), labels, ctx).job
+        .locations;
+    const remote = (scope: unknown) => ({
+      arrangements: ['remote'],
+      places: [],
+      scope,
+      timezones: [],
+    });
+
+    it('Remote (US) keeps US in places, stated or hinted', () => {
+      expect(
+        locationsOf(
+          remote({
+            kind: 'stated',
+            places: [{ kind: 'country', code: 'US' }],
+            quote: 'Remote (US)',
+          }),
+          remote({
+            kind: 'hinted',
+            places: [{ kind: 'country', code: 'DE' }],
+            quote: 'German payroll',
+          }),
+        ),
+      ).toEqual([
+        { arrangement: 'remote', places: ['US'] },
+        { arrangement: 'remote', places: ['Germany'] },
+      ]);
+    });
+
+    it('a scope open anywhere reads as a worldwide place did', () => {
+      expect(
+        locationsOf(
+          remote({ kind: 'anywhere', places: [], quote: 'anywhere' }),
+        ),
+      ).toEqual([{ arrangement: 'remote', places: ['Worldwide'] }]);
+    });
+
+    it('hybrid in Paris with an unstated scope is just Paris', () => {
+      expect(
+        locationsOf({
+          arrangements: ['hybrid'],
+          places: [{ kind: 'city', name: 'Paris', cityId: null }],
+          scope: { kind: 'unstated', places: [], quote: '' },
+          timezones: [],
+        }),
+      ).toEqual([{ arrangement: 'hybrid', places: ['Paris'] }]);
+    });
+
+    it('office and scope places are joined without duplicates', () => {
+      expect(
+        locationsOf({
+          arrangements: ['hybrid', 'remote'],
+          places: [{ kind: 'country', code: 'DE' }],
+          scope: {
+            kind: 'stated',
+            places: [{ kind: 'country', code: 'DE' }],
+            quote: 'Germany',
+          },
+          timezones: [],
+        }),
+      ).toEqual([
+        { arrangement: 'hybrid', places: ['Germany'] },
+        { arrangement: 'remote', places: ['Germany'] },
+      ]);
+    });
+  });
+
   it('empty openings give an empty list, not null', () => {
     const p = buildMatchPayload(
       input({ facts: { openings: [] } }),
