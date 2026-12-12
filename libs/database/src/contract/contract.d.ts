@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c69828a778042f407efae45cee9edac1b610d0302a20844a9c7dc260134e0186'>;
+  StorageHashBase<'e379961d3cf11e29c7d1b111c062de38ab0c7f5caac737fea8dc254ddf21ab48'>;
 export type ExecutionHash =
   ExecutionHashBase<'1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d'>;
 export type ProfileHash =
@@ -992,6 +992,7 @@ export namespace Models {
     factsHash: FieldOutputTypes['public']['JobMatch']['factsHash'];
     id: FieldOutputTypes['public']['JobMatch']['id'];
     jobId: FieldOutputTypes['public']['JobMatch']['jobId'];
+    locationTier: FieldOutputTypes['public']['JobMatch']['locationTier'];
     matcherVersion: FieldOutputTypes['public']['JobMatch']['matcherVersion'];
     outcome: FieldOutputTypes['public']['JobMatch']['outcome'];
     profileId: FieldOutputTypes['public']['JobMatch']['profileId'];
@@ -4366,6 +4367,12 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly locationTier: {
+                  readonly dataType: 'pg/int2';
+                  readonly codecId: 'pg/int2@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly matcherVersion: {
@@ -10597,6 +10604,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly locationTier: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int2@1' };
+              };
               readonly matcherVersion: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -10738,6 +10749,7 @@ type ContractBase = Omit<
                 readonly factsHash: { readonly column: 'factsHash' };
                 readonly id: { readonly column: 'id' };
                 readonly jobId: { readonly column: 'jobId' };
+                readonly locationTier: { readonly column: 'locationTier' };
                 readonly matcherVersion: { readonly column: 'matcherVersion' };
                 readonly outcome: { readonly column: 'outcome' };
                 readonly profileId: { readonly column: 'profileId' };

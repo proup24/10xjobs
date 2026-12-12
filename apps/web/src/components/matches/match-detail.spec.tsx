@@ -830,7 +830,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     failedReasons: {},
     next,
   });
-  const cursor: Cursor = { k1: 'a', k2: 'b', jobId: 'j2' };
+  const cursor: Cursor = { tier: 9, k1: 'a', k2: 'b', jobId: 'j2' };
   const counts: Counts = {
     matches: { '24h': 3, '7d': 4 },
     held: { '24h': 0, '7d': 0 },
@@ -1230,7 +1230,10 @@ describe('MatchDetail sendHeld', () => {
     outcome,
     reason: outcome === 'pass' ? 'job place is in France' : 'unknown place',
     unsure: outcome === 'pass',
-    detail: [{ places: [{ kind: 'country', code: 'FR' }] }],
+    detail: {
+      tier: 1,
+      openings: [{ places: [{ kind: 'country', code: 'FR' }] }],
+    },
   });
   const stack = (units = BHG) => ({
     rule: 'stack',

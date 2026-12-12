@@ -80,6 +80,9 @@ export async function fetchListPage(
     // NULL means all; the string 'all' would silently match nothing.
     p_profile_id: (p.profile === 'all' ? null : p.profile) as string,
     p_source: (p.source === 'all' ? null : p.source) as string,
+    // Only a cursor from a tiered page sends the tier: the first page then also reads a
+    // database still on the function without p_after_tier (the web deploys first).
+    ...(typeof after?.tier === 'number' ? { p_after_tier: after.tier } : {}),
     p_after_k1: (after?.k1 ?? null) as string,
     p_after_k2: (after?.k2 ?? null) as string,
     p_after_job: (after?.jobId ?? null) as string,
@@ -91,7 +94,7 @@ export async function fetchListPage(
   const next: Cursor | null =
     rows.length < limit || !last
       ? null
-      : { k1: last.k1, k2: last.k2, jobId: last.jobId };
+      : { tier: last.tier, k1: last.k1, k2: last.k2, jobId: last.jobId };
   const empty: ListPage = {
     items: [],
     jobs: [],
@@ -107,6 +110,19 @@ export async function fetchListPage(
     return ids.flatMap((id) => by.get(id) ?? []);
   };
 
+  // The card's location label, from the page's keys (the list read has no checks): the
+  // reason of a job on location tier 2 or 3 only.
+  const labels = new Map(
+    rows.map((r) => [
+      r.jobId,
+      r.tier === 2 || r.tier === 3 ? (r.tierReason ?? null) : null,
+    ]),
+  );
+  const withLabel = (j: MatchedJob): MatchedJob => ({
+    ...j,
+    tierLabel: labels.get(j.jobId) ?? null,
+  });
+
   if (p.scope !== 'posts') {
     const outcome = p.list === 'review' ? 'review' : 'qualified';
     const matchRows = await details(supabase, ids, {
@@ -114,7 +130,8 @@ export async function fetchListPage(
       full: false,
       kind: 'job',
     });
-    return { ...empty, jobs: inOrder(groupByJob(matchRows)) };
+    const jobs = inOrder(groupByJob(matchRows)).map(withLabel);
+    return { ...empty, jobs };
   }
 
   const kind = 'post_role';
@@ -195,7 +212,9 @@ export async function fetchListPage(
 
   return {
     ...empty,
-    items: inOrder([...byJob.values()]),
+    items: inOrder([...byJob.values()]).map((i) =>
+      i.job ? { ...i, job: withLabel(i.job) } : i,
+    ),
     extras: Object.fromEntries(extras),
     failedReasons: full ? failedReasons(plainRows) : {},
   };

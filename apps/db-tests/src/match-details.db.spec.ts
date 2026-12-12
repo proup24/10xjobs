@@ -471,6 +471,9 @@ describe('match_details', () => {
           arrangementSource: 'description',
           placesSource: 'description',
           quote: opening.quote,
+          // This fixture is a pre-scope facts document, so the hiring scope reads as absent.
+          scope: null,
+          scopeSource: null,
         },
       ],
       contractType: {

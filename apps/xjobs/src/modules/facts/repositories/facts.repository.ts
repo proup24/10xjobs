@@ -197,10 +197,22 @@ export class PrismaFactsRepository extends FactsRepository {
         FROM normalized_jobs j
         WHERE j.id = f."jobId"
           AND (j."countryCode" = ${where.countryCode}::text
+            -- Every place the vocabulary resolved: office places, hiring scope places (facts
+            -- built before scopes have none) and the company's places.
             OR EXISTS (
               SELECT 1
-              FROM jsonb_array_elements(f.facts->'openings') o,
-                jsonb_array_elements(o->'places') pl
+              FROM (
+                SELECT pl
+                  FROM jsonb_array_elements(f.facts->'openings') o,
+                    jsonb_array_elements(COALESCE(o->'places', '[]'::jsonb)) pl
+                UNION ALL
+                SELECT pl
+                  FROM jsonb_array_elements(f.facts->'openings') o,
+                    jsonb_array_elements(COALESCE(o->'scope'->'places', '[]'::jsonb)) pl
+                UNION ALL
+                SELECT pl
+                  FROM jsonb_array_elements(COALESCE(f.facts->'companyLocation'->'places', '[]'::jsonb)) pl
+              ) x(pl)
               WHERE CASE pl->>'kind'
                 WHEN 'country' THEN pl->>'code'
                 WHEN 'city' THEN pl->>'countryCode'

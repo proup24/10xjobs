@@ -1,5 +1,5 @@
 {
-  "hash": "c69828a778042f407efae45cee9edac1b610d0302a20844a9c7dc260134e0186",
+  "hash": "e379961d3cf11e29c7d1b111c062de38ab0c7f5caac737fea8dc254ddf21ab48",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -94,6 +94,12 @@
     "remote-also-ok-move",
     "setup-remote-also-ok-draft",
     "setup-remote-also-ok-setup",
+    "match-tiers-details",
+    "match-tiers-filtered",
+    "match-tiers-keys",
+    "match-tiers-page",
+    "match-tiers-rows",
+    "match-tiers-send-fit",
     "stack-skills-from-draft",
     "stack-skills-from-setup",
     "stack-skills-merge-seed",

@@ -33,7 +33,7 @@ const page = (ids: string[], more: boolean): ListPage => ({
   jobs: ids.map(job),
   extras: {},
   failedReasons: {},
-  next: more ? { k1: 'a', k2: 'b', jobId: ids[ids.length - 1] } : null,
+  next: more ? { tier: 9, k1: 'a', k2: 'b', jobId: ids[ids.length - 1] } : null,
 });
 const ids = (from: number, n: number) =>
   Array.from({ length: n }, (_, i) => `J${from + i}`);
@@ -64,6 +64,7 @@ describe('usePagedList', () => {
     await waitFor(() => expect(result.current.jobs).toHaveLength(30));
     expect(fetchListPage).toHaveBeenCalledTimes(2);
     expect(fetchListPage.mock.calls[1][2]).toEqual({
+      tier: 9,
       k1: 'a',
       k2: 'b',
       jobId: 'J19',

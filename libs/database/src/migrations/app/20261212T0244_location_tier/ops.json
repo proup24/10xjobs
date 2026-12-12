@@ -1,0 +1,109 @@
+[
+  {
+    "id": "column.public.job_matches.locationTier",
+    "label": "Add column \"locationTier\" to \"job_matches\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "locationTier",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"locationTier\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "locationTier"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"locationTier\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"locationTier\"",
+        "sql": "ALTER TABLE \"public\".\"job_matches\" ADD COLUMN \"locationTier\" int2"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"locationTier\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "locationTier"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"locationTier\" on \"job_matches\""
+        }
+      },
+      {
+        "description": "verify column \"locationTier\" has type \"smallint\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "locationTier",
+          "smallint"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.job_matches.job_matches_location_tier_d84b8c76",
+    "label": "Add check constraint \"job_matches_location_tier_d84b8c76\" on \"job_matches\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_matches_location_tier_d84b8c76",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_matches_location_tier_d84b8c76\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_matches_location_tier_d84b8c76",
+          "public",
+          "\"public\".\"job_matches\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_matches_location_tier_d84b8c76\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"job_matches_location_tier_d84b8c76\"",
+        "sql": "ALTER TABLE \"public\".\"job_matches\" ADD CONSTRAINT \"job_matches_location_tier_d84b8c76\" CHECK (\"locationTier\" IS NULL OR \"locationTier\" BETWEEN 1 AND 4)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"job_matches_location_tier_d84b8c76\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "job_matches_location_tier_d84b8c76",
+          "public",
+          "\"public\".\"job_matches\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

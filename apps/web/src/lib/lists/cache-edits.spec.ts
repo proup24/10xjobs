@@ -71,7 +71,12 @@ const page = (
   next,
   ...over,
 });
-const cursor = (jobId: string): Cursor => ({ k1: 'a', k2: 'b', jobId });
+const cursor = (jobId: string): Cursor => ({
+  tier: 9,
+  k1: 'a',
+  k2: 'b',
+  jobId,
+});
 const counts = (matches: { '24h': number; '7d': number }): Counts => ({
   matches,
   held: { '24h': 7, '7d': 8 },

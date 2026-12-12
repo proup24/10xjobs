@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import { stackIssues } from '../../processor/rules/stack';
 import {
-  openingIssues,
   openingSchema,
+  placeSchema,
   type Place,
 } from '../../processor/schema/extraction';
 import { confidenceSchema } from '../../processor/schema/fact';
 import {
-  type PLACE_STRICTNESS,
   languageSchema,
   rangeSchema,
   salarySchema,
@@ -17,7 +16,6 @@ import {
 } from '../../processor/schema/shared';
 
 export type FactSource = 'description' | 'linkedin';
-export type PlaceStrictness = (typeof PLACE_STRICTNESS)[number];
 export type Timezone = z.infer<typeof timezoneSchema>;
 /** A processor place: a city carries `{ name, countryCode | null, cityId | null }`. */
 export type ResolvedPlaceOrCity = Place;
@@ -39,24 +37,75 @@ const sourcedFactSchema = <T extends z.ZodType>(value: T) =>
     quote: z.string(),
   });
 
+export const SCOPE_KINDS = [
+  'anywhere',
+  'stated',
+  'hinted',
+  'unstated',
+] as const;
+export type ScopeKind = (typeof SCOPE_KINDS)[number];
+
+/** Who can be hired for the opening's remote work. */
+export const hiringScopeSchema = z.strictObject({
+  kind: z.enum(SCOPE_KINDS),
+  /** Non-empty exactly for `stated` and `hinted`; never worldwide. */
+  places: z.array(placeSchema),
+  /** The words that set the scope; '' for `unstated`. */
+  quote: z.string(),
+});
+export type HiringScope = z.infer<typeof hiringScopeSchema>;
+
 /**
  * The processor opening, with where each part came from in place of who decided it:
- * its arrangement and its places can come from different sources. `confidence` describes
- * the description-sourced parts; a part from the listing is sure.
+ * its arrangement, its places and its scope can come from different sources.
+ * `confidence` describes the description-sourced parts; a part from the listing is sure.
  */
-const factOpeningSchema = openingSchema.omit({ decidedBy: true }).extend({
-  arrangementSource: factSourceSchema,
-  placesSource: factSourceSchema,
-});
+const factOpeningSchema = openingSchema
+  .omit({ decidedBy: true, placeStrictness: true })
+  .extend({
+    scope: hiringScopeSchema,
+    arrangementSource: factSourceSchema,
+    placesSource: factSourceSchema,
+    scopeSource: factSourceSchema,
+  });
 
-/** The processor's work authorization; a requirement may be derived by code from no sponsorship. */
-export const factWorkAuthorizationSchema = workAuthorizationSchema.extend({
-  requirements: z.array(
-    workAuthorizationSchema.shape.requirements.element.extend({
-      derived: z.literal('no-sponsorship').optional(),
-    }),
-  ),
-});
+/** An opening's cross-field problems, with paths relative to the opening. */
+function factOpeningIssues(o: {
+  scope: HiringScope;
+  timezones: readonly { fromUtc: number; toUtc: number }[];
+}): { code: 'custom'; path: (string | number)[]; message: string }[] {
+  const issues: {
+    code: 'custom';
+    path: (string | number)[];
+    message: string;
+  }[] = [];
+  const hasPlaces = o.scope.kind === 'stated' || o.scope.kind === 'hinted';
+  if (hasPlaces !== o.scope.places.length > 0) {
+    issues.push({
+      code: 'custom',
+      path: ['scope', 'places'],
+      message:
+        'scope.places is non-empty exactly when kind is stated or hinted',
+    });
+  }
+  if (o.scope.places.some((p) => p.kind === 'worldwide')) {
+    issues.push({
+      code: 'custom',
+      path: ['scope', 'places'],
+      message: 'scope.places never contains worldwide',
+    });
+  }
+  o.timezones.forEach((tz, j) => {
+    if (tz.fromUtc > tz.toUtc) {
+      issues.push({
+        code: 'custom',
+        path: ['timezones', j, 'fromUtc'],
+        message: 'fromUtc must be <= toUtc',
+      });
+    }
+  });
+  return issues;
+}
 
 /** A salary whose currency may be unknown (dropped by `cleanCurrency`); amounts are kept. */
 const factSalarySchema = salarySchema.extend({
@@ -78,17 +127,17 @@ export const jobFactsDocumentSchema = z
     /** Display only: the matcher never reads it. */
     contractMonths: sourcedFactSchema(z.number().positive()),
     requiredLanguages: sourcedFactSchema(z.array(languageSchema)),
-    workAuthorization: sourcedFactSchema(factWorkAuthorizationSchema),
+    workAuthorization: sourcedFactSchema(workAuthorizationSchema),
     techStack: sourcedFactSchema(techStackSchema),
     arrangement: sourcedFactSchema(z.string().min(1)),
     openings: z.array(factOpeningSchema).min(1),
     salary: sourcedFactSchema(factSalarySchema),
     closed: z.boolean(),
-    /**
-     * Whether the extraction was made after `LIMITS_BIND_PERSON_SINCE`: only its `limit`
-     * places bind where the person lives. False on facts stored before it existed.
-     */
-    limitsBindPerson: z.boolean().default(false),
+    /** Display only: places that describe the company, never the job's location. */
+    companyLocation: z.strictObject({
+      places: z.array(placeSchema),
+      quote: z.string(),
+    }),
     /** Detected from the description text by code; never from a model. */
     postingLanguages: z.strictObject({
       /** ISO 639-1. */
@@ -117,7 +166,7 @@ export const jobFactsDocumentSchema = z
       }
     }
     doc.openings.forEach((o, i) => {
-      for (const issue of openingIssues(o)) {
+      for (const issue of factOpeningIssues(o)) {
         ctx.addIssue({ ...issue, path: ['openings', i, ...issue.path] });
       }
     });
@@ -127,4 +176,3 @@ export const jobFactsDocumentSchema = z
 export type JobFactsDocument = z.infer<typeof jobFactsDocumentSchema>;
 export type FactOpening = z.infer<typeof factOpeningSchema>;
 export type FactSalary = z.infer<typeof factSalarySchema>;
-export type FactWorkAuthorization = z.infer<typeof factWorkAuthorizationSchema>;

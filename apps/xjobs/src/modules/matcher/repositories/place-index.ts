@@ -37,15 +37,3 @@ export async function loadPlaceIndex(db: DatabaseClient): Promise<PlaceIndex> {
     nameOfCity: new Map(cities.map((c) => [c.id as string, c.name as string])),
   };
 }
-
-/** The codes of the regions the place index knows (region_countries): what tells a region from a country by code. */
-export async function loadRegionCodes(
-  db: DatabaseClient,
-): Promise<Set<string>> {
-  const rows = await db.query(
-    db.raw.sql`SELECT DISTINCT "regionCode" FROM region_countries`
-      .returnsRow({ regionCode: TEXT })
-      .build(),
-  );
-  return new Set(rows.map((r) => r.regionCode as string));
-}

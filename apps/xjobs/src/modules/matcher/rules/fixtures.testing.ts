@@ -3,10 +3,47 @@ import { combineFacts } from 'src/modules/facts/rules/combine';
 import { listingFacts, type ListingRow } from 'src/modules/facts/rules/listing';
 import type { JobFactsDocument } from 'src/modules/facts/schema/facts';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
+import type { Place } from 'src/modules/users/types/place.types';
+import type { PlaceIndex } from './places';
 import type { MatchProfile, PostContext } from './types';
 
 export const CITY_A = '00000000-0000-4000-8000-00000000000a';
 export const CITY_B = '00000000-0000-4000-8000-00000000000b';
+
+export const BENGALURU = '00000000-0000-4000-8000-0000000000b1';
+export const CASABLANCA = '00000000-0000-4000-8000-0000000000c1';
+export const PARIS = '00000000-0000-4000-8000-0000000000d1';
+
+/** A place index for the location tiers: the owner's regions, and a few cities. */
+export const tierIdx: PlaceIndex = {
+  countriesOfRegion: new Map([
+    ['EU', new Set(['FR', 'DE', 'RO'])],
+    ['EUROPE', new Set(['FR', 'DE', 'RO', 'GB'])],
+    ['EMEA', new Set(['FR', 'DE', 'RO', 'GB', 'MA'])],
+    ['LATAM', new Set(['BR', 'MX'])],
+  ]),
+  countryOfCity: new Map([
+    [BENGALURU, 'IN'],
+    [CASABLANCA, 'MA'],
+    [PARIS, 'FR'],
+  ]),
+  countries: new Set(['MA', 'FR', 'DE', 'RO', 'GB', 'IN', 'US', 'CA', 'BR']),
+  nameOfCity: new Map([
+    [BENGALURU, 'Bengaluru'],
+    [CASABLANCA, 'Casablanca'],
+    [PARIS, 'Paris'],
+  ]),
+};
+
+/** The owner's migrated "OK too" places. */
+export const OWNER_ALSO_OK: Place[] = [
+  { kind: 'country', code: 'US' },
+  { kind: 'country', code: 'CA' },
+  { kind: 'region', code: 'EUROPE' },
+  { kind: 'region', code: 'EU' },
+  { kind: 'region', code: 'EMEA' },
+  { kind: 'region', code: 'LATAM' },
+];
 
 export function exampleProfile(): MatchProfile {
   const skill = (technology: string, mastery: number, importance: number) => ({
@@ -23,7 +60,6 @@ export function exampleProfile(): MatchProfile {
     timezoneMin: -300,
     timezoneMax: 300,
     locations: {
-      remote: [{ kind: 'worldwide' }],
       hybrid: [
         { kind: 'city', id: CITY_A },
         { kind: 'city', id: CITY_B },
@@ -33,6 +69,8 @@ export function exampleProfile(): MatchProfile {
         { kind: 'city', id: CITY_B },
       ],
     },
+    remoteAlsoOk: [],
+    workPlaces: [],
     skills: [
       skill('python', 9, 10),
       skill('nestjs', 9, 10),
@@ -108,8 +146,6 @@ export function factsDoc(
     listing: listingFacts(EMPTY_LISTING, EMPTY_VOCAB),
     vocab: EMPTY_VOCAB,
     now: new Date('2026-11-12T00:00:00Z'),
-    // Before the cut-over: a label binds residence, as every fixture was written for.
-    extractedAt: new Date('2026-11-12T00:00:00Z'),
     descriptionText: null,
   });
   const doc = structuredClone(facts);

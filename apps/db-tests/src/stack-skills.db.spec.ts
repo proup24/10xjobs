@@ -15,7 +15,7 @@ afterAll(cleanupTestUsers);
 
 const MIGRATION = join(
   __dirname,
-  '../../../libs/database/src/migrations/app/20261212T0218_stack_profile_skills/ops.json',
+  '../../../libs/database/src/migrations/app/20261212T0449_stack_profile_skills/ops.json',
 );
 
 /** One data op's SQL, read from the migration so the test runs what ships. */

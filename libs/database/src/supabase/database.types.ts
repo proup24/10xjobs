@@ -1289,6 +1289,7 @@ export type Database = {
           factsHash: string | null;
           id: string;
           jobId: string;
+          locationTier: number | null;
           matcherVersion: number;
           outcome: string;
           profileId: string;
@@ -1310,6 +1311,7 @@ export type Database = {
           factsHash?: string | null;
           id: string;
           jobId: string;
+          locationTier?: number | null;
           matcherVersion: number;
           outcome: string;
           profileId: string;
@@ -1330,6 +1332,7 @@ export type Database = {
           factsHash?: string | null;
           id?: string;
           jobId?: string;
+          locationTier?: number | null;
           matcherVersion?: number;
           outcome?: string;
           profileId?: string;
@@ -3401,6 +3404,8 @@ export type Database = {
           k2: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_keys: {
@@ -3415,6 +3420,8 @@ export type Database = {
           postedAt: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_page: {
@@ -3422,6 +3429,7 @@ export type Database = {
           p_after_job?: string;
           p_after_k1?: string;
           p_after_k2?: string;
+          p_after_tier?: number;
           p_limit?: number;
           p_list: string;
           p_profile_id?: string;
@@ -3436,6 +3444,8 @@ export type Database = {
           k2: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_rows: {
@@ -3455,6 +3465,8 @@ export type Database = {
           list: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_sources: {

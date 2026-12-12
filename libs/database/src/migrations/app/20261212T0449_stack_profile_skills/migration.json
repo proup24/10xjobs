@@ -1,0 +1,13 @@
+{
+  "from": "aaa11b24a3a8c137e6f06f355340d0fe3eef9bf8d51f8301b0117f5f9c4c7bfc",
+  "to": "e379961d3cf11e29c7d1b111c062de38ab0c7f5caac737fea8dc254ddf21ab48",
+  "providedInvariants": [
+    "stack-skills-from-draft",
+    "stack-skills-from-setup",
+    "stack-skills-merge-seed",
+    "stack-skills-replace-skills",
+    "stack-skills-tag-data"
+  ],
+  "createdAt": "2026-12-12T04:49:59.498Z",
+  "migrationHash": "db4a99b7baca41e874b826be85dbc271ef39c4caef446a3db44302c696d6a983"
+}

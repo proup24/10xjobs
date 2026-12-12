@@ -6,7 +6,7 @@ import { FACTS_VERSION } from 'src/modules/facts/config/facts.config';
 import { RatesRepository } from 'src/modules/rates';
 import { hasLinkedInSourceSql } from 'src/modules/processor';
 import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
-import type { PlacesByArrangement } from 'src/modules/users/types/place.types';
+import type { Place } from 'src/modules/users/types/place.types';
 import {
   MATCH_BACKFILL_DAYS,
   MATCHER_VERSION,
@@ -14,21 +14,20 @@ import {
   POST_MAX_AGE_DAYS,
 } from '../config/matcher.config';
 import type { Decision, MatchContext } from '../rules/decide';
-import { loadPlaceIndex, loadRegionCodes } from './place-index';
-import {
-  remoteSearchPlaces,
-  workPlaceCodes,
-  type CodePlace,
-} from 'src/modules/users/rules/work-places';
+import { loadPlaceIndex } from './place-index';
+import { workPlaceCodes } from 'src/modules/users/rules/work-places';
 import type {
   Check,
+  LocationTier,
   MatchEligibility,
   MatchProfile,
   RuleName,
 } from '../rules/types';
 
 /** A decision as stored: one row per profile and job. */
-export interface StoredMatch extends Decision {
+export interface StoredMatch extends Omit<Decision, 'locationTier'> {
+  /** The location check's tier; null on a row decided before tiers. */
+  locationTier: LocationTier | null;
   profileId: string;
   userId: string;
   jobId: string;
@@ -307,7 +306,6 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const userIds = new Set(profiles.map((p) => p.userId));
     const eligibility = await this.loadEligibility(userIds);
     const blocked = await this.loadBlockedAuthors(userIds);
-    const regionCodes = await loadRegionCodes(this.db);
     return profiles.map((p) => ({
       id: p.id,
       matchVersion: p.matchVersion,
@@ -317,18 +315,16 @@ export class PrismaMatcherRepository extends MatcherRepository {
       yearsOfExperience: p.yearsOfExperience,
       timezoneMin: p.timezoneMin,
       timezoneMax: p.timezoneMax,
-      // The old location rule still reads remote places from here: the places the user can work, then the OK-too ones.
+      // The database checks the shapes (assert_places); keep only the office lists.
       locations: {
-        ...(p.locations as unknown as PlacesByArrangement),
-        remote: remoteSearchPlaces(
-          workPlaceCodes(
-            eligibility.get(p.userId)?.eligibility.residenceCountry ?? null,
-            eligibility.get(p.userId)?.eligibility.authorizations ?? [],
-          ),
-          p.remoteAlsoOk as unknown as CodePlace[],
-          (code) => regionCodes.has(code),
-        ),
+        hybrid: (p.locations as unknown as MatchProfile['locations']).hybrid,
+        onsite: (p.locations as unknown as MatchProfile['locations']).onsite,
       },
+      remoteAlsoOk: p.remoteAlsoOk as unknown as Place[],
+      workPlaces: workPlaceCodes(
+        eligibility.get(p.userId)?.eligibility.residenceCountry ?? null,
+        eligibility.get(p.userId)?.eligibility.authorizations ?? [],
+      ),
       skills: skills.get(p.id) ?? [],
       salaryMin: p.salaryMin,
       salaryCurrency: p.salaryCurrency,
@@ -433,12 +429,13 @@ export class PrismaMatcherRepository extends MatcherRepository {
         const [stored] = await tx.query(
           tx.raw.sql`INSERT INTO job_matches
               (id, "userId", "profileId", "jobId", "extractionId", "factsHash", "matcherVersion",
-               "profileVersion", "eligibilityVersion",
+               "profileVersion", "eligibilityVersion", "locationTier",
                outcome, unverified, "reviewRule", "reviewField", "stackScore", checks, "decidedAt")
             VALUES (${randomUUID()}::uuid, ${r.userId}::uuid, ${r.profileId}::uuid, ${r.jobId}::uuid,
               ${r.extractionId}::uuid, ${r.factsHash}::text, ${MATCHER_VERSION}::int,
               NULLIF(${r.profileVersion === null ? '' : String(r.profileVersion)}::text, '')::int,
               NULLIF(${r.eligibilityVersion === null ? '' : String(r.eligibilityVersion)}::text, '')::int,
+              NULLIF(${r.locationTier === null ? '' : String(r.locationTier)}::text, '')::smallint,
               ${r.outcome}::text,
               ${r.unverified}::boolean,
               NULLIF(${r.review?.rule ?? ''}::text, ''), NULLIF(${r.review?.field ?? ''}::text, ''),
@@ -449,6 +446,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               "matcherVersion" = EXCLUDED."matcherVersion",
               "profileVersion" = EXCLUDED."profileVersion",
               "eligibilityVersion" = EXCLUDED."eligibilityVersion",
+              "locationTier" = EXCLUDED."locationTier",
               outcome = EXCLUDED.outcome, unverified = EXCLUDED.unverified,
               "reviewRule" = EXCLUDED."reviewRule", "reviewField" = EXCLUDED."reviewField",
               "stackScore" = EXCLUDED."stackScore", checks = EXCLUDED.checks, "updatedAt" = now(),
@@ -531,7 +529,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const { raw } = this.db;
     const rows = await this.db.query(
       raw.sql`SELECT "profileId", "userId", "jobId", "extractionId", "factsHash",
-          "profileVersion", "eligibilityVersion", outcome,
+          "profileVersion", "eligibilityVersion", "locationTier", outcome,
           unverified, "reviewRule", "reviewField", "stackScore", checks
         FROM job_matches WHERE "jobId" = ${jobId}::uuid
         ORDER BY "profileId" ASC`
@@ -543,6 +541,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
           factsHash: TEXT,
           profileVersion: 'pg/int4@1',
           eligibilityVersion: 'pg/int4@1',
+          locationTier: 'pg/int2@1',
           outcome: TEXT,
           unverified: BOOL,
           reviewRule: TEXT,
@@ -571,6 +570,11 @@ export class PrismaMatcherRepository extends MatcherRepository {
             },
       stackScore: r.stackScore === null ? null : Number(r.stackScore),
       checks: r.checks as unknown as Check[],
+      locationTier: toTier(r.locationTier),
     }));
   }
+}
+
+function toTier(v: unknown): LocationTier | null {
+  return v === 1 || v === 2 || v === 3 || v === 4 ? v : null;
 }

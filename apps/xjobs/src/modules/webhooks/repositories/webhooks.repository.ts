@@ -151,7 +151,7 @@ const LABELS_TTL_MS = 10 * 60_000;
  * pick which; `inputJoins` joins c, f, pj and pe onto j.
  */
 const inputColumns = (raw: Raw) =>
-  raw.sql`m.id AS "matchId", m.checks, m.unverified, m."stackScore",
+  raw.sql`m.id AS "matchId", m.checks, m.unverified, m."stackScore", m."locationTier",
   p.id AS "profileId", p.position,
   j.id AS "jobId", j.kind, j.title, COALESCE(j."companyName", c.name) AS "companyName",
   COALESCE(j."companyUrl", c.website, c."linkedinUrl") AS "companyUrl",
@@ -177,6 +177,7 @@ const INPUT_ROW = {
   checks: JSONB,
   unverified: BOOL,
   stackScore: NUMERIC,
+  locationTier: 'pg/int2@1',
   profileId: UUID,
   position: TEXT,
   jobId: UUID,
@@ -228,6 +229,7 @@ function toInput(r: Row, trigger: WebhookTrigger, e?: EmailRow): PayloadInput {
             checks: r.checks,
             unverified: r.unverified as boolean,
             stackScore: r.stackScore === null ? null : Number(r.stackScore),
+            locationTier: toTier(r.locationTier),
             trigger,
           },
     email:
@@ -814,4 +816,8 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
       callbacksDeleted: callbacks.length,
     };
   }
+}
+
+function toTier(v: unknown): 1 | 2 | 3 | 4 | null {
+  return v === 1 || v === 2 || v === 3 || v === 4 ? v : null;
 }
