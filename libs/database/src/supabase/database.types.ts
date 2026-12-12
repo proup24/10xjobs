@@ -1289,6 +1289,7 @@ export type Database = {
           factsHash: string | null;
           id: string;
           jobId: string;
+          locationTier: number | null;
           matcherVersion: number;
           outcome: string;
           profileId: string;
@@ -1310,6 +1311,7 @@ export type Database = {
           factsHash?: string | null;
           id: string;
           jobId: string;
+          locationTier?: number | null;
           matcherVersion: number;
           outcome: string;
           profileId: string;
@@ -1330,6 +1332,7 @@ export type Database = {
           factsHash?: string | null;
           id?: string;
           jobId?: string;
+          locationTier?: number | null;
           matcherVersion?: number;
           outcome?: string;
           profileId?: string;

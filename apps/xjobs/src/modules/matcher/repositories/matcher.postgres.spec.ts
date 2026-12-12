@@ -1042,6 +1042,27 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
     });
 
+    it('stores the location tier of a decision and reads it back; null stays null', async () => {
+      const p = await profile();
+      const j = await job();
+      const other = await profile();
+      await repo.upsertMatches([
+        row(p, j, { locationTier: 3 }),
+        row(other, j, { locationTier: null }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationTier: 3 });
+      expect(await matchRow(other.id, j.id)).toMatchObject({
+        locationTier: null,
+      });
+      const stored = await repo.matchesForJob(j.id);
+      expect(stored.map((m) => m.locationTier).sort()).toEqual([3, null]);
+      await repo.upsertMatches([row(p, j, { locationTier: 2 })]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationTier: 2 });
+      await expect(
+        repo.upsertMatches([row(p, j, { locationTier: 5 as unknown as 1 })]),
+      ).rejects.toThrow();
+    });
+
     it('refuses a review without its rule and field, and a rule on another outcome', async () => {
       const p = await profile();
       const j = await job();

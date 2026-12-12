@@ -422,12 +422,13 @@ export class PrismaMatcherRepository extends MatcherRepository {
         const [stored] = await tx.query(
           tx.raw.sql`INSERT INTO job_matches
               (id, "userId", "profileId", "jobId", "extractionId", "factsHash", "matcherVersion",
-               "profileVersion", "eligibilityVersion",
+               "profileVersion", "eligibilityVersion", "locationTier",
                outcome, unverified, "reviewRule", "reviewField", "stackScore", checks, "decidedAt")
             VALUES (${randomUUID()}::uuid, ${r.userId}::uuid, ${r.profileId}::uuid, ${r.jobId}::uuid,
               ${r.extractionId}::uuid, ${r.factsHash}::text, ${MATCHER_VERSION}::int,
               NULLIF(${r.profileVersion === null ? '' : String(r.profileVersion)}::text, '')::int,
               NULLIF(${r.eligibilityVersion === null ? '' : String(r.eligibilityVersion)}::text, '')::int,
+              NULLIF(${r.locationTier === null ? '' : String(r.locationTier)}::text, '')::smallint,
               ${r.outcome}::text,
               ${r.unverified}::boolean,
               NULLIF(${r.review?.rule ?? ''}::text, ''), NULLIF(${r.review?.field ?? ''}::text, ''),
@@ -438,6 +439,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               "matcherVersion" = EXCLUDED."matcherVersion",
               "profileVersion" = EXCLUDED."profileVersion",
               "eligibilityVersion" = EXCLUDED."eligibilityVersion",
+              "locationTier" = EXCLUDED."locationTier",
               outcome = EXCLUDED.outcome, unverified = EXCLUDED.unverified,
               "reviewRule" = EXCLUDED."reviewRule", "reviewField" = EXCLUDED."reviewField",
               "stackScore" = EXCLUDED."stackScore", checks = EXCLUDED.checks, "updatedAt" = now(),
@@ -520,7 +522,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const { raw } = this.db;
     const rows = await this.db.query(
       raw.sql`SELECT "profileId", "userId", "jobId", "extractionId", "factsHash",
-          "profileVersion", "eligibilityVersion", outcome,
+          "profileVersion", "eligibilityVersion", "locationTier", outcome,
           unverified, "reviewRule", "reviewField", "stackScore", checks
         FROM job_matches WHERE "jobId" = ${jobId}::uuid
         ORDER BY "profileId" ASC`
@@ -532,6 +534,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
           factsHash: TEXT,
           profileVersion: 'pg/int4@1',
           eligibilityVersion: 'pg/int4@1',
+          locationTier: 'pg/int2@1',
           outcome: TEXT,
           unverified: BOOL,
           reviewRule: TEXT,
@@ -560,17 +563,11 @@ export class PrismaMatcherRepository extends MatcherRepository {
             },
       stackScore: r.stackScore === null ? null : Number(r.stackScore),
       checks: r.checks as unknown as Check[],
-      locationTier: storedTier(r.checks as unknown as Check[]),
+      locationTier: toTier(r.locationTier),
     }));
   }
 }
 
-/** The tier a stored location check recorded (`detail.tier`); null on a check from before tiers. */
-function storedTier(checks: Check[]): LocationTier | null {
-  const detail = checks.find((c) => c.rule === 'location')?.detail;
-  const tier =
-    detail && typeof detail === 'object' && 'tier' in detail
-      ? detail.tier
-      : null;
-  return tier === 1 || tier === 2 || tier === 3 || tier === 4 ? tier : null;
+function toTier(v: unknown): LocationTier | null {
+  return v === 1 || v === 2 || v === 3 || v === 4 ? v : null;
 }

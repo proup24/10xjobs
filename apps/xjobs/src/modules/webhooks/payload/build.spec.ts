@@ -29,6 +29,7 @@ const input = (over: Partial<PayloadInput> = {}): PayloadInput => ({
     id: 'm1',
     unverified: false,
     stackScore: 0.72,
+    locationTier: 3,
     trigger: 'decision',
     checks: [
       { rule: 'seniority', outcome: 'pass', reason: 'senior is wanted' },
@@ -102,6 +103,7 @@ describe('buildMatchPayload', () => {
       position: 'backend_engineer',
       label: 'Backend engineer',
     });
+    expect(p.match?.locationTier).toBe(3);
     expect(p.match?.reasons).toEqual([
       { check: 'seniority', outcome: 'pass', summary: 'Senior is wanted' },
       { check: 'stack', outcome: 'fail', summary: 'Too little overlap' },

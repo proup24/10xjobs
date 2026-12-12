@@ -11,6 +11,8 @@ export interface PayloadInput {
     checks: unknown;
     unverified: boolean;
     stackScore: number | null;
+    /** `job_matches.locationTier`; null on a match decided before tiers. */
+    locationTier: 1 | 2 | 3 | 4 | null;
     trigger: WebhookTrigger;
   } | null;
   /** The sent email of an `emailed` delivery (`email_sends`); unset or null otherwise. */
@@ -69,6 +71,8 @@ export interface WebhookPayloadV1 {
     id: string;
     unverified: boolean;
     stackScore: number | null;
+    /** Where the job is relative to the profile: 1 office near you, 2 remote in your country, 3 remote in your region or worldwide, 4 remote with limits to check; null before tiers. */
+    locationTier: 1 | 2 | 3 | 4 | null;
     reasons: {
       check: string;
       outcome: 'pass' | 'fail' | 'unknown';
@@ -324,6 +328,7 @@ function build(
       id: match.id,
       unverified: match.unverified,
       stackScore: match.stackScore,
+      locationTier: match.locationTier,
       reasons: checkLines(match.checks, labels).map(({ rule, mark, text }) => ({
         check: rule,
         outcome: mark,
@@ -391,6 +396,7 @@ const EXAMPLE_INPUT: PayloadInput = {
     id: NIL,
     unverified: false,
     stackScore: 0.72,
+    locationTier: 3,
     trigger: 'decision',
     checks: [
       {
