@@ -84,8 +84,6 @@ describe('accounts', () => {
       userId: a.id,
       profileId,
       technology: 'typescript',
-      domain: 'backend',
-      mastery: 8,
     });
 
     const { error } = await admin().auth.admin.deleteUser(a.id);

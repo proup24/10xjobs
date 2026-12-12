@@ -51,8 +51,7 @@ export const seedSkill = (userId: string, profileId: string) =>
     userId,
     profileId,
     technology: 'typescript',
-    domain: 'backend',
-    mastery: 8,
+    isMain: true,
   });
 
 /** Removes userId's setup draft, if any. */

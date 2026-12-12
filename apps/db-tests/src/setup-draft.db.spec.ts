@@ -17,14 +17,12 @@ afterAll(cleanupTestUsers);
 
 type Skill = {
   technology: string;
-  domain: string;
-  mastery: number;
-  importance: number;
+  isMain: boolean;
 };
 
 const twoSkills: Skill[] = [
-  { technology: 'typescript', domain: 'backend', mastery: 8, importance: 5 },
-  { technology: 'rust', domain: 'backend', mastery: 4, importance: 9 },
+  { technology: 'typescript', isMain: true },
+  { technology: 'rust', isMain: false },
 ];
 
 async function adminSelect(
@@ -52,9 +50,7 @@ const stackOf = async (profileId: string): Promise<Skill[]> =>
   (await adminSelect('profile_skills', 'profileId', profileId))
     .map((r) => ({
       technology: r['technology'] as string,
-      domain: r['domain'] as string,
-      mastery: r['mastery'] as number,
-      importance: r['importance'] as number,
+      isMain: r['isMain'] as boolean,
     }))
     .sort((x, y) => x.technology.localeCompare(y.technology));
 
@@ -218,8 +214,8 @@ describe('replace_profile_skills', () => {
   });
 
   const newStack: Skill[] = [
-    { technology: 'go', domain: 'devops', mastery: 6, importance: 5 },
-    { technology: 'python', domain: 'data', mastery: 3, importance: 10 },
+    { technology: 'go', isMain: true },
+    { technology: 'python', isMain: true },
   ];
 
   it('replace_profile_skills swaps the stack on a draft', async () => {
@@ -254,8 +250,8 @@ describe('replace_profile_skills', () => {
     const profileId = await seedProfile(a.id);
     await seedSkill(a.id, profileId);
     const other: Skill[] = [
-      { technology: 'go', domain: 'devops', mastery: 2, importance: 1 },
-      { technology: 'rust', domain: 'backend', mastery: 7, importance: 6 },
+      { technology: 'go', isMain: true },
+      { technology: 'rust', isMain: false },
     ];
 
     const results = await Promise.all([

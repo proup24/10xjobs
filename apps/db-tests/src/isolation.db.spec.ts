@@ -178,8 +178,6 @@ describe('profiles and skills', () => {
       userId: a.id,
       profileId: bProfile,
       technology: 'rust',
-      domain: 'backend',
-      mastery: 5,
     });
     expect(error?.code).toBe('42501');
     const { data } = await admin()
@@ -196,8 +194,6 @@ describe('profiles and skills', () => {
       userId: a.id,
       profileId: bProfile,
       technology: 'rust',
-      domain: 'backend',
-      mastery: 5,
     });
     expect(error).not.toBeNull();
   });

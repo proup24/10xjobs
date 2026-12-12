@@ -103,10 +103,8 @@ export const ownedTables: OwnedTable[] = [
       userId,
       profileId: await seedProfile(userId),
       technology: 'rust',
-      domain: 'backend',
-      mastery: 5,
     }),
-    patch: { mastery: 6 },
+    patch: { isMain: false },
     canDelete: true,
   },
   {

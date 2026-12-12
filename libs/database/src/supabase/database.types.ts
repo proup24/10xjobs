@@ -2038,10 +2038,8 @@ export type Database = {
       profile_skills: {
         Row: {
           createdAt: string;
-          domain: string;
           id: string;
-          importance: number;
-          mastery: number;
+          isMain: boolean;
           profileId: string;
           technology: string;
           updatedAt: string;
@@ -2050,10 +2048,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           createdAt?: string;
-          domain: string;
           id: string;
-          importance?: number;
-          mastery: number;
+          isMain?: boolean;
           profileId: string;
           technology: string;
           updatedAt?: string;
@@ -2061,10 +2057,8 @@ export type Database = {
         };
         Update: {
           createdAt?: string;
-          domain?: string;
           id?: string;
-          importance?: number;
-          mastery?: number;
+          isMain?: boolean;
           profileId?: string;
           technology?: string;
           updatedAt?: string;
@@ -2701,6 +2695,7 @@ export type Database = {
           family: string | null;
           firstSeenAt: string;
           implies: string[];
+          isLanguage: boolean;
           label: string;
           occurrences: number;
           status: string;
@@ -2713,6 +2708,7 @@ export type Database = {
           family?: string | null;
           firstSeenAt: string;
           implies: string[];
+          isLanguage?: boolean;
           label: string;
           occurrences?: number;
           status: string;
@@ -2724,6 +2720,7 @@ export type Database = {
           family?: string | null;
           firstSeenAt?: string;
           implies?: string[];
+          isLanguage?: boolean;
           label?: string;
           occurrences?: number;
           status?: string;

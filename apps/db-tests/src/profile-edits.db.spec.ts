@@ -147,8 +147,6 @@ describe('published profiles are editable by their owner', () => {
         userId: a.id,
         profileId: id,
         technology: 'go',
-        domain: 'backend',
-        mastery: 5,
       })
       .select('id')
       .single();
@@ -157,7 +155,7 @@ describe('published profiles are editable by their owner', () => {
 
     const updated = await a.client
       .from('profile_skills')
-      .update({ mastery: 2 })
+      .update({ isMain: false })
       .eq('id', skillId)
       .select('id');
     expect(updated.error).toBeNull();
@@ -178,8 +176,8 @@ describe('published profiles are editable by their owner', () => {
     const { id } = await published(a);
     const before = await version(id);
     const stack = [
-      { technology: 'go', domain: 'devops', mastery: 6, importance: 5 },
-      { technology: 'python', domain: 'data', mastery: 3, importance: 10 },
+      { technology: 'go', isMain: true },
+      { technology: 'python', isMain: true },
     ];
     const { error } = await a.client.rpc('replace_profile_skills', {
       p_profile_id: id,
@@ -272,7 +270,7 @@ describe('published profiles are editable by their owner', () => {
     expect(profile.error ? [] : profile.data).toEqual([]);
     const skill = await b.client
       .from('profile_skills')
-      .update({ mastery: 1 })
+      .update({ isMain: false })
       .eq('id', skillId)
       .select();
     expect(skill.error ? [] : skill.data).toEqual([]);
@@ -300,8 +298,6 @@ describe('published profiles are editable by their owner', () => {
           userId,
           profileId: id,
           technology: 'rust',
-          domain: 'backend',
-          mastery: 5,
         })
         .select();
       expect(attempt.error ? [] : attempt.data).toEqual([]);

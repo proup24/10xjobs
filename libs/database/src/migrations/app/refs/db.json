@@ -1,5 +1,5 @@
 {
-  "hash": "5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9",
+  "hash": "c69828a778042f407efae45cee9edac1b610d0302a20844a9c7dc260134e0186",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -93,6 +93,11 @@
     "remote-also-ok-grants",
     "remote-also-ok-move",
     "setup-remote-also-ok-draft",
-    "setup-remote-also-ok-setup"
+    "setup-remote-also-ok-setup",
+    "stack-skills-from-draft",
+    "stack-skills-from-setup",
+    "stack-skills-merge-seed",
+    "stack-skills-replace-skills",
+    "stack-skills-tag-data"
   ]
 }

@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9'>;
+  StorageHashBase<'c69828a778042f407efae45cee9edac1b610d0302a20844a9c7dc260134e0186'>;
 export type ExecutionHash =
   ExecutionHashBase<'1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d'>;
 export type ProfileHash =
@@ -337,30 +337,6 @@ type FieldTypeOverrides = {
           readonly input: 'draft' | 'published';
         };
       };
-      readonly ProfileSkill: {
-        readonly domain: {
-          readonly output:
-            | 'backend'
-            | 'frontend'
-            | 'fullstack'
-            | 'mobile'
-            | 'devops'
-            | 'data'
-            | 'ml'
-            | 'security'
-            | 'qa';
-          readonly input:
-            | 'backend'
-            | 'frontend'
-            | 'fullstack'
-            | 'mobile'
-            | 'devops'
-            | 'data'
-            | 'ml'
-            | 'security'
-            | 'qa';
-        };
-      };
       readonly QuerySearchBuilder: {
         readonly channel: {
           readonly output:
@@ -497,30 +473,6 @@ type ColumnTypeOverrides = {
           'phone' | 'email' | 'linkedin' | 'github' | 'gitlab' | 'portfolio' | 'website' | 'other';
         readonly input:
           'phone' | 'email' | 'linkedin' | 'github' | 'gitlab' | 'portfolio' | 'website' | 'other';
-      };
-    };
-    readonly profile_skills: {
-      readonly domain: {
-        readonly output:
-          | 'backend'
-          | 'frontend'
-          | 'fullstack'
-          | 'mobile'
-          | 'devops'
-          | 'data'
-          | 'ml'
-          | 'security'
-          | 'qa';
-        readonly input:
-          | 'backend'
-          | 'frontend'
-          | 'fullstack'
-          | 'mobile'
-          | 'devops'
-          | 'data'
-          | 'ml'
-          | 'security'
-          | 'qa';
       };
     };
     readonly profiles: {
@@ -1328,10 +1280,8 @@ export namespace Models {
   };
   export type public_ProfileSkill = {
     createdAt: FieldOutputTypes['public']['ProfileSkill']['createdAt'];
-    domain: FieldOutputTypes['public']['ProfileSkill']['domain'];
     id: FieldOutputTypes['public']['ProfileSkill']['id'];
-    importance: FieldOutputTypes['public']['ProfileSkill']['importance'];
-    mastery: FieldOutputTypes['public']['ProfileSkill']['mastery'];
+    isMain: FieldOutputTypes['public']['ProfileSkill']['isMain'];
     profileId: FieldOutputTypes['public']['ProfileSkill']['profileId'];
     technology: FieldOutputTypes['public']['ProfileSkill']['technology'];
     updatedAt: FieldOutputTypes['public']['ProfileSkill']['updatedAt'];
@@ -1491,6 +1441,7 @@ export namespace Models {
     family: FieldOutputTypes['public']['TechTag']['family'];
     firstSeenAt: FieldOutputTypes['public']['TechTag']['firstSeenAt'];
     implies: FieldOutputTypes['public']['TechTag']['implies'];
+    isLanguage: FieldOutputTypes['public']['TechTag']['isLanguage'];
     label: FieldOutputTypes['public']['TechTag']['label'];
     occurrences: FieldOutputTypes['public']['TechTag']['occurrences'];
     status: FieldOutputTypes['public']['TechTag']['status'];
@@ -5959,32 +5910,20 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
-                readonly domain: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly importance: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
+                readonly isMain: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
                   readonly nullable: false;
                   readonly default: {
                     readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'pg/int4@1', 5>;
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
-                  readonly many: false;
-                };
-                readonly mastery: {
-                  readonly dataType: 'pg/int4';
-                  readonly codecId: 'pg/int4@1';
-                  readonly nullable: false;
                   readonly many: false;
                 };
                 readonly profileId: {
@@ -6015,9 +5954,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [
-                { readonly columns: readonly ['profileId', 'technology', 'domain'] },
-              ];
+              uniques: readonly [{ readonly columns: readonly ['profileId', 'technology'] }];
               indexes: readonly [
                 {
                   readonly name: 'profile_skills_profileId_userId_idx_2d3ae1fb';
@@ -7331,6 +7268,16 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                   readonly many: { readonly elementNullable: false };
+                };
+                readonly isLanguage: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
                 };
                 readonly label: {
                   readonly dataType: 'pg/text';
@@ -12384,21 +12331,13 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
-              readonly domain: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
-              readonly importance: {
+              readonly isMain: {
                 readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
-              };
-              readonly mastery: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly profileId: {
                 readonly nullable: false;
@@ -12449,10 +12388,8 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
-                readonly domain: { readonly column: 'domain' };
                 readonly id: { readonly column: 'id' };
-                readonly importance: { readonly column: 'importance' };
-                readonly mastery: { readonly column: 'mastery' };
+                readonly isMain: { readonly column: 'isMain' };
                 readonly profileId: { readonly column: 'profileId' };
                 readonly technology: { readonly column: 'technology' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -13367,6 +13304,10 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
                 readonly many: { readonly elementNullable: false };
               };
+              readonly isLanguage: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly label: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -13391,6 +13332,7 @@ type ContractBase = Omit<
                 readonly family: { readonly column: 'family' };
                 readonly firstSeenAt: { readonly column: 'firstSeenAt' };
                 readonly implies: { readonly column: 'implies' };
+                readonly isLanguage: { readonly column: 'isLanguage' };
                 readonly label: { readonly column: 'label' };
                 readonly occurrences: { readonly column: 'occurrences' };
                 readonly status: { readonly column: 'status' };

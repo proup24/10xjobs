@@ -16,14 +16,12 @@ afterAll(cleanupTestUsers);
 
 type Skill = {
   technology: string;
-  domain: string;
-  mastery: number;
-  importance: number;
+  isMain: boolean;
 };
 
 const twoSkills: Skill[] = [
-  { technology: 'typescript', domain: 'backend', mastery: 8, importance: 5 },
-  { technology: 'rust', domain: 'backend', mastery: 4, importance: 9 },
+  { technology: 'typescript', isMain: true },
+  { technology: 'rust', isMain: false },
 ];
 
 async function adminSelect(
