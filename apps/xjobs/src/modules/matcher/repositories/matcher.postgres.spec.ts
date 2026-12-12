@@ -670,7 +670,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
     });
 
-    it('builds locations.remote from work places, then remoteAlsoOk', async () => {
+    it('loads the work places (no clearance) and remoteAlsoOk apart, and only the office locations', async () => {
       const p = await profile();
       const none = await profile();
       await db.orm.public.Profile.where({ id: p.id }).updateAll({
@@ -695,16 +695,20 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const byId = new Map(
         (await repo.listPublishedProfiles()).map((x) => [x.id, x]),
       );
-      expect(byId.get(p.id)?.locations.remote).toEqual([
-        { kind: 'country', code: 'MA' },
-        { kind: 'region', code: 'EU' },
-        { kind: 'region', code: 'EMEA' },
-        { kind: 'country', code: 'US' },
-      ]);
-      // No residence, no authorization: only the also-OK places (EMEA here).
-      expect(byId.get(none.id)?.locations.remote).toEqual([
-        { kind: 'region', code: 'EMEA' },
-      ]);
+      expect(byId.get(p.id)).toMatchObject({
+        workPlaces: ['MA', 'EU'],
+        remoteAlsoOk: [
+          { kind: 'region', code: 'EMEA' },
+          { kind: 'country', code: 'MA' },
+          { kind: 'country', code: 'US' },
+        ],
+      });
+      expect(byId.get(p.id)?.locations).toEqual({ hybrid: [], onsite: [] });
+      // No residence, no authorization: no work place.
+      expect(byId.get(none.id)).toMatchObject({
+        workPlaces: [],
+        remoteAlsoOk: [{ kind: 'region', code: 'EMEA' }],
+      });
     });
 
     it('loads acceptsOtherPostingLanguages with the profile', async () => {

@@ -1,7 +1,14 @@
 import type { JobFactsDocument } from 'src/modules/facts/schema/facts';
-import type { PlacesByArrangement } from 'src/modules/users/types/place.types';
+import type { Place } from 'src/modules/users/types/place.types';
 
 export type CheckOutcome = 'pass' | 'fail' | 'unknown';
+
+/**
+ * Where a job lands for the user: 1 surely open to them (anywhere, where they live or can
+ * work, or an office place they want), 2 region not stated (or not recognised), 3 in an
+ * "OK too" place, 4 rejected on location.
+ */
+export type LocationTier = 1 | 2 | 3 | 4;
 export type RuleName =
   | 'position'
   | 'seniority'
@@ -77,7 +84,12 @@ export interface MatchProfile {
   /** Minutes. */
   timezoneMin: number;
   timezoneMax: number;
-  locations: PlacesByArrangement;
+  /** Hybrid and onsite places wanted; an empty list means that arrangement is not wanted. Remote is always wanted. */
+  locations: Record<'hybrid' | 'onsite', Place[]>;
+  /** Regions and countries remote jobs may be limited to besides the work places (tier 3). */
+  remoteAlsoOk: Place[];
+  /** Where the user lives and can legally work, as upper-cased region or country codes (`workPlaceCodes`). */
+  workPlaces: string[];
   skills: MatchSkill[];
   /** Minimum pay: all three set, or none. */
   salaryMin: number | null;

@@ -16,16 +16,21 @@ const ctx: MatchContext = {
   rates: new Map(),
 };
 
-const worldwide = {
+const worldwide: JobFactsDocument['openings'][number] = {
   arrangements: ['remote'],
-  places: [{ kind: 'worldwide' }],
-  placeStrictness: 'limit',
+  places: [],
+  scope: { kind: 'anywhere', places: [], quote: '' },
   timezones: [],
   quote: '',
   confidence: 'sure',
   arrangementSource: 'description',
   placesSource: 'description',
-} as unknown as JobFactsDocument['openings'][number];
+  scopeSource: 'description',
+};
+const gbOnly: JobFactsDocument['openings'][number] = {
+  ...worldwide,
+  scope: { kind: 'stated', places: [{ kind: 'country', code: 'GB' }], quote: '' },
+};
 
 const passingDoc = (edit?: (d: JobFactsDocument) => void) =>
   factsDoc((d) => {
@@ -309,19 +314,13 @@ describe('decide', () => {
         },
       };
       const p = exampleProfile();
-      p.locations.remote = [{ kind: 'region', code: 'UK' }];
+      p.workPlaces = ['MA'];
       p.eligibility = { ...p.eligibility, residenceCountry: 'MA' };
       const d = decide(
         job(
           passingDoc((x) => {
             x.techStack.value = null;
-            x.openings = [
-              {
-                ...structuredClone(worldwide),
-                places: [{ kind: 'country', code: 'GB' }],
-                placeStrictness: 'label',
-              },
-            ];
+            x.openings = [structuredClone(gbOnly)];
           }),
         ),
         p,
@@ -371,10 +370,13 @@ describe('decide', () => {
       x.position.value = { roleKind: expected.roleKind, title: 'x' };
       x.seniority.value = expected.seniority;
       x.yearsRequired.value = expected.yearsRequired;
-      x.openings = expected.openings.map((o: object) => ({
-        ...structuredClone(worldwide),
-        ...o,
-      }));
+      x.openings = expected.openings.map(
+        ({ placeStrictness: _, ...o }: { placeStrictness: string }) => ({
+          ...structuredClone(worldwide),
+          scope: { kind: 'unstated', places: [], quote: '' },
+          ...o,
+        }),
+      );
       x.techStack.value = {
         requirements: expected.requirements.map(
           (r: { text: string; code: string; kind: 'main' }) => ({
@@ -398,10 +400,12 @@ describe('decide', () => {
     expect(by.stack).toBe('fail');
     expect(d.unverified).toBe(false);
     expect(by.seniority).toBe('unknown');
-    expect(by.location).toBe('unknown');
+    // A remote opening with no region stated is tier 2.
+    expect(by.location).toBe('pass');
+    expect(d.locationTier).toBe(2);
   });
 
-  it('rejects a UK-only remote job for a Moroccan resident', () => {
+  it('rejects a GB-only remote job for a Moroccan resident with no OK-too place, tier 4', () => {
     const ukCtx: MatchContext = {
       ...ctx,
       places: {
@@ -411,39 +415,69 @@ describe('decide', () => {
       },
     };
     const p = exampleProfile();
-    p.locations.remote = [{ kind: 'region', code: 'UK' }];
+    p.workPlaces = ['MA'];
     p.eligibility = { ...p.eligibility, residenceCountry: 'MA' };
     const d = decide(
       job(
         passingDoc((x) => {
-          x.openings = [
-            {
-              ...structuredClone(worldwide),
-              places: [{ kind: 'country', code: 'GB' }],
-              placeStrictness: 'label',
-            },
-          ];
+          x.openings = [structuredClone(gbOnly)];
         }),
       ),
       p,
       ukCtx,
     );
     expect(d.outcome).toBe('rejected');
-    expect(d.checks.find((c) => c.rule === 'location')).toMatchObject({
+    expect(d.locationTier).toBe(4);
+    const location = d.checks.find((c) => c.rule === 'location');
+    expect(location).toMatchObject({
       outcome: 'fail',
       reason:
-        'job location (remote in GB, stated in the description) requires living there; you live in MA',
+        'job location (remote, hiring in GB) hires only in GB; not where you live or can work, and not in your OK-too places',
+      detail: { tier: 4 },
     });
+    // The tier is the decision's, not a field of the stored check.
+    expect(location).not.toHaveProperty('tier');
+  });
+
+  it('qualifies the same job at tier 3 when GB is in an OK-too region', () => {
+    const p = exampleProfile();
+    p.workPlaces = ['MA'];
+    p.remoteAlsoOk = [{ kind: 'region', code: 'UK' }];
+    const d = decide(
+      job(passingDoc((x) => (x.openings = [structuredClone(gbOnly)]))),
+      p,
+      {
+        ...ctx,
+        places: {
+          countriesOfRegion: new Map([['UK', new Set(['GB'])]]),
+          countryOfCity: new Map(),
+          countries: new Set(['GB', 'MA']),
+        },
+      },
+    );
+    expect(d.outcome).toBe('qualified');
+    expect(d.locationTier).toBe(3);
+  });
+
+  it('a remote job open anywhere is tier 1', () => {
+    expect(decide(job(passingDoc()), exampleProfile(), ctx).locationTier).toBe(
+      1,
+    );
   });
 
   describe('review', () => {
-    const berlinOnsite = {
+    const berlin = {
+      kind: 'city' as const,
+      name: 'Berlin',
+      countryCode: 'DE',
+      cityId: 'berlin',
+    };
+    const berlinOnsite: JobFactsDocument['openings'][number] = {
       ...structuredClone(worldwide),
       arrangements: ['onsite'],
-      places: [
-        { kind: 'city', name: 'Berlin', countryCode: 'DE', cityId: 'berlin' },
-      ],
-    } as JobFactsDocument['openings'][number];
+      places: [berlin],
+      scope: { kind: 'stated', places: [berlin], quote: '' },
+    };
 
     it('a tech_lead profile without lead in its seniorities is rejected on position for a lead role', () => {
       const d = decide(
@@ -642,17 +676,16 @@ describe('decide', () => {
 
     it('a LinkedIn opening counts as sure', () => {
       const p = exampleProfile();
-      p.locations.remote = [];
       const d = decide(
         job(
           passingDoc((x) => {
             x.openings = [
               {
                 ...berlinOnsite,
-                placeStrictness: 'label',
                 arrangementSource: 'linkedin',
                 placesSource: 'linkedin',
-                confidence: 'sure',
+                scopeSource: 'linkedin',
+                confidence: 'unsure',
               },
             ];
           }),
@@ -674,7 +707,6 @@ describe('decide', () => {
             x.openings = [
               {
                 ...berlinOnsite,
-                placeStrictness: 'limit',
                 confidence: 'unsure',
               },
             ];
@@ -685,6 +717,8 @@ describe('decide', () => {
       );
       expect(d.outcome).toBe('review');
       expect(d.review).toEqual({ rule: 'location', field: 'openings' });
+      // A review keeps the tier of the failure it rests on.
+      expect(d.locationTier).toBe(4);
     });
 
     const unsureNotSwe = (
