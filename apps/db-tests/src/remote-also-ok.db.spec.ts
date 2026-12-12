@@ -17,7 +17,7 @@ import {
 afterAll(cleanupTestUsers);
 
 const MIGRATION = join(
-  import.meta.dirname,
+  __dirname,
   '../../../libs/database/src/migrations/app/20261212T0050_remote_also_ok/ops.json',
 );
 

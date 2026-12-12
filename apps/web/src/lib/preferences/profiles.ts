@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@xjobs/database/types';
 import type { Place } from '@/lib/setup/answers';
 import { loadError } from '@/lib/setup/load';
-import { readPlaces } from '@/lib/setup/mapping';
+import { readPlaces, readRemoteAlsoOk } from '@/lib/setup/mapping';
 
 export const MAX_PROFILES = 5;
 
@@ -30,7 +30,7 @@ export async function loadProfileList(
   const r = await supabase
     .from('profiles')
     .select(
-      'id, position, locations, resumeKey, state, postSearch, boardSearch, indeedSearch',
+      'id, position, locations, remoteAlsoOk, resumeKey, state, postSearch, boardSearch, indeedSearch',
     )
     .order('createdAt', { ascending: true })
     .order('id', { ascending: true });
@@ -38,8 +38,11 @@ export async function loadProfileList(
   return (r.data ?? []).map((row) => ({
     id: row.id,
     position: row.position,
-    // Hybrid places come first, then onsite.
-    firstPlace: readPlaces(row.locations)[0]?.place ?? null,
+    // The OK-too place tells profiles apart best; else the first hybrid, then onsite, place.
+    firstPlace:
+      readRemoteAlsoOk(row.remoteAlsoOk)[0] ??
+      readPlaces(row.locations)[0]?.place ??
+      null,
     hasResume: row.resumeKey !== null,
     state: row.state === 'published' ? 'published' : 'draft',
     postSearch: row.postSearch === true,

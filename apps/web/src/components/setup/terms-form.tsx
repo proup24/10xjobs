@@ -176,11 +176,12 @@ const WORK_KINDS = new Set(['work-permit', 'citizenship', 'residency']);
 /** Where the user lives and can work, in one sentence; a clearance is not a right to work. */
 function livingLine(
   eligibility: EligibilityAnswers | null,
-  countries: PickerOption[],
+  lists: { regions: PickerOption[]; countries: PickerOption[] },
 ): string {
   if (!eligibility) return 'Add where you live in the eligibility step.';
   const name = (code: string) =>
-    countries.find((c) => c.value === code)?.label ?? code;
+    [...lists.countries, ...lists.regions].find((c) => c.value === code)
+      ?.label ?? code;
   const living = eligibility.residenceCountry;
   const work = [
     ...new Set(
@@ -365,7 +366,7 @@ export function TermsForm({
             authorization.
           </FieldDescription>
           <p className="text-sm">
-            {livingLine(eligibility, lists.countries)}{' '}
+            {livingLine(eligibility, lists)}{' '}
             <TextLink href={eligibilityHref}>Change your eligibility</TextLink>
           </p>
           <RemoteAlsoOkPicker

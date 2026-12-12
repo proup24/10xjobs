@@ -186,12 +186,15 @@ export function Review({
   const termsRows: Row[] = [
     {
       term: "Where you'd work",
-      values: terms.places.map((row) => {
-        const ways = [row.hybrid && 'Hybrid', row.onsite && 'On-site'].filter(
-          Boolean,
-        );
-        return `${placeLabel(row.place)}: ${ways.join(', ')}`;
-      }),
+      values: terms.places.length
+        ? terms.places.map((row) => {
+            const ways = [
+              row.hybrid && 'Hybrid',
+              row.onsite && 'On-site',
+            ].filter(Boolean);
+            return `${placeLabel(row.place)}: ${ways.join(', ')}`;
+          })
+        : ['Remote only'],
     },
     {
       term: 'Remote jobs OK too',

@@ -66,6 +66,7 @@ function setup(
   initial: TermsAnswers | null = SAVED,
   onSave = vi.fn().mockResolvedValue({ status: 'saved' }),
   hasProfile = false,
+  authorizations: { kind: string; place: string }[] = [],
 ) {
   const onSaved = vi.fn();
   const onStatusChange = vi.fn();
@@ -83,7 +84,7 @@ function setup(
       eligibility={{
         residenceCountry: 'DE',
         acceptsSponsorship: false,
-        authorizations: [],
+        authorizations: authorizations as never,
         noneConfirmed: true,
       }}
       eligibilityHref="/setup/eligibility"
@@ -345,6 +346,11 @@ describe('TermsForm', () => {
       expect(
         screen.getByRole('link', { name: /eligibility/i }).getAttribute('href'),
       ).toBe('/setup/eligibility');
+    });
+
+    it('names a region you can work in, not its code', () => {
+      setup(SAVED, undefined, false, [{ kind: 'work-permit', place: 'WEU' }]);
+      expect(screen.getByText(/can work in Western Europe\./)).toBeTruthy();
     });
 
     it('offers regions and countries, never cities', async () => {

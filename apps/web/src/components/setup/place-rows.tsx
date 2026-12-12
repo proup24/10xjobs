@@ -175,7 +175,7 @@ export function RemoteAlsoOkPicker({
   options: PlaceOption[];
   error?: string;
 }) {
-  const offered = options.filter((o) => o.kind !== 'City');
+  const offered = options.filter((o) => o.place.kind !== 'city');
   const byKey = new Map(offered.map((o) => [o.value, o]));
   return (
     <Field invalid={Boolean(error)}>
