@@ -1,124 +1,121 @@
-import { SkillDomain } from 'src/common/enums';
+import { Channel, SkillDomain } from 'src/common/enums';
 import type { RankedSkill } from '../types';
-import { Channel } from 'src/common/enums';
 import { linkedinKeywordFits } from '../channels/linkedin_keyword';
 import { roleWords } from '../builders/role-words';
 import { searchSpellings } from '../builders/search-spellings';
-import { technologySets, topTechnologies } from './technology';
+import { technologySets, topSkills, topTechnologies } from './technology';
 
-const skill = (
-  technology: string,
-  importance: number,
-  mastery = 5,
-  domain: SkillDomain = SkillDomain.backend,
-): RankedSkill => ({ technology, importance, mastery, domain });
+const skill = (technology: string, isMain = false): RankedSkill => ({
+  technology,
+  isMain,
+});
+const BACKEND = 'backend_engineer';
 
-describe('topTechnologies', () => {
-  it('orders by importance, then mastery', () => {
+describe('topSkills', () => {
+  it('puts main skills before the others, each group in technology name order', () => {
     expect(
-      topTechnologies([
-        skill('go', 5, 9),
-        skill('rust', 8, 5),
-        skill('nestjs', 8, 5),
-      ]),
-    ).toEqual(['nestjs', 'rust', 'go']);
+      topSkills(
+        [skill('rust'), skill('nestjs', true), skill('go'), skill('aws', true)],
+        BACKEND,
+      ).map(({ technology, isMain }) => [technology, isMain]),
+    ).toEqual([
+      ['aws', true],
+      ['nestjs', true],
+      ['go', false],
+      ['rust', false],
+    ]);
   });
 
-  it('breaks full ties by technology name', () => {
-    expect(topTechnologies([skill('rust', 5, 5), skill('go', 5, 5)])).toEqual([
+  it('gives every skill the domain of the position', () => {
+    const top = topSkills(
+      [skill('react', true), skill('nodejs'), skill('postgresql')],
+      'fullstack_engineer',
+    );
+    expect(top).toHaveLength(3);
+    for (const { domain } of top) expect(domain).toBe(SkillDomain.fullstack);
+  });
+
+  it('counts a technology listed twice once, main if either entry is', () => {
+    expect(
+      topSkills([skill('go'), skill('rust'), skill('go', true)], BACKEND).map(
+        ({ technology, isMain }) => [technology, isMain],
+      ),
+    ).toEqual([
+      ['go', true],
+      ['rust', false],
+    ]);
+  });
+});
+
+describe('topTechnologies', () => {
+  it('orders main first, then technology name', () => {
+    expect(
+      topTechnologies([skill('go'), skill('rust', true), skill('nestjs')]),
+    ).toEqual(['rust', 'go', 'nestjs']);
+  });
+
+  it('searches skills that are not main too', () => {
+    expect(topTechnologies([skill('rust'), skill('go')])).toEqual([
       'go',
       'rust',
     ]);
   });
 
-  it('drops importance 0', () => {
-    expect(topTechnologies([skill('go', 0, 9), skill('rust', 1, 0)])).toEqual([
-      'rust',
-    ]);
-  });
-
-  it('counts a technology under two domains once, at its highest rank', () => {
-    expect(
-      topTechnologies([
-        skill('go', 3, 9),
-        skill('rust', 5, 5),
-        skill('go', 8, 1),
-      ]),
-    ).toEqual(['go', 'rust']);
-  });
-
   it('searches only techs with search wording, never a concept tag such as saas', () => {
     expect(
       topTechnologies([
-        skill('saas', 10, 10),
-        skill('go', 8),
-        skill('microservices', 9),
-        skill('nodejs', 7),
+        skill('saas', true),
+        skill('go', true),
+        skill('microservices'),
+        skill('nodejs'),
       ]),
     ).toEqual(['go', 'nodejs']);
   });
 
   it('gives a profile whose techs all lack search wording the same top technologies as no skills', () => {
     expect(
-      topTechnologies([skill('saas', 10), skill('microservices', 9)]),
+      topTechnologies([skill('saas', true), skill('microservices')]),
     ).toEqual(topTechnologies([]));
-  });
-
-  it('keeps every searchable technology, best first', () => {
-    expect(
-      topTechnologies([
-        skill('go', 1, 5),
-        skill('rust', 2, 5),
-        skill('nestjs', 3, 5),
-        skill('react', 4, 5),
-        skill('postgresql', 5, 5),
-      ]),
-    ).toEqual(['postgresql', 'react', 'nestjs', 'rust', 'go']);
   });
 });
 
 describe('technologySets', () => {
-  const [a, b, c] = ['go', 'rust', 'nestjs'];
-  const skills = [
-    skill(a, 9, 5, SkillDomain.backend),
-    skill(b, 8, 5, SkillDomain.devops),
-    skill(c, 7, 5),
-  ];
+  const skills = [skill('go', true), skill('rust'), skill('nestjs')];
 
-  it('returns one set per technology, with its domain', () => {
-    expect(technologySets(skills, Channel.ASHBY)).toEqual([
-      { technologies: [a], domain: SkillDomain.backend },
-      { technologies: [b], domain: SkillDomain.devops },
-      { technologies: [c], domain: SkillDomain.backend },
+  it('returns one set per technology, each under the position domain', () => {
+    expect(technologySets(skills, 'devops_engineer', Channel.ASHBY)).toEqual([
+      { technologies: ['go'], domain: SkillDomain.devops },
+      { technologies: ['nestjs'], domain: SkillDomain.devops },
+      { technologies: ['rust'], domain: SkillDomain.devops },
     ]);
+  });
+
+  it('gives every set the domain fullstack for a fullstack engineer, on every channel', () => {
+    for (const channel of [
+      Channel.ASHBY,
+      Channel.GREEN_HOUSE,
+      Channel.LINKEDIN_JOB_BOARD,
+    ])
+      for (const set of technologySets(skills, 'fullstack_engineer', channel))
+        expect(set.domain).toBe(SkillDomain.fullstack);
   });
 
   it('returns 1 set for 1 technology', () => {
-    expect(technologySets(skills.slice(0, 1), Channel.ASHBY)).toEqual([
-      { technologies: [a], domain: SkillDomain.backend },
-    ]);
+    expect(technologySets([skill('go', true)], BACKEND, Channel.ASHBY)).toEqual(
+      [{ technologies: ['go'], domain: SkillDomain.backend }],
+    );
   });
 
-  it('takes the domain of the best-ranked entry of a technology', () => {
+  it('returns no sets without a searchable skill', () => {
+    expect(technologySets([], BACKEND, Channel.ASHBY)).toEqual([]);
     expect(
-      technologySets(
-        [
-          skill(a, 3, 9, SkillDomain.devops),
-          skill(a, 8, 1, SkillDomain.backend),
-        ],
-        Channel.ASHBY,
-      ),
-    ).toEqual([{ technologies: [a], domain: SkillDomain.backend }]);
-  });
-
-  it('returns no sets without a ranked skill', () => {
-    expect(technologySets([], Channel.ASHBY)).toEqual([]);
-    expect(technologySets([skill(a, 0, 9)], Channel.ASHBY)).toEqual([]);
+      technologySets([skill('saas', true)], BACKEND, Channel.ASHBY),
+    ).toEqual([]);
   });
 });
 
 describe('technologySets for the LinkedIn job board', () => {
-  it('returns one set holding every top technology, with the first top skill domain', () => {
+  it('returns one set holding every top technology, under the position domain', () => {
     const names = [
       'go',
       'rust',
@@ -129,28 +126,25 @@ describe('technologySets for the LinkedIn job board', () => {
       'sql',
       'aws',
     ];
-    const skills = names.map((name, i) =>
-      skill(
-        name,
-        i === 0 ? 9 : 5,
-        5,
-        i === 0 ? SkillDomain.devops : SkillDomain.backend,
-      ),
+    const skills = names.map((name, i) => skill(name, i === 0));
+    const sets = technologySets(
+      skills,
+      'devops_engineer',
+      Channel.LINKEDIN_JOB_BOARD,
     );
-    const sets = technologySets(skills, Channel.LINKEDIN_JOB_BOARD);
     expect(sets).toHaveLength(1);
     expect(sets[0].technologies).toEqual(topTechnologies(skills));
     expect(sets[0].technologies).toHaveLength(8);
     expect(sets[0].domain).toBe(SkillDomain.devops);
   });
 
-  it('returns no set without a ranked skill', () => {
-    expect(technologySets([], Channel.LINKEDIN_JOB_BOARD)).toEqual([]);
+  it('returns no set without a searchable skill', () => {
+    expect(technologySets([], BACKEND, Channel.LINKEDIN_JOB_BOARD)).toEqual([]);
   });
 
   it('keeps one set per technology on other channels', () => {
-    const skills = [skill('go', 5), skill('rust', 4)];
-    expect(technologySets(skills, Channel.ASHBY)).toHaveLength(2);
+    const skills = [skill('go'), skill('rust')];
+    expect(technologySets(skills, BACKEND, Channel.ASHBY)).toHaveLength(2);
   });
 });
 
@@ -169,14 +163,7 @@ describe('technologySets for the LinkedIn job board, by keyword length', () => {
     'aws',
   ];
   const ranked = (names: string[]) =>
-    names.map((name, i) =>
-      skill(
-        name,
-        10 - Math.floor(i / 2),
-        5,
-        i % 3 === 0 ? SkillDomain.devops : SkillDomain.backend,
-      ),
-    );
+    names.map((name, i) => skill(name, i % 3 === 0));
   const twelve = [
     'typescript',
     'javascript',
@@ -196,6 +183,7 @@ describe('technologySets for the LinkedIn job board, by keyword length', () => {
     const roles = roleWords('backend_engineer', ['en', 'fr']);
     const sets = technologySets(
       ranked(eight),
+      BACKEND,
       Channel.LINKEDIN_JOB_BOARD,
       roles,
     );
@@ -207,7 +195,12 @@ describe('technologySets for the LinkedIn job board, by keyword length', () => {
     const roles = roleWords('backend_engineer', ['en', 'es']);
     const skills = ranked(twelve);
     expect(fits(roles, twelve)).toBe(false);
-    const sets = technologySets(skills, Channel.LINKEDIN_JOB_BOARD, roles);
+    const sets = technologySets(
+      skills,
+      BACKEND,
+      Channel.LINKEDIN_JOB_BOARD,
+      roles,
+    );
     expect(sets.length).toBeGreaterThan(1);
     for (const set of sets) expect(fits(roles, set.technologies)).toBe(true);
     // Every technology once, in rank order, and the fewest sets greedy packing allows.
@@ -220,27 +213,41 @@ describe('technologySets for the LinkedIn job board, by keyword length', () => {
       ).toBe(false);
   });
 
-  it('gives each set the domain of its first technology', () => {
-    const roles = roleWords('backend_engineer', ['en', 'es']);
-    const skills = ranked(twelve);
-    const domainOf = new Map(skills.map((s) => [s.technology, s.domain]));
-    for (const set of technologySets(skills, Channel.LINKEDIN_JOB_BOARD, roles))
-      expect(set.domain).toBe(domainOf.get(set.technologies[0]));
+  it('gives each set the domain of the position', () => {
+    const roles = roleWords('fullstack_engineer', ['en', 'es']);
+    const sets = technologySets(
+      ranked(twelve),
+      'fullstack_engineer',
+      Channel.LINKEDIN_JOB_BOARD,
+      roles,
+    );
+    expect(sets.length).toBeGreaterThan(1);
+    for (const set of sets) expect(set.domain).toBe(SkillDomain.fullstack);
   });
 
   it('packs the same whatever the input order', () => {
     const roles = roleWords('backend_engineer', ['en', 'es']);
     const skills = ranked(twelve);
-    const expected = technologySets(skills, Channel.LINKEDIN_JOB_BOARD, roles);
+    const expected = technologySets(
+      skills,
+      BACKEND,
+      Channel.LINKEDIN_JOB_BOARD,
+      roles,
+    );
     for (const order of [
       [...skills].reverse(),
       [...skills.slice(5), ...skills.slice(0, 5)],
     ])
-      expect(technologySets(order, Channel.LINKEDIN_JOB_BOARD, roles)).toEqual(
-        expected,
-      );
+      expect(
+        technologySets(order, BACKEND, Channel.LINKEDIN_JOB_BOARD, roles),
+      ).toEqual(expected);
     expect(
-      technologySets(skills, Channel.LINKEDIN_JOB_BOARD, [...roles].reverse()),
+      technologySets(
+        skills,
+        BACKEND,
+        Channel.LINKEDIN_JOB_BOARD,
+        [...roles].reverse(),
+      ),
     ).toEqual(expected);
   });
 
@@ -249,7 +256,8 @@ describe('technologySets for the LinkedIn job board, by keyword length', () => {
     const roles = Array.from({ length: 24 }, (_, i) => `role${i}`);
     expect(fits(roles, ['nodejs'])).toBe(false);
     const sets = technologySets(
-      [skill('go', 9), skill('nodejs', 8), skill('rust', 7)],
+      [skill('go', true), skill('nodejs'), skill('rust')],
+      BACKEND,
       Channel.LINKEDIN_JOB_BOARD,
       roles,
     );

@@ -7,5 +7,5 @@ export {
   type CheckLine,
   type Labels,
 } from './checks';
-export { sendFit, type SendFit } from './send-fit';
+export { sendFit, type LocationWhy, type SendFit } from './send-fit';
 export { SEND_FIT_CASES, type SendFitCase } from './send-fit.cases';

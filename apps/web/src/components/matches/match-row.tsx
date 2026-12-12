@@ -60,6 +60,16 @@ export function MatchRowLink({
             {text}
           </Badge>
         ))}
+        {job.tierLabel && (
+          // The label can be long ("probably US only (401(k) match), the form may ask for work
+          // authorization"): let it wrap on a narrow screen instead of clipping.
+          <Badge
+            variant="warning"
+            className="h-auto max-w-full whitespace-normal py-0.5"
+          >
+            {job.tierLabel}
+          </Badge>
+        )}
         {showProfiles &&
           job.rows.map((r) => (
             <Badge key={r.profileId} variant="outline">

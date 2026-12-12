@@ -25,7 +25,7 @@ export function postRecipes(
 ): QuerySearchRecipe[] {
   const positionWords = [...(POST_POSITION_WORDS[input.position] ?? [])];
   if (positionWords.length === 0) return [];
-  const ranked = topSkills(input.skills);
+  const ranked = topSkills(input.skills, input.position);
   if (ranked.length === 0) return [];
   const domains = new Map(
     ranked.map((skill) => [skill.technology, skill.domain]),

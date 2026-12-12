@@ -43,8 +43,8 @@ const jobAnswers: JobAnswers = {
   yearsOfExperience: 6,
   seniorities: ['senior'],
   techs: [
-    { code: 'typescript', rating: 5 },
-    { code: 'saas', rating: 3 },
+    { code: 'typescript', main: true },
+    { code: 'saas', main: false },
   ],
   languages: [{ lang: 'en', level: 'fluent' }],
   acceptsOtherPostingLanguages: false,
@@ -188,19 +188,41 @@ describe('jobSchema', () => {
     ]);
   });
 
-  it('needs every tech rated, at the tech row', () => {
-    expect(
-      paths(job, {
-        ...jobAnswers,
-        techs: [jobAnswers.techs[0], { code: 'saas', rating: null }],
-      }),
-    ).toEqual(['techs.1.rating']);
+  it('needs one main-stack tech', () => {
+    const r = job.safeParse({
+      ...jobAnswers,
+      techs: [{ code: 'typescript', main: false }],
+    });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
+      ['techs', 'Mark at least one main-stack technology'],
+    ]);
+  });
+
+  it('reads an old draft tech with a rating as not main', () => {
+    const draft = parseDraft({
+      version: 1,
+      job: { ...jobAnswers, techs: [{ code: 'react', rating: 4 }] },
+    });
+    expect(draft?.job?.techs).toEqual([{ code: 'react', main: false }]);
+    const r = job.safeParse(draft?.job);
+    expect(r.error?.issues.map((i) => i.message)).toEqual([
+      'Mark at least one main-stack technology',
+    ]);
+  });
+
+  it('reads a tech with no main flag as not main', () => {
+    const r = job.safeParse({
+      ...jobAnswers,
+      techs: [{ code: 'typescript' }],
+    });
+    expect(r.success).toBe(false);
   });
 
   it('needs one tech we can search for', () => {
     const r = job.safeParse({
       ...jobAnswers,
-      techs: [{ code: 'saas', rating: 3 }],
+      techs: [{ code: 'saas', main: true }],
     });
     expect(r.success).toBe(false);
     expect(r.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
@@ -514,10 +536,10 @@ describe('parseDraft', () => {
       version: 1,
       job: {
         ...jobAnswers,
-        techs: [{ code: 'typescript', rating: 5, starred: true }],
+        techs: [{ code: 'typescript', main: true, starred: true }],
       },
     });
-    expect(r?.job?.techs).toEqual([{ code: 'typescript', rating: 5 }]);
+    expect(r?.job?.techs).toEqual([{ code: 'typescript', main: true }]);
   });
 
   it('is null when an answer has the wrong shape', () => {

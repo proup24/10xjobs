@@ -461,6 +461,30 @@ describe('sendFitText', () => {
       sendFitText({ code: 'location_unconfirmed', why: 'other' }, label),
     ).toBe(`${H} the location isn't confirmed for you`);
   });
+  it('a tier-3 hold reuses the location reason', () => {
+    expect(
+      sendFitText(
+        {
+          code: 'location_unconfirmed',
+          why: 'also_ok',
+          reason: 'US only, the form may ask for work authorization',
+        },
+        label,
+      ),
+    ).toBe(`${H} US only, the form may ask for work authorization`);
+  });
+  it('an unrecognised region names it', () => {
+    expect(
+      sendFitText(
+        {
+          code: 'location_unconfirmed',
+          why: 'unrecognised',
+          reason: 'region not recognised: XX, YY',
+        },
+        label,
+      ),
+    ).toBe(`${H} the region it hires in (XX, YY) wasn't recognised`);
+  });
 });
 
 describe('emailRow and reviewedRule', () => {
@@ -487,7 +511,7 @@ describe('emailRow ordering', () => {
   const loc = (outcome: string) => ({
     rule: 'location',
     outcome,
-    detail: [],
+    detail: { tier: 1, openings: [] },
   });
   const stack = {
     rule: 'stack',

@@ -748,9 +748,9 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
         );
         await exec(
           db.raw.sql`INSERT INTO profile_skills
-              (id, "userId", "profileId", technology, domain, mastery, "createdAt", "updatedAt")
+              (id, "userId", "profileId", technology, "isMain", "createdAt", "updatedAt")
             VALUES (gen_random_uuid(), ${s.userId}::uuid, ${s.profileId}::uuid, 'typescript',
-              'backend', 8, now(), now())`,
+              true, now(), now())`,
         );
         await exec(
           db.raw.sql`INSERT INTO email_settings ("userId", "otherLanguages")
@@ -768,7 +768,7 @@ describe.skipIf(!url)('email sends repository in PostgreSQL', () => {
           extractedTitle: 'Senior Backend Engineer',
           techRequirements: facts.techStack.value.requirements,
           postingLanguages: { codes: ['fr'], confident: true },
-          skills: [{ technology: 'typescript', mastery: 8 }],
+          skills: [{ technology: 'typescript', isMain: true }],
           yearsOfExperience: 6,
           otherLanguages: 'as_is',
         });

@@ -98,7 +98,6 @@ export function JobForm({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  const techLabel = new Map(lists.techs.map((t) => [t.value, t.label]));
   const languageLabel = new Map(lists.languages.map((l) => [l.value, l.label]));
   const takenTechs = new Set(techs.map((t) => t.code));
   const techChoices = lists.techs.filter((t) => !takenTechs.has(t.value));
@@ -132,12 +131,6 @@ export function JobForm({
     if (years.trim() === '') {
       found.yearsOfExperience = 'Enter your years of experience';
     }
-    techs.forEach((tech, i) => {
-      if (tech.rating === null) {
-        found[`techs.${i}.rating`] =
-          `Rate ${techLabel.get(tech.code) ?? tech.code}`;
-      }
-    });
     languages.forEach((row, i) => {
       if (row.level === null) {
         found[`languages.${i}.level`] =
@@ -240,7 +233,7 @@ export function JobForm({
               options={techChoices}
               value={null}
               onValueChange={(code) =>
-                code && setTechs([...techs, { code, rating: null }])
+                code && setTechs([...techs, { code, main: false }])
               }
               placeholder="Search techs"
               emptyText="No tech found"

@@ -11,6 +11,7 @@ import { checkStack, type ImpliesMap } from './stack';
 import {
   restsOn,
   type Check,
+  type LocationTier,
   type MatchJob,
   type MatchProfile,
   type RuleName,
@@ -34,6 +35,8 @@ export interface Decision {
   /** On `review`: the first unsure failing check, in rule order, and the fact it rests on. */
   review: { rule: RuleName; field: string } | null;
   stackScore: number | null;
+  /** The location check's tier, whatever the outcome. */
+  locationTier: LocationTier;
   /**
    * Ten checks for a listing, thirteen for a post role, in the order position, seniority,
    * location, stack, salary, currency, contractType, languages, postingLanguage,
@@ -78,10 +81,15 @@ export function decide(
       reason: `the posting names no technology we can compare with your stack (${stack.check.reason})`,
     };
   }
+  const { tier: locationTier, ...location } = checkLocation(
+    doc.openings,
+    profile,
+    ctx.places,
+  );
   const checks: Check[] = [
     position,
     checkSeniority(doc, profile),
-    checkLocation(doc.openings, profile, ctx.places, doc.limitsBindPerson),
+    location,
     stackCheck,
     checkSalary(doc, profile, ctx.rates),
     checkCurrency(doc, profile),
@@ -115,6 +123,7 @@ export function decide(
         ? { rule: doubt.rule, field: doubt.unsureField }
         : null,
     stackScore: stack.score,
+    locationTier,
     checks,
   };
 }

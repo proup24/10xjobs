@@ -90,7 +90,7 @@ export function indeedRecipes(
   input: QuerySearchProfileInput,
 ): QuerySearchRecipe[] {
   const places = indeedPlaces(input);
-  const ranked = topSkills(input.skills);
+  const ranked = topSkills(input.skills, input.position);
   if (places.length === 0 || ranked.length === 0) return [];
   const roles = roleWords(input.position, input.languages);
   if (roles.length === 0) return [];

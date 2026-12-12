@@ -65,9 +65,7 @@ describe('regeneratePublished', () => {
         techStack: [
           {
             technology: 'go',
-            domain: 'backend',
-            importance: 8,
-            mastery: 7,
+            isMain: true,
           },
         ],
       },

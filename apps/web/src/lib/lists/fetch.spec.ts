@@ -62,6 +62,7 @@ const posts = (list: ListParams['list']): ListParams => ({
 const page = (ids: string[]) =>
   ids.map((jobId, i) => ({
     jobId,
+    tier: 9,
     k1: `2026-11-10T20:00:00.${String(900000 - i).padStart(6, '0')}+00:00`,
     k2: `2026-11-10T19:00:00.${String(100000 + i).padStart(6, '0')}+00:00`,
     rescueOrigin: null,
@@ -73,6 +74,7 @@ describe('fetchListPage', () => {
     const { supabase, calls } = stub({});
     await fetchListPage(supabase, board, null);
     await fetchListPage(supabase, board, {
+      tier: 9,
       k1: 'a',
       k2: 'b',
       jobId: 'c',
@@ -83,6 +85,22 @@ describe('fetchListPage', () => {
     expect(pages[0].args.p_profile_id).toBeNull();
     expect(pages[0].args.p_source).toBeNull();
     expect(pages[0].args.p_after_job).toBeNull();
+    // The first page never sends the tier, so it also reads a database still on the
+    // function without p_after_tier.
+    expect('p_after_tier' in pages[0].args).toBe(false);
+    expect(pages[1].args.p_after_tier).toBe(9);
+  });
+
+  it('a cursor with no tier (a page from a database before tiers) sends no tier', async () => {
+    const { supabase, calls } = stub({});
+    await fetchListPage(supabase, board, {
+      k1: 'a',
+      k2: 'b',
+      jobId: 'c',
+    } as unknown as Parameters<typeof fetchListPage>[2]);
+    const args = calls.find((c) => c.fn === 'match_list_page')!.args;
+    expect('p_after_tier' in args).toBe(false);
+    expect(args.p_after_k1).toBe('a');
   });
 
   it('next is the last job keys, null on a short page', async () => {
@@ -93,7 +111,12 @@ describe('fetchListPage', () => {
         (a.p_job_ids as string[]).map((jobId) => matchRow({ jobId })),
     });
     const r = await fetchListPage(supabase, board, null);
-    expect(r.next).toEqual({ k1: full[19].k1, k2: full[19].k2, jobId: 'J19' });
+    expect(r.next).toEqual({
+      tier: 9,
+      k1: full[19].k1,
+      k2: full[19].k2,
+      jobId: 'J19',
+    });
     const short = stub({
       match_list_page: () => page(['J0']),
       match_details: () => [matchRow({ jobId: 'J0' })],
@@ -116,6 +139,7 @@ describe('fetchListPage', () => {
 
   it('the cursor passes k1 and k2 through as the strings the rpc returned', async () => {
     const after = {
+      tier: 2,
       k1: '2026-11-10T20:00:00.123456+00:00',
       k2: '2026-11-10T19:00:00.654321+00:00',
       jobId: 'J9',
@@ -123,9 +147,62 @@ describe('fetchListPage', () => {
     const { supabase, calls } = stub({});
     await fetchListPage(supabase, board, after);
     const args = calls.find((c) => c.fn === 'match_list_page')!.args;
+    expect(args.p_after_tier).toBe(2);
     expect(args.p_after_k1).toBe(after.k1);
     expect(args.p_after_k2).toBe(after.k2);
     expect(args.p_after_job).toBe('J9');
+  });
+
+  it('labels a job on location tier 2 or 3 with its location reason, none on tier 1 or without a tier', async () => {
+    const reasons: Record<string, [number, string | null]> = {
+      A: [3, 'US only, the form may ask for work authorization'],
+      B: [1, 'in your places'],
+      C: [2, 'region not stated'],
+      D: [9, null],
+    };
+    const { supabase } = stub({
+      match_list_page: () =>
+        page(['A', 'B', 'C', 'D']).map((r) => ({
+          ...r,
+          tier: reasons[r.jobId][0],
+          tierReason: reasons[r.jobId][1],
+        })),
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) => matchRow({ jobId })),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    expect(r.jobs.map((j) => j.tierLabel ?? null)).toEqual([
+      'US only, the form may ask for work authorization',
+      null,
+      'region not stated',
+      null,
+    ]);
+  });
+
+  it('labels a post role on location tier 2 or 3 with its location reason, as the job path does', async () => {
+    const reasons: Record<string, [number, string | null]> = {
+      A: [3, 'US only, the form may ask for work authorization'],
+      B: [1, 'open anywhere'],
+      C: [2, 'region not stated'],
+    };
+    const { supabase } = stub({
+      match_list_page: () =>
+        page(['A', 'B', 'C']).map((r) => ({
+          ...r,
+          tier: reasons[r.jobId][0],
+          tierReason: reasons[r.jobId][1],
+        })),
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) =>
+          matchRow({ jobId, kind: 'post_role' }),
+        ),
+    });
+    const r = await fetchListPage(supabase, posts('matches'), null);
+    expect(r.items.map((i) => i.job?.tierLabel ?? null)).toEqual([
+      'US only, the form may ask for work authorization',
+      null,
+      'region not stated',
+    ]);
   });
 
   it('disqualified reads details and fills failedReasons', async () => {

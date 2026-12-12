@@ -51,8 +51,7 @@ export const seedSkill = (userId: string, profileId: string) =>
     userId,
     profileId,
     technology: 'typescript',
-    domain: 'backend',
-    mastery: 8,
+    isMain: true,
   });
 
 /** Removes userId's setup draft, if any. */
@@ -749,6 +748,8 @@ export const seedMatchOn = (
     review?: { rule: string; field: string };
     checks?: unknown;
     stackScore?: number;
+    /** job_matches."locationTier" (1 to 4); null before tiers. */
+    locationTier?: number | null;
   } = {},
 ): Promise<string> =>
   insertTracked('job_matches', {
@@ -764,6 +765,7 @@ export const seedMatchOn = (
     unverified: false,
     stackScore: opts.stackScore ?? null,
     checks: opts.checks ?? {},
+    locationTier: opts.locationTier ?? null,
     decidedAt: new Date().toISOString(),
   });
 

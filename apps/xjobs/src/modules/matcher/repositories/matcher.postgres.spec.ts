@@ -264,9 +264,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       userId,
       profileId: row.id,
       technology: 'python',
-      domain: 'backend',
-      mastery: 8,
-      importance: 9,
+      isMain: true,
     } as never);
     // A switch is an engine write: it never bumps matchVersion.
     if (opts.postSearch)
@@ -309,6 +307,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     outcome: 'qualified',
     unverified: false,
     review: null,
+    locationTier: null,
     stackScore: 0.75,
     checks: [
       {
@@ -587,7 +586,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         yearsOfExperience: 6,
         timezoneMin: -60,
         timezoneMax: 180,
-        skills: [{ technology: 'python', mastery: 8, importance: 9 }],
+        skills: [{ technology: 'python', mastery: 10, importance: 5 }],
         matchVersion: p.matchVersion,
         eligibilityVersion: 0,
       });
@@ -670,7 +669,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
     });
 
-    it('builds locations.remote from work places, then remoteAlsoOk', async () => {
+    it('loads the work places (no clearance) and remoteAlsoOk apart, and only the office locations', async () => {
       const p = await profile();
       const none = await profile();
       await db.orm.public.Profile.where({ id: p.id }).updateAll({
@@ -695,16 +694,20 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const byId = new Map(
         (await repo.listPublishedProfiles()).map((x) => [x.id, x]),
       );
-      expect(byId.get(p.id)?.locations.remote).toEqual([
-        { kind: 'country', code: 'MA' },
-        { kind: 'region', code: 'EU' },
-        { kind: 'region', code: 'EMEA' },
-        { kind: 'country', code: 'US' },
-      ]);
-      // No residence, no authorization: only the also-OK places (EMEA here).
-      expect(byId.get(none.id)?.locations.remote).toEqual([
-        { kind: 'region', code: 'EMEA' },
-      ]);
+      expect(byId.get(p.id)).toMatchObject({
+        workPlaces: ['MA', 'EU'],
+        remoteAlsoOk: [
+          { kind: 'region', code: 'EMEA' },
+          { kind: 'country', code: 'MA' },
+          { kind: 'country', code: 'US' },
+        ],
+      });
+      expect(byId.get(p.id)?.locations).toEqual({ hybrid: [], onsite: [] });
+      // No residence, no authorization: no work place.
+      expect(byId.get(none.id)).toMatchObject({
+        workPlaces: [],
+        remoteAlsoOk: [{ kind: 'region', code: 'EMEA' }],
+      });
     });
 
     it('loads acceptsOtherPostingLanguages with the profile', async () => {
@@ -1035,6 +1038,27 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         reviewRule: null,
         reviewField: null,
       });
+    });
+
+    it('stores the location tier of a decision and reads it back; null stays null', async () => {
+      const p = await profile();
+      const j = await job();
+      const other = await profile();
+      await repo.upsertMatches([
+        row(p, j, { locationTier: 3 }),
+        row(other, j, { locationTier: null }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationTier: 3 });
+      expect(await matchRow(other.id, j.id)).toMatchObject({
+        locationTier: null,
+      });
+      const stored = await repo.matchesForJob(j.id);
+      expect(stored.map((m) => m.locationTier).sort()).toEqual([3, null]);
+      await repo.upsertMatches([row(p, j, { locationTier: 2 })]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationTier: 2 });
+      await expect(
+        repo.upsertMatches([row(p, j, { locationTier: 5 as unknown as 1 })]),
+      ).rejects.toThrow();
     });
 
     it('refuses a review without its rule and field, and a rule on another outcome', async () => {

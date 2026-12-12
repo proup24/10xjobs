@@ -280,7 +280,7 @@ describe('channel query builders', () => {
       experienceLevel: '4',
     });
     expect(recipe.hash).toBe(
-      '3b5da03012ba7fa2435e151b00e703e88b9c68f845d55f653bd94489056debaa',
+      'e804adaccb3b0cbf54f69fdacec654ca88ec783cd52dfa248b0188013e7011c5',
     );
   });
 });

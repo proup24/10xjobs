@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Channel, Engagement, Seniority, SkillDomain } from 'src/common/enums';
+import { Channel, Engagement, Seniority } from 'src/common/enums';
 import { QuerySearchService } from 'src/modules/queries';
 import { FakeQuerySearchRepository } from 'src/modules/queries/testing/fakes';
 import { FakeProfilesRepository } from '../testing/fakes';
@@ -31,9 +31,7 @@ const input: ProfileInput = {
 const stack = [
   {
     technology: 'nodejs' as const,
-    domain: SkillDomain.backend,
-    mastery: 8,
-    importance: 5,
+    isMain: true,
   },
 ];
 

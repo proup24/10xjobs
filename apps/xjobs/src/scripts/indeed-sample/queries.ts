@@ -142,8 +142,8 @@ export function mostCommonRoleWord(
 
 /**
  * The profile's most common role word over its active LinkedIn job board
- * builders (`mostCommonRoleWord`, ties by its position) and the top spelling of its most important
- * skill (ties: higher mastery, then code), e.g. `engineer typescript`.
+ * builders (`mostCommonRoleWord`, ties by its position) and the top spelling of its first
+ * skill (main-stack skills first, then code), e.g. `engineer typescript`.
  */
 export async function loadPlainKeyword(
   db: Db,
@@ -158,7 +158,7 @@ export async function loadPlainKeyword(
           AND q.channel = 'LINKEDIN_JOB_BOARD' AND q."isActive" AND NOT q."isDeleted") AS members,
       (SELECT to_jsonb(s.technology) FROM profile_skills s
         WHERE s."profileId" = ${profileId}::uuid
-        ORDER BY s.importance DESC, s.mastery DESC, s.technology ASC
+        ORDER BY s."isMain" DESC, s.technology ASC
         LIMIT 1) AS skill,
       (SELECT to_jsonb(p.position) FROM profiles p WHERE p.id = ${profileId}::uuid) AS position`
       .returnsRow({ members: JSONB, skill: JSONB, position: JSONB })

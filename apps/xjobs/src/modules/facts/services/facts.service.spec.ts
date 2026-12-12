@@ -1,9 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { fixtureDocument } from '../../processor/schema/fixture.testing';
-import {
-  FACTS_VERSION,
-  LIMITS_BIND_PERSON_SINCE,
-} from '../config/facts.config';
+import { FACTS_VERSION } from '../config/facts.config';
 import { PlaceVocabularyRepository } from '../places/place-vocabulary.repository';
 import type { PlaceVocabulary } from '../places/resolver';
 import type { ListingRow } from '../rules/listing';
@@ -93,17 +90,6 @@ describe('FactsService', () => {
     expect(repo.conflictsByJob.get(JOB)?.map((c) => c.field)).toEqual([
       'arrangement',
     ]);
-  });
-
-  it("stamps limitsBindPerson from the extraction's createdAt", async () => {
-    const before = await setup().service.build(JOB);
-    const after = await setup({
-      extractedAt: LIMITS_BIND_PERSON_SINCE,
-    }).service.build(JOB);
-    expect(before.status === 'built' && before.facts.limitsBindPerson).toBe(
-      false,
-    );
-    expect(after.status === 'built' && after.facts.limitsBindPerson).toBe(true);
   });
 
   it('skips a job whose extraction is v2', async () => {

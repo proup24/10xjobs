@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { isSearchableTech, SkillDomain } from '@xjobs/database/enums';
+import { isSearchableTech } from '@xjobs/database/enums';
 import { describe, expect, it } from 'vitest';
 import {
   jobSchema,
@@ -8,13 +8,9 @@ import {
   type TermsAnswers,
 } from './answers';
 import {
-  DEFAULT_IMPORTANCE,
-  domainFor,
   fromProfile,
   jobColumns,
   jobSkills,
-  masteryToRating,
-  ratingToMastery,
   termsColumns,
   toProfileWrite,
   type ProfileRow,
@@ -28,8 +24,8 @@ const job: JobAnswers = {
   yearsOfExperience: 6,
   seniorities: ['senior', 'staff'],
   techs: [
-    { code: 'typescript', rating: 5 },
-    { code: 'saas', rating: 2 },
+    { code: 'typescript', main: true },
+    { code: 'saas', main: false },
   ],
   languages: [
     { lang: 'en', level: 'fluent' },
@@ -109,56 +105,12 @@ function skill(over: Partial<SkillRow>): SkillRow {
     userId: 'u1',
     profileId: 'p1',
     technology: 'typescript',
-    domain: 'backend',
-    mastery: 6,
-    importance: 5,
+    isMain: false,
     createdAt: '2026-11-08T00:00:00Z',
     updatedAt: '2026-11-08T00:00:00Z',
     ...over,
   };
 }
-
-describe('domainFor', () => {
-  it.each([
-    ['backend_engineer', SkillDomain.backend],
-    ['frontend_engineer', SkillDomain.frontend],
-    ['fullstack_engineer', SkillDomain.fullstack],
-    ['mobile_engineer', SkillDomain.mobile],
-    ['devops_engineer', SkillDomain.devops],
-    ['site_reliability_engineer', SkillDomain.devops],
-    ['platform_engineer', SkillDomain.devops],
-    ['cloud_engineer', SkillDomain.devops],
-    ['data_engineer', SkillDomain.data],
-    ['ml_engineer', SkillDomain.ml],
-    ['ai_engineer', SkillDomain.ml],
-    ['security_engineer', SkillDomain.security],
-    ['qa_engineer', SkillDomain.qa],
-    ['embedded_engineer', SkillDomain.backend],
-    ['brand_new_code', SkillDomain.backend],
-  ])('%s → %s', (position, domain) => {
-    expect(domainFor(position)).toBe(domain);
-  });
-});
-
-describe('rating ↔ mastery', () => {
-  it('stores rating × 2', () => {
-    expect([1, 2, 3, 4, 5].map((r) => ratingToMastery(r as 1))).toEqual([
-      2, 4, 6, 8, 10,
-    ]);
-  });
-
-  it.each([
-    [0, 1],
-    [1, 1],
-    [2, 1],
-    [3, 2],
-    [7, 4],
-    [8, 4],
-    [10, 5],
-  ])('reads mastery %i as rating %i', (mastery, rating) => {
-    expect(masteryToRating(mastery)).toBe(rating);
-  });
-});
 
 describe('jobColumns', () => {
   it('jobColumns carries acceptsOtherPostingLanguages', () => {
@@ -214,20 +166,10 @@ describe('toProfileWrite', () => {
     });
   });
 
-  it('gives the position domain and the default importance to every skill', () => {
+  it('writes each tech with its main-stack mark', () => {
     expect(toProfileWrite(job, terms).skills).toEqual([
-      {
-        technology: 'typescript',
-        domain: 'frontend',
-        mastery: 10,
-        importance: DEFAULT_IMPORTANCE,
-      },
-      {
-        technology: 'saas',
-        domain: 'frontend',
-        mastery: 4,
-        importance: DEFAULT_IMPORTANCE,
-      },
+      { technology: 'typescript', isMain: true },
+      { technology: 'saas', isMain: false },
     ]);
   });
 
@@ -242,12 +184,6 @@ describe('toProfileWrite', () => {
     });
   });
 
-  it('gives every tech the default importance', () => {
-    const { skills } = toProfileWrite(job, terms);
-    expect(skills.length).toBeGreaterThan(0);
-    for (const s of skills) expect(s.importance).toBe(DEFAULT_IMPORTANCE);
-  });
-
   it('writes the three salary keys as null without a salary', () => {
     expect(
       toProfileWrite(job, { ...terms, salary: null }).profile,
@@ -256,12 +192,6 @@ describe('toProfileWrite', () => {
       salaryCurrency: null,
       salaryPeriod: null,
     });
-  });
-
-  it('refuses an unrated tech', () => {
-    expect(() =>
-      toProfileWrite({ ...job, techs: [{ code: 'go', rating: null }] }, terms),
-    ).toThrow();
   });
 
   it('is the two halves together', () => {
@@ -291,11 +221,11 @@ describe('fromProfile', () => {
     expect(fromProfile(storedRow(profile), storedSkills()).terms).toEqual(t);
   });
 
-  it('reads values setup never writes: mastery 7, importance 8, notice 45', () => {
+  it('reads values setup never writes: notice 45', () => {
     const r = fromProfile(storedRow({ noticePeriodDays: 45 }), [
-      skill({ technology: 'typescript', mastery: 7, importance: 8 }),
+      skill({ technology: 'typescript', isMain: true }),
     ]);
-    expect(r.job.techs).toEqual([{ code: 'typescript', rating: 4 }]);
+    expect(r.job.techs).toEqual([{ code: 'typescript', main: true }]);
     expect(r.terms.noticePeriodDays).toBe(30);
     expect(jobSchema(isSearchableTech).safeParse(r.job).success).toBe(true);
     expect(termsSchema.safeParse(r.terms).success).toBe(true);
@@ -309,7 +239,7 @@ describe('fromProfile', () => {
         timezoneMin: -150,
         timezoneMax: 100,
       }),
-      [skill({ technology: 'typescript', mastery: 7, importance: 8 })],
+      [skill({ technology: 'typescript', isMain: true })],
     );
     expect(r.terms).toMatchObject({
       timezoneCurrent: 120,
@@ -369,28 +299,15 @@ describe('fromProfile', () => {
     ]);
   });
 
-  it('reads one rating per tech, with no star', () => {
+  it('reads one row per tech with its main-stack mark', () => {
     const r = fromProfile(storedRow(), [
-      skill({ technology: 'rust', mastery: 6, importance: 9 }),
-      skill({ technology: 'go', mastery: 8, importance: 10 }),
+      skill({ technology: 'rust', isMain: false }),
+      skill({ technology: 'go', isMain: true }),
     ]);
     expect(r.job.techs).toEqual([
-      { code: 'rust', rating: 3 },
-      { code: 'go', rating: 4 },
+      { code: 'rust', main: false },
+      { code: 'go', main: true },
     ]);
-  });
-
-  it('merges a tech stored under two domains into one row', () => {
-    const r = fromProfile(storedRow(), [
-      skill({ technology: 'typescript', domain: 'backend', mastery: 6 }),
-      skill({
-        technology: 'typescript',
-        domain: 'frontend',
-        mastery: 9,
-        importance: 7,
-      }),
-    ]);
-    expect(r.job.techs).toEqual([{ code: 'typescript', rating: 5 }]);
   });
 
   it('drops values the step lists never offer and malformed JSON entries', () => {

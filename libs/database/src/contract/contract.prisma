@@ -621,7 +621,7 @@ model Profile {
   @@rls
 }
 
-// One row per technology and domain in a profile's tech stack.
+// One row per technology in a profile's tech stack.
 // userId always equals the profile's userId: the (profileId, userId) foreign key enforces it.
 model ProfileSkill {
   id         Uuid        @id @onCreate(uuid(7))
@@ -631,14 +631,11 @@ model ProfileSkill {
   profile    Profile     @relation(fields: [profileId, userId], references: [id, userId], onDelete: Cascade)
   // A tech_tags code; checked by the profile_skills_check_codes trigger.
   technology String
-  domain     SkillDomain
-  mastery    Int
-  importance Int         @default(5)
+  // Part of the user's main stack (what they build on), not only a skill they have.
+  isMain     Boolean     @default(false)
   +Timestamps
 
-  @@check(expression: sql`mastery BETWEEN 0 AND 10`, name: "profile_skills_mastery_range")
-  @@check(expression: sql`importance BETWEEN 0 AND 10`, name: "profile_skills_importance_range")
-  @@unique([profileId, technology, domain])
+  @@unique([profileId, technology])
   @@index([userId])
   @@map("profile_skills")
   @@rls
@@ -1089,6 +1086,8 @@ model TechTag {
   approvedAt  TimestamptzJsDate(3)?
   family      String?
   implies     String[]
+  // A general-purpose programming language (Python, Java), not SQL, HTML, CSS or a shell.
+  isLanguage  Boolean               @default(false)
 
   @@check(expression: sql`status IN ('approved', 'proposed')`, name: "tech_tags_status")
   @@map("tech_tags")
@@ -1453,6 +1452,8 @@ model JobMatch {
   // A row decided before either changed is stale. Null on rows decided before they were recorded.
   profileVersion     Int?
   eligibilityVersion Int?
+  // The location tier the decision recorded (1 to 4); null on rows decided before tiers.
+  locationTier       SmallInt?
   reviews            MatchReview[]
   webhookDeliveries  WebhookDelivery[]
   emailSends         EmailSend[]
@@ -1462,6 +1463,7 @@ model JobMatch {
   @@check(expression: sql`(outcome = 'review') = ("reviewRule" IS NOT NULL AND "reviewField" IS NOT NULL) AND ("reviewRule" IS NULL) = ("reviewField" IS NULL)`, name: "job_matches_review_reason")
   @@check(expression: sql`"stackScore" IS NULL OR "stackScore" BETWEEN 0 AND 1`, name: "job_matches_stack_score_range")
   @@check(expression: sql`NOT (outcome IN ('rejected','review') AND unverified)`, name: "job_matches_rejected_verified")
+  @@check(expression: sql`"locationTier" IS NULL OR "locationTier" BETWEEN 1 AND 4`, name: "job_matches_location_tier")
   @@unique([profileId, jobId])
   @@index([profileId, outcome, decidedAt])
   @@index([jobId])

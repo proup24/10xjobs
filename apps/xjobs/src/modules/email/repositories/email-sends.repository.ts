@@ -57,7 +57,8 @@ export interface DraftInput {
   }[];
   /** The role facts' postingLanguages; null without facts. */
   postingLanguages: { codes: string[]; confident: boolean } | null;
-  skills: { technology: string; mastery: number }[];
+  /** The profile's skills; the fit line names main-stack ones first. */
+  skills: { technology: string; isMain: boolean }[];
   /** Every approved tech_tags code to its label. */
   techLabels: Map<string, string>;
   /** The profile's position label (role_kinds), else its code. */
@@ -254,7 +255,7 @@ export class PrismaEmailSendsRepository extends EmailSendsRepository {
           jf.facts->'techStack'->'value'->'requirements' AS "techRequirements",
           jf.facts->'postingLanguages' AS "postingLanguages",
           (SELECT COALESCE(jsonb_agg(jsonb_build_object('technology', k.technology,
-                                                        'mastery', k.mastery)), '[]'::jsonb)
+                                                        'isMain', k."isMain")), '[]'::jsonb)
              FROM profile_skills k WHERE k."profileId" = pr.id) AS skills,
           COALESCE(rk.label, pr.position) AS position, pr."yearsOfExperience",
           COALESCE(es."otherLanguages", 'translate') AS "otherLanguages"

@@ -187,6 +187,15 @@ export function PostRow({
         )}
         {item.rescueOrigin && <Badge variant="success">Rescued</Badge>}
         {job?.unverified && <Badge variant="warning">Unverified</Badge>}
+        {job?.tierLabel && (
+          // As on the job card: a long label wraps on a narrow screen instead of clipping.
+          <Badge
+            variant="warning"
+            className="h-auto max-w-full whitespace-normal py-0.5"
+          >
+            {job.tierLabel}
+          </Badge>
+        )}
         {showProfiles &&
           item.profileIds.map((p) => (
             <Badge key={p} variant="outline">

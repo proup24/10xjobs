@@ -1,4 +1,3 @@
-import type { SkillDomain } from 'src/common/enums';
 import type { ProfileRow, ProfileSkillRow } from 'src/database';
 import type {
   QuerySearchAttachResult,
@@ -44,9 +43,8 @@ export type ProfileInput = {
 export type SkillInput = {
   /** A tech_tags code. */
   technology: string;
-  domain: SkillDomain;
-  mastery: number;
-  importance: number;
+  /** On the profile's main stack. */
+  isMain: boolean;
 };
 
 /** What of the user a profile's searches read: where they live and where they can work. */
@@ -91,10 +89,8 @@ export type ProfileView = Omit<ProfileRow, HiddenProfileColumns> & {
   languages: SpokenLanguage[];
   contractTypes: string[];
   salary: Salary | null;
-  techStack: Pick<
-    ProfileSkillRow,
-    'technology' | 'domain' | 'mastery' | 'importance'
-  >[];
+  /** Main skills first, then technology. */
+  techStack: Pick<ProfileSkillRow, 'technology' | 'isMain'>[];
   resume: {
     filename: string;
     sizeBytes: number;

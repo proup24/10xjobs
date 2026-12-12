@@ -358,7 +358,7 @@ describe('expand scenarios over mock profiles', () => {
     expect(expand(MOCK_PROFILES.noLocations)).toEqual([]);
   });
 
-  it('no ranked skills: publish is rejected, nothing generated', () => {
+  it('no main-stack skill: publish is rejected, nothing generated', () => {
     const run = () => expand(MOCK_PROFILES.noRankedSkills);
     expect(run).toThrow(BadRequestException);
     expect(run).toThrow(SKILLS_REQUIRED);
@@ -370,15 +370,14 @@ describe('expand scenarios over mock profiles', () => {
     expect(run).toThrow(SKILLS_REQUIRED);
   });
 
-  it('every recipe carries the domain of its technology', () => {
-    const recipes = expand(MOCK_PROFILES.remoteBackendMa);
-    for (const recipe of recipes) {
-      expect(recipe.domain).toBe(
-        recipe.technologies[0] === 'typescript'
-          ? SkillDomain.fullstack
-          : SkillDomain.backend,
-      );
-    }
+  it('every recipe carries the domain of the position', () => {
+    for (const recipe of expand(MOCK_PROFILES.remoteBackendMa))
+      expect(recipe.domain).toBe(SkillDomain.backend);
+    for (const recipe of expand(MOCK_PROFILES.onsiteFrontendParis))
+      expect(recipe.domain).toBe(SkillDomain.frontend);
+    // A position the table does not list falls back to backend.
+    for (const recipe of expand(MOCK_PROFILES.leadTechLead))
+      expect(recipe.domain).toBe(SkillDomain.backend);
   });
 
   it('lead tech lead: the seniority word is not repeated', () => {
@@ -390,7 +389,7 @@ describe('expand scenarios over mock profiles', () => {
     ]);
   });
 
-  it('ties and duplicates: best rank wins, importance 0 dropped, locations deduped', () => {
+  it('ties and duplicates: main first, a duplicate kept once, concept tags dropped, locations deduped', () => {
     const recipes = expand(MOCK_PROFILES.tiesAndDuplicates);
     // Other channels: 2 x 2 technologies = 4. Board: one set, europe, level 4 = 1.
     expect(recipes).toHaveLength(5);
@@ -401,7 +400,7 @@ describe('expand scenarios over mock profiles', () => {
     expect(
       on(recipes, Channel.LINKEDIN_JOB_BOARD).map((r) => r.domain),
     ).toEqual([SkillDomain.backend]);
-    expect(recipes.some((r) => r.technologies.includes('java'))).toBe(false);
+    expect(recipes.some((r) => r.technologies.includes('saas'))).toBe(false);
   });
 
   it('messy location: same builders as the clean profile', () => {
@@ -448,21 +447,6 @@ describe('expand scenarios over mock profiles', () => {
       expect(at('paris, france')).toEqual(hashSet(expand(paris)));
     });
 
-    it('same search under two domains: separate builders', () => {
-      const backend = MOCK_PROFILES.remoteBackendMa;
-      const fullstack = {
-        ...backend,
-        skills: backend.skills.map((skill) => ({
-          ...skill,
-          domain: SkillDomain.fullstack,
-        })),
-      };
-      const a = expand(backend).filter((r) => r.technologies[0] === 'nestjs');
-      const b = expand(fullstack).filter((r) => r.technologies[0] === 'nestjs');
-      expect(a.map((r) => r.keyword)).toEqual(b.map((r) => r.keyword));
-      expect([...hashSet(a)].some((hash) => hashSet(b).has(hash))).toBe(false);
-    });
-
     it('different locations: no builder is shared', () => {
       const paris = expand(MOCK_PROFILES.onsiteFrontendParis);
       const lyon = expand({
@@ -482,11 +466,9 @@ describe('expand scenarios over mock profiles', () => {
   });
 
   describe('LinkedIn job board keyword length', () => {
-    const skill = (technology: string, importance: number) => ({
+    const skill = (technology: string, isMain: boolean) => ({
       technology,
-      domain: SkillDomain.backend,
-      importance,
-      mastery: 5,
+      isMain,
     });
     const profileWith = (
       technologies: string[],
@@ -496,7 +478,7 @@ describe('expand scenarios over mock profiles', () => {
       seniorities: [Seniority.senior],
       languages,
       locations: { ...empty, remote: ['Europe'], onsite: ['Morocco'] },
-      skills: technologies.map((t, i) => skill(t, 20 - i)),
+      skills: technologies.map((t, i) => skill(t, i === 0)),
     });
     const fits = (recipe: QuerySearchRecipe) => {
       const params = recipe.params as {

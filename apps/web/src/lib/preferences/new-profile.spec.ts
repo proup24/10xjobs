@@ -29,8 +29,8 @@ const job: JobAnswers = {
   yearsOfExperience: 6,
   seniorities: ['senior', 'staff'],
   techs: [
-    { code: 'typescript', rating: 5 },
-    { code: 'saas', rating: 2 },
+    { code: 'typescript', main: true },
+    { code: 'saas', main: false },
   ],
   languages: [
     { lang: 'en', level: 'fluent' },
@@ -368,7 +368,7 @@ describe('saveNewProfileJob', () => {
     const r = await saveNewProfileJob(
       f.supabase,
       U,
-      { ...job, techs: [{ code: 'saas', rating: 2 }] },
+      { ...job, techs: [{ code: 'saas', main: true }] },
       searchable,
       quiet,
     );
@@ -535,7 +535,7 @@ describe('saveNewProfileTerms', () => {
   it('re-checks a hand-edited draft job before creating', async () => {
     const forged = {
       ...job,
-      techs: [{ code: 'saas', rating: 2 }],
+      techs: [{ code: 'saas', main: true }],
     };
     const f = world({ draft: { id: D, answers: v2({ job: forged }) } });
     const r = await saveNewProfileTerms(

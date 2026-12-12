@@ -1,4 +1,4 @@
-import { ACTIVE_CHANNELS, Channel, SkillDomain } from 'src/common/enums';
+import { ACTIVE_CHANNELS, Channel } from 'src/common/enums';
 import type { QuerySearchProfileInput } from './types';
 import { boardRecipes } from './board';
 import { indeedRecipes } from './indeed';
@@ -9,14 +9,7 @@ const input: QuerySearchProfileInput = {
   seniorities: ['senior'],
   languages: ['en'],
   locations: { remote: ['EMEA'], hybrid: [], onsite: [] },
-  skills: [
-    {
-      technology: 'nestjs',
-      domain: SkillDomain.backend,
-      importance: 9,
-      mastery: 8,
-    },
-  ],
+  skills: [{ technology: 'nestjs', isMain: true }],
 };
 
 const byKey = (key: string) => SEARCH_SWITCHES.find((sw) => sw.key === key)!;

@@ -18,14 +18,7 @@ const input: QuerySearchProfileInput = {
   seniorities: ['senior'],
   languages: ['en'],
   locations: { remote: ['EMEA'], hybrid: [], onsite: [] },
-  skills: [
-    {
-      technology: 'nestjs',
-      domain: SkillDomain.backend,
-      importance: 9,
-      mastery: 8,
-    },
-  ],
+  skills: [{ technology: 'nestjs', isMain: true }],
 };
 
 describe.skipIf(!url)('query search repository in PostgreSQL', () => {

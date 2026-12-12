@@ -39,7 +39,13 @@ export function parseReprocessArgs(
 
 export type VocabCommand =
   | { list: ListName | 'cities'; action: 'list' }
-  | { list: ListName | 'cities'; action: 'approve' | 'reject'; code: string }
+  | {
+      list: ListName | 'cities';
+      action: 'approve' | 'reject';
+      code: string;
+      /** `techTags approve <code> --language`: a general-purpose programming language. */
+      language?: true;
+    }
   | { list: 'cities'; action: 'alias'; code: string; spelling: string }
   | { list: ListName; action: 'alias'; code: string; to: string };
 
@@ -60,8 +66,15 @@ export function parseVocabArgs(rawArgv: readonly string[]): VocabCommand {
         `${action} needs a ${named === 'cities' ? 'city id' : 'code'}`,
       );
     if (action !== 'alias') {
-      if (rest.length > 0) throw new Error(`unexpected argument: ${rest[0]}`);
-      return { list: named, action, code };
+      const language =
+        named === 'techTags' &&
+        action === 'approve' &&
+        rest[0] === '--language';
+      const extra = rest.slice(language ? 1 : 0);
+      if (extra.length > 0) throw new Error(`unexpected argument: ${extra[0]}`);
+      return language
+        ? { list: named, action, code, language }
+        : { list: named, action, code };
     }
     if (named === 'cities') {
       if (rest[0] !== '--as' || !rest[1]?.trim())

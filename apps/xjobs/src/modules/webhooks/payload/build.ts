@@ -11,6 +11,8 @@ export interface PayloadInput {
     checks: unknown;
     unverified: boolean;
     stackScore: number | null;
+    /** `job_matches.locationTier`; null on a match decided before tiers. */
+    locationTier: 1 | 2 | 3 | 4 | null;
     trigger: WebhookTrigger;
   } | null;
   /** The sent email of an `emailed` delivery (`email_sends`); unset or null otherwise. */
@@ -69,6 +71,13 @@ export interface WebhookPayloadV1 {
     id: string;
     unverified: boolean;
     stackScore: number | null;
+    /**
+     * The location tier: 1 open anywhere, or open to where you live or can work, or a hybrid or
+     * onsite fit; 2 region not stated or not recognised; 3 limited to one of your OK-too places
+     * (the form may ask for work authorization); 4 anything else (not qualified on location);
+     * null decided before tiers.
+     */
+    locationTier: 1 | 2 | 3 | 4 | null;
     reasons: {
       check: string;
       outcome: 'pass' | 'fail' | 'unknown';
@@ -175,15 +184,37 @@ function placeName(place: unknown, labels: Labels): string | null {
   }
 }
 
+/**
+ * An opening's places as the payload has always meant them: its office places, then who it
+ * hires remotely (a stated or hinted scope's places; a scope open anywhere reads as a
+ * worldwide place). Facts built before scopes held the remote places in `places` already.
+ */
+function openingPlaces(o: Record<string, unknown>): unknown[] {
+  const office = Array.isArray(o.places) ? o.places : [];
+  const scope = isObject(o.scope) ? o.scope : null;
+  if (!scope) return office;
+  if (scope.kind === 'anywhere') return [...office, { kind: 'worldwide' }];
+  if (
+    (scope.kind === 'stated' || scope.kind === 'hinted') &&
+    Array.isArray(scope.places)
+  )
+    return [...office, ...scope.places];
+  return office;
+}
+
 /** One entry per arrangement of each opening; null when the job's openings are unknown. */
 function locations(facts: unknown, labels: Labels) {
   const openings = isObject(facts) ? facts.openings : null;
   if (!Array.isArray(openings)) return null;
   return openings.flatMap((o) => {
     if (!isObject(o) || !Array.isArray(o.arrangements)) return [];
-    const places = (Array.isArray(o.places) ? o.places : [])
-      .map((p) => placeName(p, labels))
-      .filter((p): p is string => p !== null);
+    const places = [
+      ...new Set(
+        openingPlaces(o)
+          .map((p) => placeName(p, labels))
+          .filter((p): p is string => p !== null),
+      ),
+    ];
     return o.arrangements
       .filter((a): a is string => typeof a === 'string')
       .map((arrangement) => ({
@@ -324,6 +355,7 @@ function build(
       id: match.id,
       unverified: match.unverified,
       stackScore: match.stackScore,
+      locationTier: match.locationTier,
       reasons: checkLines(match.checks, labels).map(({ rule, mark, text }) => ({
         check: rule,
         outcome: mark,
@@ -391,12 +423,13 @@ const EXAMPLE_INPUT: PayloadInput = {
     id: NIL,
     unverified: false,
     stackScore: 0.72,
+    locationTier: 1,
     trigger: 'decision',
     checks: [
       {
         rule: 'location',
         outcome: 'pass',
-        reason: 'Remote in Europe fits your remote places',
+        reason: 'hires in EMEA, which includes where you live or can work (MA)',
       },
     ],
   },

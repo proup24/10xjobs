@@ -24,7 +24,7 @@ export const SEEDED_POST_GATE = {
 
 /**
  * A match's checks that pass post_email_block's fit (email_send_fit): the location check
- * passes, and the stack check passes with its one top-importance unit covered.
+ * passes at tier 1, and the stack check passes with its one top-importance unit covered.
  */
 export const SEND_FIT_CHECKS = [
   {
@@ -35,6 +35,8 @@ export const SEND_FIT_CHECKS = [
     reason: 'remote fits your locations',
     unsure: false,
     unsureField: null,
+    // A pass is sent automatically only at tier 1 or 2.
+    detail: { tier: 1, openings: [] },
   },
   {
     rule: 'stack',

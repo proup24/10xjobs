@@ -4430,6 +4430,13 @@
                   "kind": "scalar"
                 }
               },
+              "locationTier": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              },
               "matcherVersion": {
                 "nullable": false,
                 "type": {
@@ -4646,6 +4653,9 @@
                 },
                 "jobId": {
                   "column": "jobId"
+                },
+                "locationTier": {
+                  "column": "locationTier"
                 },
                 "matcherVersion": {
                   "column": "matcherVersion"
@@ -7289,19 +7299,6 @@
                   }
                 }
               },
-              "domain": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                },
-                "valueSet": {
-                  "entityKind": "enum",
-                  "entityName": "SkillDomain",
-                  "namespaceId": "public",
-                  "plane": "domain"
-                }
-              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -7309,17 +7306,10 @@
                   "kind": "scalar"
                 }
               },
-              "importance": {
+              "isMain": {
                 "nullable": false,
                 "type": {
-                  "codecId": "pg/int4@1",
-                  "kind": "scalar"
-                }
-              },
-              "mastery": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/int4@1",
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
@@ -7396,17 +7386,11 @@
                 "createdAt": {
                   "column": "createdAt"
                 },
-                "domain": {
-                  "column": "domain"
-                },
                 "id": {
                   "column": "id"
                 },
-                "importance": {
-                  "column": "importance"
-                },
-                "mastery": {
-                  "column": "mastery"
+                "isMain": {
+                  "column": "isMain"
                 },
                 "profileId": {
                   "column": "profileId"
@@ -8920,6 +8904,13 @@
                   "kind": "scalar"
                 }
               },
+              "isLanguage": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "label": {
                 "nullable": false,
                 "type": {
@@ -8962,6 +8953,9 @@
                 },
                 "implies": {
                   "column": "implies"
+                },
+                "isLanguage": {
+                  "column": "isLanguage"
                 },
                 "label": {
                   "column": "label"
@@ -14712,6 +14706,11 @@
             "job_matches": {
               "checks": [
                 {
+                  "expression": "\"locationTier\" IS NULL OR \"locationTier\" BETWEEN 1 AND 4",
+                  "name": "job_matches_location_tier_d84b8c76",
+                  "prefix": "job_matches_location_tier"
+                },
+                {
                   "expression": "outcome IN ('qualified','rejected','review')",
                   "name": "job_matches_outcome_df17b99b",
                   "prefix": "job_matches_outcome"
@@ -14782,6 +14781,11 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "locationTier": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": true
                 },
                 "matcherVersion": {
                   "codecId": "pg/int4@1",
@@ -16745,23 +16749,6 @@
               ]
             },
             "profile_skills": {
-              "checks": [
-                {
-                  "expression": "\"domain\" IN ('backend', 'frontend', 'fullstack', 'mobile', 'devops', 'data', 'ml', 'security', 'qa')",
-                  "name": "profile_skills_domain_check_5fdc18af",
-                  "prefix": "profile_skills_domain_check"
-                },
-                {
-                  "expression": "importance BETWEEN 0 AND 10",
-                  "name": "profile_skills_importance_range_c5238a16",
-                  "prefix": "profile_skills_importance_range"
-                },
-                {
-                  "expression": "mastery BETWEEN 0 AND 10",
-                  "name": "profile_skills_mastery_range_06062a09",
-                  "prefix": "profile_skills_mastery_range"
-                }
-              ],
               "columns": {
                 "createdAt": {
                   "codecId": "pg/timestamptz-date@1",
@@ -16775,34 +16762,18 @@
                     "precision": 3
                   }
                 },
-                "domain": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false,
-                  "valueSet": {
-                    "entityKind": "valueSet",
-                    "entityName": "SkillDomain",
-                    "namespaceId": "public",
-                    "plane": "storage"
-                  }
-                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
-                "importance": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
+                "isMain": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
                   "default": {
                     "kind": "literal",
-                    "value": 5
+                    "value": false
                   },
-                  "nullable": false
-                },
-                "mastery": {
-                  "codecId": "pg/int4@1",
-                  "dataType": "pg/int4",
                   "nullable": false
                 },
                 "profileId": {
@@ -16905,8 +16876,7 @@
                 {
                   "columns": [
                     "profileId",
-                    "technology",
-                    "domain"
+                    "technology"
                   ]
                 }
               ]
@@ -18664,6 +18634,15 @@
                   },
                   "nullable": false
                 },
+                "isLanguage": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "label": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -19665,7 +19644,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "cfe712852e82366cd81ab7458b7adcea0611b1344bd7ea15f294c4069008bd4a"
+    "storageHash": "08095c8e991384c7e4f1c419bb6188515fca0b9d580a5bb5727e2caf1bc31f25"
   },
   "execution": {
     "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",

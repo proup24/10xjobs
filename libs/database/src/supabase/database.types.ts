@@ -1317,6 +1317,7 @@ export type Database = {
           factsHash: string | null;
           id: string;
           jobId: string;
+          locationTier: number | null;
           matcherVersion: number;
           outcome: string;
           profileId: string;
@@ -1338,6 +1339,7 @@ export type Database = {
           factsHash?: string | null;
           id: string;
           jobId: string;
+          locationTier?: number | null;
           matcherVersion: number;
           outcome: string;
           profileId: string;
@@ -1358,6 +1360,7 @@ export type Database = {
           factsHash?: string | null;
           id?: string;
           jobId?: string;
+          locationTier?: number | null;
           matcherVersion?: number;
           outcome?: string;
           profileId?: string;
@@ -2066,10 +2069,8 @@ export type Database = {
       profile_skills: {
         Row: {
           createdAt: string;
-          domain: string;
           id: string;
-          importance: number;
-          mastery: number;
+          isMain: boolean;
           profileId: string;
           technology: string;
           updatedAt: string;
@@ -2078,10 +2079,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           createdAt?: string;
-          domain: string;
           id: string;
-          importance?: number;
-          mastery: number;
+          isMain?: boolean;
           profileId: string;
           technology: string;
           updatedAt?: string;
@@ -2089,10 +2088,8 @@ export type Database = {
         };
         Update: {
           createdAt?: string;
-          domain?: string;
           id?: string;
-          importance?: number;
-          mastery?: number;
+          isMain?: boolean;
           profileId?: string;
           technology?: string;
           updatedAt?: string;
@@ -2729,6 +2726,7 @@ export type Database = {
           family: string | null;
           firstSeenAt: string;
           implies: string[];
+          isLanguage: boolean;
           label: string;
           occurrences: number;
           status: string;
@@ -2741,6 +2739,7 @@ export type Database = {
           family?: string | null;
           firstSeenAt: string;
           implies: string[];
+          isLanguage?: boolean;
           label: string;
           occurrences?: number;
           status: string;
@@ -2752,6 +2751,7 @@ export type Database = {
           family?: string | null;
           firstSeenAt?: string;
           implies?: string[];
+          isLanguage?: boolean;
           label?: string;
           occurrences?: number;
           status?: string;
@@ -3432,6 +3432,8 @@ export type Database = {
           k2: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_keys: {
@@ -3446,6 +3448,8 @@ export type Database = {
           postedAt: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_page: {
@@ -3453,6 +3457,7 @@ export type Database = {
           p_after_job?: string;
           p_after_k1?: string;
           p_after_k2?: string;
+          p_after_tier?: number;
           p_limit?: number;
           p_list: string;
           p_profile_id?: string;
@@ -3467,6 +3472,8 @@ export type Database = {
           k2: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_rows: {
@@ -3486,6 +3493,8 @@ export type Database = {
           list: string;
           profileIds: string[];
           rescueOrigin: string;
+          tier: number;
+          tierReason: string;
         }[];
       };
       match_list_sources: {

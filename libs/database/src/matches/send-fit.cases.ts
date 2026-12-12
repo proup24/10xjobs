@@ -13,11 +13,58 @@ type Unit = { unit: string; importance: number; mastery: number | null };
 
 const opening = (places: unknown[]) => ({ places });
 const FR = { kind: 'country', code: 'FR' };
+const US = { kind: 'country', code: 'US' };
 
+// A remote opening as the matcher stores it: office places only for hybrid and onsite; who
+// can be hired remotely is the scope.
+export const remoteOpening = (scope: {
+  kind: 'anywhere' | 'stated' | 'hinted' | 'unstated';
+  places: unknown[];
+  quote: string;
+}) => ({ arrangements: ['remote'], places: [], scope, timezones: [] });
+
+// The location check as the matcher stores it: detail is `{ tier, openings }`.
+export const locationDetail = (
+  tier: number | null,
+  openings: unknown[] = [opening([FR])],
+) => ({
+  tier,
+  openings,
+});
 export const locationCheck = (
   outcome: string,
-  detail: unknown = [opening([FR])],
-) => ({ rule: 'location', outcome, detail });
+  detail: unknown = locationDetail(1),
+  reason?: string,
+) => ({
+  rule: 'location',
+  outcome,
+  detail,
+  ...(reason === undefined ? {} : { reason }),
+});
+
+/** A tier-3 pass: remote, hiring only in the US, an "OK too" place. */
+export const TIER3_REASON = 'US only, the form may ask for work authorization';
+export const tier3Check = locationCheck(
+  'pass',
+  locationDetail(3, [
+    remoteOpening({ kind: 'stated', places: [US], quote: 'Remote (US)' }),
+  ]),
+  TIER3_REASON,
+);
+
+/** A hiring region the matcher could not place: unknown at tier 2. */
+export const UNRECOGNISED_REASON = 'region not recognised: XX';
+export const unrecognisedCheck = locationCheck(
+  'unknown',
+  locationDetail(2, [
+    remoteOpening({
+      kind: 'stated',
+      places: [{ kind: 'country', code: 'XX' }],
+      quote: 'Remote (XX)',
+    }),
+  ]),
+  UNRECOGNISED_REASON,
+);
 export const stackCheck = (outcome: string, units?: Unit[]) => ({
   rule: 'stack',
   outcome,
@@ -48,6 +95,69 @@ export const BHG_CHECKS = [
 ];
 
 export const SEND_FIT_CASES: readonly SendFitCase[] = [
+  {
+    name: 'location pass tier 2 fits',
+    checks: [
+      locationCheck('pass', locationDetail(2)),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: null,
+  },
+  {
+    name: 'location pass tier 3 is not confirmed',
+    checks: [tier3Check, stackCheck('pass', covered)],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location unknown, region not recognised, is not confirmed',
+    checks: [unrecognisedCheck, stackCheck('pass', covered)],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location pass, tier not a number, is not confirmed',
+    checks: [
+      locationCheck('pass', { tier: 'one', openings: [opening([FR])] }),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location pass, tier a numeric string, is not confirmed',
+    checks: [
+      locationCheck('pass', { tier: '1', openings: [opening([FR])] }),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location pass without a tier (decided before tiers)',
+    checks: [
+      locationCheck('pass', [opening([FR])]),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location unknown tier 2 is not confirmed',
+    checks: [
+      locationCheck('unknown', locationDetail(2)),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location pass tier 3 but reviewed on location',
+    checks: [tier3Check, stackCheck('pass', covered)],
+    reviewedRule: 'location',
+    code: null,
+  },
   {
     name: 'fits: both pass, top units covered',
     checks: [locationCheck('pass'), stackCheck('pass', covered)],
