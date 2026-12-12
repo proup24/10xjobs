@@ -1,0 +1,10 @@
+{
+  "from": "5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9",
+  "to": "5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9",
+  "providedInvariants": [
+    "setup-remote-also-ok-draft",
+    "setup-remote-also-ok-setup"
+  ],
+  "createdAt": "2026-12-12T00:57:38.694Z",
+  "migrationHash": "c0d51026847d86b2845c20767eda0770e9f649a725bfd77694d2fdc6b28cc2fb"
+}

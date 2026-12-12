@@ -120,6 +120,28 @@ describe('create_profile_from_setup', () => {
     );
   });
 
+  it('create_profile_from_setup stores remoteAlsoOk, and defaults it to []', async () => {
+    const given = [
+      { kind: 'region', code: 'EU' },
+      { kind: 'country', code: 'US' },
+    ];
+    const u = await createTestUser();
+    await seedSetupDraft(u.id);
+    const { error } = await create(
+      u,
+      { ...profileFields(), remoteAlsoOk: given },
+      twoSkills,
+    );
+    expect(error).toBeNull();
+    expect((await profilesOf(u.id))[0]['remoteAlsoOk']).toEqual(given);
+
+    const v = await createTestUser();
+    await seedSetupDraft(v.id);
+    const omitted = await create(v, profileFields(), twoSkills);
+    expect(omitted.error).toBeNull();
+    expect((await profilesOf(v.id))[0]['remoteAlsoOk']).toEqual([]);
+  });
+
   it('create_profile_from_setup without the key defaults to false', async () => {
     const u = await createTestUser();
     await seedSetupDraft(u.id);

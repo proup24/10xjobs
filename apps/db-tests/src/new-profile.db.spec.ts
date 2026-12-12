@@ -69,6 +69,28 @@ const create = (
   });
 
 describe('create_profile_from_draft', () => {
+  it('stores remoteAlsoOk, and defaults it to []', async () => {
+    const given = [
+      { kind: 'region', code: 'EU' },
+      { kind: 'country', code: 'US' },
+    ];
+    const a = await createTestUser();
+    const withIt = await seedNewProfileDraft(a.id);
+    const stored = await create(a, withIt, {
+      ...profileFields(),
+      remoteAlsoOk: given,
+    });
+    expect(stored.error).toBeNull();
+    const first = (await profilesOf(a.id)).find((p) => p['id'] === withIt);
+    expect(first?.['remoteAlsoOk']).toEqual(given);
+
+    const without = await seedNewProfileDraft(a.id);
+    const omitted = await create(a, without);
+    expect(omitted.error).toBeNull();
+    const second = (await profilesOf(a.id)).find((p) => p['id'] === without);
+    expect(second?.['remoteAlsoOk']).toEqual([]);
+  });
+
   it('creates a second profile when the user already has one', async () => {
     const a = await createTestUser();
     const firstId = await seedProfile(a.id);
