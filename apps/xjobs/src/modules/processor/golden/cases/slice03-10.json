@@ -18,14 +18,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "Milan",
-              "countryCode": "IT"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       }
     ],

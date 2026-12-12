@@ -23,19 +23,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "Madrid",
-              "countryCode": "ES"
-            },
-            {
-              "kind": "city",
-              "name": "Munich",
-              "countryCode": "DE"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       }
     ],

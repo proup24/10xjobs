@@ -18,14 +18,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "New York City",
-              "countryCode": "US"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       },
       {

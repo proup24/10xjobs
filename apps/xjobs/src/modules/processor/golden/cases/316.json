@@ -10,20 +10,20 @@
         "arrangements": [
           "unstated"
         ],
-        "places": [
-          {
-            "kind": "city",
-            "name": "London",
-            "countryCode": "GB"
-          }
-        ],
+        "places": [],
         "scope": {
           "kind": "anywhere",
           "places": []
         }
       }
     ],
-    "companyLocation": [],
+    "companyLocation": [
+      {
+        "kind": "city",
+        "name": "London",
+        "countryCode": "GB"
+      }
+    ],
     "roleKind": "frontend_engineer",
     "seniority": "senior",
     "yearsRequired": {

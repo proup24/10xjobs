@@ -38,19 +38,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "Boston",
-              "countryCode": "US"
-            },
-            {
-              "kind": "city",
-              "name": "New York",
-              "countryCode": "US"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       }
     ],

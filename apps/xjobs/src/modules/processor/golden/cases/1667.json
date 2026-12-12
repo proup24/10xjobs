@@ -18,14 +18,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "Paris",
-              "countryCode": "FR"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       },
       {

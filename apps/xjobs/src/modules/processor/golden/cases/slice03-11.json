@@ -18,14 +18,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "Cuenca",
-              "countryCode": "ES"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       }
     ],

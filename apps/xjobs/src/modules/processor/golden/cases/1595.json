@@ -18,14 +18,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "Lisbon",
-              "countryCode": "PT"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       },
       {

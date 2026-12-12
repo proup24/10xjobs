@@ -12,8 +12,13 @@
         ],
         "places": [],
         "scope": {
-          "kind": "unstated",
-          "places": []
+          "kind": "hinted",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
         }
       }
     ],

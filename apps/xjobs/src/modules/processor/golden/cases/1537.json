@@ -34,14 +34,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "Toronto",
-              "countryCode": "CA"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       }
     ],

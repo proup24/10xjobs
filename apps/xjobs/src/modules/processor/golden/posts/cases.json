@@ -7563,19 +7563,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Hyderabad",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Gurgaon",
-                    "countryCode": "IN"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               }
             }
           ],
@@ -7660,69 +7649,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Pune",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Mumbai",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Nagpur",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Indore",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Noida",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Gurgaon",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Goa",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Jaipur",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Ahmedabad",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Bangalore",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Hyderabad",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Kolkata",
-                    "countryCode": "IN"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               }
             }
           ],
@@ -7806,69 +7734,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Pune",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Mumbai",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Nagpur",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Indore",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Noida",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Gurgaon",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Goa",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Jaipur",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Ahmedabad",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Bangalore",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Hyderabad",
-                    "countryCode": "IN"
-                  },
-                  {
-                    "kind": "city",
-                    "name": "Kolkata",
-                    "countryCode": "IN"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               }
             }
           ],
@@ -7984,13 +7851,8 @@
                 }
               ],
               "scope": {
-                "kind": "hinted",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "IN"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               }
             }
           ],
@@ -9037,14 +8899,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Bengaluru",
-                    "countryCode": "IN"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               },
               "timezones": [
                 {

@@ -43,29 +43,8 @@
           }
         ],
         "scope": {
-          "kind": "stated",
-          "places": [
-            {
-              "kind": "city",
-              "name": "San Francisco",
-              "countryCode": "US"
-            },
-            {
-              "kind": "city",
-              "name": "New York",
-              "countryCode": "US"
-            },
-            {
-              "kind": "city",
-              "name": "London",
-              "countryCode": "GB"
-            },
-            {
-              "kind": "city",
-              "name": "Berlin",
-              "countryCode": "DE"
-            }
-          ]
+          "kind": "unstated",
+          "places": []
         }
       }
     ],
