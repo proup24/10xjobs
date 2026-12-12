@@ -44,7 +44,13 @@ const UNSTATED = 'unstated';
  */
 export type ReadableExtraction = ExtractionDocument | ExtractionDocumentV4;
 
-/** A version 5 extraction carries `companyLocation`; v3 and v4 never do. */
+/**
+ * A version 5 extraction carries `companyLocation`; v3 and v4 never do (their
+ * strict schemas reject the key, and v5's requires it). Callers pass a document
+ * `parseStoredDocument` has already validated as one version, so the shape
+ * names the version exactly; dispatching on it keeps `combineFacts` free of a
+ * separate version argument that could disagree with the document.
+ */
 const isV5 = (e: ReadableExtraction): e is ExtractionDocument =>
   'companyLocation' in e;
 

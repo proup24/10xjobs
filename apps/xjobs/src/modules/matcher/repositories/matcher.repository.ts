@@ -22,6 +22,7 @@ import type {
   MatchProfile,
   RuleName,
 } from '../rules/types';
+import { MATCHABLE_SCHEMA_VERSIONS } from 'src/modules/processor/schema/extraction';
 
 /** A decision as stored: one row per profile and job. */
 export interface StoredMatch extends Omit<Decision, 'locationTier'> {
@@ -140,17 +141,20 @@ const TIMESTAMP = 'pg/timestamptz-date@1';
 /**
  * What makes a job matchable, over `normalized_jobs j` joined with its
  * current extraction `e`: an active, processed, open LinkedIn job or LinkedIn
- * post role seen within the backfill window, with a v5 extraction or a v4 one
- * (facts translate it). `processed` keeps archived roles out; a `post` job is never
- * matched (its roles are). The LinkedIn source test is the correlated one:
+ * post role seen within the backfill window, with an extraction of a
+ * `MATCHABLE_SCHEMA_VERSIONS` version (v5, or v4 that facts translate).
+ * `processed` keeps archived roles out; a `post` job is never matched (its
+ * roles are). The LinkedIn source test is the correlated one:
  * inside the OR, `id IN (linkedInJobIds)` would hash every LinkedIn source.
  */
 function matchable(raw: Raw) {
+  // Two parameters, one per version: the raw tag takes no array parameter here.
+  const [previous, current] = MATCHABLE_SCHEMA_VERSIONS;
   return raw.sql`j.status = 'active'
     AND ((j.kind = 'job' AND ${hasLinkedInSourceSql(raw, 'j')}) OR j.kind = 'post_role')
     AND j."processingStatus" = 'processed' AND NOT j.closed
     AND j."lastSeenAt" >= now() - make_interval(days => ${MATCH_BACKFILL_DAYS}::int)
-    AND e."schemaVersion" IN (4, 5)`.returns(BOOL);
+    AND e."schemaVersion" IN (${previous}::int, ${current}::int)`.returns(BOOL);
 }
 
 /**

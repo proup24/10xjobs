@@ -98,6 +98,28 @@ describe('checkQuotes on openings', () => {
     expect(r.doc.openings[0].confidence).toBe('unsure');
   });
 
+  it('downgrades an anywhere scope with nothing quoted for it', () => {
+    const doc = quietDocument();
+    doc.openings[0].scope = { kind: 'anywhere', places: [], quote: '' };
+    const r = checkQuotes(doc, input('anything'));
+    expect(r.doc.openings[0].confidence).toBe('unsure');
+  });
+
+  it('keeps an anywhere scope sure when its words are quoted', () => {
+    const doc = quietDocument();
+    doc.openings[0].scope = {
+      kind: 'anywhere',
+      places: [],
+      quote: 'work from anywhere in the world',
+    };
+    const r = checkQuotes(
+      doc,
+      input('You can work from anywhere in the world'),
+    );
+    expect(r.quoteFailures).toBe(0);
+    expect(r.doc.openings[0].confidence).toBe('sure');
+  });
+
   it('clears an unsupported company quote without downgrading anything', () => {
     const doc = quietDocument();
     doc.openings[0].scope.quote = 'Remote in EMEA';
@@ -204,6 +226,23 @@ describe('checkConsistency', () => {
     const out = checkConsistency(doc, ENG);
     expect(out.arrangement.confidence).toBe('unsure');
     expect(out.openings[0].confidence).toBe('unsure');
+  });
+
+  it('downgrades a remote-only opening that has office places, keeping the document', () => {
+    const doc = fixtureDocument();
+    doc.openings[0].places = [{ kind: 'country', code: 'FR' }];
+    const out = checkConsistency(doc, ENG);
+    expect(out.openings[0].confidence).toBe('unsure');
+    expect(out.openings[0].places).toEqual([{ kind: 'country', code: 'FR' }]);
+    expect(extractionDocumentSchema.safeParse(out).success).toBe(true);
+  });
+
+  it('keeps a hybrid-or-remote opening with office places sure', () => {
+    const doc = fixtureDocument();
+    doc.arrangement.value = 'unstated';
+    doc.openings[0].arrangements = ['hybrid', 'remote'];
+    doc.openings[0].places = [{ kind: 'country', code: 'FR' }];
+    expect(checkConsistency(doc, ENG).openings[0].confidence).toBe('sure');
   });
 
   it('accepts an unstated arrangement', () => {

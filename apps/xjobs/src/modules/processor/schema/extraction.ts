@@ -34,6 +34,19 @@ import {
 /** Bump on any change to the document shape. Stored with each extraction. */
 export const EXTRACTION_SCHEMA_VERSION = 5;
 
+/**
+ * The stored schema versions facts are built from: v5 is read as is, v4 and v3
+ * (the same openings) are translated (`facts/rules/combine.ts`).
+ */
+export const FACTS_SCHEMA_VERSIONS: readonly number[] = [3, 4, 5];
+
+/**
+ * The schema versions a job is matchable on (`matcher.repository` `matchable()`):
+ * the one before the current, whose facts are translated, then the current one.
+ * Every one must be in `FACTS_SCHEMA_VERSIONS` (checked in extraction.spec).
+ */
+export const MATCHABLE_SCHEMA_VERSIONS = [4, 5] as const;
+
 export { placeSchema };
 
 /**

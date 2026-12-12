@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { parseStoredDocument } from 'src/modules/processor/schema/extraction';
+import {
+  FACTS_SCHEMA_VERSIONS,
+  parseStoredDocument,
+} from 'src/modules/processor/schema/extraction';
 import { canonical } from 'src/modules/processor/rules/input';
 import { FACTS_VERSION } from '../config/facts.config';
 import type { PlaceVocabulary } from '../places/resolver';
@@ -28,9 +31,6 @@ export type BuildResult =
 /** Clock token; defaults to the current time. Tests provide their own. */
 export const FACTS_CLOCK = Symbol('FACTS_CLOCK');
 
-/** The extraction schema versions facts are built from. */
-const FACTS_SCHEMA_VERSIONS: ReadonlySet<number> = new Set([3, 4, 5]);
-
 /** The vocabulary changes only through db:vocab, so it may be stale. */
 const VOCAB_TTL_MS = 10 * 60_000;
 
@@ -57,7 +57,7 @@ export class FactsService {
   async build(jobId: string): Promise<BuildResult> {
     const inputs = await this.repo.loadInputs(jobId);
     if (!inputs) return { status: 'skipped', reason: 'no_extraction' };
-    if (!FACTS_SCHEMA_VERSIONS.has(inputs.schemaVersion))
+    if (!FACTS_SCHEMA_VERSIONS.includes(inputs.schemaVersion))
       return { status: 'skipped', reason: 'old_schema' };
     // v5 is read as is; v4 and v3 (the same openings) are translated by combineFacts.
     const stored = parseStoredDocument(inputs.extraction);

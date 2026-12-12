@@ -94,9 +94,11 @@ function checkOpeningQuotes(
       opening.decidedBy === 'generator' &&
       opening.quote === '' &&
       (opening.places.length > 0 ||
-        (opening.scope.places.length > 0 && opening.scope.quote === ''))
+        (opening.scope.quote === '' &&
+          (opening.scope.places.length > 0 ||
+            opening.scope.kind === 'anywhere')))
     ) {
-      // Places with nothing quoted for them are not supported.
+      // Places, or an open-to-anyone scope, with nothing quoted for them are not supported.
       opening.confidence = 'unsure';
     }
   }
@@ -206,6 +208,15 @@ export function checkConsistency(
     out.arrangement.confidence = 'unsure';
     for (const o of out.openings) o.confidence = 'unsure';
   }
+
+  // A remote-only opening has no office: places on it contradict its arrangement.
+  for (const o of out.openings)
+    if (
+      o.places.length > 0 &&
+      o.arrangements.length > 0 &&
+      o.arrangements.every((a) => a === 'remote')
+    )
+      o.confidence = 'unsure';
 
   const isEngineering = out.isSoftwareEngineeringRole.value;
   const roleKind = out.position.value?.roleKind;

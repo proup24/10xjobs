@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { LIST_NAMES } from '../vocab/lists';
 import {
   EXTRACTION_SCHEMA_VERSION,
+  FACTS_SCHEMA_VERSIONS,
+  MATCHABLE_SCHEMA_VERSIONS,
   extractionDocumentSchema,
   parseStoredDocument,
 } from './extraction';
@@ -126,6 +128,12 @@ describe('extractionDocumentSchema', () => {
 
   it('is schema version 5', () => {
     expect(EXTRACTION_SCHEMA_VERSION).toBe(5);
+  });
+
+  it('matches only on versions facts are built from', () => {
+    expect(MATCHABLE_SCHEMA_VERSIONS).toEqual([4, 5]);
+    for (const v of MATCHABLE_SCHEMA_VERSIONS)
+      expect(FACTS_SCHEMA_VERSIONS).toContain(v);
   });
 
   it('rejects a v4 document', () => {
