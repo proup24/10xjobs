@@ -91,7 +91,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      '0a8179838de3ca0cd9fc4c9e9d3395561704cd45c9660283c182ebbb82b9dc07',
+      '36932b87093f34667c1939612e12dd2cb74c1e37f3034ed45a387e1688099f05',
     );
   });
 
@@ -181,6 +181,7 @@ describe('hiring scope (schema v5)', () => {
       'Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place',
     );
     expect(SYSTEM_PROMPT).toContain('and so does "CTC" on its own');
+    expect(SYSTEM_PROMPT).toContain('Nor is a salary in dollars');
     expect(SYSTEM_PROMPT).toContain(
       'Any other currency, US dollars and euros included, sets no place',
     );

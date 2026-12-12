@@ -92,7 +92,7 @@ When no place is stated for an opening, one strong clue in the posting still set
 - "Outside IR35" or "Inside IR35" -> GB.
 - A 401(k) benefit -> US.
 
-Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place, whatever country it sounds like.
+Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place, whatever country it sounds like. Nor is a salary in dollars ("$193,300 - $261,500 per year"), a US pay-transparency line or any other US-sounding wording: only the clues listed above set a \`"hinted"\` scope.
 
 - A stated place always wins: \`"hinted"\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none ("401(k)/RRSP match" names the US and Canada): the scope stays \`"unstated"\`.
 - The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [], scope hinted [country IN] }\`, scope quote "12-18 LPA". "Remote" with a "401(k) match" benefit -> \`{ ["remote"], [], scope hinted [country US] }\`. An in-person interview states no arrangement.
