@@ -1,13 +1,10 @@
-import { Channel } from 'src/common/enums';
-import type { SearchScope } from 'src/modules/activity';
+// The file, not the module's index: the index pulls in the searches controller, which
+// imports this file.
+import {
+  COUNTED_CHANNEL,
+  type SearchScope,
+} from 'src/modules/activity/activity.sql';
 import { channelJobsConfig } from './config';
-
-/** The channel whose schedule sets how many ticks a scope's pause waits for. */
-export const COUNTED_CHANNEL: Record<SearchScope, Channel> = {
-  board: Channel.LINKEDIN_JOB_BOARD,
-  indeed: Channel.INDEED,
-  posts: Channel.LINKEDIN_POSTS,
-};
 
 const HOUR_MS = 3_600_000;
 /** Monday 2026-12-14 00:00 UTC; the span is Monday and Tuesday local time. */

@@ -1,6 +1,5 @@
 import type { DatabaseClient } from '@xjobs/database';
 import { Channel } from 'src/common/enums';
-import { COUNTED_CHANNEL } from 'src/infrastructure/jobs/steps/collect/pause-ticks';
 
 type Raw = DatabaseClient['raw'];
 /** A CTE fragment, spliced after `WITH`. */
@@ -34,6 +33,16 @@ const CHANNEL_SCOPES: Record<Channel, SearchScope | null> = {
 export function scopeOfChannel(channel: Channel): SearchScope | null {
   return CHANNEL_SCOPES[channel] ?? null;
 }
+
+/**
+ * The channel whose ticks a scope's pause counts, and whose schedule sets how many it waits
+ * for (`pauseTicks()`). The job board's trials never count.
+ */
+export const COUNTED_CHANNEL: Record<SearchScope, Channel> = {
+  board: Channel.LINKEDIN_JOB_BOARD,
+  indeed: Channel.INDEED,
+  posts: Channel.LINKEDIN_POSTS,
+};
 
 /** The user's Gmail sending, as `posts` pauses see it. */
 export type GmailState = 'none' | 'sending' | 'expired' | 'paused';
