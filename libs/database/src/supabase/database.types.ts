@@ -242,6 +242,34 @@ export type Database = {
           },
         ];
       };
+      collection_ticks: {
+        Row: {
+          channel: string;
+          doneQueryIds: string[];
+          finishedAt: string;
+          id: string;
+          plannedQueryIds: string[];
+          tickAt: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel: string;
+          doneQueryIds: string[];
+          finishedAt: string;
+          id: string;
+          plannedQueryIds: string[];
+          tickAt: string;
+        };
+        Update: {
+          channel?: string;
+          doneQueryIds?: string[];
+          finishedAt?: string;
+          id?: string;
+          plannedQueryIds?: string[];
+          tickAt?: string;
+        };
+        Relationships: [];
+      };
       companies: {
         Row: {
           createdAt: string;

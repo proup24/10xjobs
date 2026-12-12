@@ -34,6 +34,16 @@ export function scopeOfChannel(channel: Channel): SearchScope | null {
   return CHANNEL_SCOPES[channel] ?? null;
 }
 
+/**
+ * The channel whose ticks a scope's pause counts, and whose schedule sets how many it waits
+ * for (`pauseTicks()`). The job board's trials never count.
+ */
+export const COUNTED_CHANNEL: Record<SearchScope, Channel> = {
+  board: Channel.LINKEDIN_JOB_BOARD,
+  indeed: Channel.INDEED,
+  posts: Channel.LINKEDIN_POSTS,
+};
+
 /** The user's Gmail sending, as `posts` pauses see it. */
 export type GmailState = 'none' | 'sending' | 'expired' | 'paused';
 
@@ -61,33 +71,48 @@ export function gmailStatesCte(raw: Raw, at: Date): Cte {
 /**
  * The users' searches that pause at `at`, as the CTE `paused_scopes ("userId", scope)`, one
  * row per paused (user, scope): the only definition of a paused scope. Spliced in as
- * `WITH ${…}`; it also defines `search_scopes (scope)` and `scope_signals ("userId", scope,
- * at)` (every activity signal, over all time, per scope it counts for).
+ * `WITH ${…}`; it also defines `search_scopes (scope)`, `scope_signals ("userId", scope, at)`
+ * (every activity signal, over all time, per scope it counts for), `gmail_states`,
+ * `last_signals ("userId", scope, at)`, `match_candidates`, `new_matches ("userId", scope,
+ * "clockStart", count)`, `user_builders ("userId", ids)` and `user_ticks ("userId", scope, n)`
+ * (one row per `new_matches` row, `n` possibly 0 and at most `ticks[scope]`: counting stops
+ * once the pause is reached).
  *
  * A job belongs to scope `s` when `job_switch_first_seen(job, s)` is not null (a job seen by
  * the job board and Indeed belongs to both).
  *
- * A user's scope is paused when a match in the scope has waited in their Matches list at
- * least `hours` (a qualified match of a published profile, on an active, open job seen in
- * the last 7 days, belonging to the scope while the profile's switch for it is on, with no
- * decision, decided at or before `at − hours`; the list of `match_details` and the web page;
- * a post role counts unless it is Email pending or has a live rescue, of itself or of its
- * post; only a match the profile sees, as `match_details` hides the rest) and none of the
- * scope's activity signals falls in `(at − hours, at]`:
+ * The activity signals of a scope:
  * - a decision of any status (from the app, email or a webhook's feedback) or a review
  *   choice, for every scope its job belongs to (a Junk post, `kind = 'post'`, belongs to
  *   `posts` here);
  * - a published profile's switch turn-on, for that switch's scope;
  * - a published profile's `publishedAt`, for all three;
  * - a resume of the scope (`search_resumes`; the profile trigger writes all three on an edit).
- * Job views and bare webhook callbacks are not signals (2026-12-01). A waiting match implies
- * a published profile.
+ * Job views and bare webhook callbacks are not signals (2026-12-01).
  *
- * `posts` follows Gmail (`gmailStatesCte`, defined here too): while Gmail is `sending` the
- * scope is never paused; with Gmail `expired` it pauses on the signals alone, with no waiting
- * match needed; otherwise (`paused`, `none`) the waiting rule applies, as for the others.
+ * A user's scope is paused at `at` when (2026-12-12, pause after ticks):
+ * 1. it delivered a new match since `lastSignal`, the latest of the scope's signals at or
+ *    before `at`. A new match is a qualified match of a published profile whose switch for
+ *    the scope is on, that the profile sees (`profile_sees_job`), in the scope, of a listing
+ *    or a post role, with no decision, decided after `lastSignal` (any, with no signal) and
+ *    at or before `at`. A post role counts only when Matches shows it
+ *    (`post_list_place(…, false) = 'matches'`: not Held, not Disqualified) and neither it nor
+ *    its post has a live rescue (the user's own act). The job need not be active, open or
+ *    recently seen: the match was delivered. `clockStart` is the oldest new match's
+ *    `decidedAt`; `count` counts distinct jobs.
+ * 2. at least `ticks[scope]` clean ticks of the scope's counted channel (`COUNTED_CHANNEL`:
+ *    the job board's trials never count) have a `tickAt` in `(clockStart, at]` on a weekday
+ *    (Monday to Friday, Africa/Casablanca). A tick is clean for the user when it planned at
+ *    least one of their builders (linked to their published profiles, read at `at`) and every
+ *    one of those it planned is in `doneQueryIds`. Ticks are counted per user.
+ * 3. for posts: the user's Gmail is not `sending` (`gmailStatesCte`, defined here too).
+ * No signal falls in `(clockStart, at]`, by 1.
  */
-export function pausedScopesCte(raw: Raw, at: Date, hours: number): Cte {
+export function pausedScopesCte(
+  raw: Raw,
+  at: Date,
+  ticks: Record<SearchScope, number>,
+): Cte {
   const t = at.toISOString();
   return raw.sql`search_scopes AS (
     -- SEARCH_SCOPES.
@@ -119,57 +144,88 @@ export function pausedScopesCte(raw: Raw, at: Date, hours: number): Cte {
     SELECT p."userId", s.scope, p."publishedAt"
       FROM public.profiles p CROSS JOIN search_scopes s
      WHERE p.state = 'published'
-  ), ${gmailStatesCte(raw, at)}, paused_scopes AS (
-    SELECT u.id AS "userId", s.scope
-      FROM public.users u
+  ), ${gmailStatesCte(raw, at)}, last_signals AS (
+    SELECT sg."userId", sg.scope, max(sg."at") AS "at"
+      FROM scope_signals sg
+     WHERE sg."at" <= ${t}::timestamptz
+     GROUP BY sg."userId", sg.scope
+  ), match_candidates AS MATERIALIZED (
+    -- The cheap tests first: undecided qualified matches since the last signal, of a published
+    -- profile whose switch for the scope is on. new_matches runs the costly ones on these only.
+    SELECT m."userId", m."profileId", m."jobId", m."decidedAt", s.scope, j.kind,
+           j."parentJobId"
+      FROM public.job_matches m
+      JOIN public.profiles p ON p.id = m."profileId" AND p.state = 'published'
+      JOIN public.normalized_jobs j ON j.id = m."jobId"
       CROSS JOIN search_scopes s
-      CROSS JOIN (SELECT ${t}::timestamptz AS "at",
-                         ${t}::timestamptz - make_interval(hours => ${hours}::int) AS "since") w
-     WHERE NOT EXISTS (
-             SELECT 1 FROM scope_signals sg
-              WHERE sg."userId" = u.id AND sg.scope = s.scope
-                AND sg."at" > w."since" AND sg."at" <= w."at")
-       -- Posts follow Gmail: sending never pauses, expired needs no waiting match.
-       AND NOT (s.scope = 'posts' AND EXISTS (
-             SELECT 1 FROM gmail_states g WHERE g."userId" = u.id AND g.gmail = 'sending'))
-       AND ((s.scope = 'posts' AND EXISTS (
-             SELECT 1 FROM gmail_states g WHERE g."userId" = u.id AND g.gmail = 'expired'))
-        -- The waiting rule.
-        OR EXISTS (
-             SELECT 1 FROM public.job_matches m
-               JOIN public.profiles p ON p.id = m."profileId" AND p.state = 'published'
-               JOIN public.normalized_jobs j ON j.id = m."jobId"
-               LEFT JOIN public.job_facts f ON f."jobId" = m."jobId"
-              WHERE m."userId" = u.id
-                AND m.outcome = 'qualified'
-                -- Listings and post roles both wait in the user's lists. A post role
-                -- that is Email pending waits on slice 05's sending, not on the user,
-                -- and a live rescue (of the role, or of its post from Junk) is the user's
-                -- own act, not a waiting match.
-                AND j.kind IN ('job', 'post_role')
-                AND NOT (j.kind = 'post_role'
-                         AND (public.post_email_pending(m."userId", m."jobId")
-                              OR EXISTS (SELECT 1 FROM public.post_rescues r
-                                          WHERE r."userId" = m."userId"
-                                            AND r."jobId" IN (j.id, j."parentJobId")
-                                            AND r."undoneAt" IS NULL)))
-                AND m."decidedAt" <= w."since"
-                AND j.status = 'active'
-                AND j."lastSeenAt" >= w."at" - interval '7 days'
-                -- match_details' "closed", with the expiry judged at the tick.
-                AND NOT (j.closed OR COALESCE(f.closed, false)
-                         OR (j."expiresAt" IS NOT NULL AND j."expiresAt" <= w."at"))
-                AND NOT EXISTS (
-                  SELECT 1 FROM public.job_decisions d
-                   WHERE d."userId" = m."userId" AND d."jobId" = m."jobId")
-                -- match_details' seen filter: a match the profile doesn't see (its channels'
-                -- switches are off, e.g. a posts-off profile's post roles) is not in the list.
-                AND public.profile_sees_job(m."profileId", m."jobId")
-                -- The match is in this scope, and the profile's switch for it is on.
-                AND (CASE s.scope WHEN 'board' THEN p."boardSearch"
-                                  WHEN 'indeed' THEN p."indeedSearch"
-                                  ELSE p."postSearch" END)
-                AND public.job_switch_first_seen(m."jobId", s.scope) IS NOT NULL)))`.returnsRow(
+      LEFT JOIN last_signals ls ON ls."userId" = m."userId" AND ls.scope = s.scope
+     WHERE m.outcome = 'qualified'
+       AND m."decidedAt" <= ${t}::timestamptz
+       AND (ls."at" IS NULL OR m."decidedAt" > ls."at")
+       AND j.kind IN ('job', 'post_role')
+       AND (CASE s.scope WHEN 'board' THEN p."boardSearch"
+                         WHEN 'indeed' THEN p."indeedSearch"
+                         ELSE p."postSearch" END)
+       AND NOT EXISTS (
+             SELECT 1 FROM public.job_decisions d
+              WHERE d."userId" = m."userId" AND d."jobId" = m."jobId")
+  ), new_matches AS (
+    SELECT c."userId", c.scope, min(c."decidedAt") AS "clockStart",
+           count(DISTINCT c."jobId")::int AS count
+      FROM match_candidates c
+     WHERE public.job_switch_first_seen(c."jobId", c.scope) IS NOT NULL
+       -- match_details' seen filter: a match the profile doesn't see (its channels' switches
+       -- are off, e.g. a posts-off profile's post roles) was not delivered to the list.
+       AND public.profile_sees_job(c."profileId", c."jobId")
+       -- A post role counts only on Matches (not Held, not Disqualified), and not when a live
+       -- rescue (of the role, or of its post from Junk), the user's own act, puts it there.
+       AND (c.kind = 'job'
+            OR (public.post_list_place(c."userId", c."jobId", false) = 'matches'
+                AND NOT EXISTS (SELECT 1 FROM public.post_rescues r
+                                 WHERE r."userId" = c."userId"
+                                   AND r."jobId" IN (c."jobId", c."parentJobId")
+                                   AND r."undoneAt" IS NULL)))
+     GROUP BY c."userId", c.scope
+  ), user_builders AS (
+    -- Each user's builders, linked to their published profiles at the time of reading.
+    SELECT p."userId", array_agg(DISTINCT l."queryId") AS ids
+      FROM public.profile_query_search_builders l
+      JOIN public.profiles p ON p.id = l."profileId" AND p.state = 'published'
+     GROUP BY p."userId"
+  ), user_ticks AS (
+    -- Counting stops at the ticks the scope needs: n is capped at ticks[scope], so the scan
+    -- reads at most that many rows of the (never trimmed) table per user and scope.
+    SELECT nm."userId", nm.scope, (
+      SELECT count(*)::int FROM (
+        SELECT 1
+          FROM public.collection_ticks ct
+          -- COUNTED_CHANNEL.
+         WHERE ct.channel = CASE nm.scope WHEN 'board' THEN ${COUNTED_CHANNEL.board}::text
+                                          WHEN 'indeed' THEN ${COUNTED_CHANNEL.indeed}::text
+                                          ELSE ${COUNTED_CHANNEL.posts}::text END
+           AND ct."tickAt" > nm."clockStart"
+           AND ct."tickAt" <= ${t}::timestamptz
+           AND extract(isodow FROM ct."tickAt" AT TIME ZONE 'Africa/Casablanca') < 6
+           -- It planned at least one of the user's builders, and every one it planned finished.
+           AND ct."plannedQueryIds" && ub.ids
+           AND NOT EXISTS (SELECT 1 FROM unnest(ub.ids) b(id)
+                            WHERE b.id = ANY (ct."plannedQueryIds")
+                              AND b.id <> ALL (ct."doneQueryIds"))
+         ORDER BY ct."tickAt"
+         LIMIT CASE nm.scope WHEN 'board' THEN ${ticks.board}::int
+                             WHEN 'indeed' THEN ${ticks.indeed}::int
+                             ELSE ${ticks.posts}::int END) counted) AS n
+      FROM new_matches nm
+      LEFT JOIN user_builders ub ON ub."userId" = nm."userId"
+  ), paused_scopes AS (
+    SELECT ut."userId", ut.scope
+      FROM user_ticks ut
+     WHERE ut.n >= CASE ut.scope WHEN 'board' THEN ${ticks.board}::int
+                                 WHEN 'indeed' THEN ${ticks.indeed}::int
+                                 ELSE ${ticks.posts}::int END
+       -- Posts while Gmail is sending never pause.
+       AND NOT (ut.scope = 'posts' AND EXISTS (
+             SELECT 1 FROM gmail_states g WHERE g."userId" = ut."userId" AND g.gmail = 'sending')))`.returnsRow(
     { userId: UUID, scope: TEXT },
   );
 }

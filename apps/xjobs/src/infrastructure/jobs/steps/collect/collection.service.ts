@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Channel, isLinkedinJobBoard } from 'src/common/enums';
 import type { WorkerProcessEnvironmentVariables } from 'src/config';
 import type { QuerySearchBuilderRow } from 'src/database';
-import { ActivityRepository } from 'src/modules/activity';
+import { ActivityRepository, scopeOfChannel } from 'src/modules/activity';
 import {
   AshbyCollector,
   GreenhouseCollector,
@@ -51,16 +51,31 @@ import {
 import { StorageService } from 'src/modules/storage';
 import { channelJobsConfig } from './config';
 import { IngestQueue } from '../ingest';
+import { pauseTicks } from './pause-ticks';
 import { canHalve, halve, nextParts } from './splits';
 import { CollectionSummary, SegmentOutcome } from './types';
 
-/** A run stored this tick, as the all-empty rule sees it. */
+/** A run stored this tick, as the all-empty rule and the tick log see it. */
 interface StoredRun {
   runId: string;
   fetched: number;
   /** Stopped by our own charge limit: it may have fetched 0 rows for lack of money. */
   capped: boolean;
   statusMessage: string | null;
+  /** The actor said it did not search the whole window (stored as `partial`). */
+  incomplete: boolean;
+  /** The members it searched. */
+  queryIds: string[];
+  /** Full and searched again in halves: the halves decide for its members. */
+  halved: boolean;
+}
+
+/** What a tick did with its planned builders, for the tick log. */
+interface TickLog {
+  /** Every run stored this tick, halves included. */
+  stored: StoredRun[];
+  /** Members a claim dropped because their cursor already covered the window. */
+  covered: Set<string>;
 }
 const HOUR_MS = 3_600_000;
 
@@ -143,13 +158,37 @@ export class CollectionService {
   }
 
   async collect(channel: Channel): Promise<CollectionSummary> {
-    const config = channelJobsConfig[channel];
     // One end of window and observation time for every segment of the run.
     const until = new Date();
     const { builders, paused, woken } = await this.runnableBuilders(
       channel,
       until,
     );
+    const tick: TickLog = { stored: [], covered: new Set() };
+    /** A tick that throws (all-empty, input-form rejection, anything else) finishes no builder. */
+    let failed = false;
+    try {
+      return await this.collectPlanned(channel, until, builders, {
+        paused,
+        woken,
+        tick,
+      });
+    } catch (error) {
+      failed = true;
+      throw error;
+    } finally {
+      await this.logTick(channel, until, builders, failed ? null : tick);
+    }
+  }
+
+  /** The tick after its builders are known: plan, run each segment, judge the tick. */
+  private async collectPlanned(
+    channel: Channel,
+    until: Date,
+    builders: QuerySearchBuilderRow[],
+    { paused, woken, tick }: { paused: number; woken: number; tick: TickLog },
+  ): Promise<CollectionSummary> {
+    const config = channelJobsConfig[channel];
     const remembered = await this.rememberedSplits(channel);
     const plan = planSegments(
       builders,
@@ -215,8 +254,7 @@ export class CollectionService {
       this.logSummary(summary, until);
       throw rejection;
     }
-    /** Every run stored this tick, halves included. */
-    const stored: StoredRun[] = [];
+    const { stored } = tick;
 
     for (const [index, segment] of segments.entries()) {
       if (this.stopping) {
@@ -238,7 +276,7 @@ export class CollectionService {
         summary,
         groups.get(segment.key),
         budget,
-        stored,
+        tick,
       );
     }
 
@@ -274,6 +312,42 @@ export class CollectionService {
         `${channel} collection failed for all ${summary.segmentsFailed} segments`,
       );
     return summary;
+  }
+
+  /**
+   * Logs the tick's planned builders and those that finished cleanly: members
+   * of a stored run that was not capped, not incomplete and not halved (a
+   * halved run's halves decide for its members), and members whose cursor already covered the
+   * window. `log` is null when the tick threw (all-empty, input-form
+   * rejection, or any other failure): nothing finished cleanly. Greenhouse and Ashby
+   * belong to no scope and log nothing. A failed write is logged, never
+   * thrown: it only delays a pause.
+   */
+  private async logTick(
+    channel: Channel,
+    until: Date,
+    builders: QuerySearchBuilderRow[],
+    log: TickLog | null,
+  ): Promise<void> {
+    if (scopeOfChannel(channel) === null) return;
+    const done = new Set<string>(log?.covered);
+    for (const run of log?.stored ?? [])
+      if (!run.capped && !run.incomplete && !run.halved)
+        for (const id of run.queryIds) done.add(id);
+    const planned = builders.map(({ id }) => id);
+    try {
+      await this.segments.recordTick({
+        channel,
+        tickAt: until,
+        plannedQueryIds: planned,
+        doneQueryIds: planned.filter((id) => done.has(id)),
+        finishedAt: new Date(),
+      });
+    } catch (error) {
+      this.logger.error(
+        `${channel} tick at ${until.toISOString()} could not be logged: ${message(error)}`,
+      );
+    }
   }
 
   private logSummary(summary: CollectionSummary, until: Date): void {
@@ -358,10 +432,13 @@ export class CollectionService {
     paused: number;
     woken: number;
   }> {
-    const hours = this.config.get('SEARCH_PAUSE_AFTER_HOURS', { infer: true });
     let paused: Set<string> | null;
     try {
-      paused = await this.activity.pausedBuilderIds(channel, until, hours);
+      paused = await this.activity.pausedBuilderIds(
+        channel,
+        until,
+        pauseTicks(),
+      );
     } catch (error) {
       const name = error instanceof Error ? error.name : 'Error';
       this.logger.error(
@@ -407,7 +484,7 @@ export class CollectionService {
     summary: CollectionSummary,
     group: GroupTally | undefined,
     budget: DailyBudget | undefined,
-    stored: StoredRun[],
+    tick: TickLog,
   ): Promise<void> {
     if (this.stopping) {
       summary.segmentsDeferred += 1;
@@ -433,6 +510,8 @@ export class CollectionService {
       budget,
     });
     summary.queriesSkipped += outcome.queriesSkipped;
+    // Nothing was left to search for these: they finished, whatever the run does.
+    for (const id of outcome.coveredIds) tick.covered.add(id);
     if (outcome.skipped) {
       summary.segmentsSkipped += 1;
       if (group) group.measured = false;
@@ -446,16 +525,22 @@ export class CollectionService {
       return;
     }
     summary.batches += 1;
-    stored.push({
+    // Judged on the members the run searched: its claim may have dropped some.
+    const searched = outcome.searched;
+    const halved = Boolean(
+      splittable && outcome.truncated && searched && canHalve(searched),
+    );
+    tick.stored.push({
       runId: outcome.runId as string,
       fetched: outcome.fetched,
       capped: outcome.capped ?? false,
       statusMessage: outcome.statusMessage ?? null,
+      incomplete: outcome.incomplete ?? false,
+      queryIds: searched?.members.map(({ id }) => id) ?? [],
+      halved,
     });
 
-    // Judged on the members the run searched: its claim may have dropped some.
-    const searched = outcome.searched;
-    if (splittable && outcome.truncated && searched && canHalve(searched)) {
+    if (halved && searched) {
       summary.segments += 1;
       if (group) {
         group.chunks += 1;
@@ -469,7 +554,7 @@ export class CollectionService {
           summary,
           group,
           budget,
-          stored,
+          tick,
         );
       return;
     }
@@ -661,9 +746,13 @@ export class CollectionService {
         truncated: false,
         fetched: 0,
         searched: null,
+        coveredIds: [],
       };
     }
     const queriesSkipped = claim.skipped.length;
+    const coveredIds = claim.skipped
+      .filter(({ reason }) => reason === 'already-covered')
+      .map(({ id }) => id);
     if (queriesSkipped > 0) this.logSkips(segment, claim.skipped);
     if (claim.claimed.length === 0)
       return {
@@ -675,6 +764,7 @@ export class CollectionService {
         truncated: false,
         fetched: 0,
         searched: null,
+        coveredIds,
       };
 
     let run: (NewSegmentRun & { id: string }) | undefined;
@@ -786,6 +876,7 @@ export class CollectionService {
         truncated: false,
         fetched: 0,
         searched: null,
+        coveredIds,
       };
     }
 
@@ -798,10 +889,12 @@ export class CollectionService {
       costUsd,
       truncated: result.truncatedQueryIds.length > 0,
       capped: run.capped,
+      incomplete: Boolean(result.incomplete),
       fetched: result.fetched,
       runId,
       statusMessage: result.statusMessage ?? null,
       searched: owned,
+      coveredIds,
     };
   }
 

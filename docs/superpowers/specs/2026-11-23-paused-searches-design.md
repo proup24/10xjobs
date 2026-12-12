@@ -127,3 +127,7 @@ Both are read by `pausedUsersCte` with the same 24-hour window as the other sign
 ## Amended 2026-12-01
 
 Job views and bare webhook callbacks no longer count as activity, and turning on a published profile's search switch does. The [decisive activity signals spec](2026-12-01-decisive-activity-signals-design.md) is the record.
+
+## Amended 2026-12-12
+
+The pause rule here is replaced by [2026-12-12 pause after ticks](2026-12-12-pause-after-ticks-design.md): a scope pauses after new matches plus N clean weekday collection ticks with no activity, and `SEARCH_PAUSE_AFTER_HOURS` is removed.

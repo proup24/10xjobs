@@ -14,10 +14,16 @@ export type SearchSwitchView = {
   pausedUntil: string | null;
 };
 
-/** One search scope: paused, and when the user was last active for it. */
+/**
+ * One search scope: paused, when the user was last active for it, and the pause clock:
+ * the new matches since `newMatchesSince` and the clean ticks counted since.
+ */
 export type ScopeStateView = {
   paused: boolean;
   lastActiveAt: string | null;
+  newMatches: number;
+  newMatchesSince: string | null;
+  ticks: number;
 };
 export type SearchScope = 'board' | 'indeed' | 'posts';
 /** The signed-in user's searches per scope; `posts.gmail` is the sending state. */
@@ -460,8 +466,18 @@ function queryOf(params: Record<string, string | number | undefined>): string {
 function parseScopeState(data: unknown): ScopeStateView | undefined {
   return isRecord(data) &&
     typeof data.paused === 'boolean' &&
-    (data.lastActiveAt === null || typeof data.lastActiveAt === 'string')
-    ? { paused: data.paused, lastActiveAt: data.lastActiveAt }
+    (data.lastActiveAt === null || typeof data.lastActiveAt === 'string') &&
+    typeof data.newMatches === 'number' &&
+    (data.newMatchesSince === null ||
+      typeof data.newMatchesSince === 'string') &&
+    typeof data.ticks === 'number'
+    ? {
+        paused: data.paused,
+        lastActiveAt: data.lastActiveAt,
+        newMatches: data.newMatches,
+        newMatchesSince: data.newMatchesSince,
+        ticks: data.ticks,
+      }
     : undefined;
 }
 

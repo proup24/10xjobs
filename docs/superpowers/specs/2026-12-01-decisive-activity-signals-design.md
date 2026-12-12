@@ -57,3 +57,7 @@ The signals in `(at − hours, at]`, in `pausedUsersCte` (`apps/xjobs/src/module
 
 - Spec cases in `activity.postgres.spec.ts`: a view alone and a bare callback alone no longer keep a user active, and each switch turn-on inside, at the edge of, and outside the window does. Also the wake case after a switch turn-on.
 - Whether the switch columns are read in one `GREATEST` or three clauses.
+
+## Amended 2026-12-12
+
+The pause rule here is replaced by [2026-12-12 pause after ticks](2026-12-12-pause-after-ticks-design.md): a scope pauses after new matches plus N clean weekday collection ticks with no activity, and `SEARCH_PAUSE_AFTER_HOURS` is removed.

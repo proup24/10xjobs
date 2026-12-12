@@ -8,10 +8,11 @@ vi.mock('@/app/(app)/searches-actions', () => ({
   resumeSearchesAction: vi.fn(),
 }));
 
+const quiet = { newMatches: 0, newMatchesSince: null, ticks: 0 };
 const view = (over: Record<string, unknown> = {}) => ({
-  board: { paused: false, lastActiveAt: null },
-  indeed: { paused: false, lastActiveAt: null },
-  posts: { paused: false, lastActiveAt: null, gmail: 'none' },
+  board: { paused: false, lastActiveAt: null, ...quiet },
+  indeed: { paused: false, lastActiveAt: null, ...quiet },
+  posts: { paused: false, lastActiveAt: null, ...quiet, gmail: 'none' },
   ...over,
 });
 
@@ -27,19 +28,29 @@ const resumeButton = () =>
   screen.queryByRole('button', { name: 'Resume job board searches' });
 
 describe('SearchesNotice', () => {
-  it('shows the notice when searches are paused', async () => {
+  it('passes the counts to the notice', async () => {
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
       data: view({
-        board: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
+        board: {
+          paused: true,
+          lastActiveAt: null,
+          newMatches: 7,
+          newMatchesSince: '2026-12-09T10:00:00.000Z',
+          ticks: 6,
+        },
       }),
     });
     await renderNotice();
     expect(resumeButton()).toBeTruthy();
-    expect(screen.getByText(/No activity since Nov 20/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        '7 new matches since Dec 9, and no activity over the 6 searches since. Mark a job, or resume now.',
+      ),
+    ).toBeTruthy();
   });
 
-  it('renders nothing when searches are running', async () => {
+  it('renders nothing when the scope is not paused', async () => {
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
       data: view({ board: { paused: false, lastActiveAt: null } }),
@@ -50,13 +61,13 @@ describe('SearchesNotice', () => {
   it('renders the posts notice only when posts is paused', async () => {
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
-      data: view({ board: { paused: true, lastActiveAt: null } }),
+      data: view({ board: { paused: true, lastActiveAt: null, ...quiet } }),
     });
     expect(await renderNotice('posts')).toBeNull();
     engine.searchesState.mockResolvedValue({
       kind: 'ok',
       data: view({
-        posts: { paused: true, lastActiveAt: null, gmail: 'none' },
+        posts: { paused: true, lastActiveAt: null, ...quiet, gmail: 'none' },
       }),
     });
     await renderNotice('posts');
