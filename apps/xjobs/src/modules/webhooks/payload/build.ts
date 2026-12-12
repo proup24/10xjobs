@@ -71,7 +71,12 @@ export interface WebhookPayloadV1 {
     id: string;
     unverified: boolean;
     stackScore: number | null;
-    /** Where the job is relative to the profile: 1 office near you, 2 remote in your country, 3 remote in your region or worldwide, 4 remote with limits to check; null before tiers. */
+    /**
+     * The location tier: 1 open anywhere, or open to where you live or can work, or a hybrid or
+     * onsite fit; 2 region not stated or not recognised; 3 limited to one of your OK-too places
+     * (the form may ask for work authorization); 4 anything else (not qualified on location);
+     * null decided before tiers.
+     */
     locationTier: 1 | 2 | 3 | 4 | null;
     reasons: {
       check: string;
