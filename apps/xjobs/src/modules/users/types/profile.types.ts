@@ -4,6 +4,7 @@ import type {
   QuerySearchAttachResult,
   SearchSwitchKey,
 } from 'src/modules/queries';
+import type { CodePlace } from '../rules/work-places';
 import type {
   PlacesByArrangement,
   Salary,
@@ -17,7 +18,10 @@ import type {
 export type ProfileInput = {
   /** A role_kinds code. */
   position: string;
+  /** Always empty remote: the profile's remote places come from where the user can work and `remoteAlsoOk`. */
   locations: PlacesByArrangement;
+  /** Regions and countries remote jobs are also searched in. */
+  remoteAlsoOk?: CodePlace[];
   languages: SpokenLanguage[];
   yearsOfExperience: number;
   timezoneCurrent: number;
@@ -45,7 +49,16 @@ export type SkillInput = {
   importance: number;
 };
 
-export type ProfileWithSkills = ProfileRow & { techStack: ProfileSkillRow[] };
+/** What of the user a profile's searches read: where they live and where they can work. */
+export type ProfileUser = {
+  residenceCountry: string | null;
+  authorizations: { kind: string; place: string }[];
+};
+
+export type ProfileWithSkills = ProfileRow & {
+  techStack: ProfileSkillRow[];
+  user: ProfileUser;
+};
 
 /** Columns the API does not show as stored: it types the jsonb ones, and groups the salary and resume ones. */
 export type HiddenProfileColumns =
@@ -55,6 +68,7 @@ export type HiddenProfileColumns =
   | 'resumeSha256'
   | 'resumeUploadedAt'
   | 'locations'
+  | 'remoteAlsoOk'
   | 'languages'
   | 'contractTypes'
   | 'salaryMin'
@@ -72,6 +86,8 @@ export type HiddenProfileColumns =
 
 export type ProfileView = Omit<ProfileRow, HiddenProfileColumns> & {
   locations: PlacesByArrangement;
+  /** Regions and countries remote jobs are also searched in, besides where the user can work. */
+  remoteAlsoOk: CodePlace[];
   languages: SpokenLanguage[];
   contractTypes: string[];
   salary: Salary | null;

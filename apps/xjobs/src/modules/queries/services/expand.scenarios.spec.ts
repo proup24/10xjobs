@@ -1,10 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Arrangement, Channel, Seniority, SkillDomain } from 'src/common/enums';
-import {
-  LOCATIONS_REQUIRED,
-  SENIORITIES_REQUIRED,
-  SKILLS_REQUIRED,
-} from '../steps';
+import { SENIORITIES_REQUIRED, SKILLS_REQUIRED } from '../steps';
 import { FakeQuerySearchRepository } from '../testing/fakes';
 import { MOCK_PROFILES, summarize } from '../testing/profiles.fixture';
 import type { QuerySearchProfileInput, QuerySearchRecipe } from '../types';
@@ -358,10 +354,8 @@ describe('expand scenarios over mock profiles', () => {
         expect(recipe.keyword).not.toContain('worldwide');
   });
 
-  it('no locations: publish is rejected, nothing generated', () => {
-    const run = () => expand(MOCK_PROFILES.noLocations);
-    expect(run).toThrow(BadRequestException);
-    expect(run).toThrow(LOCATIONS_REQUIRED);
+  it('no locations: nothing generated (the residence always gives remote one)', () => {
+    expect(expand(MOCK_PROFILES.noLocations)).toEqual([]);
   });
 
   it('no ranked skills: publish is rejected, nothing generated', () => {

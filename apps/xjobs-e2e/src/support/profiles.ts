@@ -14,13 +14,15 @@ export async function createDraftProfile(userId: string): Promise<string> {
       { lang: 'fr', level: 'native' },
     ],
     locations: {
-      remote: [
-        { kind: 'region', code: 'EMEA' },
-        { kind: 'region', code: 'NORTH_AFRICA' },
-      ],
+      remote: [],
       hybrid: [{ kind: 'country', code: 'MA' }],
       onsite: [],
     },
+    // Remote searches where the user lives and can work, then these.
+    remoteAlsoOk: [
+      { kind: 'region', code: 'EMEA' },
+      { kind: 'region', code: 'NORTH_AFRICA' },
+    ],
     yearsOfExperience: 6,
     timezoneCurrent: 60,
     timezoneMin: -240,

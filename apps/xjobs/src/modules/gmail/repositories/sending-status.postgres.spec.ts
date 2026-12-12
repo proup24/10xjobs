@@ -140,7 +140,7 @@ describe.skipIf(!url)('sending status repository in PostgreSQL', () => {
                state, "publishedAt", "resumeKey", "resumeFilename", "createdAt", "updatedAt")
             VALUES (${profileId}::uuid, ${userId}::uuid, ${p.position}::text, 6, 60, -60, 180,
               '{employee}', '{senior}', 30, '{full_time}',
-              '{"remote":[{"kind":"region","code":"EMEA"}],"hybrid":[],"onsite":[]}'::jsonb, '[{"lang":"en","level":"fluent"}]'::jsonb,
+              '{"remote":[],"hybrid":[],"onsite":[]}'::jsonb, '[{"lang":"en","level":"fluent"}]'::jsonb,
               ${p.state}::text, now(),
               NULLIF(${p.resume ? `${userId}/${profileId}/resume.pdf` : ''}::text, ''),
               NULLIF(${p.resume ? 'cv.pdf' : ''}::text, ''), now(), now())`

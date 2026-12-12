@@ -44,6 +44,8 @@ export abstract class ProfilesRepository {
   ): Promise<ProfileWithSkills | null>;
   /** The labels of the regions, countries and cities given, a city's country included. */
   abstract placeLabels(places: Place[]): Promise<PlaceLabels>;
+  /** The codes of the regions (EU, EMEA...), to tell a region from a country by code. */
+  abstract regionCodes(): Promise<Set<string>>;
   /** Every Indeed market, ordered by site. */
   abstract indeedMarkets(): Promise<IndeedMarket[]>;
 }
@@ -82,7 +84,22 @@ export class PrismaProfilesRepository extends ProfilesRepository {
     const techStack = await this.orm.ProfileSkill.where({
       profileId: profile.id,
     }).all();
-    return { ...profile, techStack };
+    // Its own read each time: a profile's user is one row and a few authorizations.
+    const [user, authorizations] = await Promise.all([
+      this.orm.User.where({ id: profile.userId }).first(),
+      this.orm.WorkAuthorization.where({ userId: profile.userId }).all(),
+    ]);
+    return {
+      ...profile,
+      techStack,
+      user: {
+        residenceCountry: user?.residenceCountry ?? null,
+        authorizations: authorizations.map(({ kind, place }) => ({
+          kind,
+          place,
+        })),
+      },
+    };
   }
 
   async listPublished(): Promise<ProfileWithSkills[]> {
@@ -198,6 +215,11 @@ export class PrismaProfilesRepository extends ProfilesRepository {
         ]),
       ),
     };
+  }
+
+  async regionCodes(): Promise<Set<string>> {
+    const regions = await this.orm.RegionTerm.all();
+    return new Set(regions.map((r) => r.code));
   }
 
   async indeedMarkets(): Promise<IndeedMarket[]> {

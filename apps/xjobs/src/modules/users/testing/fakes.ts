@@ -132,6 +132,7 @@ export class FakeProfilesRepository extends ProfilesRepository {
       userId,
       position: data.position,
       locations: data.locations,
+      remoteAlsoOk: data.remoteAlsoOk ?? [],
       languages: data.languages,
       yearsOfExperience: data.yearsOfExperience,
       timezoneCurrent: data.timezoneCurrent,
@@ -167,6 +168,7 @@ export class FakeProfilesRepository extends ProfilesRepository {
       createdAt: now,
       updatedAt: now,
       techStack: FakeProfilesRepository.techStack(userId, id, skills),
+      user: { residenceCountry: 'MA', authorizations: [] },
     };
     this.rows.push(profile);
     return profile;
@@ -201,6 +203,10 @@ export class FakeProfilesRepository extends ProfilesRepository {
     const profile = await this.findById(userId, profileId);
     if (!profile) return null;
     return Object.assign(profile, { [column]: enabled });
+  }
+
+  async regionCodes() {
+    return new Set(this.labels.regions.keys());
   }
 
   /** The Indeed markets `indeedMarkets` answers with. */

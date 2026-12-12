@@ -209,7 +209,7 @@ describe.skipIf(!url)('archiveActorJobs in PostgreSQL', () => {
       noticePeriodDays: 30,
       contractTypes: ['full_time'],
       locations: {
-        remote: [{ kind: 'region', code: 'EMEA' }],
+        remote: [],
         hybrid: [],
         onsite: [],
       },

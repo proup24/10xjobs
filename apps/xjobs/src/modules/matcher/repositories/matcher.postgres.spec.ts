@@ -245,10 +245,12 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       contractTypes: ['full_time'],
       // A profile may not name worldwide (migration profile_places_no_worldwide).
       locations: {
-        remote: [{ kind: 'region', code: 'EMEA' }],
+        remote: [],
         hybrid: [],
         onsite: [],
       },
+      // Remote searches where the user lives and can work, then these.
+      remoteAlsoOk: [{ kind: 'region', code: 'EMEA' }],
       languages: [{ lang: 'en', level: 'fluent' }],
       salaryMin: null,
       salaryCurrency: null,
@@ -668,6 +670,43 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
     });
 
+    it('builds locations.remote from work places, then remoteAlsoOk', async () => {
+      const p = await profile();
+      const none = await profile();
+      await db.orm.public.Profile.where({ id: p.id }).updateAll({
+        remoteAlsoOk: [
+          { kind: 'region', code: 'EMEA' },
+          { kind: 'country', code: 'MA' },
+          { kind: 'country', code: 'US' },
+        ],
+      } as never);
+      await db.orm.public.User.where({ id: p.userId }).updateAll({
+        residenceCountry: 'MA',
+      } as never);
+      for (const [kind, place] of [
+        ['work-permit', 'EU'],
+        ['clearance', 'US'],
+      ])
+        await db.orm.public.WorkAuthorization.create({
+          userId: p.userId,
+          kind,
+          place,
+        } as never);
+      const byId = new Map(
+        (await repo.listPublishedProfiles()).map((x) => [x.id, x]),
+      );
+      expect(byId.get(p.id)?.locations.remote).toEqual([
+        { kind: 'country', code: 'MA' },
+        { kind: 'region', code: 'EU' },
+        { kind: 'region', code: 'EMEA' },
+        { kind: 'country', code: 'US' },
+      ]);
+      // No residence, no authorization: only the also-OK places (EMEA here).
+      expect(byId.get(none.id)?.locations.remote).toEqual([
+        { kind: 'region', code: 'EMEA' },
+      ]);
+    });
+
     it('loads acceptsOtherPostingLanguages with the profile', async () => {
       const p = await profile();
       const other = await profile();
@@ -870,7 +909,14 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
       expect(stale.map((x) => x.id)).toEqual([p.id]);
       expect(stale[0]?.eligibilityVersion).toBe(1);
-      await repo.upsertMatches([row(p, j, { eligibilityVersion: 1 })]);
+      // The same bump raises the profile's matchVersion, so its searches rebuild.
+      expect(stale[0]!.matchVersion).toBeGreaterThan(p.matchVersion);
+      await repo.upsertMatches([
+        row(p, j, {
+          eligibilityVersion: 1,
+          profileVersion: stale[0]!.matchVersion,
+        }),
+      ]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
 

@@ -11,10 +11,11 @@ const input: ProfileInput = {
   position: 'backend_engineer',
   languages: [{ lang: 'en', level: 'fluent' }],
   locations: {
-    remote: [{ kind: 'region', code: 'MENA' }],
+    remote: [],
     hybrid: [],
     onsite: [],
   },
+  remoteAlsoOk: [{ kind: 'region', code: 'MENA' }],
   yearsOfExperience: 6,
   timezoneCurrent: 60,
   timezoneMin: -240,

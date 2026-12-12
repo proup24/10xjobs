@@ -5,7 +5,6 @@ export { QuerySearchService } from './services/queries.service';
 export {
   hasLocation,
   locationKey,
-  LOCATIONS_REQUIRED,
   normalizeLocations,
   normalizeSeniorities,
   SKILLS_REQUIRED,

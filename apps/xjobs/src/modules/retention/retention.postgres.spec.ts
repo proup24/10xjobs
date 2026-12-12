@@ -214,7 +214,7 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
       noticePeriodDays: 30,
       contractTypes: ['full_time'],
       locations: {
-        remote: [{ kind: 'region', code: 'EMEA' }],
+        remote: [],
         hybrid: [],
         onsite: [],
       },

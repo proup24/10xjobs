@@ -4,11 +4,7 @@ export {
   normalizeLocations,
   normalizeProfile,
 } from './normalize';
-export {
-  assertHasLocations,
-  hasLocation,
-  LOCATIONS_REQUIRED,
-} from './locations';
+export { hasLocation } from './locations';
 export {
   assertHasSeniorities,
   normalizeSeniorities,
