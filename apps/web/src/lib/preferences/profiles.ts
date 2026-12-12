@@ -38,7 +38,7 @@ export async function loadProfileList(
   return (r.data ?? []).map((row) => ({
     id: row.id,
     position: row.position,
-    // Remote places come first, then hybrid, then onsite.
+    // Hybrid places come first, then onsite.
     firstPlace: readPlaces(row.locations)[0]?.place ?? null,
     hasResume: row.resumeKey !== null,
     state: row.state === 'published' ? 'published' : 'draft',

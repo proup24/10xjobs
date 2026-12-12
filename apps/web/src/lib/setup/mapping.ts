@@ -6,6 +6,7 @@ import {
   LANGUAGE_LEVELS,
   placeKey,
   placeSchema,
+  remoteAlsoOkPlaceSchema,
   type JobAnswers,
   type Place,
   type PlaceRow,
@@ -25,7 +26,10 @@ type Tables = Database['public']['Tables'];
 export type ProfileRow = Tables['profiles']['Row'];
 export type SkillRow = Tables['profile_skills']['Row'];
 
-export type Locations = Record<(typeof ARRANGEMENTS)[number], Place[]>;
+/** `remote` is always empty now: remote jobs follow where the user can work, plus `remoteAlsoOk`. */
+export type Locations = Record<(typeof ARRANGEMENTS)[number], Place[]> & {
+  remote: never[];
+};
 
 /** Exactly the `p_profile` keys `create_profile_from_setup` reads. */
 export type ProfileWrite = Omit<
@@ -49,8 +53,12 @@ export type ProfileWrite = Omit<
     | 'acceptsAnyCurrency'
     | 'acceptedCurrencies'
   >,
-  'locations' | 'languages'
-> & { locations: Locations; languages: JobAnswers['languages'] };
+  'locations' | 'languages' | 'remoteAlsoOk'
+> & {
+  locations: Locations;
+  languages: JobAnswers['languages'];
+  remoteAlsoOk: Place[];
+};
 
 export type SkillWrite = Pick<
   SkillRow,
@@ -153,6 +161,7 @@ export function termsColumns(
     noticePeriodDays: terms.noticePeriodDays,
     contractTypes: terms.contractTypes,
     locations,
+    remoteAlsoOk: terms.remoteAlsoOk.map(placeJson),
     salaryMin: terms.salary?.min ?? null,
     salaryCurrency: terms.salary?.currency ?? null,
     salaryPeriod: terms.salary?.period ?? null,
@@ -214,7 +223,7 @@ function readTechs(skills: SkillRow[]): TechAnswer[] {
   }));
 }
 
-/** Place rows by identity, in first-seen order. */
+/** Place rows by identity, in first-seen order. A stored `remote` list is ignored. */
 export function readPlaces(json: ProfileRow['locations']): PlaceRow[] {
   const rows = new Map<string, PlaceRow>();
   const lists =
@@ -232,7 +241,6 @@ export function readPlaces(json: ProfileRow['locations']): PlaceRow[] {
       const key = placeKey(place);
       const row = rows.get(key) ?? {
         place,
-        remote: false,
         hybrid: false,
         onsite: false,
       };
@@ -241,6 +249,20 @@ export function readPlaces(json: ProfileRow['locations']): PlaceRow[] {
     }
   }
   return [...rows.values()];
+}
+
+/** The OK-too places the form can show: regions and countries, each once. */
+export function readRemoteAlsoOk(
+  json: ProfileRow['remoteAlsoOk'],
+): TermsAnswers['remoteAlsoOk'] {
+  if (!Array.isArray(json)) return [];
+  const out = new Map<string, TermsAnswers['remoteAlsoOk'][number]>();
+  for (const entry of json) {
+    const r = remoteAlsoOkPlaceSchema.safeParse(entry);
+    if (!r.success) continue;
+    out.set(placeKey(r.data), { kind: r.data.kind, code: r.data.code });
+  }
+  return [...out.values()];
 }
 
 const SALARY_PERIODS = ['hour', 'day', 'month', 'year'] as const;
@@ -265,6 +287,7 @@ export function fromProfile(
     },
     terms: {
       places: readPlaces(row.locations),
+      remoteAlsoOk: readRemoteAlsoOk(row.remoteAlsoOk),
       // Snapped into the offered list: the range outward, so it never narrows.
       timezoneCurrent: snapOffset(row.timezoneCurrent),
       timezoneMin: snapOffsetDown(row.timezoneMin),

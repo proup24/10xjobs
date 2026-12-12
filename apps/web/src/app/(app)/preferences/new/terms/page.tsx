@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { NewProfileTermsStep } from '@/components/preferences/new-profile-steps';
 import { NEW_PROFILE_TITLE, preferencesTitle } from '@/lib/preferences/titles';
+import { loadEligibility } from '@/lib/setup/load';
 import { saveNewProfileTermsAction } from '../actions';
 import { preferenceLists, preferenceNewProfileDraft } from '../../data';
 import { requireSignedIn } from '../../guard';
@@ -10,10 +11,11 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: preferencesTitle(NEW_PROFILE_TITLE) };
 
 export default async function Page() {
-  await requireSignedIn();
-  const [draft, lists] = await Promise.all([
+  const { supabase } = await requireSignedIn();
+  const [draft, lists, eligibility] = await Promise.all([
     preferenceNewProfileDraft(),
     preferenceLists(),
+    loadEligibility(supabase),
   ]);
   if (!draft) redirect('/preferences/new');
   // The profile is created from both steps' answers: the job comes first.
@@ -21,6 +23,8 @@ export default async function Page() {
   return (
     <NewProfileTermsStep
       initial={draft.terms ?? null}
+      eligibility={eligibility}
+      eligibilityHref="/preferences/eligibility"
       lists={{
         regions: lists.regions,
         countries: lists.countries,

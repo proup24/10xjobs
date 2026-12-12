@@ -43,13 +43,10 @@ describe('SearchSwitch', () => {
     expect(screen.queryByText(/No post searches for this profile/)).toBeNull();
   });
 
-  it('shows the no-searches line when posts has 0 searches', () => {
+  it('no longer shows a no-remote-places line when posts has 0 searches', () => {
     render(<SearchSwitch profileId={ID} view={view({ searches: 0 })} />);
-    expect(
-      screen.getByText(
-        'No post searches for this profile: English posts are searched for remote work only, and it has no remote places.',
-      ),
-    ).toBeTruthy();
+    expect(screen.queryByText(/it has no remote places/)).toBeNull();
+    expect(screen.queryByText(/No post searches for this profile/)).toBeNull();
   });
 
   it('renders the board switch as "Search the LinkedIn job board"', () => {
@@ -155,21 +152,6 @@ describe('SearchSwitch', () => {
       expect(screen.getByText(/Post searches are paused until/)).toBeTruthy();
       expect(screen.queryByText(/paused until tomorrow/)).toBeNull();
     });
-  });
-
-  it('shows no pause line when posts has no searches', () => {
-    render(
-      <SearchSwitch
-        profileId={ID}
-        view={view({
-          enabled: true,
-          searches: 0,
-          pausedUntil: '2026-11-28T00:00:00.000Z',
-        })}
-      />,
-    );
-    expect(screen.getByText(/No post searches for this profile/)).toBeTruthy();
-    expect(screen.queryByText(/paused until/)).toBeNull();
   });
 
   it('falls back to tomorrow when pausedUntil cannot be read', () => {

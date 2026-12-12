@@ -187,13 +187,17 @@ export function Review({
     {
       term: "Where you'd work",
       values: terms.places.map((row) => {
-        const ways = [
-          row.remote && 'Remote',
-          row.hybrid && 'Hybrid',
-          row.onsite && 'On-site',
-        ].filter(Boolean);
+        const ways = [row.hybrid && 'Hybrid', row.onsite && 'On-site'].filter(
+          Boolean,
+        );
         return `${placeLabel(row.place)}: ${ways.join(', ')}`;
       }),
+    },
+    {
+      term: 'Remote jobs OK too',
+      values: terms.remoteAlsoOk.length
+        ? terms.remoteAlsoOk.map(placeLabel)
+        : ['None'],
     },
     {
       term: 'Time zone',

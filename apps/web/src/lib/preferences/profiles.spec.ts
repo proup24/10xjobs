@@ -82,7 +82,7 @@ describe('profileLabels', () => {
 });
 
 describe('loadProfileList', () => {
-  it('maps rows and picks the first place, remote before hybrid before onsite', async () => {
+  it('maps rows and picks the first place, hybrid before onsite, a stored remote place ignored', async () => {
     const f = fakeSupabase({
       reply: () => ({
         data: [
@@ -138,7 +138,7 @@ describe('loadProfileList', () => {
       {
         id: 'b',
         position: 'frontend_engineer',
-        firstPlace: { kind: 'region', code: 'EU' },
+        firstPlace: { kind: 'country', code: 'DE' },
         hasResume: false,
         state: 'published',
         postSearch: true,

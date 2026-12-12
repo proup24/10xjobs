@@ -213,10 +213,10 @@ export function placeKey(place: Place): string {
   }
 }
 
-export const ARRANGEMENTS = ['remote', 'hybrid', 'onsite'] as const;
+/** Remote is not a per-place choice: remote searches come from where the user can work. */
+export const ARRANGEMENTS = ['hybrid', 'onsite'] as const;
 export type ArrangementKey = (typeof ARRANGEMENTS)[number];
 const ARRANGEMENT_LABELS: Record<ArrangementKey, string> = {
-  remote: 'remote',
   hybrid: 'hybrid',
   onsite: 'on-site',
 };
@@ -227,18 +227,27 @@ const offset = z
   .number()
   .refine((m) => TIMEZONE_OFFSETS.includes(m), 'Pick a UTC offset');
 
+// A row saved before remote left the rows still carries `remote`: the object strips it.
 const placeRowShape = z.object({
   place: placeSchema,
-  remote: z.boolean(),
   hybrid: z.boolean(),
   onsite: z.boolean(),
 });
 
 export type PlaceRow = z.infer<typeof placeRowShape>;
 
+/** A place whose remote jobs are OK too: a region or a country, never a city. */
+export const remoteAlsoOkPlaceSchema = z.object({
+  kind: z.enum(['region', 'country']),
+  code,
+});
+
+export const MAX_REMOTE_ALSO_OK = 20;
+
 /** Step 4's shape alone; `termsSchema` adds the rules. */
 export const termsShape = z.object({
-  places: z.array(placeRowShape).min(1, 'Add at least one place'),
+  places: z.array(placeRowShape),
+  remoteAlsoOk: z.array(remoteAlsoOkPlaceSchema).default([]),
   timezoneCurrent: offset,
   timezoneMin: offset,
   timezoneMax: offset,
@@ -264,11 +273,11 @@ export type TermsAnswers = z.infer<typeof termsShape>;
 export const termsSchema = termsShape.superRefine((t, ctx) => {
   const dupes = new Set(repeats(t.places, (r) => placeKey(r.place)));
   t.places.forEach((row, i) => {
-    if (!row.remote && !row.hybrid && !row.onsite) {
+    if (!row.hybrid && !row.onsite) {
       ctx.addIssue({
         code: 'custom',
         path: ['places', i],
-        message: 'Pick remote, hybrid or on-site',
+        message: 'Pick hybrid or on-site',
       });
     }
     if (row.place.kind === 'region' && row.place.code === 'GLOBAL') {
@@ -293,6 +302,29 @@ export const termsSchema = termsShape.superRefine((t, ctx) => {
         message: `Pick at most ${MAX_PLACES_PER_ARRANGEMENT} ${ARRANGEMENT_LABELS[a]} places`,
       });
     }
+  }
+  const okDupes = new Set(repeats(t.remoteAlsoOk, placeKey));
+  t.remoteAlsoOk.forEach((place, i) => {
+    if (place.kind === 'region' && place.code === 'GLOBAL') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['remoteAlsoOk', i],
+        message: 'Pick the regions you want instead',
+      });
+    } else if (okDupes.has(i)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['remoteAlsoOk', i],
+        message: 'This place is already listed',
+      });
+    }
+  });
+  if (t.remoteAlsoOk.length > MAX_REMOTE_ALSO_OK) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['remoteAlsoOk'],
+      message: `Pick at most ${MAX_REMOTE_ALSO_OK} places`,
+    });
   }
   if (t.timezoneMin > t.timezoneMax) {
     ctx.addIssue({
@@ -347,12 +379,32 @@ function dropWorldwideRows(draft: unknown): unknown {
 }
 
 /**
+ * Drafts saved while rows had a Remote toggle: a row that was remote only has no
+ * arrangement left, so drop it (the others lose just the flag).
+ */
+function dropRemoteOnlyRows(draft: unknown): unknown {
+  if (!draft || typeof draft !== 'object' || !('terms' in draft)) return draft;
+  const { terms } = draft;
+  if (!terms || typeof terms !== 'object' || !('places' in terms)) return draft;
+  const { places } = terms;
+  if (!Array.isArray(places)) return draft;
+  const kept = places.filter(
+    (r) => !(r?.remote === true && !r.hybrid && !r.onsite),
+  );
+  if (kept.length === places.length) return draft;
+  return { ...draft, terms: { ...terms, places: kept } };
+}
+
+const readOldDraft = (draft: unknown) =>
+  dropRemoteOnlyRows(dropWorldwideRows(draft));
+
+/**
  * Steps 3 and 4 as entered, before the profile exists. Only the shape is checked here:
  * the rules run again on the next save, so a tech that stopped being searchable
  * doesn't throw the draft away.
  */
 const draftSchema = z.preprocess(
-  dropWorldwideRows,
+  readOldDraft,
   z.object({
     version: z.literal(1),
     job: jobShape.optional(),
@@ -369,7 +421,7 @@ export function parseDraft(json: unknown): SetupDraft | null {
 }
 
 const newProfileDraftSchema = z.preprocess(
-  dropWorldwideRows,
+  readOldDraft,
   z.object({
     version: z.literal(2),
     newProfileId: z.string().regex(UUID),

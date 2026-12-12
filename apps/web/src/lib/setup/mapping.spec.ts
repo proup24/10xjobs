@@ -42,17 +42,16 @@ const terms: TermsAnswers = {
   places: [
     {
       place: { kind: 'region', code: 'EU' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
     {
       place: { kind: 'city', id: BERLIN },
-      remote: false,
       hybrid: true,
       onsite: true,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 240,
@@ -186,6 +185,7 @@ describe('toProfileWrite', () => {
         'noticePeriodDays',
         'contractTypes',
         'locations',
+        'remoteAlsoOk',
         'languages',
         'acceptsOtherPostingLanguages',
         'salaryMin',
@@ -233,8 +233,11 @@ describe('toProfileWrite', () => {
 
   it('builds locations by arrangement in the place JSON the database accepts', () => {
     expect(toProfileWrite(job, terms).profile.locations).toEqual({
-      remote: [{ kind: 'region', code: 'EU' }],
-      hybrid: [{ kind: 'city', id: BERLIN }],
+      remote: [],
+      hybrid: [
+        { kind: 'region', code: 'EU' },
+        { kind: 'city', id: BERLIN },
+      ],
       onsite: [{ kind: 'city', id: BERLIN }],
     });
   });
@@ -331,18 +334,17 @@ describe('fromProfile', () => {
       }),
       storedSkills(),
     );
+    // The stored remote entry is ignored.
     expect(r.terms.places).toEqual([
       {
-        place: { kind: 'country', code: 'DE' },
-        remote: true,
-        hybrid: true,
-        onsite: false,
-      },
-      {
         place: { kind: 'city', id: BERLIN },
-        remote: false,
         hybrid: true,
         onsite: true,
+      },
+      {
+        place: { kind: 'country', code: 'DE' },
+        hybrid: true,
+        onsite: false,
       },
     ]);
   });
@@ -361,7 +363,6 @@ describe('fromProfile', () => {
     expect(r.terms.places).toEqual([
       {
         place: { kind: 'country', code: 'DE' },
-        remote: false,
         hybrid: false,
         onsite: true,
       },
@@ -417,5 +418,45 @@ describe('fromProfile', () => {
     expect(r.terms.engagements).toEqual(['employee']);
     expect(r.job.languages).toEqual([{ lang: 'en', level: 'fluent' }]);
     expect(r.terms.places).toEqual([]);
+  });
+});
+
+describe('remote OK-too places', () => {
+  const rabat = {
+    place: { kind: 'city' as const, id: BERLIN },
+    hybrid: true,
+    onsite: true,
+  };
+
+  it('termsColumns writes locations.remote as [] and the OK-too places', () => {
+    const cols = termsColumns({
+      ...terms,
+      places: [rabat],
+      remoteAlsoOk: [{ kind: 'country', code: 'US' }],
+    });
+    expect(cols.locations).toEqual({
+      remote: [],
+      hybrid: [{ kind: 'city', id: BERLIN }],
+      onsite: [{ kind: 'city', id: BERLIN }],
+    });
+    expect(cols.remoteAlsoOk).toEqual([{ kind: 'country', code: 'US' }]);
+  });
+
+  it('the reader maps remoteAlsoOk back and drops old remote places', () => {
+    const r = fromProfile(
+      storedRow({
+        locations: {
+          remote: [{ kind: 'region', code: 'EU' }],
+          hybrid: [{ kind: 'city', id: BERLIN }],
+          onsite: [],
+        },
+        remoteAlsoOk: [{ kind: 'country', code: 'US' }],
+      }),
+      storedSkills(),
+    );
+    expect(r.terms.remoteAlsoOk).toEqual([{ kind: 'country', code: 'US' }]);
+    expect(r.terms.places).toEqual([
+      { place: { kind: 'city', id: BERLIN }, hybrid: true, onsite: false },
+    ]);
   });
 });

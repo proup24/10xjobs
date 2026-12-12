@@ -75,7 +75,6 @@ describe('PlaceRows', () => {
     expect(onChange).toHaveBeenLastCalledWith([
       {
         place: { kind: 'country', code: 'DE' },
-        remote: false,
         hybrid: false,
         onsite: false,
       },
@@ -86,7 +85,6 @@ describe('PlaceRows', () => {
     expect(onChange).toHaveBeenLastCalledWith([
       {
         place: { kind: 'country', code: 'DE' },
-        remote: false,
         hybrid: true,
         onsite: false,
       },
@@ -101,7 +99,6 @@ describe('PlaceRows', () => {
         initial={[
           {
             place: { kind: 'region', code: 'WEU' },
-            remote: true,
             hybrid: false,
             onsite: false,
           },
@@ -112,5 +109,15 @@ describe('PlaceRows', () => {
     expect(
       screen.queryByRole('option', { name: /^Western Europe/ }),
     ).toBeNull();
+  });
+
+  it('offers Hybrid and On-site only, no Remote toggle', async () => {
+    render(<Harness />);
+    type(addPlace(), 'germ');
+    fireEvent.click(await screen.findByRole('option', { name: /^Germany/ }));
+    const group = screen.getByRole('group', { name: 'Germany arrangements' });
+    expect(within(group).queryByRole('button', { name: 'Remote' })).toBeNull();
+    expect(within(group).getByRole('button', { name: 'Hybrid' })).toBeTruthy();
+    expect(within(group).getByRole('button', { name: 'On-site' })).toBeTruthy();
   });
 });

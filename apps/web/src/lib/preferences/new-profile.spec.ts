@@ -43,17 +43,16 @@ const terms: TermsAnswers = {
   places: [
     {
       place: { kind: 'region', code: 'EU' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
     {
       place: { kind: 'city', id: BERLIN },
-      remote: false,
       hybrid: true,
       onsite: true,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 240,
@@ -673,7 +672,7 @@ describe('saveNewProfileTerms', () => {
       f.supabase,
       U,
       NEW,
-      { ...terms, places: [] },
+      { ...terms, contractTypes: [] },
       searchable,
       quiet,
     );

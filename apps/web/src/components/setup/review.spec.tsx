@@ -82,17 +82,16 @@ const terms: TermsAnswers = {
   places: [
     {
       place: { kind: 'region', code: 'EU' },
-      remote: true,
-      hybrid: false,
+      hybrid: true,
       onsite: false,
     },
     {
       place: { kind: 'city', id: CITY },
-      remote: false,
       hybrid: true,
       onsite: true,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 330,
@@ -204,7 +203,7 @@ describe('Review', () => {
     expect(j.getByText('English: Fluent')).toBeTruthy();
 
     const t = within(card('Location and terms'));
-    expect(t.getByText('European Union: Remote')).toBeTruthy();
+    expect(t.getByText('European Union: Hybrid')).toBeTruthy();
     expect(t.getByText('Berlin, Germany: Hybrid, On-site')).toBeTruthy();
     expect(t.getByText('UTC+1, working with UTC−2 to UTC+5:30')).toBeTruthy();
     expect(t.getByText('Full Time')).toBeTruthy();

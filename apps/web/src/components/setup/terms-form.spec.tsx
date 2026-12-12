@@ -46,11 +46,11 @@ const SAVED: TermsAnswers = {
   places: [
     {
       place: { kind: 'country', code: 'FR' },
-      remote: true,
       hybrid: true,
       onsite: false,
     },
   ],
+  remoteAlsoOk: [],
   timezoneCurrent: 60,
   timezoneMin: -120,
   timezoneMax: 240,
@@ -80,6 +80,13 @@ function setup(
       onStatusChange={onStatusChange}
       onDirtyChange={onDirtyChange}
       hasProfile={hasProfile}
+      eligibility={{
+        residenceCountry: 'DE',
+        acceptsSponsorship: false,
+        authorizations: [],
+        noneConfirmed: true,
+      }}
+      eligibilityHref="/setup/eligibility"
     />,
   );
   return { onSave, onSaved, onStatusChange, onDirtyChange };
@@ -130,9 +137,7 @@ describe('TermsForm', () => {
     const { onSave } = setup({ ...SAVED, places: [] });
     await pick('Add a place', 'germ', /^Germany/);
     submit();
-    expect(
-      await screen.findByText('Pick remote, hybrid or on-site'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Pick hybrid or on-site')).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -181,8 +186,9 @@ describe('TermsForm', () => {
     vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
     const { onSave } = setup(null);
     submit();
-    expect(await screen.findByText('Add at least one place')).toBeTruthy();
-    expect(screen.getByText('Pick at least one contract type')).toBeTruthy();
+    expect(
+      await screen.findAllByText('Pick at least one contract type'),
+    ).not.toHaveLength(0);
     expect(screen.getByText('Pick at least one way to be hired')).toBeTruthy();
     expect(screen.getByText('Pick a notice period')).toBeTruthy();
     for (const [box, message] of [
@@ -330,5 +336,43 @@ describe('TermsForm', () => {
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
     fireEvent.submit(document.querySelector('form#f') as HTMLFormElement);
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+  });
+
+  describe('remote OK-too places', () => {
+    it('shows where you live with a link to the eligibility step', () => {
+      setup();
+      expect(screen.getByText(/You live in Germany/)).toBeTruthy();
+      expect(
+        screen.getByRole('link', { name: /eligibility/i }).getAttribute('href'),
+      ).toBe('/setup/eligibility');
+    });
+
+    it('offers regions and countries, never cities', async () => {
+      setup();
+      type(screen.getByRole('combobox', { name: 'Remote jobs OK too' }), 'par');
+      expect(screen.queryByRole('option', { name: /Paris/ })).toBeNull();
+      type(screen.getByRole('combobox', { name: 'Remote jobs OK too' }), 'fr');
+      expect(
+        await screen.findByRole('option', { name: /^France/ }),
+      ).toBeTruthy();
+    });
+
+    it('saves the picked places', async () => {
+      const { onSave, onSaved } = setup();
+      await pick('Remote jobs OK too', 'fr', /^France/);
+      submit();
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(onSave).toHaveBeenCalledWith({
+        ...SAVED,
+        remoteAlsoOk: [{ kind: 'country', code: 'FR' }],
+      });
+    });
+
+    it('a form with no places and no OK-too places submits', async () => {
+      const { onSave, onSaved } = setup({ ...SAVED, places: [] });
+      submit();
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect(onSave).toHaveBeenCalledWith({ ...SAVED, places: [] });
+    });
   });
 });
