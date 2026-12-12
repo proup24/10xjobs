@@ -489,6 +489,47 @@ describe('checkLocation: unsure', () => {
       ),
     ).toMatchObject({ outcome: 'fail', unsure: true });
   });
+  const unsureAnywhere = (edit: Partial<Opening> = {}) =>
+    opening({
+      arrangements: ['unstated'],
+      places: [city('London', 'GB', null)],
+      scope: scope('anywhere'),
+      confidence: 'unsure',
+      ...edit,
+    });
+  it('an unsure opening with no arrangement, open anywhere, failing on time zones is unsure, tier 4', () => {
+    expect(
+      checkLocation(
+        [unsureAnywhere({ timezones: [{ fromUtc: -8, toUtc: -6, label: 'x' }] })],
+        owner(),
+        idx,
+      ),
+    ).toMatchObject({
+      outcome: 'fail',
+      unsure: true,
+      unsureField: 'openings',
+      tier: 4,
+    });
+  });
+  it('an unsure opening with no arrangement, open anywhere, that passes is unsure', () => {
+    expect(
+      checkLocation([unsureAnywhere()], owner(), idx),
+    ).toMatchObject({ outcome: 'pass', unsure: true, tier: 1 });
+  });
+  it('a sure such opening stays sure', () => {
+    expect(
+      checkLocation(
+        [
+          unsureAnywhere({
+            confidence: 'sure',
+            timezones: [{ fromUtc: -8, toUtc: -6, label: 'x' }],
+          }),
+        ],
+        owner(),
+        idx,
+      ),
+    ).toMatchObject({ outcome: 'fail', unsure: false });
+  });
   it('a pass resting on an unsure description part is unsure', () => {
     expect(
       checkLocation(

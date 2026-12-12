@@ -139,6 +139,26 @@ function openingUnsure(
   );
 }
 
+/**
+ * Whether an opening with no arrangement but a scope open anywhere (checked as office-based
+ * and remote) rests on an unsure value: only its remote parts, the description scope and
+ * the time zones, can be; its arrangement and office places stay sure as for any opening
+ * checked as office-based.
+ */
+function anywhereUnsure(
+  opening: Opening,
+  outcome: CheckOutcome,
+  results: ArrangementResult[],
+): boolean {
+  if (opening.confidence !== 'unsure' || outcome === 'unknown') return false;
+  const scope = opening.scopeSource === 'description';
+  const remote = results.find((r) => r.arrangement === 'remote');
+  if (outcome === 'pass') return remote?.outcome === 'pass' && scope;
+  return (
+    remote?.failedOn === 'timezones' || (remote?.failedOn === 'scope' && scope)
+  );
+}
+
 /** The lowest tier among the results that reach `outcome`. */
 function tierOf(
   results: { outcome: CheckOutcome; tier: LocationTier }[],
@@ -213,15 +233,16 @@ function checkOpening(
     outcome,
     tier: outcome === best ? tier : 2,
     deciding: deciding?.arrangement ?? null,
-    unsure:
-      !asOffice &&
-      openingUnsure(
-        opening,
-        outcome,
-        ruledOut,
-        results.map((r) => r.failedOn),
-        fitsUnstated,
-      ),
+    unsure: !asOffice
+      ? openingUnsure(
+          opening,
+          outcome,
+          ruledOut,
+          results.map((r) => r.failedOn),
+          fitsUnstated,
+        )
+      : opening.scope.kind === 'anywhere' &&
+        anywhereUnsure(opening, outcome, results),
     results,
   };
 }

@@ -721,6 +721,53 @@ describe('decide', () => {
       expect(d.locationTier).toBe(4);
     });
 
+    it('an unsure opening with no arrangement, open anywhere, off the time zones is review, not rejected', () => {
+      const d = decide(
+        job(
+          passingDoc((x) => {
+            x.openings = [
+              {
+                ...structuredClone(worldwide),
+                arrangements: ['unstated'],
+                places: [
+                  { kind: 'city', name: 'London', countryCode: 'GB', cityId: null },
+                ],
+                timezones: [{ fromUtc: -8, toUtc: -6, label: 'x' }],
+                confidence: 'unsure',
+              },
+            ];
+          }),
+        ),
+        // No office place wanted: only the remote route decides.
+        { ...exampleProfile(), locations: { hybrid: [], onsite: [] } },
+        ctx,
+      );
+      expect(d.outcome).toBe('review');
+      expect(d.review).toEqual({ rule: 'location', field: 'openings' });
+      expect(d.locationTier).toBe(4);
+    });
+
+    it('the same opening on fitting time zones qualifies, unverified', () => {
+      const d = decide(
+        job(
+          passingDoc((x) => {
+            x.openings = [
+              {
+                ...structuredClone(worldwide),
+                arrangements: ['unstated'],
+                confidence: 'unsure',
+              },
+            ];
+          }),
+        ),
+        exampleProfile(),
+        ctx,
+      );
+      expect(d.outcome).toBe('qualified');
+      expect(d.unverified).toBe(true);
+      expect(d.locationTier).toBe(1);
+    });
+
     const unsureNotSwe = (
       roleKind: string,
       edit?: (d: JobFactsDocument) => void,
