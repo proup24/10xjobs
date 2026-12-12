@@ -13,6 +13,7 @@ const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 const BOOL = 'pg/bool@1';
 const TIMESTAMP = 'pg/timestamptz-date@1';
+const INT = 'pg/int4@1';
 
 /** Whether one scope of a user's searches is paused, and their latest activity in it. */
 export interface SearchesState {
@@ -20,6 +21,12 @@ export interface SearchesState {
   paused: boolean;
   /** The latest of the scope's pause signals over all time; null when none. */
   lastActiveAt: Date | null;
+  /** New matches (distinct jobs) since the scope's last signal; 0 when none. */
+  newMatches: number;
+  /** The oldest new match's `decidedAt`, where the pause clock starts; null when none. */
+  newMatchesSince: Date | null;
+  /** Clean ticks counted since `newMatchesSince`; 0 when there is no new match. */
+  ticks: number;
 }
 
 /** The posts scope also carries the user's Gmail state. */
@@ -30,8 +37,8 @@ export interface SearchesStates {
 }
 
 /**
- * Who is inactive and which searches only they need, per scope. `hours` is the pause
- * span (`SEARCH_PAUSE_AFTER_HOURS`); see `pausedScopesCte` for the definition.
+ * Who is inactive and which searches only they need, per scope. `ticks` is the clean ticks
+ * per scope a pause waits for (`pauseTicks()`); see `pausedScopesCte` for the definition.
  */
 export abstract class ActivityRepository {
   /**
@@ -42,13 +49,13 @@ export abstract class ActivityRepository {
   abstract pausedBuilderIds(
     channel: Channel,
     at: Date,
-    hours: number,
+    ticks: Record<SearchScope, number>,
   ): Promise<Set<string>>;
   /** The user's state per scope at `at`; an unknown user is not paused and never active. */
   abstract userStates(
     userId: string,
     at: Date,
-    hours: number,
+    ticks: Record<SearchScope, number>,
   ): Promise<SearchesStates>;
   /** Records a resume of `scope` at `at`; never moves its row back. */
   abstract resume(userId: string, scope: SearchScope, at: Date): Promise<void>;
@@ -63,12 +70,12 @@ export class PrismaActivityRepository extends ActivityRepository {
   async pausedBuilderIds(
     channel: Channel,
     at: Date,
-    hours: number,
+    ticks: Record<SearchScope, number>,
   ): Promise<Set<string>> {
     const { db } = this.database;
     const { raw } = db;
     const rows = await db.query(
-      raw.sql`WITH ${pausedScopesCte(raw, at, hours)}, ${pausedBuildersCte(raw)}
+      raw.sql`WITH ${pausedScopesCte(raw, at, ticks)}, ${pausedBuildersCte(raw)}
         SELECT id FROM paused_builders WHERE channel = ${channel}::text`
         .returnsRow({ id: UUID })
         .build(),
@@ -79,12 +86,12 @@ export class PrismaActivityRepository extends ActivityRepository {
   async userStates(
     userId: string,
     at: Date,
-    hours: number,
+    ticks: Record<SearchScope, number>,
   ): Promise<SearchesStates> {
     const { db } = this.database;
     const { raw } = db;
     const rows = await db.query(
-      raw.sql`WITH ${pausedScopesCte(raw, at, hours)}, ${pausedBuildersCte(raw)}
+      raw.sql`WITH ${pausedScopesCte(raw, at, ticks)}, ${pausedBuildersCte(raw)}
         SELECT s.scope,
           (EXISTS (SELECT 1 FROM paused_scopes ps
                     WHERE ps."userId" = u.id AND ps.scope = s.scope)
@@ -96,14 +103,22 @@ export class PrismaActivityRepository extends ActivityRepository {
               WHERE p."userId" = u.id)) AS paused,
           (SELECT max(sg."at") FROM scope_signals sg
             WHERE sg."userId" = u.id AND sg.scope = s.scope) AS "lastActiveAt",
+          COALESCE(nm.count, 0) AS "newMatches",
+          nm."clockStart" AS "newMatchesSince",
+          COALESCE(ut.n, 0) AS ticks,
           COALESCE((SELECT g.gmail FROM gmail_states g WHERE g."userId" = u.id), 'none') AS gmail
         FROM public.users u
         CROSS JOIN search_scopes s
+        LEFT JOIN new_matches nm ON nm."userId" = u.id AND nm.scope = s.scope
+        LEFT JOIN user_ticks ut ON ut."userId" = u.id AND ut.scope = s.scope
         WHERE u.id = ${userId}::uuid`
         .returnsRow({
           scope: TEXT,
           paused: BOOL,
           lastActiveAt: TIMESTAMP,
+          newMatches: INT,
+          newMatchesSince: TIMESTAMP,
+          ticks: INT,
           gmail: TEXT,
         })
         .build(),
@@ -114,6 +129,10 @@ export class PrismaActivityRepository extends ActivityRepository {
       states[scope] = {
         paused: (row?.paused as boolean | undefined) ?? false,
         lastActiveAt: (row?.lastActiveAt as Date | null | undefined) ?? null,
+        newMatches: (row?.newMatches as number | undefined) ?? 0,
+        newMatchesSince:
+          (row?.newMatchesSince as Date | null | undefined) ?? null,
+        ticks: (row?.ticks as number | undefined) ?? 0,
       };
     }
     const gmail =

@@ -9,15 +9,22 @@ import type { SearchScope } from '../activity.sql';
 type States = SearchesStates;
 
 function idle(): States {
+  const quiet = {
+    paused: false,
+    lastActiveAt: null,
+    newMatches: 0,
+    newMatchesSince: null,
+    ticks: 0,
+  };
   return {
-    board: { paused: false, lastActiveAt: null },
-    indeed: { paused: false, lastActiveAt: null },
-    posts: { paused: false, lastActiveAt: null, gmail: 'none' },
+    board: { ...quiet },
+    indeed: { ...quiet },
+    posts: { ...quiet, gmail: 'none' },
   };
 }
 
 export class FakeActivityRepository extends ActivityRepository {
-  /** Paused builder ids per channel; ignores `at` and `hours`. */
+  /** Paused builder ids per channel; ignores `at` and `ticks`. */
   pausedBuilders = new Map<Channel, Set<string>>();
   states = new Map<string, States>();
   resumed: { userId: string; scope: SearchScope; at: Date }[] = [];

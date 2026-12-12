@@ -7,7 +7,6 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { ApiSecurity, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -15,6 +14,7 @@ import {
   CurrentUser,
 } from 'src/common/decorators';
 import { UserGuard } from 'src/common/guards';
+import { pauseTicks } from 'src/infrastructure/jobs/steps/collect/pause-ticks';
 import { ENGINE_KEY_AND_BEARER } from 'src/swagger/security';
 import { ActivityRepository, type SearchesStates } from './activity.repository';
 import type { GmailState, SearchScope } from './activity.sql';
@@ -46,13 +46,7 @@ function view(states: SearchesStates): SearchesView {
 @Controller('me/searches')
 @UseGuards(UserGuard)
 export class SearchesController {
-  constructor(
-    private readonly activity: ActivityRepository,
-    private readonly config: ConfigService<
-      { SEARCH_PAUSE_AFTER_HOURS: number },
-      true
-    >,
-  ) {}
+  constructor(private readonly activity: ActivityRepository) {}
 
   @ApiSuccessResponse(SearchesStateResponseDto, {
     description:
@@ -61,7 +55,7 @@ export class SearchesController {
   @Get()
   async state(@CurrentUser() userId: string): Promise<SearchesView> {
     return view(
-      await this.activity.userStates(userId, new Date(), this.hours()),
+      await this.activity.userStates(userId, new Date(), pauseTicks()),
     );
   }
 
@@ -78,10 +72,6 @@ export class SearchesController {
   ): Promise<SearchesView> {
     const now = new Date();
     await this.activity.resume(userId, body.scope, now);
-    return view(await this.activity.userStates(userId, now, this.hours()));
-  }
-
-  private hours(): number {
-    return this.config.get('SEARCH_PAUSE_AFTER_HOURS', { infer: true });
+    return view(await this.activity.userStates(userId, now, pauseTicks()));
   }
 }

@@ -1,8 +1,7 @@
 import { Logger } from '@nestjs/common';
-import type { ConfigService } from '@nestjs/config';
 import { Channel } from 'src/common/enums';
-import type { EnvironmentVariables } from 'src/config';
 import type { QuerySearchBuilderRow } from 'src/database';
+import { pauseTicks } from 'src/infrastructure/jobs/steps/collect/pause-ticks';
 import type { ActivityRepository } from 'src/modules/activity';
 import type { QuerySearchService } from 'src/modules/queries';
 import {
@@ -106,15 +105,11 @@ function setup(
     return options.paused ?? new Set<string>();
   });
   const activity = { pausedBuilderIds } as unknown as ActivityRepository;
-  const config = {
-    get: (key: string) => (key === 'SEARCH_PAUSE_AFTER_HOURS' ? 24 : undefined),
-  } as unknown as ConfigService<EnvironmentVariables, true>;
   const service = new PostsBudgetReportService(
     repository,
     budget,
     queries,
     activity,
-    config,
   );
   return { service, runsSince, listActive, pausedBuilderIds, profilesFor };
 }
@@ -210,6 +205,16 @@ describe('PostsBudgetReportService searches', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   afterEach(() => vi.restoreAllMocks());
 
+  it('passes pauseTicks() to pausedBuilderIds', async () => {
+    const { service, pausedBuilderIds } = setup({});
+    await service.view(NOW);
+    expect(pausedBuilderIds).toHaveBeenCalledWith(
+      Channel.LINKEDIN_POSTS,
+      NOW,
+      pauseTicks(),
+    );
+  });
+
   it('leaves out paused builders and counts them', async () => {
     const { service, pausedBuilderIds } = setup({
       builders: [builder('a', hoursAgo(2)), builder('b', hoursAgo(3))],
@@ -219,7 +224,7 @@ describe('PostsBudgetReportService searches', () => {
     expect(pausedBuilderIds).toHaveBeenCalledWith(
       Channel.LINKEDIN_POSTS,
       NOW,
-      24,
+      pauseTicks(),
     );
     expect(view.pausedBuilders).toBe(1);
     expect(view.searches).toHaveLength(1);

@@ -51,6 +51,7 @@ import {
 import { StorageService } from 'src/modules/storage';
 import { channelJobsConfig } from './config';
 import { IngestQueue } from '../ingest';
+import { pauseTicks } from './pause-ticks';
 import { canHalve, halve, nextParts } from './splits';
 import { CollectionSummary, SegmentOutcome } from './types';
 
@@ -431,10 +432,13 @@ export class CollectionService {
     paused: number;
     woken: number;
   }> {
-    const hours = this.config.get('SEARCH_PAUSE_AFTER_HOURS', { infer: true });
     let paused: Set<string> | null;
     try {
-      paused = await this.activity.pausedBuilderIds(channel, until, hours);
+      paused = await this.activity.pausedBuilderIds(
+        channel,
+        until,
+        pauseTicks(),
+      );
     } catch (error) {
       const name = error instanceof Error ? error.name : 'Error';
       this.logger.error(

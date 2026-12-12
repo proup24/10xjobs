@@ -34,6 +34,7 @@ import {
   CollectionService,
   channelJobsConfig,
   collectsNow,
+  pauseTicks,
 } from '../steps/collect';
 import type { IngestQueue } from '../steps/ingest/queue.service';
 
@@ -81,9 +82,7 @@ function setup(
   channel: Channel = Channel.ASHBY,
   budgetUsd = 3,
 ) {
-  const configGet = vi.fn((key: string) =>
-    key === 'SEARCH_PAUSE_AFTER_HOURS' ? 24 : budgetUsd,
-  );
+  const configGet = vi.fn((_key: string) => budgetUsd);
   const activity = new FakeActivityRepository();
   const queries = { listActive: vi.fn(async () => rows) };
   const collectors = Object.fromEntries(
@@ -2576,6 +2575,16 @@ describe('CollectionService paused builders', () => {
     expect(search.since).toEqual(new Date(at(-1).getTime() - overlap));
   });
 
+  it('runnableBuilders passes pauseTicks() to pausedBuilderIds', async () => {
+    fixTime(START);
+    const { collection, activity } = setup([builder()], undefined, BOARD);
+    const read = vi.spyOn(activity, 'pausedBuilderIds');
+
+    await collection.collect(BOARD);
+
+    expect(read).toHaveBeenCalledWith(BOARD, START, pauseTicks());
+  });
+
   it('summary counts paused and woken', async () => {
     fixTime(START);
     const plain = builder();
@@ -2595,7 +2604,7 @@ describe('CollectionService paused builders', () => {
 
     const summary = await collection.collect(Channel.ASHBY);
 
-    expect(read).toHaveBeenCalledWith(Channel.ASHBY, START, 24);
+    expect(read).toHaveBeenCalledWith(Channel.ASHBY, START, pauseTicks());
     expect(mark).toHaveBeenCalledWith([paused.id], START);
     expect(wake).toHaveBeenCalledWith(
       Channel.ASHBY,
