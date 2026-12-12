@@ -6683,6 +6683,13 @@
                   }
                 }
               },
+              "remoteAlsoOk": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "resumeFilename": {
                 "nullable": true,
                 "type": {
@@ -6946,6 +6953,9 @@
                 },
                 "publishedAt": {
                   "column": "publishedAt"
+                },
+                "remoteAlsoOk": {
+                  "column": "remoteAlsoOk"
                 },
                 "resumeFilename": {
                   "column": "resumeFilename"
@@ -16757,9 +16767,9 @@
                   "prefix": "profiles_languages_nonempty"
                 },
                 {
-                  "expression": "jsonb_path_exists(\"locations\", '$.*[*]')",
-                  "name": "profiles_locations_nonempty_dfbcb81c",
-                  "prefix": "profiles_locations_nonempty"
+                  "expression": "jsonb_array_length(\"locations\" -> 'remote') = 0",
+                  "name": "profiles_locations_remote_empty_9754ea11",
+                  "prefix": "profiles_locations_remote_empty"
                 },
                 {
                   "expression": "\"noticePeriodDays\" BETWEEN 0 AND 365",
@@ -16963,6 +16973,15 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "remoteAlsoOk": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "nullable": false
                 },
                 "resumeFilename": {
                   "codecId": "pg/text@1",
@@ -19464,7 +19483,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe"
+    "storageHash": "5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9"
   },
   "execution": {
     "executionHash": "1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d",

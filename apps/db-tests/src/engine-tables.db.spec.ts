@@ -250,9 +250,9 @@ describe('engine-only tables are hidden from users', () => {
       position: 'backend_engineer',
       contractTypes: ['full_time'],
       locations: {
-        remote: [{ kind: 'region', code: 'MENA' }],
+        remote: [],
         hybrid: [],
-        onsite: [],
+        onsite: [{ kind: 'region', code: 'MENA' }],
       },
       languages: [{ lang: 'en', level: 'fluent' }],
       yearsOfExperience: 6,

@@ -1,5 +1,5 @@
 {
-  "hash": "28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe",
+  "hash": "5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -86,6 +86,11 @@
     "held-copies-functions",
     "held-list",
     "unsure-hand-send",
-    "hand-send-retry"
+    "hand-send-retry",
+    "remote-also-ok-assert",
+    "remote-also-ok-bump-eligibility",
+    "remote-also-ok-check-codes",
+    "remote-also-ok-grants",
+    "remote-also-ok-move"
   ]
 }

@@ -2109,6 +2109,7 @@ export type Database = {
           postSearchOnAt: string | null;
           prefilterCheckedVersion: number | null;
           publishedAt: string | null;
+          remoteAlsoOk: NonNullable<Json>;
           resumeFilename: string | null;
           resumeKey: string | null;
           resumeSha256: string | null;
@@ -2149,6 +2150,7 @@ export type Database = {
           postSearchOnAt?: string | null;
           prefilterCheckedVersion?: number | null;
           publishedAt?: string | null;
+          remoteAlsoOk?: NonNullable<Json>;
           resumeFilename?: string | null;
           resumeKey?: string | null;
           resumeSha256?: string | null;
@@ -2188,6 +2190,7 @@ export type Database = {
           postSearchOnAt?: string | null;
           prefilterCheckedVersion?: number | null;
           publishedAt?: string | null;
+          remoteAlsoOk?: NonNullable<Json>;
           resumeFilename?: string | null;
           resumeKey?: string | null;
           resumeSha256?: string | null;
@@ -3027,6 +3030,10 @@ export type Database = {
         Returns: undefined;
       };
       assert_places: {
+        Args: { field: string; places: Json };
+        Returns: undefined;
+      };
+      assert_remote_also_ok: {
         Args: { field: string; places: Json };
         Returns: undefined;
       };

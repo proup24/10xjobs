@@ -21,12 +21,12 @@ const draft = () => ({
   ...profileFields(),
   contractTypes: ['full_time', 'contract'],
   locations: {
-    remote: [
+    remote: [],
+    hybrid: [],
+    onsite: [
       { kind: 'region', code: 'EMEA' },
       { kind: 'country', code: 'MA' },
     ],
-    hybrid: [],
-    onsite: [],
   },
   languages: [{ lang: 'en', level: 'fluent' }],
   salaryMin: 3000,
@@ -139,12 +139,11 @@ describe('profile codes are checked against the value lists', () => {
     },
   );
 
-  it('refuses a profile with no place in any arrangement', async () => {
+  it('accepts a profile with no place in any arrangement', async () => {
     const { error } = await insertProfile({
       locations: { remote: [], hybrid: [], onsite: [] },
     });
-    expect(error?.code).toBe(CHECK_VIOLATION);
-    expect(error?.message).toContain('profiles_locations_nonempty');
+    expect(error).toBeNull();
   });
 
   it('refuses a proposed technology in a skill', async () => {
@@ -185,9 +184,9 @@ describe('profile codes are checked against the value lists', () => {
       'unknown country place',
       () => ({
         locations: {
-          remote: [{ kind: 'country', code: 'ZZ' }],
+          remote: [],
           hybrid: [],
-          onsite: [],
+          onsite: [{ kind: 'country', code: 'ZZ' }],
         },
       }),
       'profiles.locations',
@@ -196,9 +195,9 @@ describe('profile codes are checked against the value lists', () => {
       'GLOBAL region',
       () => ({
         locations: {
-          remote: [{ kind: 'region', code: 'GLOBAL' }],
+          remote: [],
           hybrid: [],
-          onsite: [],
+          onsite: [{ kind: 'region', code: 'GLOBAL' }],
         },
       }),
       'profiles.locations',
@@ -227,37 +226,37 @@ describe('profile codes are checked against the value lists', () => {
     ],
     [
       '21 places',
-      () => ({ locations: { remote: countryPlaces, hybrid: [], onsite: [] } }),
+      () => ({ locations: { remote: [], hybrid: [], onsite: countryPlaces } }),
       'profiles.locations',
     ],
     [
       'duplicate place',
       () => ({
         locations: {
-          remote: [
+          remote: [],
+          hybrid: [],
+          onsite: [
             { kind: 'country', code: 'MA' },
             { kind: 'country', code: 'MA' },
           ],
-          hybrid: [],
-          onsite: [],
         },
       }),
       'profiles.locations',
     ],
     [
       'scalar place',
-      () => ({ locations: { remote: ['MA'], hybrid: [], onsite: [] } }),
+      () => ({ locations: { remote: [], hybrid: [], onsite: ['MA'] } }),
       'profiles.locations',
     ],
     [
       'null place',
-      () => ({ locations: { remote: [null], hybrid: [], onsite: [] } }),
+      () => ({ locations: { remote: [], hybrid: [], onsite: [null] } }),
       'profiles.locations',
     ],
     [
       'unknown place kind',
       () => ({
-        locations: { remote: [{ kind: 'planet' }], hybrid: [], onsite: [] },
+        locations: { remote: [], hybrid: [], onsite: [{ kind: 'planet' }] },
       }),
       'profiles.locations',
     ],

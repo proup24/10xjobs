@@ -14,9 +14,9 @@ const draftProfile = (userId: string) => ({
   position: 'backend_engineer',
   contractTypes: ['full_time'],
   locations: {
-    remote: [{ kind: 'region', code: 'EMEA' }],
+    remote: [],
     hybrid: [],
-    onsite: [],
+    onsite: [{ kind: 'region', code: 'EMEA' }],
   },
   languages: [{ lang: 'en', level: 'fluent' }],
   yearsOfExperience: 5,

@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'28ffc6cfd53a808aaefb0088d873ae842a863c256f0f0cf91527d7d058f5fffe'>;
+  StorageHashBase<'5ca542d0d882c3ebe771dd5d7289cae9605df10121d0753fbb5df3980062f0c9'>;
 export type ExecutionHash =
   ExecutionHashBase<'1b6b47402c7f0733da786e362298d41b573ccc3bfc58ab8ceff5b9322e94739d'>;
 export type ProfileHash =
@@ -1284,6 +1284,7 @@ export namespace Models {
     postSearchOnAt: FieldOutputTypes['public']['Profile']['postSearchOnAt'];
     prefilterCheckedVersion: FieldOutputTypes['public']['Profile']['prefilterCheckedVersion'];
     publishedAt: FieldOutputTypes['public']['Profile']['publishedAt'];
+    remoteAlsoOk: FieldOutputTypes['public']['Profile']['remoteAlsoOk'];
     resumeFilename: FieldOutputTypes['public']['Profile']['resumeFilename'];
     resumeKey: FieldOutputTypes['public']['Profile']['resumeKey'];
     resumeSha256: FieldOutputTypes['public']['Profile']['resumeSha256'];
@@ -6212,6 +6213,16 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly nullable: true;
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly remoteAlsoOk: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/jsonb@1', readonly []>;
+                  };
                   readonly many: false;
                 };
                 readonly resumeFilename: {
@@ -12076,6 +12087,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly remoteAlsoOk: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly resumeFilename: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -12224,6 +12239,7 @@ type ContractBase = Omit<
                 readonly postSearchOnAt: { readonly column: 'postSearchOnAt' };
                 readonly prefilterCheckedVersion: { readonly column: 'prefilterCheckedVersion' };
                 readonly publishedAt: { readonly column: 'publishedAt' };
+                readonly remoteAlsoOk: { readonly column: 'remoteAlsoOk' };
                 readonly resumeFilename: { readonly column: 'resumeFilename' };
                 readonly resumeKey: { readonly column: 'resumeKey' };
                 readonly resumeSha256: { readonly column: 'resumeSha256' };
