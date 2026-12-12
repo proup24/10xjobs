@@ -3134,6 +3134,28 @@ describe('CollectionService tick log', () => {
     expect(segments.ticks[0].doneQueryIds).toEqual([ok]);
   });
 
+  it("leaves a partial run's builders out of done", async () => {
+    const rows = twoSegments();
+    const [ok, partial] = ids(rows);
+    const { collection, segments } = setup(
+      rows,
+      async (s) =>
+        resultFor(s, undefined, {
+          incomplete:
+            s.queries[0].id === partial ? 'no available resource' : undefined,
+        }),
+      BOARD,
+    );
+
+    await collection.collect(BOARD);
+
+    expect(segments.collected.map(({ run }) => run.status).sort()).toEqual([
+      'partial',
+      'succeeded',
+    ]);
+    expect(segments.ticks[0].doneQueryIds).toEqual([ok]);
+  });
+
   it('leaves budget-deferred builders out of done', async () => {
     const POSTS = Channel.LINKEDIN_POSTS;
     const posts = (position: string) =>

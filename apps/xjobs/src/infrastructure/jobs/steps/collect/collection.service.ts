@@ -61,6 +61,8 @@ interface StoredRun {
   /** Stopped by our own charge limit: it may have fetched 0 rows for lack of money. */
   capped: boolean;
   statusMessage: string | null;
+  /** The actor said it did not search the whole window (stored as `partial`). */
+  incomplete: boolean;
   /** The members it searched. */
   queryIds: string[];
   /** Full and searched again in halves: the halves decide for its members. */
@@ -320,8 +322,8 @@ export class CollectionService {
 
   /**
    * Logs the tick's planned builders and those that finished cleanly: members
-   * of a stored run that was neither capped nor halved (a halved run's halves
-   * decide for its members), and members whose cursor already covered the
+   * of a stored run that was not capped, not incomplete and not halved (a
+   * halved run's halves decide for its members), and members whose cursor already covered the
    * window. `log` is null when the tick's runs count as failed (all-empty,
    * input-form rejection): nothing finished cleanly. Greenhouse and Ashby
    * belong to no scope and log nothing. A failed write is logged, never
@@ -336,7 +338,7 @@ export class CollectionService {
     if (scopeOfChannel(channel) === null) return;
     const done = new Set<string>(log?.covered);
     for (const run of log?.stored ?? [])
-      if (!run.capped && !run.halved)
+      if (!run.capped && !run.incomplete && !run.halved)
         for (const id of run.queryIds) done.add(id);
     const planned = builders.map(({ id }) => id);
     try {
@@ -536,6 +538,7 @@ export class CollectionService {
       fetched: outcome.fetched,
       capped: outcome.capped ?? false,
       statusMessage: outcome.statusMessage ?? null,
+      incomplete: outcome.incomplete ?? false,
       queryIds: searched?.members.map(({ id }) => id) ?? [],
       halved,
     });
@@ -889,6 +892,7 @@ export class CollectionService {
       costUsd,
       truncated: result.truncatedQueryIds.length > 0,
       capped: run.capped,
+      incomplete: Boolean(result.incomplete),
       fetched: result.fetched,
       runId,
       statusMessage: result.statusMessage ?? null,
