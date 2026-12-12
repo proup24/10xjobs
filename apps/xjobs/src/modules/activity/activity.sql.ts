@@ -75,7 +75,8 @@ export function gmailStatesCte(raw: Raw, at: Date): Cte {
  * (every activity signal, over all time, per scope it counts for), `gmail_states`,
  * `last_signals ("userId", scope, at)`, `match_candidates`, `new_matches ("userId", scope,
  * "clockStart", count)`, `user_builders ("userId", ids)` and `user_ticks ("userId", scope, n)`
- * (one row per `new_matches` row, `n` possibly 0).
+ * (one row per `new_matches` row, `n` possibly 0 and at most `ticks[scope]`: counting stops
+ * once the pause is reached).
  *
  * A job belongs to scope `s` when `job_switch_first_seen(job, s)` is not null (a job seen by
  * the job board and Indeed belongs to both).
@@ -192,23 +193,30 @@ export function pausedScopesCte(
       JOIN public.profiles p ON p.id = l."profileId" AND p.state = 'published'
      GROUP BY p."userId"
   ), user_ticks AS (
-    SELECT nm."userId", nm.scope, count(ct.id)::int AS n
+    -- Counting stops at the ticks the scope needs: n is capped at ticks[scope], so the scan
+    -- reads at most that many rows of the (never trimmed) table per user and scope.
+    SELECT nm."userId", nm.scope, (
+      SELECT count(*)::int FROM (
+        SELECT 1
+          FROM public.collection_ticks ct
+          -- COUNTED_CHANNEL.
+         WHERE ct.channel = CASE nm.scope WHEN 'board' THEN ${COUNTED_CHANNEL.board}::text
+                                          WHEN 'indeed' THEN ${COUNTED_CHANNEL.indeed}::text
+                                          ELSE ${COUNTED_CHANNEL.posts}::text END
+           AND ct."tickAt" > nm."clockStart"
+           AND ct."tickAt" <= ${t}::timestamptz
+           AND extract(isodow FROM ct."tickAt" AT TIME ZONE 'Africa/Casablanca') < 6
+           -- It planned at least one of the user's builders, and every one it planned finished.
+           AND ct."plannedQueryIds" && ub.ids
+           AND NOT EXISTS (SELECT 1 FROM unnest(ub.ids) b(id)
+                            WHERE b.id = ANY (ct."plannedQueryIds")
+                              AND b.id <> ALL (ct."doneQueryIds"))
+         ORDER BY ct."tickAt"
+         LIMIT CASE nm.scope WHEN 'board' THEN ${ticks.board}::int
+                             WHEN 'indeed' THEN ${ticks.indeed}::int
+                             ELSE ${ticks.posts}::int END) counted) AS n
       FROM new_matches nm
       LEFT JOIN user_builders ub ON ub."userId" = nm."userId"
-      LEFT JOIN public.collection_ticks ct
-        -- COUNTED_CHANNEL.
-        ON ct.channel = CASE nm.scope WHEN 'board' THEN ${COUNTED_CHANNEL.board}::text
-                                      WHEN 'indeed' THEN ${COUNTED_CHANNEL.indeed}::text
-                                      ELSE ${COUNTED_CHANNEL.posts}::text END
-       AND ct."tickAt" > nm."clockStart"
-       AND ct."tickAt" <= ${t}::timestamptz
-       AND extract(isodow FROM ct."tickAt" AT TIME ZONE 'Africa/Casablanca') < 6
-       -- It planned at least one of the user's builders, and every one it planned finished.
-       AND ct."plannedQueryIds" && ub.ids
-       AND NOT EXISTS (SELECT 1 FROM unnest(ub.ids) b(id)
-                        WHERE b.id = ANY (ct."plannedQueryIds")
-                          AND b.id <> ALL (ct."doneQueryIds"))
-     GROUP BY nm."userId", nm.scope
   ), paused_scopes AS (
     SELECT ut."userId", ut.scope
       FROM user_ticks ut

@@ -819,6 +819,17 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
       expect(await pausedIn(POSTS)).toEqual([u.builderId]);
     });
 
+    it('stops counting at the scope ticks: 10 clean ticks show as 6', async () => {
+      const u = await waitingUser('board');
+      for (const tickAt of HOURLY.slice(0, 10))
+        await tick(BOARD, tickAt, [u.builderId], [u.builderId]);
+      expect(await paused()).toEqual([u.builderId]);
+      expect((await states(u.userId)).board).toMatchObject({
+        paused: true,
+        ticks: TICKS.board,
+      });
+    });
+
     it('a Sunday tick does not count', async () => {
       const u = await waitingUser('board', { ticks: 5 });
       // The match is decided on Friday, so a Sunday afternoon tick falls after it.

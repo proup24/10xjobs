@@ -25,7 +25,10 @@ export interface SearchesState {
   newMatches: number;
   /** The oldest new match's `decidedAt`, where the pause clock starts; null when none. */
   newMatchesSince: Date | null;
-  /** Clean ticks counted since `newMatchesSince`; 0 when there is no new match. */
+  /**
+   * Clean ticks counted since `newMatchesSince`, at most the scope's pause ticks (counting
+   * stops there); 0 when there is no new match.
+   */
   ticks: number;
 }
 
