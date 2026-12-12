@@ -6,11 +6,9 @@ import type { QuerySearchProfileInput } from '../types';
 import { POST_MAX_OPERATORS, postKeywordFits } from './keyword';
 import { postRecipes } from './recipes';
 
-const skill = (technology: string, mastery: number) => ({
+const skill = (technology: string, isMain = true) => ({
   technology,
-  domain: SkillDomain.fullstack,
-  importance: 5,
-  mastery,
+  isMain,
 });
 
 /** The owner's profile: fullstack, English and French, remote plus Morocco. */
@@ -24,38 +22,38 @@ const owner: QuerySearchProfileInput = {
     onsite: ['Morocco'],
   },
   skills: [
-    skill('typescript', 10),
-    skill('nodejs', 10),
-    skill('react', 10),
-    skill('react_native', 10),
-    skill('nextjs', 10),
-    skill('nestjs', 10),
-    skill('aws', 8),
-    skill('postgresql', 8),
+    skill('typescript'),
+    skill('nodejs'),
+    skill('react'),
+    skill('react_native'),
+    skill('nextjs'),
+    skill('nestjs'),
+    skill('aws', false),
+    skill('postgresql', false),
   ],
 };
 
-// Order follows topSkills: equal importance and mastery sort by name.
+// Order follows topSkills: main first, then technology name.
 const keywords = (input: QuerySearchProfileInput) =>
   postRecipes(input).map((recipe) => recipe.keyword);
 
-// Captured from expand(owner) at 28dee17, before post recipes existed; re-captured for recipe version 16.
+// Captured from expand(owner) at 28dee17, before post recipes existed; re-captured for recipe version 17.
 const BASE_HASHES: string[] = [
-  '0bc6aa239cc0adc320e2fb3b11694c6d3970b97f36f5bc21e722f8a91833987e',
-  '0d28a91e0fbdf50344fc2bca8758077c4eb5015aeddce3a74c1db5ccc3c54231',
-  '1bc60d5b2aebd7042938395721a35cc0a70ce0520d53c06e8b1d58c6bfe2d0dd',
-  '2b3eeff5e1ea1ff29b1129c4c347f86fb623cac97ccb1b1acc417226d9d90364',
-  '53dfa8b5fe2881e60057b30773e033a020ac563cc68fc34d6ae985dba6d70d32',
-  '54c074a124e74b69ff9f5f81da9d8cb15064d54b6c8a9a56489dd2545f165df2',
-  '6031deb1e719110b37439a4da6a3219d991aac282c30defcac97f723b9756fe1',
-  '606345b8e2be0e29fbdf149f554daff9f25d2aab343db3b01a91b2495fc56945',
-  '6f96bb1811a44b2da0f55960739d6fa00fd49fae29b909f66aedb245910fdfd8',
-  '98a640b6e9654352edc4a49320efed2e6eb2d9770918f2e559bcc2d0a26f6ec5',
-  'a2722ef0ab4bd789d31aeca4ba79c49b0f11228afa8536ef8c4f08431b39ce58',
-  'c27ec1ef10037816523d365aaebb576a17f9f43ae7eff559fd8e14089ca3b9d6',
-  'c6330007ff18506a8a2021a3bd9dc632bdb02f7cabd8340e5f4a53f828418e6e',
-  'ca0a8f7ebd2809c6fc2161f8fc597347bc3fb9d7d974510ec84096bdc2f94c69',
-  'd944a76b3b3053adca3ddfd4b54c8435f4825dbb50583113ef7103050e9cb641',
+  '00c3da6d3346f6d51a81af256e914742c99d8d0a6a220de116890126316eca8e',
+  '06010741277e58184e7b2dad8f9ca2f41acb2240a73377d859a0dee54c699d7f',
+  '06be1730512f6bac57777e406fd5bb1314752e86f122a9abd8e2a092e26caabf',
+  '21832adba52c5c96dddcb27666e33930776beb7419b43db87154888deeb1facb',
+  '439b4a0baa404fade44853f9a0ab9ba91bd4e7d3137087ea549a31acce825cb9',
+  '43fce4baa442c29e1833bacbf261d40e081e257aa955ce52c45c3cc14a272112',
+  '4d06981da3b0178a711f45d14243036e6118810f92a62fbec7ac0878e078f5df',
+  '62f5b05dca72564978dabec55f27f986823fb056b39421c79583c64cb5cf3049',
+  '66c531bd6b54f7d93d017e95f83a6fc7de8ca6a995095c844a970cdde24bf388',
+  '66dbebd9c082b6ceca36c434ebe6c337904b2fa5315ceebd6fa064a2560053a4',
+  '6d4105d91d4931af5a3283176a05978c31466abeed6e3e99e0c7b3426f408b5e',
+  'b4f38ab358b963b9ee5ae37ef896aacd36289710da0ed4fccc8ee45751b458b5',
+  'd83bf888859ac4964e43d65e885690fb66d22b028a997a75105c42105ede1f15',
+  'e8da92e176021fea418a5d753c0acfd4ca61aaa1df1409e53cffaba76d62d154',
+  'ea1babfc9368acf7fcceea4e95e872aec93bad5dc46134c958a4c8898c02d290',
 ];
 
 describe('postRecipes', () => {
@@ -119,12 +117,12 @@ describe('postRecipes', () => {
       ...owner,
       languages: ['en'],
       skills: [
-        skill('llm', 10),
-        skill('typescript', 9),
-        skill('nodejs', 8),
-        skill('aws', 7),
-        skill('postgresql', 6),
-        skill('docker', 5),
+        skill('llm'),
+        skill('typescript', false),
+        skill('nodejs', false),
+        skill('aws', false),
+        skill('postgresql', false),
+        skill('docker', false),
       ],
     };
     const recipes = postRecipes(profile);
@@ -162,12 +160,12 @@ describe('postRecipes', () => {
       ...owner,
       languages: ['en'],
       skills: [
-        skill('bedrock', 10),
-        skill('typescript', 9),
-        skill('nodejs', 8),
-        skill('aws', 7),
-        skill('postgresql', 6),
-        skill('docker', 5),
+        skill('bedrock'),
+        skill('typescript', false),
+        skill('nodejs', false),
+        skill('aws', false),
+        skill('postgresql', false),
+        skill('docker', false),
       ],
     };
     const recipes = postRecipes(profile);

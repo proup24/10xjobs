@@ -61,6 +61,30 @@ describe('parseVocabArgs', () => {
     ).toThrow('unexpected argument: c');
   });
 
+  it('reads --language on a techTags approve', () => {
+    expect(parseVocabArgs(['techTags', 'approve', 'go', '--language'])).toEqual(
+      { list: 'techTags', action: 'approve', code: 'go', language: true },
+    );
+    expect(
+      parseVocabArgs(['techTags', 'approve', 'go', '--language']),
+    ).toMatchObject({ action: 'approve', code: 'go', language: true });
+    expect(parseVocabArgs(['techTags', 'approve', 'sql'])).not.toHaveProperty(
+      'language',
+    );
+  });
+
+  it('refuses --language anywhere but a techTags approve', () => {
+    expect(() =>
+      parseVocabArgs(['techTags', 'reject', 'go', '--language']),
+    ).toThrow('unexpected argument: --language');
+    expect(() =>
+      parseVocabArgs(['junkFlags', 'approve', 'x', '--language']),
+    ).toThrow('unexpected argument: --language');
+    expect(() =>
+      parseVocabArgs(['techTags', 'approve', 'go', '--language', 'x']),
+    ).toThrow('unexpected argument: x');
+  });
+
   it('parses list, approve, reject and alias', () => {
     expect(parseVocabArgs(['techTags', 'list'])).toEqual({
       list: 'techTags',

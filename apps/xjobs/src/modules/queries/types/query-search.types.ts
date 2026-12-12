@@ -16,12 +16,11 @@ export type LocationsByArrangement = Record<LocationArrangement, string[]>;
 /** Position, seniority and technology are vocabulary codes, as stored. */
 export type RankedSkill = {
   technology: string;
-  domain: SkillDomain;
-  importance: number;
-  mastery: number;
+  /** On the profile's main stack: searched first. */
+  isMain: boolean;
 };
 
-/** The technologies one search uses and the skill domain they came from. */
+/** The technologies one search uses and the profile's search domain (`domainFor(position)`). */
 export type TechnologySet = {
   technologies: string[];
   domain: SkillDomain;
@@ -51,7 +50,7 @@ export type QuerySearchCombination = {
   experience: string;
   type: Arrangement;
   technologies: string[];
-  /** The domain of the skill the technologies came from; part of the hash. */
+  /** The profile's search domain, from its position; part of the hash. */
   domain: SkillDomain;
   /** ISO codes of the profile's languages; they pick the role words. */
   languages: string[];

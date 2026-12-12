@@ -41,13 +41,12 @@ export async function createDraftProfile(userId: string): Promise<string> {
   if (error) throw new Error(`Could not insert profile: ${error.message}`);
   const skills = await db.from('profile_skills').insert(
     [
-      { technology: 'nodejs', mastery: 8, importance: 9 },
-      { technology: 'typescript', mastery: 8, importance: 8 },
+      { technology: 'nodejs', isMain: true },
+      { technology: 'typescript', isMain: false },
     ].map((skill) => ({
       id: randomUUID(),
       profileId: id,
       userId,
-      domain: 'backend',
       ...skill,
     })),
   );

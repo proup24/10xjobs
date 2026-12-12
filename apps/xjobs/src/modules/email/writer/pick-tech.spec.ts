@@ -9,48 +9,44 @@ const labels = new Map([
 const req = (
   code: string | null,
   kind: 'main' | 'must' | 'nice',
-  importance: number,
+  importance = 5,
 ) => ({ technology: { code, text: code ?? 'x' }, kind, importance });
+const skills = (...codes: string[]) =>
+  codes.map((technology) => ({ technology }));
 
 describe('pickTech', () => {
-  it('keeps main and must only', () => {
-    const skills = [
-      { technology: 'ts', mastery: 3 },
-      { technology: 'pg', mastery: 3 },
-    ];
+  it('keeps main and must only, never nice', () => {
     expect(
       pickTech(
         [req('ts', 'nice', 9), req('pg', 'must', 1), req(null, 'main', 9)],
-        skills,
+        skills('ts', 'pg'),
         labels,
       ),
     ).toEqual(['Postgres']);
   });
 
-  it('orders by importance then mastery then code, top 2', () => {
-    const skills = [
-      { technology: 'ts', mastery: 2 },
-      { technology: 'pg', mastery: 4 },
-      { technology: 'go', mastery: 4 },
-      { technology: 'go', mastery: 1 },
-      { technology: 'k8s', mastery: 5 },
-    ];
+  it('puts main before must, whatever the importance, then label order, top 2', () => {
     const reqs = [
-      req('ts', 'main', 5),
-      req('pg', 'must', 3),
-      req('go', 'must', 3),
-      req('k8s', 'must', 1),
+      req('k8s', 'must', 9),
+      req('pg', 'main', 1),
+      req('ts', 'must', 9),
+      req('go', 'must', 9),
     ];
-    expect(pickTech(reqs, skills, labels)).toEqual(['TypeScript', 'Go']);
+    expect(pickTech(reqs, skills('ts', 'pg', 'go', 'k8s'), labels)).toEqual([
+      'Postgres',
+      'Go',
+    ]);
+  });
+
+  it('counts a technology asked as main and must as main', () => {
+    const reqs = [req('ts', 'must'), req('go', 'must'), req('ts', 'main')];
+    expect(pickTech(reqs, skills('ts', 'go', 'ts'), labels)).toEqual([
+      'TypeScript',
+      'Go',
+    ]);
   });
 
   it('none shared gives []', () => {
-    expect(
-      pickTech(
-        [req('ts', 'main', 5)],
-        [{ technology: 'go', mastery: 3 }],
-        labels,
-      ),
-    ).toEqual([]);
+    expect(pickTech([req('ts', 'main')], skills('go'), labels)).toEqual([]);
   });
 });

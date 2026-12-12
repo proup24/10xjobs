@@ -264,9 +264,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       userId,
       profileId: row.id,
       technology: 'python',
-      domain: 'backend',
-      mastery: 8,
-      importance: 9,
+      isMain: true,
     } as never);
     // A switch is an engine write: it never bumps matchVersion.
     if (opts.postSearch)
@@ -587,7 +585,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         yearsOfExperience: 6,
         timezoneMin: -60,
         timezoneMax: 180,
-        skills: [{ technology: 'python', mastery: 8, importance: 9 }],
+        skills: [{ technology: 'python', mastery: 10, importance: 5 }],
         matchVersion: p.matchVersion,
         eligibilityVersion: 0,
       });

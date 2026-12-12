@@ -7,7 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { ErrorCode, ProfileState, SkillDomain } from 'src/common/enums';
+import { ErrorCode, ProfileState } from 'src/common/enums';
 import {
   QuerySearchService,
   SEARCH_SWITCHES,
@@ -44,7 +44,7 @@ import type {
   SpokenLanguage,
 } from '../types';
 
-/** The API shape of a profile: no storage key, stack ordered by importance, then mastery. */
+/** The API shape of a profile: no storage key, stack ordered main first, then technology. */
 export function toProfileView(profile: ProfileWithSkills): ProfileView {
   const {
     techStack,
@@ -95,13 +95,12 @@ export function toProfileView(profile: ProfileWithSkills): ProfileView {
           }
         : null,
     techStack: techStack
-      .map(({ technology, domain, mastery, importance }) => ({
-        technology,
-        domain,
-        mastery,
-        importance,
-      }))
-      .sort((a, b) => b.importance - a.importance || b.mastery - a.mastery),
+      .map(({ technology, isMain }) => ({ technology, isMain }))
+      .sort(
+        (a, b) =>
+          Number(b.isMain) - Number(a.isMain) ||
+          a.technology.localeCompare(b.technology),
+      ),
     resume:
       resumeKey && resumeFilename && resumeSha256 && resumeUploadedAt
         ? {
@@ -116,8 +115,8 @@ export function toProfileView(profile: ProfileWithSkills): ProfileView {
 
 /**
  * What query search builders are generated from: the codes as stored, and the
- * places as the texts their labels give. Importance 0 skills stay in so the
- * builders can drop them.
+ * places as the texts their labels give. Skills without search wording stay in
+ * so the builders can drop them.
  */
 export function toQuerySearchInput(
   profile: ProfileWithSkills,
@@ -138,14 +137,10 @@ export function toQuerySearchInput(
         ),
       ),
     ],
-    skills: profile.techStack.map(
-      ({ technology, domain, importance, mastery }) => ({
-        technology,
-        domain: domain as SkillDomain,
-        importance,
-        mastery,
-      }),
-    ),
+    skills: profile.techStack.map(({ technology, isMain }) => ({
+      technology,
+      isMain,
+    })),
   };
 }
 

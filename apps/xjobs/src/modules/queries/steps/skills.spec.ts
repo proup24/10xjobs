@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { Seniority, SkillDomain } from 'src/common/enums';
-import type { QuerySearchProfileInput } from '../types';
+import { Seniority } from 'src/common/enums';
+import type { QuerySearchProfileInput, RankedSkill } from '../types';
 import { assertHasSkills, hasRankedSkill, SKILLS_REQUIRED } from './skills';
 
 const input: QuerySearchProfileInput = {
@@ -10,11 +10,9 @@ const input: QuerySearchProfileInput = {
   skills: [],
   languages: ['en'],
 };
-const go = (importance: number) => ({
-  technology: 'go',
-  domain: SkillDomain.backend,
-  importance,
-  mastery: 5,
+const skill = (technology: string, isMain = false): RankedSkill => ({
+  technology,
+  isMain,
 });
 
 describe('hasRankedSkill', () => {
@@ -22,20 +20,21 @@ describe('hasRankedSkill', () => {
     expect(hasRankedSkill([])).toBe(false);
   });
 
-  it('is false when every skill has importance 0', () => {
-    expect(hasRankedSkill([go(0)])).toBe(false);
+  it('is false with searchable skills and none main', () => {
+    expect(hasRankedSkill([skill('go'), skill('rust')])).toBe(false);
   });
 
-  it('is true with one skill above 0', () => {
-    expect(hasRankedSkill([go(0), go(1)])).toBe(true);
+  it('is true with one main skill among searchable ones', () => {
+    expect(hasRankedSkill([skill('go', true), skill('rust')])).toBe(true);
   });
 
-  it('is false when no skill above 0 has search wording (saas, microservices)', () => {
+  it('is true when the main skill is a concept tag and another skill is searchable', () => {
+    expect(hasRankedSkill([skill('saas', true), skill('go')])).toBe(true);
+  });
+
+  it('is false when no skill has search wording (saas, microservices), main or not', () => {
     expect(
-      hasRankedSkill([
-        { ...go(10), technology: 'saas' },
-        { ...go(9), technology: 'microservices' },
-      ]),
+      hasRankedSkill([skill('saas', true), skill('microservices', true)]),
     ).toBe(false);
   });
 });
@@ -46,26 +45,31 @@ describe('assertHasSkills', () => {
     expect(() => assertHasSkills(input)).toThrow(SKILLS_REQUIRED);
   });
 
-  it('says a searchable technology is what publishing needs', () => {
+  it('says a searchable technology and a main-stack skill are what publishing needs', () => {
     expect(SKILLS_REQUIRED).toBe(
-      'at least one searchable technology with importance above 0 is required to publish',
+      'at least one searchable technology and one main-stack skill are required to publish',
     );
+  });
+
+  it('throws SKILLS_REQUIRED for searchable skills with none main', () => {
+    expect(() =>
+      assertHasSkills({ ...input, skills: [skill('go'), skill('rust')] }),
+    ).toThrow(new BadRequestException(SKILLS_REQUIRED));
   });
 
   it('throws a 400 when the only skills are concept tags (saas, microservices)', () => {
     const conceptsOnly = {
       ...input,
-      skills: [
-        { ...go(10), technology: 'saas' },
-        { ...go(9), technology: 'microservices' },
-      ],
+      skills: [skill('saas', true), skill('microservices', true)],
     };
     expect(() => assertHasSkills(conceptsOnly)).toThrow(
       new BadRequestException(SKILLS_REQUIRED),
     );
   });
 
-  it('passes with a ranked skill', () => {
-    expect(() => assertHasSkills({ ...input, skills: [go(3)] })).not.toThrow();
+  it('passes with one main skill', () => {
+    expect(() =>
+      assertHasSkills({ ...input, skills: [skill('go', true), skill('rust')] }),
+    ).not.toThrow();
   });
 });

@@ -3,7 +3,10 @@
  * to a model or matched until it is approved.
  *
  *   pnpm --filter @xjobs/xjobs db:vocab -- techTags list
- *   ... techTags approve <code> | reject <code> | alias <code> --to <approved code>
+ *   ... techTags approve <code> [--language] | reject <code> | alias <code> --to <approved code>
+ *
+ * `--language` marks the approved tech tag a general-purpose programming
+ * language (Java, Go, Python; not SQL, HTML, CSS or a shell).
  *   ... cities list | approve <id> | reject <id> | alias <id> --as "<spelling>"
  *
  * A city change marks stale the facts of the jobs in the city's country, so the
@@ -77,8 +80,10 @@ async function main(): Promise<void> {
         );
     } else if (command.action === 'approve') {
       done(
-        await vocab.approve(list, command.code),
-        `Approved ${list}/${command.code}`,
+        await vocab.approve(list, command.code, {
+          language: command.language === true,
+        }),
+        `Approved ${list}/${command.code}${command.language ? ' as a language' : ''}`,
         command.code,
       );
     } else if (command.action === 'reject') {

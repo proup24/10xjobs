@@ -280,8 +280,8 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
     await sql`TRUNCATE silenced_authors, processing_attempts, job_extractions, cities, normalized_job_sources, normalized_jobs, normalized_versions, raw_item_sightings, raw_item_versions, raw_items, collection_batches, search_segment_runs CASCADE`;
     // The seeded rows stay; only what a test proposed or counted is undone.
     await sql`DELETE FROM tech_tags WHERE status = 'proposed'`;
-    // `bun` is not seeded; a test that approves it must not leak it into the next.
-    await sql`DELETE FROM tech_tags WHERE code = 'bun'`;
+    // `bun`, `gleam` and `jsonnet` are not seeded; a test that approves them must not leak them into the next.
+    await sql`DELETE FROM tech_tags WHERE code IN ('bun', 'gleam', 'jsonnet')`;
     await sql`DELETE FROM role_kinds WHERE status = 'proposed'`;
     await sql`DELETE FROM seniorities WHERE status = 'proposed'`;
     await sql`DELETE FROM arrangements WHERE status = 'proposed'`;
@@ -1893,6 +1893,29 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       const row = await db.orm.public.TechTag.where({ code: 'bun' }).first();
       expect(row?.status).toBe('approved');
       expect(row?.approvedAt).not.toBeNull();
+    });
+
+    it('approves a proposed tech tag as a language only when asked', async () => {
+      await vocab.propose([
+        { list: 'techTags', text: 'Gleam' },
+        { list: 'techTags', text: 'Jsonnet' },
+      ]);
+      const proposed = await db.orm.public.TechTag.where({
+        code: 'gleam',
+      }).first();
+      expect(proposed?.isLanguage).toBe(false);
+      expect(await vocab.approve('techTags', 'gleam', { language: true })).toBe(
+        true,
+      );
+      expect(await vocab.approve('techTags', 'jsonnet')).toBe(true);
+      const gleam = await db.orm.public.TechTag.where({
+        code: 'gleam',
+      }).first();
+      const jsonnet = await db.orm.public.TechTag.where({
+        code: 'jsonnet',
+      }).first();
+      expect(gleam).toMatchObject({ status: 'approved', isLanguage: true });
+      expect(jsonnet).toMatchObject({ status: 'approved', isLanguage: false });
     });
 
     it('approve leaves an already approved row alone', async () => {
