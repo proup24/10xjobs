@@ -1563,7 +1563,7 @@ export const SEED_TECH_EXTRAS: Record<
   python: { family: 'python', implies: [], isLanguage: true },
   django: { family: 'python', implies: ['python'] },
   fastapi: { family: 'python', implies: ['python'] },
-  flask: { family: null, implies: ['python'] },
+  flask: { family: 'python', implies: ['python'] },
   java: { family: 'jvm', implies: [], isLanguage: true },
   kotlin: { family: 'jvm', implies: [], isLanguage: true },
   scala: { family: null, implies: [], isLanguage: true },

@@ -4,10 +4,11 @@
  *
  *   pnpm --filter @xjobs/xjobs db:vocab -- techTags list
  *   ... techTags approve <code> [--language] | reject <code> | alias <code> --to <approved code>
- *
- * `--language` marks the approved tech tag a general-purpose programming
- * language (Java, Go, Python; not SQL, HTML, CSS or a shell).
  *   ... cities list | approve <id> | reject <id> | alias <id> --as "<spelling>"
+ *
+ * `--language` applies when approving a proposed tech tag: it marks the tag a
+ * general-purpose programming language (Java, Go, Python; not SQL, HTML, CSS
+ * or a shell). An already approved tag is unchanged.
  *
  * A city change marks stale the facts of the jobs in the city's country, so the
  * match sweep builds them again and re-decides the jobs whose places changed.

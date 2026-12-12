@@ -35,7 +35,7 @@ export const termSchema = z.strictObject({
   code: z.string().nullable(),
 });
 
-/** The contract's `SkillDomain` codes, the same values `ProfileSkill.domain` uses. */
+/** The contract's `SkillDomain` codes, the same values `query_search_builders.domain` uses. */
 export const SKILL_DOMAINS = [
   'backend',
   'frontend',

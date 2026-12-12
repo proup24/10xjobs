@@ -621,7 +621,7 @@ model Profile {
   @@rls
 }
 
-// One row per technology and domain in a profile's tech stack.
+// One row per technology in a profile's tech stack.
 // userId always equals the profile's userId: the (profileId, userId) foreign key enforces it.
 model ProfileSkill {
   id         Uuid        @id @onCreate(uuid(7))

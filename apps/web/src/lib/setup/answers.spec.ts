@@ -199,6 +199,18 @@ describe('jobSchema', () => {
     ]);
   });
 
+  it('reads an old draft tech with a rating as not main', () => {
+    const draft = parseDraft({
+      version: 1,
+      job: { ...jobAnswers, techs: [{ code: 'react', rating: 4 }] },
+    });
+    expect(draft?.job?.techs).toEqual([{ code: 'react', main: false }]);
+    const r = job.safeParse(draft?.job);
+    expect(r.error?.issues.map((i) => i.message)).toEqual([
+      'Mark at least one main-stack technology',
+    ]);
+  });
+
   it('reads a tech with no main flag as not main', () => {
     const r = job.safeParse({
       ...jobAnswers,
