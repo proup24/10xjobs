@@ -3,7 +3,6 @@ import type {
   Opening,
 } from '../../processor/schema/extraction';
 import { fixtureDocument } from '../../processor/schema/fixture.testing';
-import { LIMITS_BIND_PERSON_SINCE } from '../config/facts.config';
 import type { PlaceVocabulary } from '../places/resolver';
 import { jobFactsDocumentSchema } from '../schema/facts';
 import { combineFacts } from './combine';
@@ -74,17 +73,12 @@ function doc(
   return { ...base, ...rest };
 }
 
-const combine = (
-  extraction: ExtractionDocument,
-  l: ListingFacts,
-  extractedAt = NOW,
-) =>
+const combine = (extraction: ExtractionDocument, l: ListingFacts) =>
   combineFacts({
     extraction,
     listing: l,
     vocab,
     now: NOW,
-    extractedAt,
     descriptionText: null,
   });
 
@@ -127,11 +121,16 @@ describe('combineFacts', () => {
     expect(facts.openings).toEqual([
       {
         arrangements: ['remote'],
-        places: [{ kind: 'country', code: 'US' }],
-        placeStrictness: 'label',
+        places: [],
+        scope: {
+          kind: 'stated',
+          places: [{ kind: 'country', code: 'US' }],
+          quote: expect.stringContaining('Listing'),
+        },
         timezones: [],
         arrangementSource: 'linkedin',
         placesSource: 'linkedin',
+        scopeSource: 'linkedin',
         confidence: 'sure',
         quote: expect.stringContaining('Listing'),
       },
@@ -153,7 +152,7 @@ describe('combineFacts', () => {
       {
         arrangements: ['remote'],
         places: [],
-        placeStrictness: 'unstated',
+        scope: { kind: 'unstated' },
         arrangementSource: 'linkedin',
         placesSource: 'linkedin',
       },
@@ -180,11 +179,16 @@ describe('combineFacts', () => {
     expect(facts.openings).toEqual([
       {
         arrangements: ['remote'],
-        places: [{ kind: 'country', code: 'US' }],
-        placeStrictness: 'label',
+        places: [],
+        scope: {
+          kind: 'stated',
+          places: [{ kind: 'country', code: 'US' }],
+          quote: expect.stringContaining('remote-first'),
+        },
         timezones: [],
         arrangementSource: 'description',
-        placesSource: 'linkedin',
+        placesSource: 'description',
+        scopeSource: 'linkedin',
         confidence: 'unsure',
         quote: expect.stringContaining('remote-first'),
       },
@@ -313,12 +317,13 @@ describe('combineFacts', () => {
       {
         arrangements: ['onsite'],
         places: [{ kind: 'country', code: 'EG' }],
-        placeStrictness: 'label',
+        scope: { kind: 'unstated', places: [], quote: '' },
         timezones: [tz],
         quote: 'Listing: Cairo, Egypt',
         confidence: 'sure',
         arrangementSource: 'linkedin',
         placesSource: 'linkedin',
+        scopeSource: 'description',
       },
     ]);
     expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
@@ -355,15 +360,18 @@ describe('combineFacts', () => {
       },
       {
         arrangements: ['remote'],
-        places: [{ kind: 'country', code: 'US' }],
-        placeStrictness: 'label',
-        placesSource: 'linkedin',
+        places: [],
+        scope: {
+          kind: 'stated',
+          places: [{ kind: 'country', code: 'US' }],
+        },
+        scopeSource: 'linkedin',
         quote: 'also welcomes remote candidacy | Listing: New York, NY',
       },
     ]);
   });
 
-  it('the listing place replaces a mentioned region on an office opening (01a207aa)', () => {
+  it('a mentioned region is company-only, so the listing place becomes the office (01a207aa)', () => {
     const { facts } = combine(
       doc({
         arrangementValue: 'unstated',
@@ -385,16 +393,18 @@ describe('combineFacts', () => {
       expect.objectContaining({
         arrangements: ['hybrid'],
         places: [{ kind: 'country', code: 'DK' }],
-        placeStrictness: 'label',
-        quote:
-          'deliver managed solutions across EMEA | Listing: Copenhagen, Denmark',
+        scope: { kind: 'unstated', places: [], quote: '' },
         arrangementSource: 'linkedin',
         placesSource: 'linkedin',
       }),
     ]);
+    expect(facts.companyLocation).toEqual({
+      places: [{ kind: 'region', code: 'EMEA' }],
+      quote: 'deliver managed solutions across EMEA',
+    });
   });
 
-  it('a mentioned region stays on a remote opening, and a mentioned city stays on an office one', () => {
+  it('a mentioned region goes to the company location, and a mentioned city stays on an office one', () => {
     const { facts } = combine(
       doc({
         arrangementValue: 'unstated',
@@ -419,15 +429,18 @@ describe('combineFacts', () => {
     );
     expect(facts.openings).toMatchObject([
       {
-        places: [{ kind: 'region', code: 'EMEA' }],
-        placeStrictness: 'mention',
-        placesSource: 'description',
+        places: [],
+        scope: { kind: 'stated', places: [{ kind: 'country', code: 'DK' }] },
+        scopeSource: 'linkedin',
       },
       {
         places: [{ name: 'Paris' }],
-        placeStrictness: 'mention',
+        scope: { kind: 'unstated' },
         placesSource: 'description',
       },
+    ]);
+    expect(facts.companyLocation.places).toEqual([
+      { kind: 'region', code: 'EMEA' },
     ]);
   });
 
@@ -441,7 +454,7 @@ describe('combineFacts', () => {
       listing({ arrangement: 'remote' }),
     );
     expect(facts.openings).toMatchObject([
-      { places: [], placeStrictness: 'unstated', placesSource: 'description' },
+      { places: [], scope: { kind: 'unstated' }, placesSource: 'description' },
     ]);
     expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
   });
@@ -470,12 +483,17 @@ describe('combineFacts', () => {
       {
         arrangements: ['remote'],
         places: [{ ...paris, cityId: 'c-paris' }],
-        placeStrictness: 'limit',
+        scope: {
+          kind: 'stated',
+          places: [{ ...paris, cityId: 'c-paris' }],
+          quote: 'based in Paris',
+        },
         timezones: [],
         quote: 'based in Paris',
         confidence: 'unsure',
         arrangementSource: 'linkedin',
         placesSource: 'description',
+        scopeSource: 'description',
       },
       expect.objectContaining({
         arrangements: ['hybrid'],
@@ -590,12 +608,13 @@ describe('combineFacts', () => {
         {
           arrangements: ['hybrid'],
           places: [],
-          placeStrictness: 'unstated',
+          scope: { kind: 'unstated', places: [], quote: '' },
           timezones: [],
           quote: '',
           confidence: 'unsure',
           arrangementSource: 'description',
           placesSource: 'description',
+          scopeSource: 'description',
         },
       ]);
       expect(facts.arrangement).toMatchObject({
@@ -629,12 +648,13 @@ describe('combineFacts', () => {
         {
           arrangements: ['onsite'],
           places: [{ kind: 'country', code: 'US' }],
-          placeStrictness: 'label',
+          scope: { kind: 'unstated', places: [], quote: '' },
           timezones: [],
           quote: expect.stringContaining('Listing: United States'),
           confidence: 'sure',
           arrangementSource: 'description',
           placesSource: 'linkedin',
+          scopeSource: 'linkedin',
         },
       ]);
       expect(conflicts.map((c) => c.field)).toEqual(['arrangement']);
@@ -942,7 +962,6 @@ describe('combineFacts', () => {
       listing: listing(),
       vocab,
       now: NOW,
-      extractedAt: NOW,
       descriptionText: text,
     }).facts;
     expect(withText.postingLanguages).toEqual({
@@ -967,7 +986,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(10);
+    expect(facts.version).toBe(11);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',
@@ -985,7 +1004,7 @@ describe('combineFacts', () => {
     }
   });
 
-  it('derives a work permit from no sponsorship and the listing place', () => {
+  it('carries no derived requirement for sponsorship no', () => {
     const d = doc({
       workAuthorization: {
         ...fixtureDocument().workAuthorization,
@@ -1004,12 +1023,7 @@ describe('combineFacts', () => {
       listing({ place: { kind: 'country', code: 'US' } }),
     );
     expect(facts.workAuthorization).toEqual({
-      value: {
-        requirements: [
-          { kind: 'work-permit', place: 'US', derived: 'no-sponsorship' },
-        ],
-        sponsorship: 'no',
-      },
+      value: { requirements: [], sponsorship: 'no' },
       quote: 'no sponsorship available',
       confidence: 'sure',
       source: 'description',
@@ -1055,23 +1069,151 @@ describe('combineFacts', () => {
     expect(jobFactsDocumentSchema.safeParse(bad).success).toBe(false);
   });
 
-  it('limitsBindPerson is set from the extraction time, from the cut-over on', () => {
-    const at = (ms: number) =>
-      combine(doc(), listing(), new Date(ms)).facts.limitsBindPerson;
-    const since = LIMITS_BIND_PERSON_SINCE.getTime();
-    expect(LIMITS_BIND_PERSON_SINCE.toISOString()).toBe(
-      '2026-11-20T14:50:00.000Z',
+  it('scope: a remote-only opening with an unstated scope takes the listing place as stated, from linkedin', () => {
+    const { facts } = combine(
+      doc({
+        arrangementValue: 'remote',
+        openings: [opening({ arrangements: ['remote'], quote: 'remote' })],
+      }),
+      listing({
+        arrangement: 'remote',
+        place: { kind: 'country', code: 'US' },
+        locationText: 'United States',
+      }),
     );
-    expect(at(since - 1000)).toBe(false);
-    expect(at(since)).toBe(true);
+    expect(facts.openings).toMatchObject([
+      {
+        places: [],
+        scope: { kind: 'stated', places: [{ kind: 'country', code: 'US' }] },
+        scopeSource: 'linkedin',
+      },
+    ]);
   });
 
-  it('facts stored before limitsBindPerson existed parse as from before the cut-over', () => {
-    const { facts } = combine(doc(), listing(), LIMITS_BIND_PERSON_SINCE);
-    const old: Partial<typeof facts> = { ...facts };
-    delete old.limitsBindPerson;
-    const parsed = jobFactsDocumentSchema.safeParse(old);
-    expect(parsed.success).toBe(true);
-    expect(parsed.data?.limitsBindPerson).toBe(false);
+  it('scope: a remote-only opening with a stated or anywhere scope keeps it', () => {
+    for (const placeStrictness of ['limit', 'implied'] as const) {
+      const { facts } = combine(
+        doc({
+          arrangementValue: 'remote',
+          openings: [
+            opening({
+              arrangements: ['remote'],
+              places: [{ kind: 'country', code: 'IN' }],
+              placeStrictness,
+            }),
+          ],
+        }),
+        listing({ place: { kind: 'country', code: 'US' } }),
+      );
+      expect(facts.openings[0].scope.places).toEqual([
+        { kind: 'country', code: 'IN' },
+      ]);
+      expect(facts.openings[0].scopeSource).toBe('description');
+    }
+    const anywhere = combine(
+      doc({
+        arrangementValue: 'remote',
+        openings: [
+          opening({
+            arrangements: ['remote'],
+            places: [{ kind: 'worldwide' }],
+            placeStrictness: 'label',
+          }),
+        ],
+      }),
+      listing({ place: { kind: 'country', code: 'US' } }),
+    ).facts;
+    expect(anywhere.openings[0].scope.kind).toBe('anywhere');
+  });
+
+  it('scope: a hybrid-or-remote opening with no places takes the listing place as its office, scope unstated', () => {
+    const { facts } = combine(
+      doc({
+        arrangementValue: 'unstated',
+        openings: [opening({ arrangements: ['hybrid', 'remote'] })],
+      }),
+      listing({
+        place: {
+          kind: 'city',
+          name: 'Paris',
+          countryCode: 'FR',
+          cityId: 'c-paris',
+        },
+      }),
+    );
+    expect(facts.openings).toMatchObject([
+      {
+        places: [{ name: 'Paris' }],
+        scope: { kind: 'unstated', places: [] },
+        placesSource: 'linkedin',
+        scopeSource: 'description',
+      },
+    ]);
+  });
+
+  it('scope: a silent description with an onsite listing builds an opening with the place as office', () => {
+    const { facts } = combine(
+      doc({ arrangementValue: 'unstated', openings: [opening()] }),
+      listing({
+        arrangement: 'onsite',
+        place: {
+          kind: 'city',
+          name: 'Rabat',
+          countryCode: 'MA',
+          cityId: 'c-rabat',
+        },
+      }),
+    );
+    expect(facts.openings).toHaveLength(1);
+    expect(facts.openings[0]).toMatchObject({
+      arrangements: ['onsite'],
+      places: [{ name: 'Rabat' }],
+      scope: { kind: 'unstated', places: [] },
+    });
+  });
+
+  it('companyLocation collects every opening, deduplicated, quotes joined', () => {
+    const emea = { kind: 'region' as const, code: 'EMEA' };
+    const { facts } = combine(
+      doc({
+        arrangementValue: 'unstated',
+        openings: [
+          opening({ places: [emea], placeStrictness: 'mention', quote: 'a' }),
+          opening({
+            places: [emea, { kind: 'region', code: 'EU' }],
+            placeStrictness: 'mention',
+            quote: 'b',
+          }),
+          opening({ quote: 'c' }),
+        ],
+      }),
+      listing(),
+    );
+    expect(facts.companyLocation).toEqual({
+      places: [emea, { kind: 'region', code: 'EU' }],
+      quote: 'a | b',
+    });
+    expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
+  });
+
+  it('the schema rejects scope places on an unstated scope, and a worldwide scope place', () => {
+    const { facts } = combine(doc(), listing());
+    const bad = (scope: unknown) =>
+      jobFactsDocumentSchema.safeParse({
+        ...facts,
+        openings: [{ ...facts.openings[0], scope }],
+      }).success;
+    expect(
+      bad({
+        kind: 'unstated',
+        places: [{ kind: 'country', code: 'US' }],
+        quote: '',
+      }),
+    ).toBe(false);
+    expect(bad({ kind: 'stated', places: [], quote: 'x' })).toBe(false);
+    expect(
+      bad({ kind: 'stated', places: [{ kind: 'worldwide' }], quote: 'x' }),
+    ).toBe(false);
+    expect(bad({ kind: 'anywhere', places: [], quote: 'x' })).toBe(true);
   });
 });

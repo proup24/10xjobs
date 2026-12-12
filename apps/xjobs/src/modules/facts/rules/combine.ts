@@ -4,10 +4,7 @@ import type {
   Opening,
   Place,
 } from '../../processor/schema/extraction';
-import {
-  FACTS_VERSION,
-  LIMITS_BIND_PERSON_SINCE,
-} from '../config/facts.config';
+import { FACTS_VERSION } from '../config/facts.config';
 import {
   EXPERIENCE_LEVEL_SENIORITY,
   LINKEDIN_CONTRACT_TYPES,
@@ -23,8 +20,8 @@ import type {
 } from '../schema/facts';
 import { cleanCurrency } from './currency';
 import type { ListingFacts } from './listing';
-import { deriveFromNoSponsorship } from './no-sponsorship';
 import { detectPostingLanguages } from './posting-language';
+import { translateOpening } from './scope';
 
 export interface FactConflict {
   field: 'arrangement' | 'places' | 'salary' | 'seniority' | 'contractType';
@@ -55,17 +52,51 @@ function resolvePlace(place: Place, vocab: PlaceVocabulary): Place {
   return { ...place, cityId };
 }
 
-function descriptionOpening(o: Opening, vocab: PlaceVocabulary): FactOpening {
+interface DescribedOpening {
+  opening: FactOpening;
+  /** Company-only places, resolved, with the opening's quote. */
+  company: Place[];
+  quote: string;
+}
+
+/** A description opening, translated from its v4 reading to places, scope and company. */
+function descriptionOpening(
+  o: Opening,
+  vocab: PlaceVocabulary,
+): DescribedOpening {
+  const t = translateOpening(o);
   return {
-    arrangements: o.arrangements,
-    places: o.places.map((p) => resolvePlace(p, vocab)),
-    placeStrictness: o.placeStrictness,
-    timezones: o.timezones,
+    opening: {
+      arrangements: o.arrangements,
+      places: t.places.map((p) => resolvePlace(p, vocab)),
+      scope: {
+        ...t.scope,
+        places: t.scope.places.map((p) => resolvePlace(p, vocab)),
+      },
+      timezones: o.timezones,
+      quote: o.quote,
+      confidence: o.confidence,
+      arrangementSource: 'description',
+      placesSource: 'description',
+      scopeSource: 'description',
+    },
+    company: t.company.map((p) => resolvePlace(p, vocab)),
     quote: o.quote,
-    confidence: o.confidence,
-    arrangementSource: 'description',
-    placesSource: 'description',
   };
+}
+
+/** Every opening's company places, deduplicated, with the quotes of those that gave some. */
+function combineCompany(
+  described: DescribedOpening[],
+): JobFactsDocument['companyLocation'] {
+  const places = new Map<string, Place>();
+  const quotes: string[] = [];
+  for (const d of described) {
+    if (d.company.length === 0) continue;
+    for (const p of d.company) places.set(JSON.stringify(p), p);
+    if (d.quote && !quotes.includes(d.quote)) quotes.push(d.quote);
+  }
+  return { places: [...places.values()], quote: quotes.join(' | ') };
 }
 
 /** Whether `outer` contains `inner` (or equals it), by the place hierarchy. */
@@ -135,7 +166,10 @@ function combineOpenings(
   top: Fact<string> | null,
 ): FactOpening[] {
   const silent = described.every(
-    (o) => o.places.length === 0 && o.timezones.length === 0,
+    (o) =>
+      o.places.length === 0 &&
+      o.scope.kind === 'unstated' &&
+      o.timezones.length === 0,
   );
   const stated = described.some((o) =>
     o.arrangements.some((a) => a !== UNSTATED),
@@ -146,55 +180,64 @@ function combineOpenings(
   const listed =
     place !== null || (top === null && listing.arrangement !== null);
   if (silent && listed && !stated) {
-    return [
-      {
-        arrangements: [top?.value ?? listing.arrangement ?? UNSTATED],
-        places: place ? [place] : [],
-        placeStrictness: place ? 'label' : 'unstated',
-        timezones: [],
-        quote: top
-          ? [top.quote, listingQuote(listing.locationText)]
-              .filter(Boolean)
-              .join(' | ')
-          : listingQuote(listing.arrangement, listing.locationText),
-        confidence: top?.confidence ?? 'sure',
-        arrangementSource: top ? 'description' : 'linkedin',
-        placesSource: 'linkedin',
-      },
-    ];
+    const arrangement = top?.value ?? listing.arrangement ?? UNSTATED;
+    const quote = top
+      ? [top.quote, listingQuote(listing.locationText)]
+          .filter(Boolean)
+          .join(' | ')
+      : listingQuote(listing.arrangement, listing.locationText);
+    const base = {
+      arrangements: [arrangement],
+      timezones: [],
+      quote,
+      confidence: top?.confidence ?? ('sure' as const),
+      arrangementSource: top ? ('description' as const) : ('linkedin' as const),
+      placesSource: 'linkedin' as const,
+      scopeSource: 'linkedin' as const,
+    };
+    const unstatedScope: FactOpening['scope'] = {
+      kind: 'unstated',
+      places: [],
+      quote: '',
+    };
+    if (place === null) return [{ ...base, places: [], scope: unstatedScope }];
+    if (arrangement === 'remote')
+      return [{ ...base, places: [], scope: listingScope(place, quote) }];
+    return [{ ...base, places: [place], scope: unstatedScope }];
   }
-  // The listing supplies only the place, to each opening with none, or whose office only
-  // mentions an area; the description's arrangement, confidence and time zones stand.
+  // The listing supplies only the place, to each opening with none: as the office of one
+  // with an office arrangement, as the scope of a remote-only one that states none. The
+  // description's arrangement, confidence and time zones stand.
   const filled = described.map((o) =>
     fillArrangement(o, top, listing.arrangement),
   );
   if (place === null) return filled;
-  return filled.map((o) =>
-    o.places.length > 0 && !officeInMentionedArea(o)
-      ? o
-      : {
-          ...o,
-          places: [place],
-          placeStrictness: 'label',
-          quote: [o.quote, listingQuote(listing.locationText)]
-            .filter(Boolean)
-            .join(' | '),
-          placesSource: 'linkedin',
-        },
-  );
+  return filled.map((o) => {
+    const added = [o.quote, listingQuote(listing.locationText)]
+      .filter(Boolean)
+      .join(' | ');
+    if (isRemoteOnly(o)) {
+      if (o.scope.kind !== 'unstated') return o;
+      return {
+        ...o,
+        scope: listingScope(place, added),
+        quote: added,
+        scopeSource: 'linkedin',
+      };
+    }
+    if (o.places.length > 0) return o;
+    return { ...o, places: [place], quote: added, placesSource: 'linkedin' };
+  });
 }
 
-/**
- * An office opening (hybrid, onsite or unstated) whose places are only mentioned regions or
- * worldwide: "solutions across EMEA" names a business area, not where the office is, so the
- * listing's place says more. A mentioned city or country stays: it is usually the office.
- */
-function officeInMentionedArea(o: FactOpening): boolean {
-  return (
-    o.placeStrictness === 'mention' &&
-    !o.arrangements.includes('remote') &&
-    o.places.every((p) => p.kind === 'region' || p.kind === 'worldwide')
-  );
+const isRemoteOnly = (o: FactOpening): boolean =>
+  o.arrangements.every((a) => a === 'remote');
+
+/** The scope a listing's place sets for remote work; a worldwide place is `anywhere`. */
+function listingScope(place: Place, quote: string): FactOpening['scope'] {
+  return place.kind === 'worldwide'
+    ? { kind: 'anywhere', places: [], quote }
+    : { kind: 'stated', places: [place], quote };
 }
 
 /**
@@ -294,8 +337,12 @@ function placesConflict(
   vocab: PlaceVocabulary,
 ): FactConflict | null {
   const place = listing.place;
-  const withPlaces = described.filter((o) => o.places.length > 0);
-  const places = withPlaces.flatMap((o) => o.places);
+  const withPlaces = described.filter(
+    (o) => o.places.length > 0 || o.scope.places.length > 0,
+  );
+  const places = withPlaces.flatMap((o) =>
+    o.places.length > 0 ? o.places : o.scope.places,
+  );
   if (place === null || places.length === 0) return null;
   if (places.some((p) => overlaps(p, place, vocab))) return null;
   return {
@@ -392,7 +439,6 @@ function codeConflict(
  * the listing fills only arrangement, place and salary, and sets `closed`.
  * Engagement and contract months are carried for display only. The posting's languages
  * are detected from `descriptionText` (null or short text is not confident).
- * `extractedAt` (the extraction's `createdAt`) sets `limitsBindPerson`.
  * Every disagreement is returned as a conflict.
  */
 export function combineFacts(args: {
@@ -400,14 +446,13 @@ export function combineFacts(args: {
   listing: ListingFacts;
   vocab: PlaceVocabulary;
   now: Date;
-  extractedAt: Date;
   descriptionText: string | null;
 }): { facts: JobFactsDocument; conflicts: FactConflict[] } {
-  const { extraction, listing, vocab, now, extractedAt, descriptionText } =
-    args;
-  const described = extraction.openings.map((o) =>
+  const { extraction, listing, vocab, now, descriptionText } = args;
+  const describedFull = extraction.openings.map((o) =>
     descriptionOpening(o, vocab),
   );
+  const described = describedFull.map((d) => d.opening);
   const salary = combineSalary(extraction, listing);
 
   const facts: JobFactsDocument = {
@@ -422,14 +467,7 @@ export function combineFacts(args: {
     engagement: fromDescription(extraction.engagement),
     contractMonths: fromDescription(extraction.contractMonths),
     requiredLanguages: fromDescription(extraction.requiredLanguages),
-    workAuthorization: {
-      ...fromDescription(extraction.workAuthorization),
-      value: deriveFromNoSponsorship(
-        extraction.workAuthorization.value,
-        described,
-        listing.place,
-      ),
-    },
+    workAuthorization: fromDescription(extraction.workAuthorization),
     techStack: fromDescription(extraction.techStack),
     arrangement: combineArrangement(extraction, listing),
     openings: combineOpenings(
@@ -439,8 +477,7 @@ export function combineFacts(args: {
     ),
     salary: salary.fact,
     closed: listing.expiresAt !== null && listing.expiresAt <= now,
-    limitsBindPerson:
-      extractedAt.getTime() >= LIMITS_BIND_PERSON_SINCE.getTime(),
+    companyLocation: combineCompany(describedFull),
     postingLanguages: detectPostingLanguages(descriptionText ?? ''),
   };
 

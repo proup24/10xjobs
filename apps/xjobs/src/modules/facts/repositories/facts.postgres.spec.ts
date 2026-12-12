@@ -131,7 +131,6 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       ),
       vocab,
       now: t0,
-      extractedAt: t0,
       descriptionText: null,
     });
     return {
