@@ -1897,6 +1897,24 @@ model LinkedinSearchSplit {
   @@rls
 }
 
+// One collection tick (one collect() call of a channel): the runnable builders it
+// planned and those that finished cleanly. Read by the pause rule, which counts a
+// scope's successful weekday ticks. Kept for good. Engine-only: RLS on, no policies.
+model CollectionTick {
+  id              Uuid                 @id @onCreate(uuid(7))
+  channel         Channel
+  // The tick's `until`.
+  tickAt          TimestamptzJsDate(3)
+  plannedQueryIds Uuid[]
+  doneQueryIds    Uuid[]
+  finishedAt      TimestamptzJsDate(3)
+
+  @@unique([channel, tickAt])
+  @@index([channel, tickAt])
+  @@map("collection_ticks")
+  @@rls
+}
+
 // A LinkedIn post author whose posts never reach Extract, for anyone. `authorKey` is the
 // normalized record's `post.author.key` (`profile:<id>` or `company:<id>`). Silencing is
 // derived, never stored on jobs: a post job is silenced when every one of its sources'

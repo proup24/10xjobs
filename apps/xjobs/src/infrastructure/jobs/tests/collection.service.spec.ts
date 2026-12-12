@@ -3065,3 +3065,211 @@ describe('CollectionService all-empty ticks', () => {
     expect(mark).not.toHaveBeenCalled();
   });
 });
+
+describe('CollectionService tick log', () => {
+  const BOARD = Channel.LINKEDIN_JOB_BOARD;
+  const board = (
+    count: number,
+    type: Arrangement = Arrangement.remote,
+    channel: Channel = BOARD,
+  ) => builders(count, { channel, type, params: { location: 'emea' } });
+  /** Two builders in two segments: one remote, one onsite. */
+  const twoSegments = () => [
+    ...board(1),
+    ...board(1, Arrangement.onsite),
+  ];
+  const ids = (rows: QuerySearchBuilderRow[]) => rows.map(({ id }) => id);
+  const sorted = (values: string[]) => [...values].sort();
+
+  it('writes planned and done builders for a clean tick', async () => {
+    const rows = twoSegments();
+    const { collection, collector, segments } = setup(rows, undefined, BOARD);
+
+    await collection.collect(BOARD);
+
+    expect(collector.collect).toHaveBeenCalledTimes(2);
+    expect(segments.ticks).toHaveLength(1);
+    const [tick] = segments.ticks;
+    expect(tick).toMatchObject({ channel: BOARD });
+    expect(sorted(tick.plannedQueryIds)).toEqual(sorted(ids(rows)));
+    expect(sorted(tick.doneQueryIds)).toEqual(sorted(ids(rows)));
+    expect(tick.tickAt).toEqual(segments.collected[0]!.run.windowEnd);
+    expect(tick.finishedAt.getTime()).toBeGreaterThanOrEqual(
+      tick.tickAt.getTime(),
+    );
+  });
+
+  it("leaves a failed segment's builders out of done", async () => {
+    const rows = twoSegments();
+    const [ok, broken] = ids(rows);
+    const { collection, segments } = setup(
+      rows,
+      async (s) => {
+        if (s.queries[0].id === broken) throw new Error('down');
+        return resultFor(s);
+      },
+      BOARD,
+    );
+
+    await collection.collect(BOARD);
+
+    expect(sorted(segments.ticks[0].plannedQueryIds)).toEqual(
+      sorted([ok, broken]),
+    );
+    expect(segments.ticks[0].doneQueryIds).toEqual([ok]);
+  });
+
+  it("leaves a capped run's builders out of done", async () => {
+    const rows = twoSegments();
+    const [ok, capped] = ids(rows);
+    const { collection, segments } = setup(
+      rows,
+      async (s) =>
+        resultFor(s, undefined, { capped: s.queries[0].id === capped }),
+      BOARD,
+    );
+
+    await collection.collect(BOARD);
+
+    expect(segments.ticks[0].doneQueryIds).toEqual([ok]);
+  });
+
+  it('leaves budget-deferred builders out of done', async () => {
+    const POSTS = Channel.LINKEDIN_POSTS;
+    const posts = (position: string) =>
+      builders(1, {
+        channel: POSTS,
+        params: {
+          language: 'en',
+          position,
+          hiringWord: 'hiring',
+          positionWords: [position],
+          spellings: ['react'],
+          remote: true,
+        },
+      });
+    const rows = [...posts('fullstack'), ...posts('backend')];
+    const { collection, collector, segments } = setup(
+      rows,
+      async (s) => resultFor(s, undefined, { costUsd: 1.495 }),
+      POSTS,
+      1.5,
+    );
+
+    const summary = await collection.collect(POSTS);
+
+    expect(summary.segmentsDeferred).toBe(1);
+    const ran = collector.collect.mock.calls[0][0].queries.map((q) => q.id);
+    expect(sorted(segments.ticks[0].plannedQueryIds)).toEqual(
+      sorted(ids(rows)),
+    );
+    expect(segments.ticks[0].doneQueryIds).toEqual(ran);
+  });
+
+  it('counts an already-covered claim skip as done and an in-flight one as not', async () => {
+    const rows = board(3, Arrangement.remote, Channel.INDEED);
+    const [covered, held, free] = ids(rows);
+    const { collection, collector, segments } = setup(
+      rows,
+      undefined,
+      Channel.INDEED,
+    );
+    segments.cursors.set(covered, new Date(Date.now() + 60_000));
+    segments.claims.set(held, live());
+
+    await collection.collect(Channel.INDEED);
+
+    expect(collector.collect).toHaveBeenCalledTimes(1);
+    expect(sorted(segments.ticks[0].plannedQueryIds)).toEqual(
+      sorted([covered, held, free]),
+    );
+    expect(sorted(segments.ticks[0].doneQueryIds)).toEqual(
+      sorted([covered, free]),
+    );
+  });
+
+  it("a halved run's builders are done only through their halves", async () => {
+    const rows = board(2);
+    const [a, b] = ids(rows);
+    const { collection, segments } = setup(
+      rows,
+      async (s) => {
+        if (s.queries.length > 1)
+          return resultFor(s, () => [item(1)], {
+            fetched: 1000,
+            truncatedQueryIds: s.queries.map((q) => q.id),
+          });
+        if (s.queries[0].id === b) throw new Error('down');
+        return resultFor(s, () => [item(1)], { fetched: 3 });
+      },
+      BOARD,
+    );
+
+    await collection.collect(BOARD);
+
+    expect(segments.collected.map((c) => c.run.queryIds)).toEqual([
+      [a, b],
+      [a],
+    ]);
+    expect(segments.ticks[0].doneQueryIds).toEqual([a]);
+  });
+
+  it('writes a tick with no done builders when the tick throws', async () => {
+    // The all-empty rule fails every run of the tick.
+    const empty = board(2);
+    const first = setup(
+      empty,
+      async (s) => resultFor(s, () => [], { fetched: 0 }),
+      BOARD,
+    );
+    await expect(first.collection.collect(BOARD)).rejects.toThrow(
+      'every run returned 0 rows',
+    );
+    expect(first.segments.collected).toHaveLength(1);
+    expect(first.segments.ticks).toHaveLength(1);
+    expect(sorted(first.segments.ticks[0].plannedQueryIds)).toEqual(
+      sorted(ids(empty)),
+    );
+    expect(first.segments.ticks[0].doneQueryIds).toEqual([]);
+
+    // The input form rejects the input before any run.
+    const rejected = twoSegments();
+    const second = setup(rejected, undefined, BOARD);
+    second.apify.validateInput.mockResolvedValue({
+      valid: false,
+      reason: 'nope',
+    });
+    await expect(second.collection.collect(BOARD)).rejects.toThrow(
+      'input rejected',
+    );
+    expect(sorted(second.segments.ticks[0].plannedQueryIds)).toEqual(
+      sorted(ids(rejected)),
+    );
+    expect(second.segments.ticks[0].doneQueryIds).toEqual([]);
+  });
+
+  it('a recordTick failure is logged and does not fail the tick', async () => {
+    const { collection, segments } = setup(board(1), undefined, BOARD);
+    vi.spyOn(segments, 'recordTick').mockRejectedValue(new Error('db down'));
+    const error = vi.mocked(Logger.prototype.error);
+
+    await expect(collection.collect(BOARD)).resolves.toMatchObject({
+      batches: 1,
+    });
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('db down'));
+  });
+
+  it.each([Channel.GREEN_HOUSE, Channel.ASHBY])(
+    'writes no tick for %s',
+    async (channel) => {
+      const { collection, segments } = setup(
+        builders(1, { channel }),
+        undefined,
+        channel,
+      );
+      await collection.collect(channel);
+      expect(segments.collected).toHaveLength(1);
+      expect(segments.ticks).toEqual([]);
+    },
+  );
+});

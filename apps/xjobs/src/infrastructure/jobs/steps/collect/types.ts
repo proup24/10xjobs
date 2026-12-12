@@ -46,4 +46,6 @@ export interface SegmentOutcome {
   statusMessage?: string | null;
   /** The members actually searched, once claimed; null when nothing was searched. */
   searched: SearchSegment | null;
+  /** Members the claim dropped because their cursor already covered the window. */
+  coveredIds: string[];
 }

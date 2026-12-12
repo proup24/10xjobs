@@ -5,6 +5,7 @@ export {
   type ClaimSkipReason,
   type ClaimWindow,
   type NewCollectionBatch,
+  type NewCollectionTick,
   type NewSegmentRun,
   type SegmentQueryOutcome,
   type SegmentRunStatus,

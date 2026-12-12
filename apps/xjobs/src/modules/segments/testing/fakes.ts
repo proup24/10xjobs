@@ -4,6 +4,7 @@ import {
   type ClaimResult,
   type ClaimWindow,
   type NewCollectionBatch,
+  type NewCollectionTick,
   type NewSegmentRun,
   SearchSegmentsRepository,
   type UnsettledCost,
@@ -27,6 +28,8 @@ export class FakeSearchSegmentsRepository extends SearchSegmentsRepository {
   now: () => Date = () => new Date();
   /** When true, `recordRun` throws before writing anything. */
   failRecordRun = false;
+  /** Logged ticks; one per channel and tick time, as in Postgres. */
+  ticks: NewCollectionTick[] = [];
 
   collected: {
     run: NewSegmentRun & { id: string };
@@ -172,6 +175,16 @@ export class FakeSearchSegmentsRepository extends SearchSegmentsRepository {
   ): Promise<void> {
     const run = this.allRuns().find((candidate) => candidate.id === id);
     if (run) Object.assign(run, { costMicroUsd, costFinalAt: finalAt });
+  }
+
+  async recordTick(tick: NewCollectionTick): Promise<void> {
+    const at = this.ticks.findIndex(
+      (logged) =>
+        logged.channel === tick.channel &&
+        logged.tickAt.getTime() === tick.tickAt.getTime(),
+    );
+    if (at === -1) this.ticks.push({ ...tick });
+    else this.ticks[at] = { ...tick };
   }
 }
 

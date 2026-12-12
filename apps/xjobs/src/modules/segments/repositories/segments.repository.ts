@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { or } from '@prisma/orm-postgres/orm-client';
 import type { Channel } from 'src/common/enums';
@@ -52,6 +53,18 @@ export interface NewSegmentRun {
 export interface UnsettledCost {
   id: string;
   apifyRunId: string;
+  finishedAt: Date;
+}
+
+/**
+ * One collection tick (one `collect(channel)` call) as logged: the builders it
+ * planned and those that finished cleanly. `tickAt` is the tick's `until`.
+ */
+export interface NewCollectionTick {
+  channel: Channel;
+  tickAt: Date;
+  plannedQueryIds: string[];
+  doneQueryIds: string[];
   finishedAt: Date;
 }
 
@@ -138,6 +151,11 @@ export abstract class SearchSegmentsRepository {
     costMicroUsd: number,
     finalAt: Date | null,
   ): Promise<void>;
+  /**
+   * Logs a tick. A tick already logged for the same channel and tick time is
+   * replaced (its arrays and `finishedAt`), never an error.
+   */
+  abstract recordTick(tick: NewCollectionTick): Promise<void>;
 }
 
 @Injectable()
@@ -342,6 +360,26 @@ export class PrismaSearchSegmentsRepository extends SearchSegmentsRepository {
     await this.database.db.orm.public.SearchSegmentRun.where((row) =>
       row.id.eq(id),
     ).updateAll({ costMicroUsd, costFinalAt: finalAt });
+  }
+
+  async recordTick(tick: NewCollectionTick): Promise<void> {
+    const { db } = this.database;
+    const { raw } = db;
+    // Raw SQL takes scalars only: the ids travel as array literals, times as ISO text.
+    // The id is written here: `@onCreate` ids come from the ORM, not a column default.
+    const planned = `{${tick.plannedQueryIds.join(',')}}`;
+    const done = `{${tick.doneQueryIds.join(',')}}`;
+    await db.execute(
+      raw.sql`INSERT INTO collection_ticks (id, channel, "tickAt", "plannedQueryIds", "doneQueryIds", "finishedAt")
+        VALUES (${randomUUID()}::uuid, ${tick.channel}::text, ${tick.tickAt.toISOString()}::timestamptz,
+          ${planned}::uuid[], ${done}::uuid[], ${tick.finishedAt.toISOString()}::timestamptz)
+        ON CONFLICT (channel, "tickAt") DO UPDATE SET
+          "plannedQueryIds" = EXCLUDED."plannedQueryIds",
+          "doneQueryIds" = EXCLUDED."doneQueryIds",
+          "finishedAt" = EXCLUDED."finishedAt"`
+        .affectedCount()
+        .build(),
+    );
   }
 }
 
