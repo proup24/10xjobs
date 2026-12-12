@@ -2,7 +2,7 @@
 
 Date: 2026-12-12. Owner decisions 2026-12-11/12. Applies to every channel (LinkedIn job board, Indeed, Greenhouse, Ashby, LinkedIn post roles).
 
-Companion: [remote location tiers](2026-12-11-remote-location-tiers-design.md) (branch `docs/remote-location-tiers`). Location ships first; the two share one extraction schema bump and nothing is reread (see "Shipping").
+Companion: [remote location tiers](2026-12-11-remote-location-tiers-design.md) (plan: `docs/superpowers/plans/2026-12-11-remote-location-tiers.md`). Location ships first; the two share one extraction schema bump and nothing is reread (see "Shipping").
 
 ## Why
 

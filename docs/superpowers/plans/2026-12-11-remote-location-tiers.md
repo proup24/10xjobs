@@ -311,6 +311,8 @@
 
 ## PR 3: Reading (branch `feat/hiring-scope-reading`, from `main` after PR 2 merges)
 
+This PR also carries the stack's reading change: run Task 7 of `docs/superpowers/plans/2026-12-12-stack-matching.md` (Part C) alongside Tasks 9–10, and run the paid evals once for both. Still no rereading.
+
 ### Task 9: Schema v5 and facts reading it
 
 **Files:**
