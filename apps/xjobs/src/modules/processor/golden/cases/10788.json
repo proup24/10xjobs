@@ -16,9 +16,18 @@
             "code": "US"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "backend_engineer",
     "seniority": "unstated",
     "yearsRequired": null,

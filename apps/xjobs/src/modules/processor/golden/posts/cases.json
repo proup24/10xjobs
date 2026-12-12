@@ -7562,9 +7562,24 @@
                   "countryCode": "IN"
                 }
               ],
-              "placeStrictness": "label"
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Hyderabad",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Gurgaon",
+                    "countryCode": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7644,9 +7659,74 @@
                   "countryCode": "IN"
                 }
               ],
-              "placeStrictness": "label"
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Pune",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Mumbai",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Nagpur",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Indore",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Noida",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Gurgaon",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Goa",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Jaipur",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Ahmedabad",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Bangalore",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Hyderabad",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Kolkata",
+                    "countryCode": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7725,9 +7805,74 @@
                   "countryCode": "IN"
                 }
               ],
-              "placeStrictness": "label"
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Pune",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Mumbai",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Nagpur",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Indore",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Noida",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Gurgaon",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Goa",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Jaipur",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Ahmedabad",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Bangalore",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Hyderabad",
+                    "countryCode": "IN"
+                  },
+                  {
+                    "kind": "city",
+                    "name": "Kolkata",
+                    "countryCode": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7744,15 +7889,19 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "IN"
-                }
-              ],
-              "placeStrictness": "implied"
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7769,15 +7918,19 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "IN"
-                }
-              ],
-              "placeStrictness": "implied"
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7794,15 +7947,19 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "IN"
-                }
-              ],
-              "placeStrictness": "implied"
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7826,9 +7983,18 @@
                   "code": "IN"
                 }
               ],
-              "placeStrictness": "implied"
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7883,9 +8049,13 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated"
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -7939,16 +8109,20 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "city",
-                  "name": "Pune",
-                  "countryCode": "IN"
-                }
-              ],
-              "placeStrictness": "implied"
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Pune",
+                    "countryCode": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8015,9 +8189,18 @@
                   "code": "PK"
                 }
               ],
-              "placeStrictness": "implied"
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "PK"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8041,9 +8224,18 @@
                   "code": "PK"
                 }
               ],
-              "placeStrictness": "implied"
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "PK"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8067,9 +8259,18 @@
                   "code": "PK"
                 }
               ],
-              "placeStrictness": "implied"
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "PK"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8129,15 +8330,19 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "GB"
-                }
-              ],
-              "placeStrictness": "implied"
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "GB"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8190,7 +8395,10 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated",
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
               "timezones": [
                 {
                   "fromUtc": 4,
@@ -8199,6 +8407,7 @@
               ]
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8215,7 +8424,10 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated",
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
               "timezones": [
                 {
                   "fromUtc": 4,
@@ -8224,6 +8436,7 @@
               ]
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8240,7 +8453,10 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated",
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
               "timezones": [
                 {
                   "fromUtc": 4,
@@ -8249,6 +8465,7 @@
               ]
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8316,9 +8533,13 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated"
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8373,9 +8594,13 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated"
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8466,9 +8691,13 @@
             {
               "arrangements": ["unstated"],
               "places": [],
-              "placeStrictness": "unstated"
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8523,9 +8752,13 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated"
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8580,9 +8813,13 @@
             {
               "arrangements": ["remote"],
               "places": [],
-              "placeStrictness": "unstated"
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8643,9 +8880,13 @@
             {
               "arrangements": ["unstated"],
               "places": [],
-              "placeStrictness": "unstated"
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
@@ -8703,15 +8944,19 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "placeStrictness": "implied"
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8765,13 +9010,16 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "IN"
-                }
-              ],
-              "placeStrictness": "implied",
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "IN"
+                  }
+                ]
+              },
               "timezones": [
                 {
                   "fromUtc": -8,
@@ -8788,7 +9036,16 @@
                   "countryCode": "IN"
                 }
               ],
-              "placeStrictness": "label",
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Bengaluru",
+                    "countryCode": "IN"
+                  }
+                ]
+              },
               "timezones": [
                 {
                   "fromUtc": -8,
@@ -8797,6 +9054,7 @@
               ]
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
@@ -8849,15 +9107,19 @@
           "openings": [
             {
               "arrangements": ["remote"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "IN"
-                }
-              ],
-              "placeStrictness": "label"
+              "places": [],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "IN"
+                  }
+                ]
+              }
             }
           ],
+          "companyLocation": [],
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,

@@ -10,12 +10,11 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "worldwide"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        }
       },
       {
         "arrangements": [
@@ -43,9 +42,34 @@
             "countryCode": "DE"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "San Francisco",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "New York",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "London",
+              "countryCode": "GB"
+            },
+            {
+              "kind": "city",
+              "name": "Berlin",
+              "countryCode": "DE"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "devrel",
     "seniority": "unstated",
     "yearsRequired": {

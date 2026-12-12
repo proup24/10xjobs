@@ -17,21 +17,34 @@
             "countryCode": "PT"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Lisbon",
+              "countryCode": "PT"
+            }
+          ]
+        }
       },
       {
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "region",
-            "code": "EUROPE"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "region",
+              "code": "EUROPE"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "ai_engineer",
     "seniority": "unstated",
     "yearsRequired": null,

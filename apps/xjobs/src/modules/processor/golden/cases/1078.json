@@ -10,14 +10,14 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "worldwide"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "qa_engineer",
     "seniority": "unstated",
     "yearsRequired": {

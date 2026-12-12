@@ -20,9 +20,22 @@
             "code": "US"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "CA"
+            },
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "ai_engineer",
     "seniority": "mid",
     "yearsRequired": {

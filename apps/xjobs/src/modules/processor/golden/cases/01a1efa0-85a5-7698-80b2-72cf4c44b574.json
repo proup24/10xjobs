@@ -37,9 +37,39 @@
             "countryCode": "US"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Nashville",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "Washington",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "Dallas",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "Louisville",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "New York",
+              "countryCode": "US"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "fullstack_engineer",
     "seniority": "senior",
     "yearsRequired": {

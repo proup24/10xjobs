@@ -10,15 +10,19 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "country",
-            "code": "FR"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "FR"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "mobile_engineer",
     "seniority": "unstated",
     "yearsRequired": {

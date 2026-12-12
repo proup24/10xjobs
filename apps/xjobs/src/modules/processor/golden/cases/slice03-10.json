@@ -17,9 +17,19 @@
             "countryCode": "IT"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Milan",
+              "countryCode": "IT"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "mobile_engineer",
     "seniority": "unstated",
     "yearsRequired": {

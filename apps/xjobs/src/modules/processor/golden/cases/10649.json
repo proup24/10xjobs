@@ -22,9 +22,24 @@
             "countryCode": "DE"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Madrid",
+              "countryCode": "ES"
+            },
+            {
+              "kind": "city",
+              "name": "Munich",
+              "countryCode": "DE"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "other",
     "seniority": "unstated",
     "yearsRequired": {

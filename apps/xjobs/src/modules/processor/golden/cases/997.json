@@ -16,9 +16,18 @@
             "code": "PL"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "PL"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "fullstack_engineer",
     "seniority": "unstated",
     "yearsRequired": null,

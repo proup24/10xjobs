@@ -27,25 +27,48 @@
             "countryCode": "US"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "San Francisco",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "New York",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "Portland",
+              "countryCode": "US"
+            }
+          ]
+        }
       },
       {
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "country",
-            "code": "CA"
-          },
-          {
-            "kind": "country",
-            "code": "US"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "CA"
+            },
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "ai_engineer",
     "seniority": "mid",
     "yearsRequired": {

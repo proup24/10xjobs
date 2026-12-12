@@ -26,9 +26,28 @@
             "code": "EU"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Prague",
+              "countryCode": "CZ"
+            },
+            {
+              "kind": "city",
+              "name": "Brno",
+              "countryCode": "CZ"
+            },
+            {
+              "kind": "region",
+              "code": "EU"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "frontend_engineer",
     "seniority": "staff",
     "yearsRequired": {

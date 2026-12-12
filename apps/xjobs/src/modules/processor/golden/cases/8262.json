@@ -16,9 +16,18 @@
             "code": "DE"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "DE"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "fullstack_engineer",
     "seniority": "senior",
     "yearsRequired": null,

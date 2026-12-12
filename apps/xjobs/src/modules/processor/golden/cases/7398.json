@@ -11,9 +11,13 @@
           "remote"
         ],
         "places": [],
-        "placeStrictness": "unstated"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "backend_engineer",
     "seniority": "mid",
     "yearsRequired": {

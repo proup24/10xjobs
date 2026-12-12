@@ -12,17 +12,18 @@
         ],
         "places": [
           {
-            "kind": "worldwide"
-          },
-          {
             "kind": "city",
             "name": "London",
             "countryCode": "GB"
           }
         ],
-        "placeStrictness": "mention"
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "frontend_engineer",
     "seniority": "senior",
     "yearsRequired": {

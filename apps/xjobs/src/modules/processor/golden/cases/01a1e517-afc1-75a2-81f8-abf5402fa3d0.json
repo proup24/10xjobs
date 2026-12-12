@@ -22,9 +22,13 @@
             "countryCode": "ES"
           }
         ],
-        "placeStrictness": "mention"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "data_engineer",
     "seniority": "mid",
     "yearsRequired": {

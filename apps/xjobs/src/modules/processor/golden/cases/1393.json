@@ -10,16 +10,20 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "city",
-            "name": "Belo Horizonte",
-            "countryCode": "BR"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Belo Horizonte",
+              "countryCode": "BR"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "platform_engineer",
     "seniority": "senior",
     "yearsRequired": {

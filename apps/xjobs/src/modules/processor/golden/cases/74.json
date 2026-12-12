@@ -10,15 +10,19 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "region",
-            "code": "EMEA"
-          }
-        ],
-        "placeStrictness": "label"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "region",
+              "code": "EMEA"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "other",
     "seniority": "unstated",
     "yearsRequired": null,

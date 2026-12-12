@@ -16,9 +16,18 @@
             "code": "AR"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "AR"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "support",
     "seniority": "unstated",
     "yearsRequired": null,

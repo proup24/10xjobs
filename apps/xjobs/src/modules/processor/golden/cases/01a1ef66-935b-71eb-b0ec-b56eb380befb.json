@@ -11,9 +11,13 @@
           "hybrid"
         ],
         "places": [],
-        "placeStrictness": "unstated"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "fullstack_engineer",
     "seniority": "unstated",
     "yearsRequired": null,

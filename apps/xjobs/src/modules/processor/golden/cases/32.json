@@ -17,9 +17,19 @@
             "countryCode": "DE"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Berlin",
+              "countryCode": "DE"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "fullstack_engineer",
     "seniority": "senior",
     "yearsRequired": null,

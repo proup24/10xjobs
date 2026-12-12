@@ -10,16 +10,20 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "city",
-            "name": "New York",
-            "countryCode": "US"
-          }
-        ],
-        "placeStrictness": "label"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "New York",
+              "countryCode": "US"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "backend_engineer",
     "seniority": "staff",
     "yearsRequired": {

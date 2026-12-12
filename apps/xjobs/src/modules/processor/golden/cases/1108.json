@@ -11,9 +11,13 @@
           "remote"
         ],
         "places": [],
-        "placeStrictness": "unstated"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "platform_engineer",
     "seniority": "senior",
     "yearsRequired": null,

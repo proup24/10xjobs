@@ -11,9 +11,13 @@
           "unstated"
         ],
         "places": [],
-        "placeStrictness": "unstated"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "seo_marketing_web",
     "seniority": "unstated",
     "yearsRequired": null,

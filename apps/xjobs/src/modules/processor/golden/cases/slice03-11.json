@@ -17,9 +17,19 @@
             "countryCode": "ES"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Cuenca",
+              "countryCode": "ES"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "fullstack_engineer",
     "seniority": "junior",
     "yearsRequired": {

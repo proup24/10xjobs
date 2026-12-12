@@ -10,19 +10,23 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "country",
-            "code": "ES"
-          },
-          {
-            "kind": "country",
-            "code": "CA"
-          }
-        ],
-        "placeStrictness": "label"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "ES"
+            },
+            {
+              "kind": "country",
+              "code": "CA"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "platform_engineer",
     "seniority": "staff",
     "yearsRequired": null,

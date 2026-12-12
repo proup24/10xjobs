@@ -17,9 +17,19 @@
             "countryCode": "US"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Herndon",
+              "countryCode": "US"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "cloud_engineer",
     "seniority": "senior",
     "yearsRequired": {

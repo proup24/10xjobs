@@ -10,20 +10,24 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "city",
-            "name": "Madrid",
-            "countryCode": "ES"
-          },
-          {
-            "kind": "country",
-            "code": "ES"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Madrid",
+              "countryCode": "ES"
+            },
+            {
+              "kind": "country",
+              "code": "ES"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "platform_engineer",
     "seniority": "senior",
     "yearsRequired": {

@@ -17,9 +17,19 @@
             "countryCode": "MA"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Casablanca",
+              "countryCode": "MA"
+            }
+          ]
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "backend_engineer",
     "seniority": "senior",
     "yearsRequired": null,

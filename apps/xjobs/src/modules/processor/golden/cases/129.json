@@ -10,13 +10,17 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "region",
-            "code": "EUROPE"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
+      }
+    ],
+    "companyLocation": [
+      {
+        "kind": "region",
+        "code": "EUROPE"
       }
     ],
     "roleKind": "fullstack_engineer",
