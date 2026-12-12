@@ -30,7 +30,7 @@ type CountRow = {
   count7d: number;
 };
 type Counts = Record<string, { count24h: number; count7d: number }>;
-type PageRow = { jobId: string; k1: string; k2: string };
+type PageRow = { jobId: string; tier: number; k1: string; k2: string };
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 const HOUR = 3600_000;
