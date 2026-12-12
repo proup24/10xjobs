@@ -11,6 +11,21 @@ type ModelPlace = ModelOutput['openings'][number]['places'][number];
 const withCityId = (p: ModelPlace): NamedPlace =>
   p.kind === 'city' ? { ...p, cityId: null } : p;
 
+/**
+ * A scope that names the region GLOBAL ("Remote (Worldwide)", "Remote - Global")
+ * is open to anyone: `anywhere`, with no places and its quote kept. Anywhere wins
+ * over any other place listed beside GLOBAL. Every v5 scope passes through here
+ * first, so the matcher and the typed `worldwide` column never see a GLOBAL region.
+ */
+function normalizeScope(scope: ModelOutput['openings'][number]['scope']) {
+  const global =
+    scope.kind !== 'anywhere' &&
+    scope.places.some((p) => p.kind === 'region' && p.code === 'GLOBAL');
+  return global
+    ? { kind: 'anywhere' as const, places: [], quote: scope.quote }
+    : { ...scope, places: scope.places.map(withCityId) };
+}
+
 interface ModelFact<T> {
   value: T | null;
   quote: string;
@@ -46,7 +61,7 @@ export function resolveFacts(args: {
     openings: output.openings.map((o) => ({
       ...o,
       places: o.places.map(withCityId),
-      scope: { ...o.scope, places: o.scope.places.map(withCityId) },
+      scope: normalizeScope(o.scope),
       decidedBy: 'generator' as const,
     })),
     companyLocation: {

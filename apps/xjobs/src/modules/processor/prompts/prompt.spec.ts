@@ -91,7 +91,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      '33b4774f1c9be7abe898fe41899ea8361d9a6bb8fddab882ca42ea76be07818f',
+      'a2a5cd0c45173665a2d9d037d48fb1e24517d34d10714c35bf32fc241bde1a27',
     );
   });
 
@@ -171,6 +171,16 @@ describe('hiring scope (schema v5)', () => {
         /"Hybrid or remote, Paris" -> [^\n]*\[city Paris, FR\][^\n]*scope unstated/,
       );
       expect(text).not.toContain('placeStrictness');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a worldwide or global location line as anywhere',
+    (_, text) => {
+      expect(text).toContain(
+        'A location line or title that names "Worldwide", "Global" or "Anywhere"',
+      );
+      expect(text).toContain('never `stated [region GLOBAL]`');
     },
   );
 

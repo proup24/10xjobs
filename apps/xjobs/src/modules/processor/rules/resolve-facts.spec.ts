@@ -179,4 +179,50 @@ describe('resolveFacts', () => {
       quote: 'HQ in Lyon',
     });
   });
+
+  describe('a GLOBAL region in the scope', () => {
+    const global = { kind: 'region', code: 'GLOBAL' };
+    const us = { kind: 'country', code: 'US' };
+    const opening = (kind: string, places: unknown[]) => ({
+      arrangements: ['remote'],
+      places: [],
+      scope: { kind, places, quote: 'Remote (Worldwide)' },
+      timezones: [],
+      quote: 'Remote (Worldwide)',
+      confidence: 'sure',
+    });
+
+    it('turns stated [GLOBAL] into anywhere, keeping the quote', () => {
+      const doc = resolve(output({ openings: [opening('stated', [global])] }));
+      expect(doc.openings[0].scope).toEqual({
+        kind: 'anywhere',
+        places: [],
+        quote: 'Remote (Worldwide)',
+      });
+    });
+
+    it('turns hinted [GLOBAL] into anywhere', () => {
+      const doc = resolve(output({ openings: [opening('hinted', [global])] }));
+      expect(doc.openings[0].scope.kind).toBe('anywhere');
+      expect(doc.openings[0].scope.places).toEqual([]);
+    });
+
+    it('lets anywhere win when GLOBAL is stated beside US', () => {
+      const doc = resolve(
+        output({ openings: [opening('stated', [global, us])] }),
+      );
+      expect(doc.openings[0].scope).toEqual({
+        kind: 'anywhere',
+        places: [],
+        quote: 'Remote (Worldwide)',
+      });
+    });
+
+    it('leaves a stated region other than GLOBAL alone', () => {
+      const emea = { kind: 'region', code: 'EMEA' };
+      const doc = resolve(output({ openings: [opening('stated', [emea])] }));
+      expect(doc.openings[0].scope.kind).toBe('stated');
+      expect(doc.openings[0].scope.places).toEqual([emea]);
+    });
+  });
 });

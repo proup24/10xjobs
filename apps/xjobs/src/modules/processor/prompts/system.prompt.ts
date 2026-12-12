@@ -68,6 +68,7 @@ A place the posting names goes in one of three fields:
 \`scope.kind\` is one of four:
 
 - \`"anywhere"\`: anyone in the world can apply: "work from anywhere in the world", "open to candidates worldwide", "we hire internationally", "open to international candidates". The perk "Work From Anywhere culture" is not a scope.
+  A location line or title that names "Worldwide", "Global" or "Anywhere" (or "work from anywhere in the world") for the remote hire is \`"anywhere"\`, not a place: "Location: Remote (Worldwide)", "Remote - Global", "Remote, Anywhere" -> \`scope anywhere\`, never \`stated [region GLOBAL]\`.
 - \`"stated"\`: the posting names where the person hired must be. That is limiting words ("only", "candidates must be based in", "you must reside in", "open to PL based candidates", "residents of", "within", "eligible to work from <place>" ("eligible to work in X" is an authorization line, see below), "commuting distance of"), a location line ("Location: Portugal", "Location - Remote India", "Role Location: Remote - LATAM"), or a place in the title or next to "Remote" ("Senior Engineer - Brazil", "Developer (US)", "Remote (US)", "Remote, EMEA", "Remote - Bengaluru"). A list of countries, each with its own terms or legal entities, is \`"stated"\` too: "we can hire in the UK, Portugal, Spain and Poland".
 - \`"hinted"\`: no place is stated, and one strong clue sets it (see "Hints").
 - \`"unstated"\`: none of the above.
