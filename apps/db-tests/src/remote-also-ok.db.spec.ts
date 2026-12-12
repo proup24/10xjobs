@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { admin } from './support/admin.js';
 import { withCatalog } from './support/pg.js';
-import { seedProfile, seedWorkAuthorization } from './support/fixtures.js';
+import {
+  blockAuthor,
+  seedProfile,
+  seedWorkAuthorization,
+} from './support/fixtures.js';
 import {
   cleanupTestUsers,
   createTestUser,
@@ -106,6 +110,73 @@ describe('remoteAlsoOk', () => {
     });
   });
 
+  it('the data move keeps clearance and region codes, collapses duplicates, drops work countries, bumps every profile once', async () => {
+    const other = await seedProfile(a.id, {
+      locations: { remote: [], hybrid: [], onsite: [country('FR')] },
+    });
+    const remote = [
+      country('DE'),
+      country('FR'),
+      region('MENA'),
+      country('US'),
+      { kind: 'city', id: bengaluru },
+      region('EU'),
+      country('IN'),
+    ];
+    await withCatalog(async (db) => {
+      await db.query('BEGIN');
+      try {
+        await db.query(
+          `ALTER TABLE public.profiles DROP CONSTRAINT profiles_locations_remote_empty_9754ea11`,
+        );
+        // Residence MA; DE and EU work places; clearance for FR (not a work place).
+        await db.query(
+          `UPDATE public.users SET "residenceCountry" = 'MA' WHERE id = $1`,
+          [a.id],
+        );
+        await db.query(
+          `INSERT INTO public.work_authorizations (id, "userId", kind, place)
+           VALUES (gen_random_uuid(), $1, 'work-permit', 'DE'),
+                  (gen_random_uuid(), $1, 'residency', 'EU'),
+                  (gen_random_uuid(), $1, 'clearance', 'FR')`,
+          [a.id],
+        );
+        await db.query(
+          `UPDATE public.profiles SET locations = jsonb_set(locations, '{remote}', $2::jsonb) WHERE id = $1`,
+          [profileId, JSON.stringify(remote)],
+        );
+        const before = await db.query(
+          `SELECT id, "matchVersion" FROM public.profiles WHERE id = ANY($1)`,
+          [[profileId, other]],
+        );
+        await db.query(dataMoveSql());
+        const { rows } = await db.query(
+          `SELECT id, "remoteAlsoOk", "matchVersion" FROM public.profiles WHERE id = ANY($1)`,
+          [[profileId, other]],
+        );
+        const row = (id: string, list: typeof rows) =>
+          list.find((r) => r.id === id);
+        // Country DE (work permit) is dropped; FR (clearance), region MENA and region EU (same code as
+        // a work place, but a region) stay; the city and the country IN collapse to one.
+        expect(row(profileId, rows)?.remoteAlsoOk).toEqual([
+          country('FR'),
+          region('MENA'),
+          country('US'),
+          country('IN'),
+          region('EU'),
+        ]);
+        expect(row(other, rows)?.remoteAlsoOk).toEqual([]);
+        for (const id of [profileId, other]) {
+          expect(row(id, rows)?.matchVersion).toBe(
+            (row(id, before.rows)?.matchVersion as number) + 1,
+          );
+        }
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    });
+  });
+
   it('refuses a city in remoteAlsoOk', async () => {
     const { error } = await update({
       remoteAlsoOk: [{ kind: 'city', id: bengaluru }],
@@ -140,6 +211,12 @@ describe('remoteAlsoOk', () => {
       remoteAlsoOk: [],
     });
     expect(error).toBeNull();
+  });
+
+  it("a blocked-author insert does not bump the user's profiles' matchVersion", async () => {
+    const before = await matchVersion();
+    await blockAuthor(a.id, `profile:remote-also-ok-${Date.now()}`);
+    expect(await matchVersion()).toBe(before);
   });
 
   it("an authorization insert bumps the user's profiles' matchVersion", async () => {

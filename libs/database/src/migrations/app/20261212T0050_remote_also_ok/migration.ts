@@ -45,9 +45,11 @@ UPDATE public.profiles p
                    WHERE w."userId" = p."userId"
                      AND w.kind IN ('work-permit', 'citizenship', 'residency')))
        ), '[]'::jsonb),
-       locations = jsonb_set(p.locations, '{remote}', '[]'::jsonb)
- WHERE jsonb_typeof(p.locations -> 'remote') = 'array'
-   AND jsonb_array_length(p.locations -> 'remote') > 0;`;
+       locations = jsonb_set(p.locations, '{remote}', '[]'::jsonb),
+       -- Every profile gets remote searches from the residence now, so every profile's searches
+       -- rebuild once. The matchVersion trigger sets OLD + 1 itself when a row changes, so a moved
+       -- row is bumped once too.
+       "matchVersion" = p."matchVersion" + 1;`;
 
 const assertRemoteAlsoOk = String.raw`CREATE OR REPLACE FUNCTION public.assert_remote_also_ok(field text, places jsonb)
  RETURNS void
@@ -132,11 +134,14 @@ BEGIN
     UPDATE public.profiles SET "matchVersion" = "matchVersion" + 1 WHERE "userId" = NEW.id;
     RETURN NEW;
   END IF;
-  -- work_authorizations and blocked_authors, AFTER each row: OLD is null on insert, NEW on delete.
+  -- work_authorizations and blocked_authors (AFTER each row): OLD is null on insert, NEW on delete.
   UPDATE public.users SET "eligibilityVersion" = "eligibilityVersion" + 1
     WHERE id IN (OLD."userId", NEW."userId");
-  UPDATE public.profiles SET "matchVersion" = "matchVersion" + 1
-    WHERE "userId" IN (OLD."userId", NEW."userId");
+  -- Blocked authors rematch through eligibilityVersion alone: no search rebuild.
+  IF TG_TABLE_NAME = 'work_authorizations' THEN
+    UPDATE public.profiles SET "matchVersion" = "matchVersion" + 1
+      WHERE "userId" IN (OLD."userId", NEW."userId");
+  END IF;
   RETURN NULL;
 END $function$;`;
 
