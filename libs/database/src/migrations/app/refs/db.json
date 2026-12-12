@@ -93,6 +93,11 @@
     "remote-also-ok-grants",
     "remote-also-ok-move",
     "setup-remote-also-ok-draft",
-    "setup-remote-also-ok-setup"
+    "setup-remote-also-ok-setup",
+    "match-tiers-filtered",
+    "match-tiers-keys",
+    "match-tiers-page",
+    "match-tiers-rows",
+    "match-tiers-send-fit"
   ]
 }

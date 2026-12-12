@@ -366,7 +366,10 @@ describe('PostSection send fit words', () => {
     detail,
   });
   const bhg = [
-    loc([{ places: [{ kind: 'country', code: 'FR' }] }]),
+    loc({
+      tier: 1,
+      openings: [{ places: [{ kind: 'country', code: 'FR' }] }],
+    }),
     stack([
       unit('csharp', 9, null),
       unit('dotnet', 9, null),

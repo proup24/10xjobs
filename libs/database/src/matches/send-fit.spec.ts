@@ -26,7 +26,11 @@ describe('sendFit', () => {
     expect(
       sendFit(
         [
-          { rule: 'location', outcome: 'pass', detail: [{ places: [] }] },
+          {
+            rule: 'location',
+            outcome: 'pass',
+            detail: { tier: 1, openings: [{ places: [] }] },
+          },
           {
             rule: 'stack',
             outcome: 'pass',
@@ -43,7 +47,14 @@ describe('sendFit', () => {
       ),
     ).toEqual({ code: 'lead_stack_uncovered', missing: ['csharp or dotnet'] }));
   it('no place when no opening names one', () =>
-    expect(sendFit(locUnknown([{ places: [] }]), null)).toEqual({
+    expect(
+      sendFit(locUnknown({ tier: null, openings: [{ places: [] }] }), null),
+    ).toEqual({
+      code: 'location_unconfirmed',
+      why: 'no_place',
+    }));
+  it('no place when detail has no openings', () =>
+    expect(sendFit(locUnknown({ tier: 2, openings: [] }), null)).toEqual({
       code: 'location_unconfirmed',
       why: 'no_place',
     }));
@@ -55,7 +66,10 @@ describe('sendFit', () => {
   it('other when an opening names a place', () =>
     expect(
       sendFit(
-        locUnknown([{ places: [{ kind: 'country', code: 'US' }] }]),
+        locUnknown({
+          tier: 3,
+          openings: [{ places: [{ kind: 'country', code: 'US' }] }],
+        }),
         null,
       ),
     ).toEqual({ code: 'location_unconfirmed', why: 'other' }));

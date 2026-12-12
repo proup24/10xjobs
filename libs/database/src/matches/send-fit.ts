@@ -1,4 +1,4 @@
-// Mirror of public.email_send_fit (migration 20261205T0025_post_send_fit), with the reason named.
+// Mirror of public.email_send_fit (migration 20261212T0300_match_tiers_lists), with the reason named.
 // Keep the two in step: send-fit.cases.ts is run against both.
 
 export type SendFit =
@@ -43,12 +43,21 @@ const topUnits = (
   );
 };
 
-const noPlace = (detail: unknown): boolean =>
-  !Array.isArray(detail) ||
-  detail.every(
-    (o) =>
-      !isObject(o) || !Array.isArray(o['places']) || o['places'].length === 0,
+// The location check's detail is `{ tier, openings }`; rows decided before tiers hold the
+// openings array itself.
+const openingsOf = (detail: unknown): unknown =>
+  isObject(detail) ? detail['openings'] : detail;
+
+const noPlace = (detail: unknown): boolean => {
+  const openings = openingsOf(detail);
+  return (
+    !Array.isArray(openings) ||
+    openings.every(
+      (o) =>
+        !isObject(o) || !Array.isArray(o['places']) || o['places'].length === 0,
+    )
   );
+};
 
 export function sendFit(
   checks: unknown,
@@ -58,7 +67,14 @@ export function sendFit(
   const location = findCheck(list, 'location');
   const stack = findCheck(list, 'stack');
 
-  if (reviewedRule !== 'location' && location?.['outcome'] !== 'pass') {
+  // Auto-sent only on a pass at tier 1 or 2; tier 3 (and rows with no tier) go by hand.
+  const tier = isObject(location?.['detail'])
+    ? location['detail']['tier']
+    : null;
+  if (
+    reviewedRule !== 'location' &&
+    !(location?.['outcome'] === 'pass' && (tier === 1 || tier === 2))
+  ) {
     return {
       code: 'location_unconfirmed',
       why: noPlace(location?.['detail']) ? 'no_place' : 'other',

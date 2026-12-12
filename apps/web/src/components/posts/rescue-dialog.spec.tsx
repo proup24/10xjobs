@@ -678,7 +678,7 @@ describe('a move between lists, on any loaded page', () => {
   const at = new Date(Date.now() - 3600_000);
   const item = (jobId: string) =>
     ({ jobId, postedAt: at, firstSeenAt: at }) as PostListItem;
-  const cursor = (jobId: string) => ({ k1: 'a', k2: 'b', jobId });
+  const cursor = (jobId: string) => ({ tier: 9, k1: 'a', k2: 'b', jobId });
   const page = (ids: string[], next: string | null): ListPage => ({
     items: ids.map(item),
     jobs: [],

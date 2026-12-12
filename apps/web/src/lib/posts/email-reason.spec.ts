@@ -487,7 +487,7 @@ describe('emailRow ordering', () => {
   const loc = (outcome: string) => ({
     rule: 'location',
     outcome,
-    detail: [],
+    detail: { tier: 1, openings: [] },
   });
   const stack = {
     rule: 'stack',

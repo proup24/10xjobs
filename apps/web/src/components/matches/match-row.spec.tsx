@@ -11,8 +11,12 @@ const PROFILE_LABELS = {
   [P2]: 'Backend engineer',
 };
 
-function renderRow(rows = [matchRow()], opts: { showProfiles?: boolean } = {}) {
-  const [job] = groupByJob(rows);
+function renderRow(
+  rows = [matchRow()],
+  opts: { showProfiles?: boolean; tierLabel?: string | null } = {},
+) {
+  const [grouped] = groupByJob(rows);
+  const job = { ...grouped, tierLabel: opts.tierLabel ?? null };
   render(
     <MatchRowLink
       job={job}
@@ -38,6 +42,15 @@ describe('MatchRowLink', () => {
     expect(within(link).getByText('Stack 71%')).toBeTruthy();
     expect(within(link).getByText('3 h ago')).toBeTruthy();
     expect(link.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('shows the location tier label of a tier 3 match, and none without one', () => {
+    const label = 'US only, the form may ask for work authorization';
+    expect(
+      within(renderRow([matchRow()], { tierLabel: label })).getByText(label),
+    ).toBeTruthy();
+    cleanup();
+    expect(within(renderRow()).queryByText(label)).toBeNull();
   });
 
   it('shows "Viewed" and no "New" once viewed', () => {

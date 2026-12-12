@@ -85,6 +85,7 @@ async function pageAll(
       p_window: window,
       p_profile_id: null,
       p_source: source,
+      p_after_tier: after?.tier ?? null,
       p_after_k1: after?.k1 ?? null,
       p_after_k2: after?.k2 ?? null,
       p_after_job: after?.jobId ?? null,

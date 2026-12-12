@@ -20,8 +20,11 @@ export type ListParams = {
 /** An Applications page's keyset cursor: the last row's decision time (the rpc's exact string) and job. */
 export type AppCursor = { at: string; jobId: string };
 
-/** A keyset cursor: `k1` and `k2` stay the exact strings the rpc returned (microseconds included). */
-export type Cursor = { k1: string; k2: string; jobId: string };
+/**
+ * A keyset cursor: `k1` and `k2` stay the exact strings the rpc returned (microseconds included);
+ * `tier` is the location tier the list sorts by first (9 when the list has none).
+ */
+export type Cursor = { tier: number; k1: string; k2: string; jobId: string };
 
 export const listKey = (p: ListParams) =>
   ['list', p.scope, p.list, p.window, p.profile, p.source] as const;

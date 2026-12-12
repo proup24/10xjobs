@@ -14,9 +14,17 @@ type Unit = { unit: string; importance: number; mastery: number | null };
 const opening = (places: unknown[]) => ({ places });
 const FR = { kind: 'country', code: 'FR' };
 
+// The location check as the matcher stores it: detail is `{ tier, openings }`.
+export const locationDetail = (
+  tier: number | null,
+  openings = [opening([FR])],
+) => ({
+  tier,
+  openings,
+});
 export const locationCheck = (
   outcome: string,
-  detail: unknown = [opening([FR])],
+  detail: unknown = locationDetail(1),
 ) => ({ rule: 'location', outcome, detail });
 export const stackCheck = (outcome: string, units?: Unit[]) => ({
   rule: 'stack',
@@ -48,6 +56,51 @@ export const BHG_CHECKS = [
 ];
 
 export const SEND_FIT_CASES: readonly SendFitCase[] = [
+  {
+    name: 'location pass tier 2 fits',
+    checks: [
+      locationCheck('pass', locationDetail(2)),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: null,
+  },
+  {
+    name: 'location pass tier 3 is not confirmed',
+    checks: [
+      locationCheck('pass', locationDetail(3)),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location pass without a tier (decided before tiers)',
+    checks: [
+      locationCheck('pass', [opening([FR])]),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location unknown tier 2 is not confirmed',
+    checks: [
+      locationCheck('unknown', locationDetail(2)),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: null,
+    code: 'location_unconfirmed',
+  },
+  {
+    name: 'location pass tier 3 but reviewed on location',
+    checks: [
+      locationCheck('pass', locationDetail(3)),
+      stackCheck('pass', covered),
+    ],
+    reviewedRule: 'location',
+    code: null,
+  },
   {
     name: 'fits: both pass, top units covered',
     checks: [locationCheck('pass'), stackCheck('pass', covered)],

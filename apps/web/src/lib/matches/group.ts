@@ -15,6 +15,11 @@ export type MatchedJob = {
   viewed: boolean;
   bestStackScore: number | null;
   unverified: boolean;
+  /**
+   * The location check's reason, for a job on location tier 2 or 3 (what the user may still be
+   * asked, or what was not recognised). Set from the list page; null on tier 1 or no tier.
+   */
+  tierLabel?: string | null;
 };
 
 export type Tab = '24h' | '7d';
