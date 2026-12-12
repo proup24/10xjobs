@@ -93,7 +93,8 @@ export interface LinkedinJobBoardRunConfig extends ActorRunConfig {
    * one search); a search that returns this many is full. `maxRunChargeUsd`
    * covers a run of this many rows.
    */
-  maxRowsPerSearch: number;  /** How long to wait for the run before aborting it, in seconds; absent means the provider's default (300). */
+  maxRowsPerSearch: number;
+  /** How long to wait for the run before aborting it, in seconds; absent means the provider's default (300). */
   waitSecs?: number;
 }
 

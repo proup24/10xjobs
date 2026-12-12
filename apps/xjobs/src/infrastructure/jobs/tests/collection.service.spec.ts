@@ -586,11 +586,12 @@ describe('CollectionService LinkedIn search splits', () => {
   const searches = (collector: ReturnType<typeof setup>['collector']) =>
     collector.collect.mock.calls.map(([s]) => s);
 
-  it('uses one LinkedIn row limit of 1000 rows, with a $1.10 cap', () => {
+  it('uses one LinkedIn row limit of 1000 rows, with a $1.10 cap and a 900-second wait', () => {
     expect(channelJobsConfig[Channel.LINKEDIN_JOB_BOARD].run).toEqual({
       actor: 'harvestapi/linkedin-job-search',
       maxRowsPerSearch: ROWS,
       maxRunChargeUsd: 1.1,
+      waitSecs: 900,
     });
   });
 
@@ -3018,7 +3019,9 @@ describe('CollectionService all-empty ticks', () => {
       Channel.LINKEDIN_JOB_BOARD,
     );
     const mark = vi.spyOn(segments, 'markRunsFailed');
-    await expect(collection.collect(Channel.LINKEDIN_JOB_BOARD)).resolves.toMatchObject({
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).resolves.toMatchObject({
       batches: 2,
     });
     expect(collector.collect).toHaveBeenCalledTimes(2);
