@@ -40,17 +40,22 @@ const COPY: Record<
 const SENDING_PAGE = '/preferences/sending';
 
 /**
- * Tells a user whose searches for one scope are paused for inactivity, and resumes them.
+ * Tells a user whose searches for one scope are paused, and resumes them: new matches
+ * with no activity over the clean searches since.
  * Hides at once on a successful resume; a failure keeps the notice and says so. For posts,
  * `gmail` says when a stopped or paused Gmail is the thing to fix.
  */
 export function PausedNotice({
   scope,
-  lastActiveAt,
+  newMatches,
+  newMatchesSince,
+  ticks,
   gmail,
 }: {
   scope: SearchScope;
-  lastActiveAt: Date | null;
+  newMatches: number;
+  newMatchesSince: Date | null;
+  ticks: number;
   gmail?: 'none' | 'sending' | 'expired' | 'paused';
 }) {
   const { title, button, noun } = COPY[scope];
@@ -91,8 +96,8 @@ export function PausedNotice({
           {sendingNote
             ? sendingNote.text
             : `${
-                lastActiveAt
-                  ? `No activity since ${shortDate(lastActiveAt)}.`
+                newMatchesSince
+                  ? `${newMatches} new ${newMatches === 1 ? 'match' : 'matches'} since ${shortDate(newMatchesSince)}, and no activity over the ${ticks} ${ticks === 1 ? 'search' : 'searches'} since.`
                   : 'No recent activity.'
               } Mark a ${noun}, or resume now.`}
         </CardDescription>

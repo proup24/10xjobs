@@ -16,7 +16,11 @@ export async function SearchesNotice({ scope }: { scope: SearchScope }) {
     return (
       <PausedNotice
         scope={scope}
-        lastActiveAt={state.lastActiveAt ? new Date(state.lastActiveAt) : null}
+        newMatches={state.newMatches}
+        newMatchesSince={
+          state.newMatchesSince ? new Date(state.newMatchesSince) : null
+        }
+        ticks={state.ticks}
         gmail={scope === 'posts' ? result.data.posts.gmail : undefined}
       />
     );

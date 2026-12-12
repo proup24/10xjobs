@@ -14,7 +14,7 @@ function setup() {
 /** A scope with no new match. */
 const quiet = { newMatches: 0, newMatchesSince: null, ticks: 0 };
 
-const idle = { paused: false, lastActiveAt: null };
+const idle = { paused: false, lastActiveAt: null, ...quiet };
 const idlePosts = { ...idle, gmail: 'none' };
 
 describe('SearchesController', () => {
@@ -35,12 +35,17 @@ describe('SearchesController', () => {
       },
     });
     await expect(controller.state('u1')).resolves.toEqual({
-      board: { paused: true, lastActiveAt: '2026-11-20T10:00:00.000Z' },
+      board: {
+        paused: true,
+        lastActiveAt: '2026-11-20T10:00:00.000Z',
+        ...quiet,
+      },
       indeed: idle,
       posts: {
         paused: true,
         lastActiveAt: '2026-11-21T10:00:00.000Z',
         gmail: 'none',
+        ...quiet,
       },
     });
     await expect(controller.state('nobody')).resolves.toEqual({
@@ -48,6 +53,28 @@ describe('SearchesController', () => {
       indeed: idle,
       posts: idlePosts,
     });
+  });
+
+  it('returns newMatches, newMatchesSince and ticks per scope', async () => {
+    const { activity, controller } = setup();
+    activity.states.set('u1', {
+      board: {
+        paused: true,
+        lastActiveAt: null,
+        newMatches: 7,
+        newMatchesSince: new Date('2026-12-09T08:00:00.000Z'),
+        ticks: 6,
+      },
+      indeed: { paused: false, lastActiveAt: null, ...quiet },
+      posts: { paused: false, lastActiveAt: null, gmail: 'none', ...quiet },
+    });
+    const result = await controller.state('u1');
+    expect(result.board).toMatchObject({
+      newMatches: 7,
+      newMatchesSince: '2026-12-09T08:00:00.000Z',
+      ticks: 6,
+    });
+    expect(result.indeed).toMatchObject(quiet);
   });
 
   it('GET returns posts.gmail', async () => {
@@ -75,7 +102,11 @@ describe('SearchesController', () => {
     ]);
     expect(result.indeed.paused).toBe(false);
     expect(result.indeed.lastActiveAt).toEqual(expect.any(String));
-    expect(result.board).toEqual({ paused: true, lastActiveAt: null });
+    expect(result.board).toEqual({
+      paused: true,
+      lastActiveAt: null,
+      ...quiet,
+    });
     expect(result.posts.paused).toBe(true);
   });
 

@@ -21,7 +21,13 @@ import type { GmailState, SearchScope } from './activity.sql';
 import { ResumeSearchesDto } from './dto/resume-searches.dto';
 import { SearchesStateResponseDto } from './dto/searches-state.response.dto';
 
-type ScopeView = { paused: boolean; lastActiveAt: string | null };
+type ScopeView = {
+  paused: boolean;
+  lastActiveAt: string | null;
+  newMatches: number;
+  newMatchesSince: string | null;
+  ticks: number;
+};
 type SearchesView = Record<SearchScope, ScopeView> & {
   posts: ScopeView & { gmail: GmailState };
 };
@@ -30,6 +36,9 @@ function view(states: SearchesStates): SearchesView {
   const scopeView = (scope: SearchScope): ScopeView => ({
     paused: states[scope].paused,
     lastActiveAt: states[scope].lastActiveAt?.toISOString() ?? null,
+    newMatches: states[scope].newMatches,
+    newMatchesSince: states[scope].newMatchesSince?.toISOString() ?? null,
+    ticks: states[scope].ticks,
   });
   return {
     board: scopeView('board'),
@@ -50,7 +59,7 @@ export class SearchesController {
 
   @ApiSuccessResponse(SearchesStateResponseDto, {
     description:
-      "Per scope (board, indeed, posts): whether the user's searches are paused, and their last activity",
+      "Per scope (board, indeed, posts): whether the user's searches are paused, their last activity, the new matches since the pause clock started and the clean ticks counted since",
   })
   @Get()
   async state(@CurrentUser() userId: string): Promise<SearchesView> {
