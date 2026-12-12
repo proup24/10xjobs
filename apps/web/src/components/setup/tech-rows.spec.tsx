@@ -14,7 +14,7 @@ const OPTIONS = [
 
 const tech = (code: string, patch: Partial<TechAnswer> = {}): TechAnswer => ({
   code,
-  rating: 3,
+  main: false,
   ...patch,
 });
 
@@ -32,24 +32,32 @@ function setup(value: TechAnswer[], errors: Record<string, string> = {}) {
 }
 
 describe('TechRows', () => {
-  it('shows each tech by label with its rating ends and a remove button', () => {
+  it('shows each tech by label with a main-stack switch and a remove button', () => {
     const { onChange } = setup([tech('postgresql')]);
     expect(screen.getByText('PostgreSQL')).toBeTruthy();
-    expect(screen.getByText('1 = learning')).toBeTruthy();
-    expect(screen.getByText('5 = expert')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Remove PostgreSQL' }));
     expect(onChange).toHaveBeenCalledWith([]);
   });
 
-  it('rating a tech reports the rating', () => {
-    const { onChange } = setup([tech('postgresql', { rating: null })]);
-    const group = screen.getByRole('radiogroup', {
-      name: 'PostgreSQL mastery',
-    });
+  it('switching a tech to main stack reports main: true', () => {
+    const { onChange } = setup([tech('postgresql'), tech('react')]);
     fireEvent.click(
-      Array.from(group.querySelectorAll('[role="radio"]'))[3] as HTMLElement,
+      screen.getByRole('switch', { name: 'PostgreSQL main stack' }),
     );
-    expect(onChange).toHaveBeenCalledWith([tech('postgresql', { rating: 4 })]);
+    expect(onChange).toHaveBeenCalledWith([
+      tech('postgresql', { main: true }),
+      tech('react'),
+    ]);
+  });
+
+  it('shows a main tech as on', () => {
+    setup([tech('postgresql', { main: true })]);
+    expect(
+      screen
+        .getByRole('switch', { name: 'PostgreSQL main stack' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
   });
 
   it('has no search star on any tech', () => {
@@ -57,15 +65,10 @@ describe('TechRows', () => {
     expect(screen.queryByRole('button', { name: /search for/i })).toBeNull();
   });
 
-  it('a rating error is shown on its row', () => {
-    setup([tech('postgresql', { rating: null })], {
-      'techs.0.rating': 'Rate PostgreSQL',
+  it('a row error is shown on its row', () => {
+    setup([tech('postgresql')], {
+      'techs.0.code': 'This tech is already listed',
     });
-    expect(screen.getByText('Rate PostgreSQL')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('radiogroup', { name: 'PostgreSQL mastery' })
-        .getAttribute('aria-invalid'),
-    ).toBe('true');
+    expect(screen.getByText('This tech is already listed')).toBeTruthy();
   });
 });

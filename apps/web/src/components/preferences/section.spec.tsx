@@ -180,10 +180,10 @@ const JOB: JobAnswers = {
   yearsOfExperience: 6,
   seniorities: ['mid', 'senior'],
   techs: [
-    { code: 'postgresql', rating: 4 },
-    { code: 'typescript', rating: 5 },
-    { code: 'react', rating: 2 },
-    { code: 'saas', rating: 3 },
+    { code: 'postgresql', main: true },
+    { code: 'typescript', main: true },
+    { code: 'react', main: false },
+    { code: 'saas', main: false },
   ],
   languages: [
     { lang: 'en', level: 'fluent' },

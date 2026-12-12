@@ -167,9 +167,7 @@ export function Review({
     { term: 'Seniority', values: job.seniorities.map(seniority) },
     {
       term: 'Tech stack',
-      values: job.techs.map(
-        (t) => `${tech(t.code)}${t.rating === null ? '' : ` ${t.rating}/5`}`,
-      ),
+      values: job.techs.map((t) => `${tech(t.code)}${t.main ? ' (main)' : ''}`),
     },
     {
       term: 'Languages',

@@ -129,7 +129,8 @@ export const LANGUAGE_LEVELS = ['native', 'fluent', 'working'] as const;
 
 const techShape = z.object({
   code,
-  rating: z.literal([1, 2, 3, 4, 5]).nullable(),
+  // Defaults to false, so a draft saved with a rating still parses.
+  main: z.boolean().default(false),
 });
 
 export type TechAnswer = z.infer<typeof techShape>;
@@ -154,20 +155,12 @@ export const jobShape = z.object({
 export type JobAnswers = z.infer<typeof jobShape>;
 
 /**
- * Step 3 with its rules. The rating message is generic: the form shows "Rate <label>",
- * since only it knows the tech's label.
+ * Step 3 with its rules: a tech is listed once, one is searchable, one is main stack.
  */
 export function jobSchema(isSearchable: (code: string) => boolean) {
   return jobShape.superRefine((job, ctx) => {
     const dupes = new Set(repeats(job.techs, (t) => t.code));
     job.techs.forEach((tech, i) => {
-      if (tech.rating === null) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['techs', i, 'rating'],
-          message: 'Rate this tech',
-        });
-      }
       if (dupes.has(i)) {
         ctx.addIssue({
           code: 'custom',
@@ -176,6 +169,13 @@ export function jobSchema(isSearchable: (code: string) => boolean) {
         });
       }
     });
+    if (!job.techs.some((t) => t.main)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['techs'],
+        message: 'Mark at least one main-stack technology',
+      });
+    }
     if (!job.techs.some((t) => isSearchable(t.code))) {
       ctx.addIssue({
         code: 'custom',

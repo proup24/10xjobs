@@ -23,8 +23,8 @@ const job: JobAnswers = {
   yearsOfExperience: 6,
   seniorities: ['senior'],
   techs: [
-    { code: 'typescript', rating: 5 },
-    { code: 'saas', rating: 2 },
+    { code: 'typescript', main: true },
+    { code: 'saas', main: false },
   ],
   languages: [{ lang: 'en', level: 'fluent' }],
   acceptsOtherPostingLanguages: true,
@@ -240,7 +240,7 @@ describe('saveTerms', () => {
 });
 
 describe('saveJob', () => {
-  it('on an existing profile replaces skills with the new domain', async () => {
+  it('on an existing profile replaces skills with their main-stack marks', async () => {
     const f = world({ profile: { id: P } });
     const result = await saveJob(
       f.supabase,
@@ -261,14 +261,13 @@ describe('saveJob', () => {
     const [rpc] = f.rpcs('replace_profile_skills');
     const args = rpc.args as {
       p_profile_id: string;
-      p_skills: { technology: string; domain: string }[];
+      p_skills: { technology: string; isMain: boolean }[];
     };
     expect(args.p_profile_id).toBe(P);
-    expect(args.p_skills.map((s) => s.technology)).toEqual([
-      'typescript',
-      'saas',
+    expect(args.p_skills).toEqual([
+      { technology: 'typescript', isMain: true },
+      { technology: 'saas', isMain: false },
     ]);
-    expect(args.p_skills.every((s) => s.domain === 'frontend')).toBe(true);
     expect(f.queries('profile_setup_drafts')).toHaveLength(0);
   });
 
