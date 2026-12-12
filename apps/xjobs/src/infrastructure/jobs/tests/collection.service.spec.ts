@@ -3018,7 +3018,9 @@ describe('CollectionService all-empty ticks', () => {
       Channel.LINKEDIN_JOB_BOARD,
     );
     const mark = vi.spyOn(segments, 'markRunsFailed');
-    await expect(collection.collect(Channel.LINKEDIN_JOB_BOARD)).resolves.toMatchObject({
+    await expect(
+      collection.collect(Channel.LINKEDIN_JOB_BOARD),
+    ).resolves.toMatchObject({
       batches: 2,
     });
     expect(collector.collect).toHaveBeenCalledTimes(2);
@@ -3074,10 +3076,7 @@ describe('CollectionService tick log', () => {
     channel: Channel = BOARD,
   ) => builders(count, { channel, type, params: { location: 'emea' } });
   /** Two builders in two segments: one remote, one onsite. */
-  const twoSegments = () => [
-    ...board(1),
-    ...board(1, Arrangement.onsite),
-  ];
+  const twoSegments = () => [...board(1), ...board(1, Arrangement.onsite)];
   const ids = (rows: QuerySearchBuilderRow[]) => rows.map(({ id }) => id);
   const sorted = (values: string[]) => [...values].sort();
 
@@ -3268,6 +3267,23 @@ describe('CollectionService tick log', () => {
       sorted(ids(rejected)),
     );
     expect(second.segments.ticks[0].doneQueryIds).toEqual([]);
+  });
+
+  it('writes no done builders when a later step throws', async () => {
+    const rows = twoSegments();
+    const { collection, segments } = setup(rows, undefined, BOARD);
+    // Its own failures are caught; this stands in for any throw after clean segments.
+    vi.spyOn(
+      collection as unknown as { rememberSplits: () => Promise<void> },
+      'rememberSplits',
+    ).mockRejectedValue(new Error('splits down'));
+
+    await expect(collection.collect(BOARD)).rejects.toThrow('splits down');
+    expect(segments.collected).toHaveLength(2);
+    expect(sorted(segments.ticks[0].plannedQueryIds)).toEqual(
+      sorted(ids(rows)),
+    );
+    expect(segments.ticks[0].doneQueryIds).toEqual([]);
   });
 
   it('a recordTick failure is logged and does not fail the tick', async () => {

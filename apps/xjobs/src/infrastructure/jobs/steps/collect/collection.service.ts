@@ -164,17 +164,17 @@ export class CollectionService {
       until,
     );
     const tick: TickLog = { stored: [], covered: new Set() };
-    /** Set once the tick's runs count as failed: none of its builders finished cleanly. */
+    /** A tick that throws (all-empty, input-form rejection, anything else) finishes no builder. */
     let failed = false;
     try {
       return await this.collectPlanned(channel, until, builders, {
         paused,
         woken,
         tick,
-        fail: () => {
-          failed = true;
-        },
       });
+    } catch (error) {
+      failed = true;
+      throw error;
     } finally {
       await this.logTick(channel, until, builders, failed ? null : tick);
     }
@@ -185,12 +185,7 @@ export class CollectionService {
     channel: Channel,
     until: Date,
     builders: QuerySearchBuilderRow[],
-    {
-      paused,
-      woken,
-      tick,
-      fail,
-    }: { paused: number; woken: number; tick: TickLog; fail: () => void },
+    { paused, woken, tick }: { paused: number; woken: number; tick: TickLog },
   ): Promise<CollectionSummary> {
     const config = channelJobsConfig[channel];
     const remembered = await this.rememberedSplits(channel);
@@ -256,7 +251,6 @@ export class CollectionService {
     );
     if (rejection) {
       this.logSummary(summary, until);
-      fail();
       throw rejection;
     }
     const { stored } = tick;
@@ -294,7 +288,6 @@ export class CollectionService {
       counted.length > 0 &&
       stored.every(({ fetched }) => fetched === 0);
     if (allEmpty) {
-      fail();
       await this.segments.markRunsFailed(
         counted.map(({ runId }) => runId),
         `Every run of this tick returned 0 rows; the actor may have rejected the input. Status: ${counted[0].statusMessage ?? 'none'}`,
@@ -324,8 +317,8 @@ export class CollectionService {
    * Logs the tick's planned builders and those that finished cleanly: members
    * of a stored run that was not capped, not incomplete and not halved (a
    * halved run's halves decide for its members), and members whose cursor already covered the
-   * window. `log` is null when the tick's runs count as failed (all-empty,
-   * input-form rejection): nothing finished cleanly. Greenhouse and Ashby
+   * window. `log` is null when the tick threw (all-empty, input-form
+   * rejection, or any other failure): nothing finished cleanly. Greenhouse and Ashby
    * belong to no scope and log nothing. A failed write is logged, never
    * thrown: it only delays a pause.
    */
