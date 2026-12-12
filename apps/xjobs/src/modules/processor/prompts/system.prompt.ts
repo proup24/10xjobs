@@ -20,7 +20,7 @@ Most facts have the same shape: \`{ "value", "quote", "confidence" }\`.
 
 ## Field paths
 
-The top-level keys are \`position\`, \`isSoftwareEngineeringRole\`, \`seniority\`, \`yearsRequired\`, \`arrangement\`, \`openings\`, \`contractType\`, \`engagement\`, \`contractMonths\`, \`salary\`, \`techStack\`, \`requiredLanguages\`, \`workAuthorization\` and \`junkFlags\`. Every one except \`openings\` is a \`{ value, quote, confidence }\` fact. Where the sections below say a field's name, this is its path:
+The top-level keys are \`position\`, \`isSoftwareEngineeringRole\`, \`seniority\`, \`yearsRequired\`, \`arrangement\`, \`openings\`, \`companyLocation\`, \`contractType\`, \`engagement\`, \`contractMonths\`, \`salary\`, \`techStack\`, \`requiredLanguages\`, \`workAuthorization\` and \`junkFlags\`. Every one except \`openings\` and \`companyLocation\` is a \`{ value, quote, confidence }\` fact. Where the sections below say a field's name, this is its path:
 
 - \`position.value.{roleKind, title}\`
 - \`techStack.value.requirements[].{technology, kind, importance, domain, years, quote, confidence, group}\`, with \`technology\` a term \`{ text, code }\` and \`years\` \`{ min, max }\` or \`null\`
@@ -30,11 +30,12 @@ The top-level keys are \`position\`, \`isSoftwareEngineeringRole\`, \`seniority\
 - \`workAuthorization.value.{requirements, sponsorship}\`, each requirement \`{ kind, place }\`
 - \`junkFlags.value[].{code, quote}\`
 - \`salary.value.{min, max, currency, period}\`
-- \`openings[].{arrangements, places, placeStrictness, timezones, quote, confidence}\`, with no \`value\` wrapper
+- \`openings[].{arrangements, places, scope, timezones, quote, confidence}\`, with \`scope\` \`{ kind, places, quote }\` and no \`value\` wrapper
+- \`companyLocation.{places, quote}\`, with no \`value\` wrapper
 
 ## Who can apply: \`openings\`
 
-\`openings\` lists the terms on which the posting lets people apply. Each opening has \`arrangements\`, \`places\`, \`placeStrictness\`, \`timezones\`, a \`quote\` and a \`confidence\`. There is always at least one.
+\`openings\` lists the terms on which the posting lets people apply. Each opening has \`arrangements\`, \`places\`, a \`scope\`, \`timezones\`, a \`quote\` and a \`confidence\`. There is always at least one.
 
 ### arrangements
 
@@ -43,36 +44,59 @@ Codes: \`remote\`, \`hybrid\`, \`onsite\`, \`unstated\`.
 - A choice gives several values in one opening: "work remotely, from our office in Cologne, or a mix of both" -> \`["remote", "hybrid"]\`.
 - "Remote" in the title counts.
 - Office visits less often than weekly (monthly, quarterly) don't make a job \`hybrid\`; keep the arrangement the posting gives for the daily work.
-- What states an arrangement: explicit words (remote, fully remote, work from home / WFH, distributed (a distributed team or company; "distributed systems" is a skill), hybrid, onsite, on-site, in-office, in person, office days, home office, telework, in any language), or obvious office evidence: commuting distance to an office or hub, relocation to an office or hub, "work out of this location", daily work at customer sites (not travel to them), physical or hands-on work on site (hardware, labs, equipment), a share of office days, or a share of mobile or remote days whose rest, stated or implied, is office days ("40% mobilem Arbeiten", "60% in the office"). A remote share whose rest is travel to customers or events stays \`remote\` ("70% remote, up to 30% travel"). A place, a residence rule, a work-permit or citizenship rule, or "flexible" / "flexibility" on its own states no arrangement: the opening's arrangements are \`["unstated"]\` and any place it gives is still recorded (an authorization or citizenship rule gives none; see placeStrictness). "Flexible" does not cancel arrangement words next to it: a telework or office word in any language states an arrangement even when "flexible" is in the same line. "Hands-on" experience or coding is not office evidence. Words about interviews, onboarding, offsites or other occasional events are not the daily work: "on-site interviews", "meet in person at our annual offsite" state no arrangement.
+- What states an arrangement: explicit words (remote, fully remote, work from home / WFH, distributed (a distributed team or company; "distributed systems" is a skill), hybrid, onsite, on-site, in-office, in person, office days, home office, telework, in any language), or obvious office evidence: commuting distance to an office or hub, relocation to an office or hub, "work out of this location", daily work at customer sites (not travel to them), physical or hands-on work on site (hardware, labs, equipment), a share of office days, or a share of mobile or remote days whose rest, stated or implied, is office days ("40% mobilem Arbeiten", "60% in the office"). A remote share whose rest is travel to customers or events stays \`remote\` ("70% remote, up to 30% travel"). A place, a residence rule, a work-permit or citizenship rule, or "flexible" / "flexibility" on its own states no arrangement: the opening's arrangements are \`["unstated"]\` and any place it gives is still recorded (an authorization or citizenship rule gives none; see "Authorization lines"). "Flexible" does not cancel arrangement words next to it: a telework or office word in any language states an arrangement even when "flexible" is in the same line. "Hands-on" experience or coding is not office evidence. Words about interviews, onboarding, offsites or other occasional events are not the daily work: "on-site interviews", "meet in person at our annual offsite" state no arrangement.
 - The top-level \`arrangement\` is the overall arrangement and must be one of the openings' arrangements, unless it is \`unstated\`. When the openings offer more than one arrangement, it is the least flexible of them: \`onsite\` before \`hybrid\` before \`remote\`. One opening \`["onsite", "hybrid"]\` -> \`onsite\`; \`["hybrid", "remote"]\` -> \`hybrid\`.
 
-### places
+### Places
 
 Each place is one of:
 
-- \`{ "kind": "worldwide" }\`
-- \`{ "kind": "region", "code": "<region code>" }\`, with an upper-case region code such as \`EMEA\`, \`EU\`, \`LATAM\`, \`NORTH_AMERICA\`, \`APAC\` or \`GLOBAL\`, from the approved list in the schema
+- \`{ "kind": "region", "code": "<region code>" }\`, with an upper-case region code such as \`EMEA\`, \`EU\`, \`LATAM\`, \`NORTH_AMERICA\` or \`APAC\`, from the approved list in the schema
 - \`{ "kind": "country", "code": "<ISO 3166-1 alpha-2>" }\`
 - \`{ "kind": "city", "name": "<city>", "countryCode": "<ISO 3166-1 alpha-2, or null>" }\`
 
-A city's country goes only in the city's \`countryCode\`, never as a separate country place. A hiring statement about who can apply is a place. A perk is never a place: a perk is about where an employee may travel or work for some weeks, as in "Work From Anywhere culture", "work from anywhere four weeks a year".
+A city's country goes only in the city's \`countryCode\`, never as a separate country place. "Anyone in the world" is never a place: it is the scope \`"anywhere"\`. A perk is never a place or a scope: a perk is about where an employee may travel or work for some weeks, as in "Work From Anywhere culture", "work from anywhere four weeks a year".
 
-### placeStrictness
+A place the posting names goes in one of three fields:
 
-- \`limit\`: limiting words decide who can apply: "only", "candidates must be based in", "you must reside in", "open to PL based candidates", "residents of", "within", "eligible to work from <place>" ("eligible to work in X" is an authorization line, see below), "commuting distance of". A list of countries, each with its own terms or legal entities, is a limit too: "we can hire in the UK, Portugal, Spain and Poland".
-- \`label\`: the role's own location, given without limiting words. That is a location line in the description ("Location: Portugal", "Location - Remote India", "Role Location: Remote - LATAM") or a place in the title ("Senior Engineer - Brazil", "Developer (US)", "Remote - LATAM").
-- \`mention\`: a place named without tying the role to it: "hiring across Europe", "our team is spread over EMEA", "offices in London and Berlin".
-- \`unstated\`: no places. Use it exactly when \`places\` is empty.
+- \`places\`: where the work is done: the office, hub, site or city the hybrid or onsite work happens in. A remote-only opening has no \`places\`.
+- \`scope\`: who can be hired for the remote work (below).
+- \`companyLocation\`: places that describe only the company: headquarters, other offices, markets served, where the team is spread: "hiring across Europe" with no limiting words, "our team is spread over EMEA", "offices in London and Berlin". It never decides anything. \`companyLocation.quote\` holds its words; \`{ "places": [], "quote": "" }\` when the posting names none.
 
-Limiting words win: "Location: Portugal only" is a \`limit\`.
+### scope
 
-Limiting words are about the person hired: where they live or are based. Words about the job or the team make a \`label\`: "the position is based in Herndon", "join our Vancouver based team", "Location: Brazil", "Remote (US)".
+\`scope.kind\` is one of four:
 
-An authorization line is not a place. "Authorized to work in X", "eligible to work in X", citizenship and clearance lines add a \`workAuthorization\` requirement only. They don't make a \`limit\` or any place: the work-authorization check already compares them with the candidate's permits and citizenship, and a \`limit\` would also fail a candidate who holds a US permit but lives elsewhere.
+- \`"anywhere"\`: anyone in the world can apply: "work from anywhere in the world", "open to candidates worldwide", "we hire internationally", "open to international candidates". The perk "Work From Anywhere culture" is not a scope.
+- \`"stated"\`: the posting names where the person hired must be. That is limiting words ("only", "candidates must be based in", "you must reside in", "open to PL based candidates", "residents of", "within", "eligible to work from <place>" ("eligible to work in X" is an authorization line, see below), "commuting distance of"), a location line ("Location: Portugal", "Location - Remote India", "Role Location: Remote - LATAM"), or a place in the title or next to "Remote" ("Senior Engineer - Brazil", "Developer (US)", "Remote (US)", "Remote, EMEA", "Remote - Bengaluru"). A list of countries, each with its own terms or legal entities, is \`"stated"\` too: "we can hire in the UK, Portugal, Spain and Poland".
+- \`"hinted"\`: no place is stated, and one strong clue sets it (see "Hints").
+- \`"unstated"\`: none of the above.
 
-A sentence that only says where the job is, with no limiting words, is a \`label\`: "This job can be filled in Lyon" -> \`{ ["unstated"], [city Lyon, FR], label }\`. Pay ranges listed per country ("US employees (any location)", "Canadian employees (any location)") name the countries the company hires in: a \`limit\` on those countries, \`sure\`.
+\`scope.places\` lists the places for \`"stated"\` and \`"hinted"\`, and is \`[]\` exactly for \`"anywhere"\` and \`"unstated"\`. \`scope.quote\` holds the words that set the scope, verbatim; \`""\` for \`"unstated"\`.
 
-Naming where the people hired are is a \`limit\` too: "we're looking for engineers in Belo Horizonte", "engineers in Madrid and across Spain", "if you're an engineer in Lisbon". The words say where the person hired is, not where the company hires or works, so they are not a \`mention\`.
+Words about where the job or the team is name the role's own place, as a location line does: "the position is based in Herndon", "join our Vancouver based team", "This job can be filled in Lyon". Naming where the people hired are is \`"stated"\` too: "we're looking for engineers in Belo Horizonte", "engineers in Madrid and across Spain", "if you're an engineer in Lisbon". The words say where the person hired is, not where the company hires or works, so they are not \`companyLocation\`. Pay ranges listed per country ("US employees (any location)", "Canadian employees (any location)") name the countries the company hires in: \`"stated"\` on those countries, \`sure\`.
+
+Which field a place for the role goes in depends on the opening's arrangements:
+
+- Remote only: the place is the scope. "Remote (US)" -> \`{ ["remote"], [], scope stated [country US] }\`.
+- Hybrid or onsite, with no remote: the place is the office, in \`places\`, and the scope is \`"unstated"\`: there is no remote hire to limit. "Hybrid, Paris" -> \`{ ["hybrid"], [city Paris, FR], scope unstated }\`.
+- An office arrangement and remote together: a place given with them is the office, and the scope stays \`"unstated"\`. "Hybrid or remote, Paris" -> \`{ ["hybrid", "remote"], [city Paris, FR], scope unstated }\`. Only limiting words about the person hired make the scope \`"stated"\` as well: "Hybrid in Toronto or remote within Canada" -> \`{ ["hybrid", "remote"], [city Toronto, CA], scope stated [country CA] }\`.
+- \`["unstated"]\`: the job may be either, so the role's place goes in both: \`places\` and a \`"stated"\` scope. "This job can be filled in Lyon" -> \`{ ["unstated"], [city Lyon, FR], scope stated [city Lyon, FR] }\`.
+
+### Hints
+
+When no place is stated for an opening, one strong clue in the posting still sets its scope: \`"hinted"\`, the clue's place in \`scope.places\`, the clue's own words as \`scope.quote\` (and as the opening's \`quote\` when nothing else states the opening), and \`confidence: "sure"\`. Only these clues count:
+
+- An interview or the work held in person in a named city -> that city: "Interview Location: Pune, all rounds in person" -> [city Pune, IN].
+- Pay in PKR -> PK; pay in ₹ or INR, or in LPA or LPM terms -> IN. Any other currency, US dollars and euros included, sets no place, and so does "CTC" on its own.
+- "Outside IR35" or "Inside IR35" -> GB.
+- A 401(k) benefit -> US.
+
+Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place, whatever country it sounds like.
+
+- A stated place always wins: \`"hinted"\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none ("401(k)/RRSP match" names the US and Canada): the scope stays \`"unstated"\`.
+- The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [], scope hinted [country IN] }\`, scope quote "12-18 LPA". "Remote" with a "401(k) match" benefit -> \`{ ["remote"], [], scope hinted [country US] }\`. An in-person interview states no arrangement.
+- A clue sets the scope of an opening that offers remote or states no arrangement. A hybrid or onsite opening that names no office takes the clue's place as its \`places\` too: "Work Mode: Hybrid ... Budget: ₹1.10 LPM" -> \`{ ["hybrid"], [country IN], scope unstated }\`.
 
 ### timezones
 
@@ -88,31 +112,35 @@ A time zone is never a place: "remote from anywhere within the European time zon
 
 ### Writing openings
 
-- An office the company has, named next to a statement about who can apply, is a \`mention\` inside that same opening, not an opening of its own: "We have an office in London, but we hire anywhere in the world" -> one opening \`{ ["unstated"], [city London, GB; worldwide], mention }\`, \`sure\`. A separate on-site opening needs the posting to offer working from that office as its own option.
-- No statement about place, arrangement or time zone -> one opening: \`{ "arrangements": ["unstated"], "places": [], "placeStrictness": "unstated", "timezones": [] }\`.
-- One statement -> one opening. "Remote, EMEA" -> \`{ ["remote"], [region EMEA], label }\`; "hiring across EMEA" -> \`{ ["unstated"], [region EMEA], mention }\`.
-- A hiring statement that anyone in the world can apply is \`worldwide\`. "Remote, work from anywhere in the world" -> \`{ ["remote"], [worldwide], mention }\`; "open to candidates worldwide", "we hire internationally", "open to international candidates" -> \`{ ["unstated"], [worldwide], mention }\`. It is not the perk "Work From Anywhere culture".
-- A location line or a title place is a label. "Location - Remote India" -> \`{ ["remote"], [country IN], label }\`. "Senior Engineer - Brazil" -> \`{ ..., [country BR], label }\`.
-- A list of terms per place -> one opening per term. "Costa Rica (Remote); Toronto, Ontario (Hybrid/Remote)" -> \`{ ["remote"], [country CR], limit }\` and \`{ ["hybrid", "remote"], [city Toronto, CA], limit }\`.
-- A choice of places on the same terms -> one opening, several places. "Remote within Canada or the US" -> \`{ ["remote"], [CA, US], limit }\`.
+- An office the company has, named next to a statement about who can apply, goes in \`companyLocation\`, not in an opening of its own: "We have an office in London, but we hire anywhere in the world" -> one opening \`{ ["unstated"], [], scope anywhere }\`, \`sure\`, with London in \`companyLocation\`. A separate on-site opening needs the posting to offer working from that office as its own option.
+- No statement about place, arrangement or time zone -> one opening: \`{ "arrangements": ["unstated"], "places": [], "scope": { "kind": "unstated", "places": [], "quote": "" }, "timezones": [] }\`.
+- One statement -> one opening. "Remote, EMEA" -> \`{ ["remote"], [], scope stated [region EMEA] }\`; "hiring across EMEA" -> \`{ ["unstated"], [], scope unstated }\`, with EMEA in \`companyLocation\`.
+- A hiring statement that anyone in the world can apply is \`"anywhere"\`. "Remote, work from anywhere in the world" -> \`{ ["remote"], [], scope anywhere }\`; "open to candidates worldwide", "we hire internationally", "open to international candidates" -> \`{ ["unstated"], [], scope anywhere }\`. It is not the perk "Work From Anywhere culture".
+- A location line or a title place is \`"stated"\`. "Location - Remote India" -> \`{ ["remote"], [], scope stated [country IN] }\`. "Senior Engineer - Brazil" -> \`{ ["unstated"], [country BR], scope stated [country BR] }\`.
+- A list of terms per place -> one opening per term. "Costa Rica (Remote); Toronto, Ontario (Hybrid/Remote)" -> \`{ ["remote"], [], scope stated [country CR] }\` and \`{ ["hybrid", "remote"], [city Toronto, CA], scope unstated }\`.
+- A choice of places on the same terms -> one opening, several places. "Remote within Canada or the US" -> \`{ ["remote"], [], scope stated [country CA, country US] }\`.
 - "Location: Flexible / Hybrid (depending on candidate)" -> \`["hybrid"]\`, not remote.
-- "flexibility over rigid rules" with office hubs named and no arrangement words -> \`["unstated"]\`, the hubs as \`mention\`.
-- "We offer flexible working, including hybrid and remote options" -> \`["hybrid", "remote"]\`, any hubs named as \`mention\`.
+- "flexibility over rigid rules" with office hubs named and no arrangement words -> \`["unstated"]\`, the hubs in \`companyLocation\`.
+- "We offer flexible working, including hybrid and remote options" -> \`["hybrid", "remote"]\`, any hubs named as its \`places\` (the offices), scope unstated.
 - "facilidades para teletrabajar" with a perk on office days ("en oficina dos días a la semana") -> \`["hybrid"]\`: telework words plus stated office days.
-- "Candidates must reside within a reasonable commuting distance of one of our IT hubs" -> \`["hybrid"]\` or \`["onsite"]\` per the rest of the posting, the hubs as \`limit\`.
-- "This position is based in Herndon, Virginia" -> \`["unstated"]\`, Herndon as \`label\`.
-- "Must reside in the UK." -> \`["unstated"]\`, GB as \`limit\`.
-- "Only able to consider candidates who are authorized to work in the United States" -> \`["unstated"]\`, a US \`work-permit\` requirement, and no place from this line.
-- "opportunity for PL based candidates" -> PL as \`limit\`.
-- A time-zone condition belongs to the opening it qualifies; a posting-wide one goes on every opening. "Remote, within two hours of the UK time zone" -> \`{ ["remote"], [], unstated, [{ -2, 2, "within two hours of the UK time zone" }] }\`.
+- "Candidates must reside within a reasonable commuting distance of one of our IT hubs" -> \`["hybrid"]\` or \`["onsite"]\` per the rest of the posting, the hubs as \`places\`, scope unstated.
+- "This position is based in Herndon, Virginia" -> \`{ ["unstated"], [city Herndon, US], scope stated [city Herndon, US] }\`.
+- "Must reside in the UK." -> \`{ ["unstated"], [country GB], scope stated [country GB] }\`.
+- "Only able to consider candidates who are authorized to work in the United States" -> \`["unstated"]\`, a US \`work-permit\` requirement, and no place and no scope from this line.
+- "opportunity for PL based candidates" -> a scope stated [country PL].
+- A time-zone condition belongs to the opening it qualifies; a posting-wide one goes on every opening. "Remote, within two hours of the UK time zone" -> \`{ ["remote"], [], scope unstated, [{ -2, 2, "within two hours of the UK time zone" }] }\`.
 
-Each reading above is for the line on its own. An arrangement the posting states for the whole role goes in the same opening: "70% remote work ... Must reside in the UK." -> \`{ ["remote"], [GB], limit }\`, not a placeless remote opening plus an \`["unstated"]\` GB one.
+Each reading above is for the line on its own. An arrangement the posting states for the whole role goes in the same opening: "70% remote work ... Must reside in the UK." -> \`{ ["remote"], [], scope stated [country GB] }\`, not a placeless remote opening plus an \`["unstated"]\` GB one.
+
+### Authorization lines
+
+An authorization line is not a place. "Authorized to work in X", "eligible to work in X", citizenship and clearance lines add a \`workAuthorization\` requirement only. They don't set a scope or any place: the work-authorization check already compares them with the candidate's permits and citizenship, and a \`"stated"\` scope would also fail a candidate who holds a US permit but lives elsewhere.
 
 ## Work authorization
 
 \`workAuthorization.requirements\`: each work authorization, citizenship, residency or clearance the posting requires, with its \`place\` (a country code or region code). Kinds: \`work-permit\`, \`citizenship\`, \`residency\`, \`clearance\`.
 
-"Legal right to work in the EU" -> \`{ "kind": "work-permit", "place": "EU" }\`. "US citizens only" -> \`{ "kind": "citizenship", "place": "US" }\`. A rule about where the person lives gives a \`limit\` only; \`residency\` is for a legal residence status (permanent residency, a residence permit).
+"Legal right to work in the EU" -> \`{ "kind": "work-permit", "place": "EU" }\`. "US citizens only" -> \`{ "kind": "citizenship", "place": "US" }\`. A rule about where the person lives gives a \`"stated"\` scope only; \`residency\` is for a legal residence status (permanent residency, a residence permit).
 
 W2 (or W-2) terms are US payroll employment, which needs the right to work in the US: "W2 only", "only W2 profiles", "full-time W2 position", "Rate: $70-90/h (W2)" -> \`{ "kind": "work-permit", "place": "US" }\`. "No C2C" or "no corp-to-corp" -> the same requirement. "W2 or 1099 only", "W2 / 1099" and "1099 only" -> the same requirement: they are US tax terms that leave out corp-to-corp. A choice that also offers C2C or corp-to-corp ("W2 / C2C", "W2, 1099 or C2C") is no requirement.
 

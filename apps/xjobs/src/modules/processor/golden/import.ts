@@ -8,9 +8,12 @@
  */
 import type { ListName } from '../vocab/lists';
 import type { SeedTerm } from '../vocab/seed-data';
+import { translateOpening } from 'src/modules/facts/rules/scope';
+import type { OpeningV4 } from '../schema/extraction-v4';
 import {
   type GoldenCase,
   type GoldenFacts,
+  type GoldenOpening,
   type GoldenPlace,
   type GoldenTerm,
   requirementsFromGroups,
@@ -23,6 +26,43 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 export type ImportResult =
   | { case: GoldenCase; unmapped: string[] }
   | { skipped: string };
+
+/** A v4 place: a golden place, or worldwide (an `anywhere` scope once translated). */
+type V4Place = GoldenPlace | { kind: 'worldwide' };
+
+/** A v4 opening as a golden v5 opening and its company places, by `translateOpening`. */
+export function goldenOpeningFromV4(
+  arrangements: string[],
+  places: V4Place[],
+  placeStrictness: string,
+): { opening: GoldenOpening; company: GoldenPlace[] } {
+  const t = translateOpening({
+    arrangements,
+    places: places.map((p) => (p.kind === 'city' ? { ...p, cityId: null } : p)),
+    placeStrictness: placeStrictness as OpeningV4['placeStrictness'],
+    timezones: [],
+    quote: '',
+    confidence: 'sure',
+    decidedBy: 'generator',
+  });
+  // The translation takes worldwide out of every list (it becomes the scope).
+  const golden = (ps: typeof t.places): GoldenPlace[] =>
+    ps.flatMap((p): GoldenPlace[] =>
+      p.kind === 'worldwide'
+        ? []
+        : p.kind === 'city'
+          ? [{ kind: 'city', name: p.name, countryCode: p.countryCode }]
+          : [p],
+    );
+  return {
+    opening: {
+      arrangements,
+      places: golden(t.places),
+      scope: { kind: t.scope.kind, places: golden(t.scope.places) },
+    },
+    company: golden(t.company),
+  };
+}
 
 /** career-hub roleKind to the xjobs `roleKinds` codes. */
 const ROLE_KINDS: Record<string, string> = {
@@ -152,7 +192,7 @@ export function translateCase(raw: Json, seed: Seed): ImportResult {
   };
   const term = (t: Json): GoldenTerm => ({ text: t.text, code: tagCode(t) });
 
-  const place = (p: Json): GoldenPlace | null => {
+  const place = (p: Json): V4Place | null => {
     if (p.kind === 'worldwide') return { kind: 'worldwide' };
     if (p.kind === 'region') {
       const code = String(p.code).toUpperCase().replace(/-/g, '_');
@@ -176,15 +216,20 @@ export function translateCase(raw: Json, seed: Seed): ImportResult {
 
   const expected: Partial<GoldenFacts> = {};
 
-  // Facts whose quote left with the company page become unstated.
+  // Facts whose quote left with the company page become unstated. career-hub's
+  // openings are v4 (places with a strictness): translated as facts translate a v4 row.
   const openings: Json[] = e.openings ?? [];
-  expected.openings = openings.every((o) => quoted(o.quote, text))
-    ? openings.map((o) => ({
-        arrangements: o.arrangements,
-        places: (o.places as Json[]).flatMap((p) => place(p) ?? []),
-        placeStrictness: o.placeStrictness,
-      }))
-    : [{ arrangements: ['unstated'], places: [], placeStrictness: 'unstated' }];
+  const translated = openings.every((o) => quoted(o.quote, text))
+    ? openings.map((o) =>
+        goldenOpeningFromV4(
+          o.arrangements,
+          (o.places as Json[]).flatMap((p) => place(p) ?? []),
+          o.placeStrictness,
+        ),
+      )
+    : [goldenOpeningFromV4(['unstated'], [], 'unstated')];
+  expected.openings = translated.map((t) => t.opening);
+  expected.companyLocation = translated.flatMap((t) => t.company);
 
   const rk = e.roleKind;
   if (rk) {

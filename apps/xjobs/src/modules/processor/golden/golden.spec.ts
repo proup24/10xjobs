@@ -15,6 +15,39 @@ describe('golden set', () => {
     expect(new Set(cases.map((c) => c.id)).size).toBe(cases.length);
   });
 
+  it('labels every opening in the v5 shape (places and a hiring scope)', () => {
+    for (const c of cases) {
+      expect(text).not.toContain('placeStrictness');
+      expect(text).not.toContain('"worldwide"');
+      for (const o of c.expected.openings ?? []) {
+        const placed = o.scope.kind === 'stated' || o.scope.kind === 'hinted';
+        expect(o.scope.places.length > 0, c.id).toBe(placed);
+      }
+    }
+  });
+
+  it('holds the hand-fixed v5 labels', () => {
+    const byId = (id: string) => cases.find((c) => c.id === id)!.expected;
+    // "We have an office in London, but we hire anywhere in the world"
+    expect(byId('316').openings).toEqual([
+      {
+        arrangements: ['unstated'],
+        places: [],
+        scope: { kind: 'anywhere', places: [] },
+      },
+    ]);
+    expect(byId('316').companyLocation).toEqual([
+      { kind: 'city', name: 'London', countryCode: 'GB' },
+    ]);
+    // "Toronto, Ontario (Hybrid/Remote)": the office, no stated scope.
+    expect(byId('1537').openings?.[1].scope.kind).toBe('unstated');
+    // A 401(k) and no stated place.
+    expect(byId('7398').openings?.[0].scope).toEqual({
+      kind: 'hinted',
+      places: [{ kind: 'country', code: 'US' }],
+    });
+  });
+
   it('every case input has only title and description', () => {
     for (const c of cases)
       expect(Object.keys(c.input).sort()).toEqual(['description', 'title']);
