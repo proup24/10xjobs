@@ -500,7 +500,11 @@ describe('checkLocation: unsure', () => {
   it('an unsure opening with no arrangement, open anywhere, failing on time zones is unsure, tier 4', () => {
     expect(
       checkLocation(
-        [unsureAnywhere({ timezones: [{ fromUtc: -8, toUtc: -6, label: 'x' }] })],
+        [
+          unsureAnywhere({
+            timezones: [{ fromUtc: -8, toUtc: -6, label: 'x' }],
+          }),
+        ],
         owner(),
         idx,
       ),
@@ -512,9 +516,11 @@ describe('checkLocation: unsure', () => {
     });
   });
   it('an unsure opening with no arrangement, open anywhere, that passes is unsure', () => {
-    expect(
-      checkLocation([unsureAnywhere()], owner(), idx),
-    ).toMatchObject({ outcome: 'pass', unsure: true, tier: 1 });
+    expect(checkLocation([unsureAnywhere()], owner(), idx)).toMatchObject({
+      outcome: 'pass',
+      unsure: true,
+      tier: 1,
+    });
   });
   it('a sure such opening stays sure', () => {
     expect(

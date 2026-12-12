@@ -29,7 +29,11 @@ const worldwide: JobFactsDocument['openings'][number] = {
 };
 const gbOnly: JobFactsDocument['openings'][number] = {
   ...worldwide,
-  scope: { kind: 'stated', places: [{ kind: 'country', code: 'GB' }], quote: '' },
+  scope: {
+    kind: 'stated',
+    places: [{ kind: 'country', code: 'GB' }],
+    quote: '',
+  },
 };
 
 const passingDoc = (edit?: (d: JobFactsDocument) => void) =>
@@ -615,7 +619,9 @@ describe('decide', () => {
     it('a Spanish post requiring fluent English qualifies with the preference on', () => {
       const spanish = passingDoc((x) => {
         x.postingLanguages = { codes: ['es'], closeCalls: [], confident: true };
-        x.requiredLanguages.value = [{ lang: 'en', level: 'fluent', quote: '' }];
+        x.requiredLanguages.value = [
+          { lang: 'en', level: 'fluent', quote: '' },
+        ];
       });
       expect(
         decide(
@@ -632,7 +638,9 @@ describe('decide', () => {
     it('a Spanish post requiring Spanish is rejected either way', () => {
       const spanish = passingDoc((x) => {
         x.postingLanguages = { codes: ['es'], closeCalls: [], confident: true };
-        x.requiredLanguages.value = [{ lang: 'es', level: 'fluent', quote: '' }];
+        x.requiredLanguages.value = [
+          { lang: 'es', level: 'fluent', quote: '' },
+        ];
       });
       for (const acceptsOtherPostingLanguages of [true, false]) {
         const d = decide(
@@ -730,7 +738,12 @@ describe('decide', () => {
                 ...structuredClone(worldwide),
                 arrangements: ['unstated'],
                 places: [
-                  { kind: 'city', name: 'London', countryCode: 'GB', cityId: null },
+                  {
+                    kind: 'city',
+                    name: 'London',
+                    countryCode: 'GB',
+                    cityId: null,
+                  },
                 ],
                 timezones: [{ fromUtc: -8, toUtc: -6, label: 'x' }],
                 confidence: 'unsure',
