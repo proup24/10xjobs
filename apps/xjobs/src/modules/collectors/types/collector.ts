@@ -94,6 +94,8 @@ export interface LinkedinJobBoardRunConfig extends ActorRunConfig {
    * covers a run of this many rows.
    */
   maxRowsPerSearch: number;
+  /** How long to wait for the run before aborting it, in seconds; absent means the provider's default (300). */
+  waitSecs?: number;
 }
 
 /** Greenhouse and Ashby postings are discovered through Google. */

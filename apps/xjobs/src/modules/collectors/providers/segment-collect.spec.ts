@@ -24,7 +24,7 @@ function actor(
     (
       actor: string,
       input: Record<string, unknown>,
-      options?: { maxChargeUsd: number },
+      options?: { maxChargeUsd: number; waitSecs?: number },
     ) => Promise<{ items: unknown[]; costUsd: number | null; runId: string }>
   >(async (_actor, input) => ({
     items: items(input),
@@ -97,7 +97,7 @@ describe('LinkedIn job board segment', () => {
         1000,
       ),
     );
-    expect(run.mock.calls[0][2]).toEqual({ maxChargeUsd: 1.1 });
+    expect(run.mock.calls[0][2]).toEqual({ maxChargeUsd: 1.1, waitSecs: 900 });
     const expected = [
       { rank: 1, payload: item(1) },
       { rank: 2, payload: item(2) },
@@ -329,13 +329,13 @@ describe('LinkedIn job board segment', () => {
     ]);
   });
 
-  it('asks for 1000 rows with a $1.10 cap', async () => {
+  it('asks for 1000 rows with a $1.10 cap and waits 900 seconds', async () => {
     const { run, provider } = actor(() => []);
     await board_(provider).collect(
       segment(Channel.LINKEDIN_JOB_BOARD, queries),
     );
     expect(run.mock.calls[0][1]).toMatchObject({ maxItems: 1000 });
-    expect(run.mock.calls[0][2]).toEqual({ maxChargeUsd: 1.1 });
+    expect(run.mock.calls[0][2]).toEqual({ maxChargeUsd: 1.1, waitSecs: 900 });
   });
 
   it('counts the search as truncated at the row limit', async () => {
