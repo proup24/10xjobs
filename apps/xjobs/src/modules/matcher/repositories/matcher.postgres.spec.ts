@@ -309,6 +309,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     outcome: 'qualified',
     unverified: false,
     review: null,
+    locationTier: null,
     stackScore: 0.75,
     checks: [
       {
