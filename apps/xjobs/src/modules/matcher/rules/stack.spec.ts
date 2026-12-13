@@ -1,152 +1,339 @@
 import type { Requirement, TechStack } from 'src/modules/processor/schema';
-import { checkStack, type ImpliesMap } from './stack';
-import { exampleProfile } from './fixtures.testing';
+import { checkStack, type StackDetail, type TechInfo } from './stack';
+import { seedTechInfo } from './fixtures.testing';
+import type { MatchSkill } from './types';
 
-const skills = exampleProfile().skills;
-const implies: ImpliesMap = new Map([['nestjs', ['nodejs', 'typescript']]]);
+const tech = seedTechInfo();
+
+/** The owner's fullstack profile: every skill is main. */
+const owner: MatchSkill[] = [
+  'typescript',
+  'nodejs',
+  'react',
+  'nextjs',
+  'nestjs',
+  'react_native',
+  'python',
+  'fastapi',
+].map((technology) => ({ technology, isMain: true }));
+
+/** The teammate's ML profile: FastAPI and LangGraph, no Python. */
+const teammate: MatchSkill[] = [
+  { technology: 'fastapi', isMain: true },
+  { technology: 'langgraph', isMain: true },
+];
 
 const req = (
   code: string | null,
   kind: Requirement['kind'],
-  importance: number,
-  group: string | null = null,
+  opts: {
+    text?: string;
+    group?: string;
+    confidence?: Requirement['confidence'];
+  } = {},
 ): Requirement => ({
-  technology: { text: code ?? 'unknown tech', code },
+  technology: { text: opts.text ?? code ?? 'unknown tech', code },
   kind,
-  importance,
+  importance: 5,
   domain: null,
   years: null,
   quote: '',
-  confidence: 'sure',
-  group,
+  confidence: opts.confidence ?? 'sure',
+  group: opts.group ?? null,
 });
 const stackOf = (
   requirements: Requirement[],
   groups: TechStack['groups'] = [],
 ): TechStack => ({ requirements, groups });
-const run = (s: TechStack | null) => checkStack(s, skills, implies);
+const run = (
+  s: TechStack | null,
+  skills: MatchSkill[] = owner,
+  info: TechInfo = tech,
+  confidence?: Requirement['confidence'],
+) => checkStack(s, skills, info, confidence);
+const detail = (r: ReturnType<typeof run>) => r.check.detail as StackDetail;
 
 describe('checkStack', () => {
-  it('passes with a weighted score', () => {
-    const r = run(
-      stackOf([req('python', 'main', 10), req('postgresql', 'must', 8)]),
-    );
-    expect(r.check.outcome).toBe('pass');
-    expect(r.check.rule).toBe('stack');
-    expect(r.score).toBe(0.856);
-  });
+  describe("the owner's cases", () => {
+    it('Twilio Flex: an uncoded main platform fails rule 1', () => {
+      const r = run(
+        stackOf([
+          req(null, 'main', { text: 'Twilio Flex' }),
+          req('javascript', 'must'),
+          req('typescript', 'must'),
+          req('react', 'must'),
+          req(null, 'must', { text: 'TaskRouter' }),
+        ]),
+      );
+      expect(r.check).toMatchObject({
+        rule: 'stack',
+        outcome: 'fail',
+        unsure: false,
+      });
+      expect(r.check.reason).toMatch(
+        /^built on Twilio Flex; your main stack is /,
+      );
+      expect(r.check.reason).toContain('typescript');
+      expect(r.missing).toBeNull();
+      expect(detail(r).mains).toEqual([
+        { unit: 'Twilio Flex', covered: false, mainCovered: false },
+      ]);
+    });
 
-  it('fails when no main requirement is covered and names it', () => {
-    const r = run(stackOf([req('react', 'main', 9), req('nextjs', 'main', 9)]));
-    expect(r.check.outcome).toBe('fail');
-    expect(r.check.reason).toContain('react');
-  });
+    it('NetSuite: uncoded main SuiteScript and NetSuite fail rule 1', () => {
+      const r = run(
+        stackOf([
+          req(null, 'main', { text: 'SuiteScript' }),
+          req(null, 'main', { text: 'NetSuite' }),
+          req('javascript', 'must'),
+          req('nodejs', 'must'),
+        ]),
+      );
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check.reason).toMatch(/^built on SuiteScript, NetSuite; /);
+    });
 
-  it('covers a group when min members are covered', () => {
-    const s = stackOf(
-      [req('python', 'main', 9, 'g'), req('ruby', 'main', 9, 'g')],
-      [{ id: 'g', min: 1 }],
-    );
-    expect(run(s).check.outcome).toBe('pass');
-  });
+    it('Java + React: rule 1 passes on React, rule 2 fails on Java', () => {
+      const r = run(stackOf([req('java', 'main'), req('react', 'main')]));
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check.reason).toBe('requires java, which is not in your skills');
+      expect(detail(r).missingLanguages).toEqual(['java']);
+      expect(detail(r).mains).toEqual([
+        { unit: 'java', covered: false, mainCovered: false },
+        { unit: 'react', covered: true, mainCovered: true },
+      ]);
+    });
 
-  it('leaves a min 2 group uncovered when only one member is', () => {
-    const s = stackOf(
-      [req('python', 'main', 9, 'g'), req('ruby', 'main', 9, 'g')],
-      [{ id: 'g', min: 2 }],
-    );
-    expect(run(s).check.outcome).toBe('fail');
-  });
+    it('"Mostly TypeScript, Java a plus" passes with nothing missing', () => {
+      const r = run(stackOf([req('typescript', 'main'), req('java', 'nice')]));
+      expect(r.check.outcome).toBe('pass');
+      expect(r.missing).toBe(0);
+      expect(r.check.reason).toBe('your skills cover the required stack');
+      expect(detail(r)).toMatchObject({
+        missing: [],
+        niceCovered: [],
+        niceMissing: ['java'],
+      });
+    });
 
-  it('covers through implies at the implying mastery', () => {
-    const r = run(stackOf([req('nodejs', 'must', 8)]));
-    expect(r.check.outcome).toBe('pass');
-    expect(r.score).toBe(0.9);
-  });
+    it('four separate main languages: rule 2 names C# and Java', () => {
+      const r = run(
+        stackOf([
+          req('python', 'main'),
+          req('csharp', 'main'),
+          req('typescript', 'main'),
+          req('java', 'main'),
+        ]),
+      );
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check.reason).toBe(
+        'requires csharp, java, which are not in your skills',
+      );
+      expect(detail(r).missingLanguages).toEqual(['csharp', 'java']);
+    });
 
-  it('is unknown when every code is null', () => {
-    const r = run(stackOf([req(null, 'main', 9), req(null, 'must', 6)]));
-    expect(r.check.outcome).toBe('unknown');
-    expect(r.score).toBeNull();
-  });
+    it('TypeScript backend with Kafka required passes, Kafka missing', () => {
+      const r = run(stackOf([req('typescript', 'main'), req('kafka', 'must')]));
+      expect(r.check.outcome).toBe('pass');
+      expect(r.missing).toBe(1);
+      expect(detail(r).missing).toEqual(['kafka']);
+      expect(r.check.reason).toBe('Missing: kafka');
+    });
 
-  it('is unknown with only nice requirements', () => {
-    const r = run(stackOf([req('python', 'nice', 3)]));
-    expect(r.check.outcome).toBe('unknown');
-    expect(r.score).toBeNull();
-  });
+    it('no requirements is unknown', () => {
+      expect(run(stackOf([])).check.outcome).toBe('unknown');
+      expect(run(null).check.outcome).toBe('unknown');
+      expect(run(null).missing).toBeNull();
+    });
 
-  it('is unknown without a stack', () => {
-    const r = run(null);
-    expect(r.check.outcome).toBe('unknown');
-    expect(r.score).toBeNull();
-  });
+    it('only nice requirements is unknown', () => {
+      const r = run(stackOf([req('python', 'nice'), req('java', 'nice')]));
+      expect(r.check.outcome).toBe('unknown');
+      expect(r.missing).toBeNull();
+      expect(detail(r)).toMatchObject({
+        niceCovered: ['python'],
+        niceMissing: ['java'],
+      });
+    });
 
-  it('fails on the threshold when must requirements are uncovered', () => {
-    const r = run(
-      stackOf([
-        req('python', 'main', 8),
-        req('java', 'must', 9),
-        req('kotlin', 'must', 9),
-        req('scala', 'must', 9),
-      ]),
-    );
-    expect(r.score).toBe(0.206);
-    expect(r.check.outcome).toBe('fail');
-    expect(r.check.reason).toContain('java');
-  });
+    it('no main: the teammate covers Python through FastAPI, Docker missing', () => {
+      const r = run(
+        stackOf([req('python', 'must'), req('docker', 'must')]),
+        teammate,
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(detail(r).missing).toEqual(['docker']);
+      expect(r.missing).toBe(1);
+      expect(detail(r).mains).toEqual([]);
+    });
 
-  it('lists covered nice requirements without scoring them', () => {
-    const r = run(
-      stackOf([req('python', 'main', 10), req('redis', 'nice', 3)]),
-    );
-    expect(r.score).toBe(0.9);
-    expect((r.check.detail as { niceCovered: string[] }).niceCovered).toEqual([
-      'redis',
-    ]);
-  });
+    it('no main: without the FastAPI implies, rule 2 fails on Python', () => {
+      const r = run(
+        stackOf([req('python', 'must'), req('docker', 'must')]),
+        teammate,
+        { implies: new Map(), languages: tech.languages },
+      );
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check.reason).toBe(
+        'requires python, which is not in your skills',
+      );
+    });
 
-  it('reports not comparable members', () => {
-    const r = run(stackOf([req('python', 'main', 10), req(null, 'must', 5)]));
-    expect(
-      (r.check.detail as { notComparable: string[] }).notComparable,
-    ).toEqual(['unknown tech']);
-  });
+    it('a main group python/typescript/go min 1 passes with nothing missing', () => {
+      const r = run(
+        stackOf(
+          [
+            req('python', 'main', { group: 'g' }),
+            req('typescript', 'main', { group: 'g' }),
+            req('go', 'main', { group: 'g' }),
+          ],
+          [{ id: 'g', min: 1 }],
+        ),
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(r.missing).toBe(0);
+      expect(detail(r).mains).toEqual([
+        {
+          unit: 'python or typescript or go',
+          covered: true,
+          mainCovered: true,
+        },
+      ]);
+    });
 
-  it('explains a low score when nothing is missing and lists scored units', () => {
-    const r = checkStack(
-      stackOf([req('python', 'main', 10)]),
-      [{ technology: 'python', mastery: 2, importance: 5 }],
-      implies,
-    );
-    expect(r.check.outcome).toBe('fail');
-    expect(r.check.reason).toContain('mastery');
-    expect(r.check.reason).not.toMatch(/missing\s*$/);
-    expect(r.check.detail).toMatchObject({
-      units: [{ unit: 'python', importance: 10, mastery: 2 }],
+    it('an uncovered must group with a non-language member is missing, not a rule-2 fail', () => {
+      const r = run(
+        stackOf(
+          [
+            req('typescript', 'main'),
+            req('java', 'must', { group: 'g' }),
+            req('kotlin', 'must', { group: 'g' }),
+            req('spring', 'must', { group: 'g' }),
+          ],
+          [{ id: 'g', min: 1 }],
+        ),
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(detail(r).missing).toEqual(['java or kotlin or spring']);
+      expect(detail(r).missingLanguages).toEqual([]);
+      expect(r.missing).toBe(1);
     });
   });
 
-  it('records null mastery for an uncovered unit', () => {
-    const r = run(
-      stackOf([req('python', 'main', 10), req('react', 'must', 5)]),
-    );
-    expect(r.check.detail).toMatchObject({
-      units: [
-        { unit: 'python', importance: 10, mastery: 9 },
-        { unit: 'react', importance: 5, mastery: null },
-      ],
+  describe('rules', () => {
+    it('rule 1 reads main skills only: a non-main skill does not cover a main unit', () => {
+      const skills: MatchSkill[] = [
+        { technology: 'typescript', isMain: true },
+        { technology: 'go', isMain: false },
+      ];
+      const r = run(stackOf([req('go', 'main')]), skills);
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check.reason).toBe('built on go; your main stack is typescript');
+      expect(detail(r).mains).toEqual([
+        { unit: 'go', covered: true, mainCovered: false },
+      ]);
+    });
+
+    it('rule 1 counts what main skills imply', () => {
+      // nextjs implies react.
+      const skills: MatchSkill[] = [{ technology: 'nextjs', isMain: true }];
+      expect(run(stackOf([req('react', 'main')]), skills).check.outcome).toBe(
+        'pass',
+      );
+    });
+
+    it('a min 2 group is covered only when two members are', () => {
+      const s = stackOf(
+        [
+          req('python', 'main', { group: 'g' }),
+          req('ruby', 'main', { group: 'g' }),
+        ],
+        [{ id: 'g', min: 2 }],
+      );
+      expect(run(s).check.outcome).toBe('fail');
+    });
+
+    it('a language group passes rule 2 when either member is covered', () => {
+      const r = run(
+        stackOf(
+          [
+            req('react', 'main'),
+            req('java', 'must', { group: 'g' }),
+            req('typescript', 'must', { group: 'g' }),
+          ],
+          [{ id: 'g', min: 1 }],
+        ),
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(r.missing).toBe(0);
+    });
+
+    it('an uncoded must requirement is missing, in reading order', () => {
+      const r = run(
+        stackOf([
+          req('typescript', 'main'),
+          req(null, 'must', { text: 'TaskRouter' }),
+          req('kafka', 'must'),
+        ]),
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(detail(r).missing).toEqual(['TaskRouter', 'kafka']);
+      expect(r.check.reason).toBe('Missing: TaskRouter, kafka');
+    });
+
+    it('lists covered nice requirements', () => {
+      const r = run(stackOf([req('typescript', 'main'), req('react', 'nice')]));
+      expect(detail(r).niceCovered).toEqual(['react']);
+    });
+
+    it('a profile with no main skill fails rule 1 on any main unit', () => {
+      const r = run(stackOf([req('typescript', 'main')]), [
+        { technology: 'typescript', isMain: false },
+      ]);
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check.reason).toBe(
+        'built on typescript; you have no main stack',
+      );
     });
   });
 
   describe('unsure', () => {
-    const unsure = (r: Requirement): Requirement => ({
-      ...r,
-      confidence: 'unsure',
-    });
-    it('an uncovered unsure main requirement makes the failure unsure', () => {
+    it('an unsure fact makes a pass unsure', () => {
       const r = run(
-        stackOf([unsure(req('react', 'main', 9)), req('nextjs', 'main', 9)]),
+        stackOf([req('typescript', 'main')]),
+        owner,
+        tech,
+        'unsure',
+      );
+      expect(r.check).toMatchObject({
+        outcome: 'pass',
+        unsure: true,
+        unsureField: 'techStack',
+      });
+    });
+
+    it('an unsure fact makes a fail unsure', () => {
+      const r = run(stackOf([req('java', 'main')]), owner, tech, 'unsure');
+      expect(r.check).toMatchObject({ outcome: 'fail', unsure: true });
+    });
+
+    it('a sure fact with an unsure requirement leaves a pass sure', () => {
+      const r = run(
+        stackOf([req('typescript', 'main', { confidence: 'unsure' })]),
+      );
+      expect(r.check).toMatchObject({
+        outcome: 'pass',
+        unsure: false,
+        unsureField: null,
+      });
+    });
+
+    it('a fail decided by an unsure main requirement is unsure', () => {
+      const r = run(
+        stackOf([
+          req('java', 'main', { confidence: 'unsure' }),
+          req('spring', 'main'),
+        ]),
       );
       expect(r.check).toMatchObject({
         outcome: 'fail',
@@ -154,34 +341,13 @@ describe('checkStack', () => {
         unsureField: 'techStack',
       });
     });
-    it('an unsure nice requirement does not decide the failure', () => {
-      const r = run(
-        stackOf([req('react', 'main', 9), unsure(req('vue', 'nice', 3))]),
-      );
-      expect(r.check).toMatchObject({
-        outcome: 'fail',
-        unsure: false,
-        unsureField: null,
-      });
-    });
-    it('an unsure uncovered must requirement makes a low score unsure', () => {
+
+    it('a fail decided by a sure requirement with an unrelated unsure one is sure', () => {
       const r = run(
         stackOf([
-          req('python', 'main', 2),
-          unsure(req('java', 'must', 10)),
-          req('kotlin', 'must', 10),
-        ]),
-      );
-      expect(r.check).toMatchObject({ outcome: 'fail', unsure: true });
-    });
-    it('a low score that holds on sure requirements alone is sure', () => {
-      // Even with java covered at mastery 10: (1.8 + 1) / 23 = 0.12 < 0.4.
-      const r = run(
-        stackOf([
-          req('python', 'main', 2),
-          req('kotlin', 'must', 10),
-          req('rust', 'must', 10),
-          unsure(req('java', 'must', 1)),
+          req('spring', 'main'),
+          req('kafka', 'must', { confidence: 'unsure' }),
+          req('docker', 'nice', { confidence: 'unsure' }),
         ]),
       );
       expect(r.check).toMatchObject({
@@ -190,47 +356,33 @@ describe('checkStack', () => {
         unsureField: null,
       });
     });
-    it('no main covered is sure when the unsure main could not make it pass', () => {
-      // Optimistic: react at 10 gives 1 / 19 = 0.05, still below 0.4.
+
+    it('a rule-2 fail is unsure only when its language unit is', () => {
+      const unsureJava = run(
+        stackOf([
+          req('react', 'main'),
+          req('java', 'must', { confidence: 'unsure' }),
+        ]),
+      );
+      expect(unsureJava.check).toMatchObject({ outcome: 'fail', unsure: true });
+      const sureJava = run(
+        stackOf([
+          req('react', 'main'),
+          req('java', 'must'),
+          req('kafka', 'must', { confidence: 'unsure' }),
+        ]),
+      );
+      expect(sureJava.check).toMatchObject({ outcome: 'fail', unsure: false });
+    });
+
+    it('a fail is sure when rule 1 fails unsure but rule 2 fails surely', () => {
       const r = run(
         stackOf([
-          unsure(req('react', 'main', 1)),
-          req('nextjs', 'main', 9),
-          req('vue', 'main', 9),
+          req('spring', 'main', { confidence: 'unsure' }),
+          req('java', 'must'),
         ]),
       );
       expect(r.check).toMatchObject({ outcome: 'fail', unsure: false });
-    });
-    it('every unit covered at low mastery: an unsure covered unit counts at 10', () => {
-      const low = [
-        { technology: 'python', mastery: 2, importance: 5 },
-        { technology: 'go', mastery: 2, importance: 5 },
-      ];
-      // Optimistic: (10 * 1 + 9 * 0.2) / 19 = 0.62 >= 0.4: unsure.
-      expect(
-        checkStack(
-          stackOf([unsure(req('python', 'main', 10)), req('go', 'must', 9)]),
-          low,
-          implies,
-        ).check,
-      ).toMatchObject({ outcome: 'fail', unsure: true });
-      // Optimistic: (1 * 1 + 9 * 0.2) / 10 = 0.28 < 0.4: sure.
-      expect(
-        checkStack(
-          stackOf([unsure(req('python', 'main', 1)), req('go', 'must', 9)]),
-          low,
-          implies,
-        ).check,
-      ).toMatchObject({ outcome: 'fail', unsure: false });
-    });
-    it('an unsure stack fact makes the failure unsure', () => {
-      const r = checkStack(
-        stackOf([req('react', 'main', 9)]),
-        skills,
-        implies,
-        'unsure',
-      );
-      expect(r.check).toMatchObject({ outcome: 'fail', unsure: true });
     });
   });
 });

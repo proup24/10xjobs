@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { JobFactsDocument } from 'src/modules/facts/schema/facts';
 import { decide, type MatchContext } from './decide';
-import { exampleProfile, factsDoc, rolePost } from './fixtures.testing';
+import {
+  exampleProfile,
+  factsDoc,
+  rolePost,
+  seedTechInfo,
+} from './fixtures.testing';
 import type { PostContext } from './types';
 import type { MatchJob } from './types';
 
@@ -12,7 +17,7 @@ const ctx: MatchContext = {
     countryOfCity: new Map(),
     countries: new Set(),
   },
-  implies: new Map(),
+  tech: { implies: new Map(), languages: new Set() },
   rates: new Map(),
 };
 
@@ -153,7 +158,50 @@ describe('decide', () => {
     );
     expect(d.outcome).toBe('qualified');
     expect(d.unverified).toBe(false);
-    expect(d.stackScore).toBeGreaterThan(0);
+    expect(d.stackMissing).toBe(0);
+  });
+
+  it('carries the number of missing main and must units on a pass', () => {
+    const d = decide(
+      job(
+        passingDoc((x) => {
+          x.postingLanguages = {
+            codes: ['en'],
+            closeCalls: [],
+            confident: true,
+          };
+          x.techStack.value?.requirements.push(
+            {
+              technology: { text: 'Kafka', code: 'kafka' },
+              kind: 'must',
+              importance: 5,
+              domain: null,
+              years: null,
+              quote: '',
+              confidence: 'sure',
+              group: null,
+            },
+            {
+              technology: { text: 'TaskRouter', code: null },
+              kind: 'must',
+              importance: 5,
+              domain: null,
+              years: null,
+              quote: '',
+              confidence: 'sure',
+              group: null,
+            },
+          );
+        }),
+      ),
+      exampleProfile(),
+      ctx,
+    );
+    expect(d.outcome).toBe('qualified');
+    expect(d.stackMissing).toBe(2);
+    expect(d.checks.find((c) => c.rule === 'stack')?.reason).toBe(
+      'Missing: kafka, TaskRouter',
+    );
   });
 
   it('is not unverified when there is nothing to check: no minimum, no currency, languages or authorization stated', () => {
@@ -244,12 +292,12 @@ describe('decide', () => {
   });
 
   describe('an unknown stack', () => {
-    const nonComparable = (d: JobFactsDocument) => {
+    const onlyNice = (d: JobFactsDocument) => {
       d.techStack.value = {
         requirements: [
           {
-            technology: { text: 'In-house tool', code: null },
-            kind: 'main',
+            technology: { text: 'Python', code: 'python' },
+            kind: 'nice',
             importance: 9,
             domain: null,
             years: null,
@@ -282,12 +330,44 @@ describe('decide', () => {
       });
     });
 
-    it('a listing with only non-comparable requirements goes to review on stack/techStack', () => {
-      const d = decide(job(passingDoc(nonComparable)), exampleProfile(), ctx);
+    it('a listing with only nice requirements goes to review on stack/techStack', () => {
+      const d = decide(job(passingDoc(onlyNice)), exampleProfile(), ctx);
       expect(d.outcome).toBe('review');
       expect(d.review).toEqual(stackReview);
+      expect(d.stackMissing).toBeNull();
       expect(d.checks.find((c) => c.rule === 'stack')?.reason).toMatch(
-        /^the posting names no technology we can compare with your stack \(.*no comparable main or must requirements/,
+        /^the posting names no technology we can compare with your stack \(.*no main or must requirements/,
+      );
+    });
+
+    it('a listing built only on an uncoded main technology is rejected on rule 1', () => {
+      const d = decide(
+        job(
+          passingDoc((x) => {
+            x.techStack.value = {
+              requirements: [
+                {
+                  technology: { text: 'In-house tool', code: null },
+                  kind: 'main',
+                  importance: 9,
+                  domain: null,
+                  years: null,
+                  quote: '',
+                  confidence: 'sure',
+                  group: null,
+                },
+              ],
+              groups: [],
+            };
+          }),
+        ),
+        exampleProfile(),
+        ctx,
+      );
+      expect(d.outcome).toBe('rejected');
+      expect(d.stackMissing).toBeNull();
+      expect(d.checks.find((c) => c.rule === 'stack')?.reason).toMatch(
+        /^built on In-house tool; your main stack is python, nestjs, go$/,
       );
     });
 
@@ -397,7 +477,10 @@ describe('decide', () => {
         groups: [],
       };
     });
-    const d = decide(job(doc), exampleProfile(), ctx);
+    const d = decide(job(doc), exampleProfile(), {
+      ...ctx,
+      tech: seedTechInfo(),
+    });
     const by = Object.fromEntries(d.checks.map((c) => [c.rule, c.outcome]));
     expect(d.outcome).toBe('rejected');
     expect(by.position).toBe('fail');

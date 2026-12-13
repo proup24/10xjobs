@@ -139,13 +139,6 @@ const JSONB = 'pg/jsonb@1';
 const TIMESTAMP = 'pg/timestamptz-date@1';
 
 /**
- * What the old stack rules read for every profile skill until they read the
- * main-stack mark: profiles no longer store mastery or importance.
- */
-const INTERIM_SKILL_MASTERY = 10;
-const INTERIM_SKILL_IMPORTANCE = 5;
-
-/**
  * What makes a job matchable, over `normalized_jobs j` joined with its
  * current extraction `e`: an active, processed, open LinkedIn job or LinkedIn
  * post role seen within the backfill window, with a current-schema (v3)
@@ -298,8 +291,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
       const list = skills.get(s.profileId) ?? [];
       list.push({
         technology: s.technology,
-        mastery: INTERIM_SKILL_MASTERY,
-        importance: INTERIM_SKILL_IMPORTANCE,
+        isMain: s.isMain,
       });
       skills.set(s.profileId, list);
     }
@@ -401,19 +393,26 @@ export class PrismaMatcherRepository extends MatcherRepository {
   async loadContext(): Promise<MatchContext> {
     const { raw } = this.db;
     const tags = await this.db.query(
-      raw.sql`SELECT code, to_jsonb(implies) AS implies FROM tech_tags WHERE status = 'approved'`
-        .returnsRow({ code: TEXT, implies: JSONB })
+      raw.sql`SELECT code, to_jsonb(implies) AS implies, "isLanguage" FROM tech_tags WHERE status = 'approved'`
+        .returnsRow({ code: TEXT, implies: JSONB, isLanguage: BOOL })
         .build(),
     );
     return {
       rates: await this.rates.all(),
       places: await loadPlaceIndex(this.db),
-      implies: new Map(
-        tags.map((t) => [
-          t.code as string,
-          (t.implies as unknown as string[]) ?? [],
-        ]),
-      ),
+      tech: {
+        implies: new Map(
+          tags.map((t) => [
+            t.code as string,
+            (t.implies as unknown as string[]) ?? [],
+          ]),
+        ),
+        languages: new Set(
+          tags
+            .filter((t) => t.isLanguage === true)
+            .map((t) => t.code as string),
+        ),
+      },
     };
   }
 
@@ -421,6 +420,8 @@ export class PrismaMatcherRepository extends MatcherRepository {
   async upsertMatches(
     rows: StoredMatch[],
   ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
+    // Task 5: the score is gone; "stackScore" is written null until a migration
+    // replaces the column with "stackMissing".
     const deliveryIds: string[] = [];
     const emailIds: string[] = [];
     if (rows.length === 0) return { deliveryIds, emailIds };
@@ -439,7 +440,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               ${r.outcome}::text,
               ${r.unverified}::boolean,
               NULLIF(${r.review?.rule ?? ''}::text, ''), NULLIF(${r.review?.field ?? ''}::text, ''),
-              NULLIF(${r.stackScore === null ? '' : String(r.stackScore)}::text, '')::numeric,
+              NULL::numeric,
               ${JSON.stringify(r.checks)}::jsonb, now())
             ON CONFLICT ("profileId", "jobId") DO UPDATE SET
               "extractionId" = EXCLUDED."extractionId", "factsHash" = EXCLUDED."factsHash",
@@ -568,7 +569,8 @@ export class PrismaMatcherRepository extends MatcherRepository {
               rule: r.reviewRule as RuleName,
               field: r.reviewField as string,
             },
-      stackScore: r.stackScore === null ? null : Number(r.stackScore),
+      // Task 5 replaces the stackScore column with stackMissing.
+      stackMissing: null,
       checks: r.checks as unknown as Check[],
       locationTier: toTier(r.locationTier),
     }));

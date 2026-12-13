@@ -51,8 +51,8 @@ export type Confidence = 'sure' | 'unsure';
 
 export interface MatchSkill {
   technology: string;
-  mastery: number;
-  importance: number;
+  /** Part of the profile's main stack (rule 1 reads only these). */
+  isMain: boolean;
 }
 
 export type LanguageLevel = 'native' | 'fluent' | 'working';

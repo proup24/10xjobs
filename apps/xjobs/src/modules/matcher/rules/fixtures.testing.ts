@@ -4,7 +4,9 @@ import { listingFacts, type ListingRow } from 'src/modules/facts/rules/listing';
 import type { JobFactsDocument } from 'src/modules/facts/schema/facts';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
 import type { Place } from 'src/modules/users/types/place.types';
+import { SEED_TECH_EXTRAS } from 'src/modules/processor/vocab/seed-data';
 import type { PlaceIndex } from './places';
+import type { TechInfo } from './stack';
 import type { MatchProfile, PostContext } from './types';
 
 export const CITY_A = '00000000-0000-4000-8000-00000000000a';
@@ -46,10 +48,9 @@ export const OWNER_ALSO_OK: Place[] = [
 ];
 
 export function exampleProfile(): MatchProfile {
-  const skill = (technology: string, mastery: number, importance: number) => ({
+  const skill = (technology: string, isMain: boolean) => ({
     technology,
-    mastery,
-    importance,
+    isMain,
   });
   return {
     id: 'profile-1',
@@ -72,14 +73,14 @@ export function exampleProfile(): MatchProfile {
     remoteAlsoOk: [],
     workPlaces: [],
     skills: [
-      skill('python', 9, 10),
-      skill('nestjs', 9, 10),
-      skill('go', 8, 10),
-      skill('rabbitmq', 10, 8),
-      skill('postgresql', 8, 8),
-      skill('redis', 7, 6),
-      skill('docker', 7, 6),
-      skill('aws', 6, 5),
+      skill('python', true),
+      skill('nestjs', true),
+      skill('go', true),
+      skill('rabbitmq', false),
+      skill('postgresql', false),
+      skill('redis', false),
+      skill('docker', false),
+      skill('aws', false),
     ],
     salaryMin: null,
     salaryCurrency: null,
@@ -97,6 +98,17 @@ export function exampleProfile(): MatchProfile {
     blockedAuthors: [],
     matchVersion: 1,
     eligibilityVersion: 0,
+  };
+}
+
+/** The seed's tech tags: implies and the language flag (`SEED_TECH_EXTRAS`). */
+export function seedTechInfo(): TechInfo {
+  const entries = Object.entries(SEED_TECH_EXTRAS);
+  return {
+    implies: new Map(entries.map(([code, e]) => [code, [...e.implies]])),
+    languages: new Set(
+      entries.filter(([, e]) => e.isLanguage).map(([code]) => code),
+    ),
   };
 }
 
