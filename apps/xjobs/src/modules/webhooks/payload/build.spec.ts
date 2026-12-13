@@ -9,7 +9,11 @@ import {
 const labels: Labels = {
   positions: [{ value: 'backend_engineer', label: 'Backend engineer' }],
   seniorities: [{ value: 'senior', label: 'Senior' }],
-  techs: [],
+  techs: [
+    { value: 'kafka', label: 'Kafka' },
+    { value: 'csharp', label: 'C#' },
+    { value: 'dotnet', label: '.NET' },
+  ],
   countries: [{ value: 'DE', label: 'Germany' }],
   regions: [{ value: 'EUROPE', label: 'Europe' }],
   cities: [{ value: 'c1', label: 'Berlin, Germany' }],
@@ -28,12 +32,23 @@ const input = (over: Partial<PayloadInput> = {}): PayloadInput => ({
   match: {
     id: 'm1',
     unverified: false,
-    stackScore: 0.72,
+    stackMissing: 1,
     locationTier: 3,
     trigger: 'decision',
     checks: [
       { rule: 'seniority', outcome: 'pass', reason: 'senior is wanted' },
-      { rule: 'stack', outcome: 'fail', reason: 'too little overlap' },
+      {
+        rule: 'stack',
+        outcome: 'fail',
+        reason: 'too little overlap',
+        detail: {
+          mains: [],
+          missing: ['kafka'],
+          missingLanguages: [],
+          niceCovered: [],
+          niceMissing: [],
+        },
+      },
     ],
   },
   job: {
@@ -104,6 +119,8 @@ describe('buildMatchPayload', () => {
       label: 'Backend engineer',
     });
     expect(p.match?.locationTier).toBe(3);
+    expect(p.match?.stackMissing).toBe(1);
+    expect(p.match?.missing).toEqual(['Kafka']);
     expect(p.match?.reasons).toEqual([
       { check: 'seniority', outcome: 'pass', summary: 'Senior is wanted' },
       { check: 'stack', outcome: 'fail', summary: 'Too little overlap' },
@@ -371,6 +388,42 @@ describe('buildMatchPayload edge cases', () => {
         { arrangement: 'remote', places: ['Germany'] },
       ]);
     });
+  });
+
+  it("labels each missing unit, a group's codes one by one, raw text as is", () => {
+    const base = input();
+    const p = buildMatchPayload(
+      input({
+        match: {
+          ...base.match!,
+          stackMissing: 2,
+          checks: [
+            {
+              rule: 'stack',
+              outcome: 'pass',
+              reason: 'covered',
+              detail: { mains: [], missing: ['csharp or dotnet', 'NetSuite'] },
+            },
+          ],
+        },
+      }),
+      labels,
+      ctx,
+    );
+    expect(p.match?.missing).toEqual(['C# or .NET', 'NetSuite']);
+  });
+
+  it('a match with no stack detail has nothing missing and a null count', () => {
+    const base = input();
+    const p = buildMatchPayload(
+      input({
+        match: { ...base.match!, stackMissing: null, checks: [] },
+      }),
+      labels,
+      ctx,
+    );
+    expect(p.match?.stackMissing).toBeNull();
+    expect(p.match?.missing).toEqual([]);
   });
 
   it('empty openings give an empty list, not null', () => {

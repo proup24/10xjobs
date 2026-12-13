@@ -18,7 +18,7 @@ function input(jobId = 'j1'): PayloadInput {
       id: `m-${jobId}`,
       checks: [],
       unverified: false,
-      stackScore: 0.5,
+      stackMissing: 0,
       locationTier: 1,
       trigger: 'decision',
     },

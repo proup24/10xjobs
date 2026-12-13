@@ -747,7 +747,8 @@ export const seedMatchOn = (
     /** With outcome `review`: the rule and field that sent it there. */
     review?: { rule: string; field: string };
     checks?: unknown;
-    stackScore?: number;
+    /** job_matches."stackMissing": missing main and must units on a stack pass; null otherwise. */
+    stackMissing?: number | null;
     /** job_matches."locationTier" (1 to 4); null before tiers. */
     locationTier?: number | null;
   } = {},
@@ -763,7 +764,7 @@ export const seedMatchOn = (
     reviewRule: opts.review?.rule ?? null,
     reviewField: opts.review?.field ?? null,
     unverified: false,
-    stackScore: opts.stackScore ?? null,
+    stackMissing: opts.stackMissing ?? null,
     checks: opts.checks ?? {},
     locationTier: opts.locationTier ?? null,
     decidedAt: new Date().toISOString(),

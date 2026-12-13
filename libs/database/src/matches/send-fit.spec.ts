@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sendFit } from './send-fit';
 import {
   BHG_CHECKS,
+  legacyStackCheck,
   locationCheck,
   remoteOpening,
   SEND_FIT_CASES,
@@ -14,20 +15,20 @@ import {
 
 const locUnknown = (detail: unknown) => [
   locationCheck('unknown', detail),
-  stackCheck('pass', [{ unit: 'react', importance: 8, mastery: 10 }]),
+  stackCheck('pass', [{ unit: 'react', covered: true, mainCovered: true }]),
 ];
 
 describe('sendFit', () => {
   it.each(SEND_FIT_CASES)('$name', (c) =>
     expect(sendFit(c.checks, c.reviewedRule)?.code ?? null).toBe(c.code),
   );
-  it('names the uncovered top units', () =>
+  it('names the uncovered mains', () =>
     expect(sendFit(BHG_CHECKS, null)).toEqual({
       code: 'lead_stack_uncovered',
       missing: ['csharp', 'dotnet'],
     }));
-  // The stack check as the matcher stores it (dev, role 01a255bf…): the name is under `unit`.
-  it('names units as the matcher stores them, groups included', () =>
+  // The stack check as the matcher stores it (StackDetail): a group's label is "a or b".
+  it('names mains as the matcher stores them, groups included', () =>
     expect(
       sendFit(
         [
@@ -40,17 +41,41 @@ describe('sendFit', () => {
             rule: 'stack',
             outcome: 'pass',
             detail: {
-              units: [
-                { unit: 'csharp or dotnet', mastery: null, importance: 9 },
-                { unit: 'react', mastery: 10, importance: 8 },
-                { unit: 'azure', mastery: null, importance: 6 },
+              mains: [
+                {
+                  unit: 'csharp or dotnet',
+                  covered: false,
+                  mainCovered: false,
+                },
+                { unit: 'react', covered: true, mainCovered: true },
               ],
+              missing: ['csharp or dotnet', 'azure'],
+              missingLanguages: [],
+              niceCovered: [],
+              niceMissing: [],
             },
           },
         ],
         null,
       ),
     ).toEqual({ code: 'lead_stack_uncovered', missing: ['csharp or dotnet'] }));
+  it('a stack fail names its uncovered mains', () =>
+    expect(
+      sendFit(
+        [
+          locationCheck('pass'),
+          stackCheck('fail', [
+            { unit: 'java', covered: false, mainCovered: false },
+          ]),
+        ],
+        null,
+      ),
+    ).toEqual({ code: 'lead_stack_uncovered', missing: ['java'] }));
+  it('a row decided before mains holds with nothing named', () =>
+    expect(sendFit([locationCheck('pass'), legacyStackCheck], null)).toEqual({
+      code: 'lead_stack_uncovered',
+      missing: [],
+    }));
   it('no place when no opening names one', () =>
     expect(
       sendFit(locUnknown({ tier: null, openings: [{ places: [] }] }), null),
@@ -125,7 +150,7 @@ describe('sendFit', () => {
         null,
       ),
     ).toEqual({ code: 'location_unconfirmed', why: 'other' }));
-  it('no units: nothing missing', () =>
+  it('no mains key: nothing missing', () =>
     expect(sendFit([locationCheck('pass'), stackCheck('pass')], null)).toEqual({
       code: 'lead_stack_uncovered',
       missing: [],

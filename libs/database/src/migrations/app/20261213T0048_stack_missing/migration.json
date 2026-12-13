@@ -1,0 +1,14 @@
+{
+  "from": "08095c8e991384c7e4f1c419bb6188515fca0b9d580a5bb5727e2caf1bc31f25",
+  "to": "c308242543f05660cea57485425317f7d1033b3ce78c0d44e9d571fb10ec7f9a",
+  "providedInvariants": [
+    "stack-missing-details",
+    "stack-missing-filtered",
+    "stack-missing-keys",
+    "stack-missing-page",
+    "stack-missing-rows",
+    "stack-missing-send-fit"
+  ],
+  "createdAt": "2026-12-13T00:48:31.313Z",
+  "migrationHash": "55d90334d9d6ff77996f4e76ed629dec4664a5b8d0ff712d0567b73708c3c2b5"
+}

@@ -1061,6 +1061,30 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       ).rejects.toThrow();
     });
 
+    it('stores the missing technologies count and reads it back; null stays null', async () => {
+      const p = await profile();
+      const j = await job();
+      const other = await profile();
+      await repo.upsertMatches([
+        row(p, j, { stackMissing: 1 }),
+        row(other, j, { stackMissing: null }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ stackMissing: 1 });
+      expect(await matchRow(other.id, j.id)).toMatchObject({
+        stackMissing: null,
+      });
+      const stored = await repo.matchesForJob(j.id);
+      expect(stored.find((m) => m.profileId === p.id)?.stackMissing).toBe(1);
+      expect(
+        stored.find((m) => m.profileId === other.id)?.stackMissing,
+      ).toBeNull();
+      await repo.upsertMatches([row(p, j, { stackMissing: 0 })]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ stackMissing: 0 });
+      await expect(
+        repo.upsertMatches([row(p, j, { stackMissing: -1 })]),
+      ).rejects.toThrow();
+    });
+
     it('refuses a review without its rule and field, and a rule on another outcome', async () => {
       const p = await profile();
       const j = await job();

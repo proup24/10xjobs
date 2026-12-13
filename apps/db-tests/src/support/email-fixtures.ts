@@ -43,11 +43,16 @@ export const SEND_FIT_CHECKS = [
     outcome: 'pass',
     jobValue: ['typescript'],
     profileValue: ['typescript'],
-    reason: 'stack coverage 100',
+    reason: 'every main technology covered',
     unsure: false,
     unsureField: null,
+    // A pass is sent automatically only when every main unit is covered.
     detail: {
-      units: [{ unit: 'typescript', importance: 5, mastery: 8 }],
+      mains: [{ unit: 'typescript', covered: true, mainCovered: true }],
+      missing: [],
+      missingLanguages: [],
+      niceCovered: [],
+      niceMissing: [],
     },
   },
 ];

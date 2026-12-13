@@ -58,7 +58,8 @@ There are two events:
   "match": {
     "id": "...",
     "unverified": false,
-    "stackScore": 0.72,
+    "stackMissing": 1,
+    "missing": ["Kafka"],
     "locationTier": 1,
     "reasons": [{ "check": "location", "outcome": "pass", "summary": "hires in EMEA, which includes where you live or can work (MA)" }]
   },
@@ -103,6 +104,7 @@ For a role found in a social post, `job.source` is `social_post` and `post` desc
 ```
 
 - `match` is `null` in two cases only: a `post.applied` for a hand send on a post you rescued from Junk (it has no match), and a `not_emailed` whose match was deleted. Otherwise it is always an object.
+- `match.stackMissing` is how many of the job's main and must technologies you do not have, on a stack pass; `null` when the stack check did not pass, or for a match decided before the count. `match.missing` lists them by label, in the posting's order (a group reads `C# or .NET`); it is empty when none is missing.
 - `match.locationTier` is where the job sits relative to you: `1` open anywhere, or open to where you live or can work, or a hybrid or onsite fit; `2` region not stated or not recognised; `3` limited to one of your OK-too places (the form may ask for work authorization); `4` anything else (not qualified on location); `null` for a match decided before tiers.
 - `trigger` is `decision` (the engine qualified it), `review` (you approved it), `emailed` (the application email was sent; the event is `post.applied`) or `not_emailed` (the email did not go; the event is `match.qualified`).
 - `email` is `null` except for `post.applied`, where it is `{ "address": "<where it went>", "sentAt": "<ISO time>", "source": "auto" | "hand", "threadId": "<Gmail thread id>" | null }`. The address is the one written in the post.

@@ -1324,7 +1324,7 @@ export type Database = {
           profileVersion: number | null;
           reviewField: string | null;
           reviewRule: string | null;
-          stackScore: number | null;
+          stackMissing: number | null;
           unverified: boolean;
           updatedAt: string;
           userId: string;
@@ -1346,7 +1346,7 @@ export type Database = {
           profileVersion?: number | null;
           reviewField?: string | null;
           reviewRule?: string | null;
-          stackScore?: number | null;
+          stackMissing?: number | null;
           unverified: boolean;
           updatedAt?: string;
           userId: string;
@@ -1367,7 +1367,7 @@ export type Database = {
           profileVersion?: number | null;
           reviewField?: string | null;
           reviewRule?: string | null;
-          stackScore?: number | null;
+          stackMissing?: number | null;
           unverified?: boolean;
           updatedAt?: string;
           userId?: string;
@@ -3402,7 +3402,7 @@ export type Database = {
           salaryMin: number;
           salaryPeriod: string;
           salaryText: string;
-          stackScore: number;
+          stackMissing: number;
           title: string;
           unverified: boolean;
           viewedAt: string;
@@ -3430,6 +3430,7 @@ export type Database = {
           jobId: string;
           k1: string;
           k2: string;
+          missing: number;
           profileIds: string[];
           rescueOrigin: string;
           tier: number;
@@ -3445,6 +3446,7 @@ export type Database = {
           k1: string;
           k2: string;
           lastSeenAt: string;
+          missing: number;
           postedAt: string;
           profileIds: string[];
           rescueOrigin: string;
@@ -3457,6 +3459,7 @@ export type Database = {
           p_after_job?: string;
           p_after_k1?: string;
           p_after_k2?: string;
+          p_after_missing?: number;
           p_after_tier?: number;
           p_limit?: number;
           p_list: string;
@@ -3470,6 +3473,7 @@ export type Database = {
           jobId: string;
           k1: string;
           k2: string;
+          missing: number;
           profileIds: string[];
           rescueOrigin: string;
           tier: number;
@@ -3491,6 +3495,7 @@ export type Database = {
           k1: string;
           k2: string;
           list: string;
+          missing: number;
           profileIds: string[];
           rescueOrigin: string;
           tier: number;

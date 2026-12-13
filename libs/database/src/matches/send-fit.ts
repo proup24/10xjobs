@@ -1,4 +1,4 @@
-// Mirror of public.email_send_fit (migration 20261212T0300_match_tiers_lists), with the reason named.
+// Mirror of public.email_send_fit (migration 20261213T0100_stack_missing), with the reason named.
 // Keep the two in step: send-fit.cases.ts is run against both.
 
 /**
@@ -22,33 +22,20 @@ const isObject = (v: unknown): v is Json =>
 const findCheck = (checks: unknown[], rule: string): Json | undefined =>
   checks.find((c): c is Json => isObject(c) && c['rule'] === rule);
 
-// jsonb ->> 'importance' cast to numeric: a number, or a numeric string; anything else is null.
-const importanceOf = (unit: unknown): number | null => {
-  if (!isObject(unit)) return null;
-  const v = unit['importance'];
-  if (typeof v === 'number') return v;
-  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)))
-    return Number(v);
-  return null;
-};
-
-// The units of the highest importance, in checks order, each with whether it is covered. A
-// unit's name is the matcher's `unit`: a technology code, or several joined with " or ".
-const topUnits = (
-  units: unknown[],
-): { unit: string | null; covered: boolean }[] => {
-  const values = units.map(importanceOf).filter((n): n is number => n !== null);
-  if (values.length === 0) return [];
-  const max = Math.max(...values);
-  return units.flatMap((u) =>
-    importanceOf(u) === max && isObject(u)
-      ? [
-          {
-            unit: typeof u['unit'] === 'string' ? u['unit'] : null,
-            covered: u['mastery'] !== null && u['mastery'] !== undefined,
-          },
-        ]
-      : [],
+// The stack check's main units (StackDetail.mains), in checks order, each with whether your
+// technologies cover it (only a JSON true covers). Null when the detail has no mains array: a
+// row decided before mains.
+const mainsOf = (
+  detail: unknown,
+): { unit: string | null; covered: boolean }[] | null => {
+  if (!isObject(detail) || !Array.isArray(detail['mains'])) return null;
+  return detail['mains'].map((m) =>
+    isObject(m)
+      ? {
+          unit: typeof m['unit'] === 'string' ? m['unit'] : null,
+          covered: m['covered'] === true,
+        }
+      : { unit: null, covered: false },
   );
 };
 
@@ -111,23 +98,19 @@ export function sendFit(
     return { code: 'location_unconfirmed', ...locationWhy(location, tier) };
   }
 
+  // Automatic only on a stack pass with every main unit covered (spec 2026-12-12 decision 22);
+  // missing must units are allowed. A row decided before mains is held.
   if (reviewedRule !== 'stack') {
-    const detail = stack?.['detail'];
-    const units =
-      isObject(detail) && Array.isArray(detail['units'])
-        ? detail['units']
-        : null;
-    const top = units ? topUnits(units) : [];
+    const mains = mainsOf(stack?.['detail']);
     const fits =
       stack?.['outcome'] === 'pass' &&
-      units !== null &&
-      units.length > 0 &&
-      top.every((u) => u.covered);
+      mains !== null &&
+      mains.every((m) => m.covered);
     if (!fits)
       return {
         code: 'lead_stack_uncovered',
-        missing: top.flatMap((u) =>
-          !u.covered && u.unit !== null ? [u.unit] : [],
+        missing: (mains ?? []).flatMap((m) =>
+          !m.covered && m.unit !== null ? [m.unit] : [],
         ),
       };
   }

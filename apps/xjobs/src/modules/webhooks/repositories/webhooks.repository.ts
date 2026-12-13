@@ -140,7 +140,6 @@ const TEXT = 'pg/text@1';
 const BOOL = 'pg/bool@1';
 const JSONB = 'pg/jsonb@1';
 const TIMESTAMPTZ = 'pg/timestamptz-date@1';
-const NUMERIC = 'pg/numeric@1';
 const INT = 'pg/int4@1';
 
 const LABELS_TTL_MS = 10 * 60_000;
@@ -151,7 +150,7 @@ const LABELS_TTL_MS = 10 * 60_000;
  * pick which; `inputJoins` joins c, f, pj and pe onto j.
  */
 const inputColumns = (raw: Raw) =>
-  raw.sql`m.id AS "matchId", m.checks, m.unverified, m."stackScore", m."locationTier",
+  raw.sql`m.id AS "matchId", m.checks, m.unverified, m."stackMissing", m."locationTier",
   p.id AS "profileId", p.position,
   j.id AS "jobId", j.kind, j.title, COALESCE(j."companyName", c.name) AS "companyName",
   COALESCE(j."companyUrl", c.website, c."linkedinUrl") AS "companyUrl",
@@ -176,7 +175,7 @@ const INPUT_ROW = {
   matchId: UUID,
   checks: JSONB,
   unverified: BOOL,
-  stackScore: NUMERIC,
+  stackMissing: 'pg/int2@1',
   locationTier: 'pg/int2@1',
   profileId: UUID,
   position: TEXT,
@@ -228,7 +227,8 @@ function toInput(r: Row, trigger: WebhookTrigger, e?: EmailRow): PayloadInput {
             id: r.matchId as string,
             checks: r.checks,
             unverified: r.unverified as boolean,
-            stackScore: r.stackScore === null ? null : Number(r.stackScore),
+            stackMissing:
+              r.stackMissing === null ? null : Number(r.stackMissing),
             locationTier: toTier(r.locationTier),
             trigger,
           },

@@ -9,7 +9,8 @@ export type SendFitCase = {
   code: 'location_unconfirmed' | 'lead_stack_uncovered' | null;
 };
 
-type Unit = { unit: string; importance: number; mastery: number | null };
+// A main unit as the matcher stores it in the stack check's detail (StackDetail.mains).
+type Main = { unit: string; covered: boolean; mainCovered: boolean };
 
 const opening = (places: unknown[]) => ({ places });
 const FR = { kind: 'country', code: 'FR' };
@@ -65,34 +66,53 @@ export const unrecognisedCheck = locationCheck(
   ]),
   UNRECOGNISED_REASON,
 );
-export const stackCheck = (outcome: string, units?: Unit[]) => ({
+// The stack check as the matcher stores it: detail is StackDetail (mains, missing, ...). With
+// no mains, the detail is a row decided before mains (an empty object).
+export const stackCheck = (outcome: string, mains?: Main[]) => ({
   rule: 'stack',
   outcome,
-  detail: units === undefined ? {} : { units },
+  detail:
+    mains === undefined
+      ? {}
+      : {
+          mains,
+          missing: mains.filter((m) => !m.covered).map((m) => m.unit),
+          missingLanguages: [],
+          niceCovered: [],
+          niceMissing: [],
+        },
 });
 
-const covered: Unit[] = [
-  { unit: 'typescript', importance: 9, mastery: 10 },
-  { unit: 'react', importance: 8, mastery: 10 },
-  { unit: 'azure', importance: 6, mastery: null },
-];
-const tie: Unit[] = [
-  { unit: 'typescript', importance: 9, mastery: 10 },
-  { unit: 'react', importance: 9, mastery: null },
-  { unit: 'azure', importance: 6, mastery: null },
-];
-export const BHG_UNITS: Unit[] = [
-  { unit: 'csharp', importance: 9, mastery: null },
-  { unit: 'dotnet', importance: 9, mastery: null },
-  { unit: 'react', importance: 8, mastery: 10 },
-  { unit: 'typescript', importance: 8, mastery: 10 },
-  { unit: 'azure', importance: 6, mastery: null },
+const main = (unit: string, covered: boolean): Main => ({
+  unit,
+  covered,
+  mainCovered: covered,
+});
+
+const covered: Main[] = [main('typescript', true), main('react', true)];
+const oneUncovered: Main[] = [main('typescript', true), main('react', false)];
+export const BHG_MAINS: Main[] = [
+  main('csharp', false),
+  main('dotnet', false),
+  main('react', true),
 ];
 
 export const BHG_CHECKS = [
   locationCheck('pass'),
-  stackCheck('pass', BHG_UNITS),
+  stackCheck('pass', BHG_MAINS),
 ];
+
+// A stack check decided by the old matcher (before mains): units with importance and mastery.
+export const legacyStackCheck = {
+  rule: 'stack',
+  outcome: 'pass',
+  detail: {
+    units: [
+      { unit: 'typescript', importance: 9, mastery: 10 },
+      { unit: 'react', importance: 8, mastery: 10 },
+    ],
+  },
+};
 
 export const SEND_FIT_CASES: readonly SendFitCase[] = [
   {
@@ -159,7 +179,7 @@ export const SEND_FIT_CASES: readonly SendFitCase[] = [
     code: null,
   },
   {
-    name: 'fits: both pass, top units covered',
+    name: 'fits: both pass, every main covered',
     checks: [locationCheck('pass'), stackCheck('pass', covered)],
     reviewedRule: null,
     code: null,
@@ -183,22 +203,62 @@ export const SEND_FIT_CASES: readonly SendFitCase[] = [
     code: null,
   },
   {
-    name: 'stack pass, tie at top importance, one uncovered',
-    checks: [locationCheck('pass'), stackCheck('pass', tie)],
+    name: 'stack pass, every main covered',
+    checks: [locationCheck('pass'), stackCheck('pass', covered)],
+    reviewedRule: null,
+    code: null,
+  },
+  {
+    name: 'stack pass, a main not covered',
+    checks: [locationCheck('pass'), stackCheck('pass', oneUncovered)],
     reviewedRule: null,
     code: 'lead_stack_uncovered',
   },
   {
-    name: 'stack pass, no units',
+    name: 'stack pass, no main requirement',
+    checks: [locationCheck('pass'), stackCheck('pass', [])],
+    reviewedRule: null,
+    code: null,
+  },
+  {
+    name: 'stack pass, a main covered is not a JSON true',
+    checks: [
+      locationCheck('pass'),
+      {
+        rule: 'stack',
+        outcome: 'pass',
+        detail: { mains: [{ unit: 'react', covered: 'true' }] },
+      },
+    ],
+    reviewedRule: null,
+    code: 'lead_stack_uncovered',
+  },
+  {
+    name: 'stack pass, mains not an array',
+    checks: [
+      locationCheck('pass'),
+      { rule: 'stack', outcome: 'pass', detail: { mains: {} } },
+    ],
+    reviewedRule: null,
+    code: 'lead_stack_uncovered',
+  },
+  {
+    name: 'stack pass decided before mains (no mains key)',
     checks: [locationCheck('pass'), stackCheck('pass')],
     reviewedRule: null,
     code: 'lead_stack_uncovered',
   },
   {
-    name: 'stack pass, empty units',
-    checks: [locationCheck('pass'), stackCheck('pass', [])],
+    name: 'stack pass decided before mains, units all covered',
+    checks: [locationCheck('pass'), legacyStackCheck],
     reviewedRule: null,
     code: 'lead_stack_uncovered',
+  },
+  {
+    name: 'stack decided before mains but reviewed on stack',
+    checks: [locationCheck('pass'), legacyStackCheck],
+    reviewedRule: 'stack',
+    code: null,
   },
   {
     name: 'stack fail',
@@ -207,14 +267,26 @@ export const SEND_FIT_CASES: readonly SendFitCase[] = [
     code: 'lead_stack_uncovered',
   },
   {
+    name: 'stack unknown, every main covered',
+    checks: [locationCheck('pass'), stackCheck('unknown', covered)],
+    reviewedRule: null,
+    code: 'lead_stack_uncovered',
+  },
+  {
     name: 'stack fail but reviewed on stack',
-    checks: [locationCheck('pass'), stackCheck('fail', covered)],
+    checks: [locationCheck('pass'), stackCheck('fail', oneUncovered)],
     reviewedRule: 'stack',
     code: null,
   },
   {
+    name: 'no stack check',
+    checks: [locationCheck('pass')],
+    reviewedRule: null,
+    code: 'lead_stack_uncovered',
+  },
+  {
     name: 'both failing: location first',
-    checks: [locationCheck('fail'), stackCheck('fail', tie)],
+    checks: [locationCheck('fail'), stackCheck('fail', oneUncovered)],
     reviewedRule: null,
     code: 'location_unconfirmed',
   },
@@ -225,7 +297,7 @@ export const SEND_FIT_CASES: readonly SendFitCase[] = [
     code: 'location_unconfirmed',
   },
   {
-    name: 'dev BHG case: top units csharp and dotnet uncovered',
+    name: 'dev BHG case: mains csharp and dotnet uncovered',
     checks: BHG_CHECKS,
     reviewedRule: null,
     code: 'lead_stack_uncovered',

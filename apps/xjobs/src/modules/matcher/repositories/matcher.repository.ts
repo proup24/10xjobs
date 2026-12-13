@@ -420,8 +420,6 @@ export class PrismaMatcherRepository extends MatcherRepository {
   async upsertMatches(
     rows: StoredMatch[],
   ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
-    // Task 5: the score is gone; "stackScore" is written null until a migration
-    // replaces the column with "stackMissing".
     const deliveryIds: string[] = [];
     const emailIds: string[] = [];
     if (rows.length === 0) return { deliveryIds, emailIds };
@@ -431,7 +429,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
           tx.raw.sql`INSERT INTO job_matches
               (id, "userId", "profileId", "jobId", "extractionId", "factsHash", "matcherVersion",
                "profileVersion", "eligibilityVersion", "locationTier",
-               outcome, unverified, "reviewRule", "reviewField", "stackScore", checks, "decidedAt")
+               outcome, unverified, "reviewRule", "reviewField", "stackMissing", checks, "decidedAt")
             VALUES (${randomUUID()}::uuid, ${r.userId}::uuid, ${r.profileId}::uuid, ${r.jobId}::uuid,
               ${r.extractionId}::uuid, ${r.factsHash}::text, ${MATCHER_VERSION}::int,
               NULLIF(${r.profileVersion === null ? '' : String(r.profileVersion)}::text, '')::int,
@@ -440,7 +438,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               ${r.outcome}::text,
               ${r.unverified}::boolean,
               NULLIF(${r.review?.rule ?? ''}::text, ''), NULLIF(${r.review?.field ?? ''}::text, ''),
-              NULL::numeric,
+              NULLIF(${r.stackMissing === null ? '' : String(r.stackMissing)}::text, '')::smallint,
               ${JSON.stringify(r.checks)}::jsonb, now())
             ON CONFLICT ("profileId", "jobId") DO UPDATE SET
               "extractionId" = EXCLUDED."extractionId", "factsHash" = EXCLUDED."factsHash",
@@ -450,7 +448,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               "locationTier" = EXCLUDED."locationTier",
               outcome = EXCLUDED.outcome, unverified = EXCLUDED.unverified,
               "reviewRule" = EXCLUDED."reviewRule", "reviewField" = EXCLUDED."reviewField",
-              "stackScore" = EXCLUDED."stackScore", checks = EXCLUDED.checks, "updatedAt" = now(),
+              "stackMissing" = EXCLUDED."stackMissing", checks = EXCLUDED.checks, "updatedAt" = now(),
               "decidedAt" = CASE WHEN job_matches.outcome = EXCLUDED.outcome
                                  THEN job_matches."decidedAt" ELSE now() END
             RETURNING id`
@@ -531,7 +529,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const rows = await this.db.query(
       raw.sql`SELECT "profileId", "userId", "jobId", "extractionId", "factsHash",
           "profileVersion", "eligibilityVersion", "locationTier", outcome,
-          unverified, "reviewRule", "reviewField", "stackScore", checks
+          unverified, "reviewRule", "reviewField", "stackMissing", checks
         FROM job_matches WHERE "jobId" = ${jobId}::uuid
         ORDER BY "profileId" ASC`
         .returnsRow({
@@ -547,7 +545,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
           unverified: BOOL,
           reviewRule: TEXT,
           reviewField: TEXT,
-          stackScore: 'pg/numeric@1',
+          stackMissing: 'pg/int2@1',
           checks: JSONB,
         })
         .build(),
@@ -569,8 +567,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               rule: r.reviewRule as RuleName,
               field: r.reviewField as string,
             },
-      // Task 5 replaces the stackScore column with stackMissing.
-      stackMissing: null,
+      stackMissing: (r.stackMissing as number | null) ?? null,
       checks: r.checks as unknown as Check[],
       locationTier: toTier(r.locationTier),
     }));

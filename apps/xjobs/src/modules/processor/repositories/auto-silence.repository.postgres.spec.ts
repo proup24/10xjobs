@@ -225,7 +225,7 @@ describe.skipIf(!url)('AutoSilenceRepository in PostgreSQL', () => {
       unverified: false,
       reviewRule: null,
       reviewField: null,
-      stackScore: '0.5',
+      stackMissing: 0,
       checks: [],
       decidedAt: new Date(),
       profileVersion: profile.matchVersion,

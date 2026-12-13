@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'08095c8e991384c7e4f1c419bb6188515fca0b9d580a5bb5727e2caf1bc31f25'>;
+  StorageHashBase<'c308242543f05660cea57485425317f7d1033b3ce78c0d44e9d571fb10ec7f9a'>;
 export type ExecutionHash =
   ExecutionHashBase<'4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658'>;
 export type ProfileHash =
@@ -1048,7 +1048,7 @@ export namespace Models {
     profileVersion: FieldOutputTypes['public']['JobMatch']['profileVersion'];
     reviewField: FieldOutputTypes['public']['JobMatch']['reviewField'];
     reviewRule: FieldOutputTypes['public']['JobMatch']['reviewRule'];
-    stackScore: FieldOutputTypes['public']['JobMatch']['stackScore'];
+    stackMissing: FieldOutputTypes['public']['JobMatch']['stackMissing'];
     unverified: FieldOutputTypes['public']['JobMatch']['unverified'];
     updatedAt: FieldOutputTypes['public']['JobMatch']['updatedAt'];
     userId: FieldOutputTypes['public']['JobMatch']['userId'];
@@ -4507,11 +4507,10 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
-                readonly stackScore: {
-                  readonly dataType: 'pg/numeric';
-                  readonly codecId: 'pg/numeric@1';
+                readonly stackMissing: {
+                  readonly dataType: 'pg/int2';
+                  readonly codecId: 'pg/int2@1';
                   readonly nullable: true;
-                  readonly typeParams: { readonly precision: 4; readonly scale: 3 };
                   readonly many: false;
                 };
                 readonly unverified: {
@@ -10783,13 +10782,9 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly stackScore: {
+              readonly stackMissing: {
                 readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/numeric@1';
-                  readonly typeParams: { readonly precision: 4; readonly scale: 3 };
-                };
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int2@1' };
               };
               readonly unverified: {
                 readonly nullable: false;
@@ -10907,7 +10902,7 @@ type ContractBase = Omit<
                 readonly profileVersion: { readonly column: 'profileVersion' };
                 readonly reviewField: { readonly column: 'reviewField' };
                 readonly reviewRule: { readonly column: 'reviewRule' };
-                readonly stackScore: { readonly column: 'stackScore' };
+                readonly stackMissing: { readonly column: 'stackMissing' };
                 readonly unverified: { readonly column: 'unverified' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };

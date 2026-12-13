@@ -1003,10 +1003,14 @@ describe('hand send of a fit-blocked role (send fit)', () => {
             {
               ...FIT_STACK,
               detail: {
-                units: [
-                  { unit: 'go', importance: 5, mastery: null },
-                  { unit: 'typescript', importance: 3, mastery: 8 },
+                mains: [
+                  { unit: 'go', covered: false, mainCovered: false },
+                  { unit: 'typescript', covered: true, mainCovered: true },
                 ],
+                missing: ['go'],
+                missingLanguages: [],
+                niceCovered: [],
+                niceMissing: [],
               },
             },
           ];

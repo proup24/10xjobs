@@ -33,7 +33,7 @@ const COLUMNS = [
   'jobId',
   'outcome',
   'unverified',
-  'stackScore',
+  'stackMissing',
   'checks',
   'decidedAt',
   'kind',
@@ -180,11 +180,11 @@ describe('match_details', () => {
     });
     await seedMatchOn(a.id, profileA, shared, {
       checks: { a: 1 },
-      stackScore: 0.8,
+      stackMissing: 2,
     });
     await seedMatchOn(b.id, profileB, shared, {
       checks: { b: 1 },
-      stackScore: 0.3,
+      stackMissing: 0,
     });
     const onlyA = await seedDetailedJob();
     await seedMatchOn(a.id, profileA, onlyA);
@@ -297,7 +297,7 @@ describe('match_details', () => {
       postingUrl: 'https://acme.example/job',
       descriptionText: 'Build backend services.',
       checks: { a: 1 },
-      stackScore: 0.8,
+      stackMissing: 2,
       channels: ['ASHBY', 'LINKEDIN_JOB_BOARD'],
     });
   });
@@ -343,7 +343,7 @@ describe('match_details', () => {
   it('shows each user only their own match on a shared job', async () => {
     const rows = await call(b, { p_profile_id: profileB });
     expect(jobIds(rows)).toEqual([jobShared]);
-    expect(rows[0]).toMatchObject({ checks: { b: 1 }, stackScore: 0.3 });
+    expect(rows[0]).toMatchObject({ checks: { b: 1 }, stackMissing: 0 });
   });
 
   it('never returns an unmatched job', async () => {
