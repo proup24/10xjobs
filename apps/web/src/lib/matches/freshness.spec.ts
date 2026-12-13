@@ -16,7 +16,8 @@ const job = (postedAt: string, over: Partial<MatchedJob> = {}): MatchedJob => ({
   postedExact: true,
   channels: [],
   viewed: false,
-  bestStackScore: null,
+  fewestMissing: null,
+  missingUnits: [],
   unverified: false,
   ...over,
 });

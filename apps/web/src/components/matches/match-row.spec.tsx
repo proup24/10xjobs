@@ -13,7 +13,11 @@ const PROFILE_LABELS = {
 
 function renderRow(
   rows = [matchRow()],
-  opts: { showProfiles?: boolean; tierLabel?: string | null } = {},
+  opts: {
+    showProfiles?: boolean;
+    tierLabel?: string | null;
+    techLabel?: (code: string) => string;
+  } = {},
 ) {
   const [grouped] = groupByJob(rows);
   const job = { ...grouped, tierLabel: opts.tierLabel ?? null };
@@ -25,6 +29,7 @@ function renderRow(
       now={new Date(NOW)}
       showProfiles={opts.showProfiles ?? false}
       profileLabels={PROFILE_LABELS}
+      techLabel={opts.techLabel}
     />,
   );
   return screen.getByRole('link');
@@ -39,7 +44,7 @@ describe('MatchRowLink', () => {
       within(link).getByText('Acme · Paris, France · Remote'),
     ).toBeTruthy();
     expect(within(link).getByText('LinkedIn · harvestapi')).toBeTruthy();
-    expect(within(link).getByText('Stack 71%')).toBeTruthy();
+    expect(within(link).queryByText(/^Stack/)).toBeNull();
     expect(within(link).getByText('3 h ago')).toBeTruthy();
     expect(link.getAttribute('aria-current')).toBeNull();
   });
@@ -79,9 +84,56 @@ describe('MatchRowLink', () => {
     expect(within(link).queryByText('Full-stack engineer')).toBeNull();
   });
 
-  it('shows "Stack n/a" for a null score', () => {
-    const link = renderRow([matchRow({ stackScore: null })]);
-    expect(within(link).getByText('Stack n/a')).toBeTruthy();
+  const stackCheck = (detail: Record<string, string[]>) => [
+    { rule: 'stack', outcome: 'pass', reason: 'r', detail },
+  ];
+  it('shows the first three missing technologies and how many more', () => {
+    const link = renderRow([
+      matchRow({
+        stackMissing: 4,
+        checks: stackCheck({
+          mains: [],
+          missing: ['Kafka', 'Docker', 'Redis', 'gRPC'],
+        }),
+      }),
+    ]);
+    expect(
+      within(link).getByText('Missing: Kafka, Docker, Redis +1'),
+    ).toBeTruthy();
+  });
+
+  it('labels the codes of a unit and keeps uncoded text as it is', () => {
+    const link = renderRow(
+      [
+        matchRow({
+          stackMissing: 2,
+          checks: stackCheck({ mains: [], missing: ['go or react', 'Kafka'] }),
+        }),
+      ],
+      { techLabel: (c) => ({ go: 'Go', react: 'React' })[c] ?? c },
+    );
+    expect(within(link).getByText('Missing: Go or React, Kafka')).toBeTruthy();
+  });
+
+  it('shows no Missing line and no Stack number when nothing is missing', () => {
+    const link = renderRow([
+      matchRow({
+        stackMissing: 0,
+        checks: stackCheck({ mains: [], missing: [] }),
+      }),
+    ]);
+    expect(within(link).queryByText(/Missing/)).toBeNull();
+    expect(within(link).queryByText(/Stack/)).toBeNull();
+  });
+
+  it('does not break on a stack check decided before mains', () => {
+    const link = renderRow([
+      matchRow({
+        stackMissing: null,
+        checks: stackCheck({ covered: ['go'], uncovered: [] }),
+      }),
+    ]);
+    expect(within(link).queryByText(/Missing/)).toBeNull();
   });
 
   it('does not show "Unverified"', () => {

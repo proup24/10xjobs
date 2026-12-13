@@ -4,7 +4,7 @@ import {
   POST_VERDICT_REASONS,
 } from '@xjobs/database/enums';
 import { Badge } from '@/components/ui/badge';
-import { stackScoreText } from '@/components/matches/match-row';
+import { MissingLine } from '@/components/matches/match-row';
 import { arrangementLine } from '@/lib/matches/facts';
 import { isNew, postedAge, timeAgo } from '@/lib/matches/freshness';
 import {
@@ -65,6 +65,7 @@ export function PostRow({
   failedReason,
   showProfiles,
   profileLabels,
+  techLabel,
   emailEnv = NO_EMAIL_ENV,
   onOpen,
 }: {
@@ -78,6 +79,7 @@ export function PostRow({
   failedReason: string | null;
   showProfiles: boolean;
   profileLabels: Record<string, string>;
+  techLabel?: (code: string) => string;
   /** The page's sending facts, for the words under Email pending. */
   emailEnv?: EmailEnv;
   /** Opens the post in place on a plain click; `href` still serves a new tab. */
@@ -203,7 +205,7 @@ export function PostRow({
             </Badge>
           ))}
         {how && <span>{how}</span>}
-        {job && <span>Stack {stackScoreText(job.bestStackScore)}</span>}
+        {job && <MissingLine units={job.missingUnits} techLabel={techLabel} />}
         <span className="ml-auto">{age}</span>
       </div>
     </Link>

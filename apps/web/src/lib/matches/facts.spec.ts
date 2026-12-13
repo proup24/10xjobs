@@ -381,29 +381,36 @@ describe('conflictLines', () => {
 });
 
 describe('stackLines', () => {
-  it('labels each code of a unit and keeps uncompared text as is', () => {
+  const label = (c: string) => c.toUpperCase();
+  it('labels each code of a unit and keeps uncoded text as is', () => {
     const checks = [
       {
         rule: 'stack',
         detail: {
-          covered: ['react or vue'],
-          uncovered: ['go'],
+          mains: [{ unit: 'react or vue', covered: true, mainCovered: true }],
+          missing: ['go', 'Kubernetes'],
+          missingLanguages: ['go'],
           niceCovered: ['docker'],
-          notComparable: ['Kubernetes'],
+          niceMissing: ['redis'],
         },
       },
     ];
-    const label = (c: string) => c.toUpperCase();
     expect(stackLines(checks, label)).toEqual({
-      covered: ['REACT or VUE', 'DOCKER'],
-      uncovered: ['GO'],
-      notCompared: ['Kubernetes'],
+      known: true,
+      builtOn: ['REACT or VUE'],
+      missing: ['GO', 'KUBERNETES'],
+      nice: ['DOCKER', 'REDIS'],
     });
-    expect(stackLines(null, label)).toEqual({
-      covered: [],
-      uncovered: [],
-      notCompared: [],
-    });
+  });
+  it('is unknown without a stack check or for one decided before mains', () => {
+    const none = { known: false, builtOn: [], missing: [], nice: [] };
+    expect(stackLines(null, label)).toEqual(none);
+    expect(
+      stackLines(
+        [{ rule: 'stack', detail: { covered: ['a'], score: 0.5 } }],
+        label,
+      ),
+    ).toEqual(none);
   });
 });
 

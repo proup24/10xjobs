@@ -278,33 +278,58 @@ export function conflictLines(
   return out;
 }
 
-/** The stack rule's comparison for one match, with tech codes shown as labels. */
+/**
+ * The stack rule's comparison for one match, with tech codes shown as labels. `known` is false
+ * for a check decided before the matcher kept `mains` (or with no stack check): no lists.
+ */
 export type StackLines = {
-  covered: string[];
-  uncovered: string[];
-  notCompared: string[];
+  known: boolean;
+  builtOn: string[];
+  missing: string[];
+  nice: string[];
 };
+
+/** A unit's words: each code of "a or b" as its label; uncoded text stays as it is. */
+export const unitLabel = (
+  unit: string,
+  techLabel: (code: string) => string,
+): string => unit.split(' or ').map(techLabel).join(' or ');
+
+const strings = (v: unknown): string[] =>
+  arr(v)
+    .map(str)
+    .filter((x): x is string => x !== null);
+
+/** The stack check's detail when it is a `StackDetail` (has `mains`); null for a legacy one. */
+function stackDetail(checks: unknown): Record<string, unknown> | null {
+  const stack = arr(checks)
+    .map(obj)
+    .find((c) => c?.rule === 'stack');
+  const detail = obj(stack?.detail);
+  return detail && Array.isArray(detail.mains) ? detail : null;
+}
+
+/** The units the stack check found missing, unlabelled; empty for a legacy detail. */
+export const missingUnits = (checks: unknown): string[] =>
+  strings(stackDetail(checks)?.missing);
 
 export function stackLines(
   checks: unknown,
   techLabel: (code: string) => string,
 ): StackLines {
-  const stack = arr(checks)
-    .map(obj)
-    .find((c) => c?.rule === 'stack');
-  const detail = obj(stack?.detail);
-  // A unit is "react or vue" when any member counts; word each code.
-  const units = (v: unknown) =>
-    arr(v)
-      .map(str)
-      .filter((x): x is string => x !== null)
-      .map((u) => u.split(' or ').map(techLabel).join(' or '));
+  const detail = stackDetail(checks);
+  if (!detail) return { known: false, builtOn: [], missing: [], nice: [] };
+  const label = (u: string) => unitLabel(u, techLabel);
   return {
-    covered: [...units(detail?.covered), ...units(detail?.niceCovered)],
-    uncovered: units(detail?.uncovered),
-    notCompared: arr(detail?.notComparable)
-      .map(str)
-      .filter((x): x is string => x !== null),
+    known: true,
+    builtOn: arr(detail.mains)
+      .map((m) => str(obj(m)?.unit))
+      .filter((x): x is string => x !== null)
+      .map(label),
+    missing: strings(detail.missing).map(label),
+    nice: [...strings(detail.niceCovered), ...strings(detail.niceMissing)].map(
+      label,
+    ),
   };
 }
 

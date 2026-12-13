@@ -24,7 +24,7 @@ For a role job, `loadCandidate` also reads its post: the verdict confidence of t
 - `rules/`: pure functions, one per criterion (`position.ts`, `seniority.ts`, `location.ts` with `places.ts`, `stack.ts`, `salary.ts` with `convert.ts`, `contract.ts`, `languages.ts`, `posting-language.ts`, `work-authorization.ts`, and `post.ts` for the post role checks) and `decide.ts`. They take everything as arguments, so they run with no database.
 - `repositories/`: every read and write (`matcher.repository.ts`). `testing/memory-matcher.repository.ts` is the in-memory fake.
 - `services/matcher.service.ts`: the entry point. It caches the place hierarchy and the `implies` map for 10 minutes (they change only through `db:vocab`).
-- `config/matcher.config.ts`: `MATCHER_VERSION`, `POST_MAX_AGE_DAYS`, the years margin, the minimum stack score, the backfill window and the sweep settings.
+- `config/matcher.config.ts`: `MATCHER_VERSION`, `POST_MAX_AGE_DAYS`, the years margin, the backfill window and the sweep settings.
 - `controllers/`: the testing endpoints below (served by the API app only).
 - The queue, worker and sweep live in `src/infrastructure/jobs/steps/match/`.
 
@@ -73,14 +73,14 @@ Years fallback: `fail` when `yearsRequired.min` is more than the profile's years
 
 The work places are where the user lives and can work (residence plus work authorizations); "OK too" places are accepted at the user's risk and apply to remote jobs only. Tiers 1 to 3 are qualified. Unsure still never rejects: a tier-4 result resting on an unsure description scope goes to `review` (rule `location`, field `openings`), and its tier is stored as 4. Place overlap means one place contains the other in worldwide ⊃ region ⊃ country ⊃ city ("shares a country"). Residence and work authorization are the work authorization rule's (below), not location's.
 
-**Tech stack.** A requirement is covered when its tag is one of the profile's skills, or is implied by one (`implies`); a requirement without a code is ignored and listed as not comparable. Requirements sharing a `group` are one unit, covered when at least `min` members are. The score over the `main` and `must` units is `sum(importance × mastery/10 if covered, else 0) / sum(importance)`; `nice` units are listed but not scored. When the stack is `unknown` (no main or must requirement with a code, or nothing comparable), `decide` turns it into a `fail` that rests on `techStack` (unsure), so the match goes to `review` (owner, 2026-11-26, Part 4); if the position is `unknown` too, the position check fails, sure: neither the role nor the stack could be verified.
+**Tech stack.** A requirement is covered when its tag is one of the profile's skills, or is implied by one (`implies`); a requirement without a code can never be covered, so it counts as missing and shows by its text. Requirements sharing a `group` are one unit (`a or b`), covered when at least `min` members are. The units are the `main` and `must` requirements (required) and the `nice` ones (listed, never counted). The check has no score: it stores a count of missing technologies, the required units not covered (`job_matches.stackMissing`, null unless the check passed), and lists them in `detail.missing` (a stack fail lists them too). `detail` is a `StackDetail`: `mains` (each main unit, whether covered and whether your main skills cover it), `missing`, `missingLanguages` (missing units made only of languages), `niceCovered` and `niceMissing`. A row decided before this has no `mains`; the web app shows no stack lists for it until the matcher re-decides it. When the stack is `unknown` (no main or must requirement), `decide` turns it into a `fail` that rests on `techStack` (unsure), so the match goes to `review` (owner, 2026-11-26, Part 4); if the position is `unknown` too, the position check fails, sure: neither the role nor the stack could be verified.
 
-| Job                                         | Outcome                                                                              |
-| ------------------------------------------- | ------------------------------------------------------------------------------------ |
-| no `main` or `must` requirement with a code | `unknown`, score `null`                                                              |
-| has `main` units and none is covered        | `fail`                                                                               |
-| score below `MIN_STACK_SCORE` (0.4)         | `fail`, listing the uncovered units, or saying mastery is low when none is uncovered |
-| otherwise                                   | `pass`                                                                               |
+| Job                                                      | Outcome                                                                                         |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| no `main` or `must` requirement                          | `unknown`, missing `null`                                                                       |
+| has `main` units and none is covered by your main skills | `fail`: `built on ...; your main stack is ...`                                                  |
+| a missing unit made only of languages                    | `fail`: `requires ..., which is/are not in your skills`                                         |
+| otherwise                                                | `pass`: `Missing: ...` (or `your skills cover the required stack`); `stackMissing` is the count |
 
 **Salary** compares the job's best pay (`max`, else `min`), converted to the profile's currency and period with the daily rates, to `salaryMin`: `pass` at or above it, `fail` more than `SALARY_MARGIN` (10%) below it, `unknown` within the margin. It is `pass` when the profile sets no minimum (nothing to check), and `unknown` when the job states no salary or no amount, when the pay can't be converted (no rate, or amounts without a currency), and when the best pay is 0 or less.
 

@@ -22,9 +22,16 @@ export type AppCursor = { at: string; jobId: string };
 
 /**
  * A keyset cursor: `k1` and `k2` stay the exact strings the rpc returned (microseconds included);
- * `tier` is the location tier the list sorts by first (9 when the list has none).
+ * `tier` is the location tier the list sorts by first (9 when the list has none), then `missing`
+ * (the missing technologies, 99 when unknown). A cursor cached before `missing` has none.
  */
-export type Cursor = { tier: number; k1: string; k2: string; jobId: string };
+export type Cursor = {
+  tier: number;
+  missing?: number;
+  k1: string;
+  k2: string;
+  jobId: string;
+};
 
 export const listKey = (p: ListParams) =>
   ['list', p.scope, p.list, p.window, p.profile, p.source] as const;

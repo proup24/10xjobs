@@ -1,4 +1,4 @@
-// Mirror of public.email_send_fit (migration 20261213T0100_stack_missing), with the reason named.
+// Mirror of public.email_send_fit (migration 20261213T0048_stack_missing), with the reason named.
 // Keep the two in step: send-fit.cases.ts is run against both.
 
 /**

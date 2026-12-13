@@ -46,7 +46,6 @@ import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { DismissDialog } from './dismiss-dialog';
 import { inPlace } from '@/lib/lists/plain-click';
 import { JobPostings, MergedBadge } from './job-postings';
-import { stackScoreText } from './match-row';
 import { ReportDialog, type Report } from './report-dialog';
 
 const NOT_STATED = 'Not stated';
@@ -470,8 +469,7 @@ export function MatchDetail({
     ['Salary', facts.salary, 'salary'],
   ];
   const noStack =
-    stack.covered.length + stack.uncovered.length + stack.notCompared.length ===
-    0;
+    stack.builtOn.length + stack.missing.length + stack.nice.length === 0;
 
   return (
     <article className="flex min-w-0 flex-col gap-6">
@@ -576,23 +574,21 @@ export function MatchDetail({
         </Tabs>
       )}
 
-      <Section title="Tech stack">
-        <p>Coverage {stackScoreText(shown.stackScore ?? null)}</p>
-        {noStack ? (
-          <p className="text-muted-foreground">
-            Nothing in the job to compare with your stack.
-          </p>
-        ) : (
-          <>
-            <TechList title="You have" items={stack.covered} />
-            <TechList title="You don't" items={stack.uncovered} />
-            <TechList
-              title="Mentioned, not compared"
-              items={stack.notCompared}
-            />
-          </>
-        )}
-      </Section>
+      {stack.known && (
+        <Section title="Tech stack">
+          {noStack ? (
+            <p className="text-muted-foreground">
+              Nothing in the job to compare with your stack.
+            </p>
+          ) : (
+            <>
+              <TechList title="Built on" items={stack.builtOn} />
+              <TechList title="Missing" items={stack.missing} />
+              <TechList title="Nice to have" items={stack.nice} />
+            </>
+          )}
+        </Section>
+      )}
 
       <Section
         title={`${inReview ? 'Checks' : 'Why it matched'} · ${profileLabel(shown.profileId)}`}

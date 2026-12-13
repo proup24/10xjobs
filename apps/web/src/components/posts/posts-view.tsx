@@ -233,6 +233,7 @@ function PostListPane({
   now,
   emailEnv,
   profileLabels,
+  techLabel,
   scrollRoot,
 }: {
   params: ListParams;
@@ -243,6 +244,7 @@ function PostListPane({
   now: Date;
   emailEnv?: EmailEnv;
   profileLabels: Record<string, string>;
+  techLabel: (code: string) => string;
   /** The column the list scrolls in from `md` up; the viewport below it. */
   scrollRoot?: RefObject<HTMLDivElement | null>;
 }) {
@@ -287,6 +289,7 @@ function PostListPane({
               )}
               showProfiles={state.profile === 'all'}
               profileLabels={profileLabels}
+              techLabel={techLabel}
               emailEnv={emailEnv}
             />
           </li>
@@ -554,6 +557,7 @@ export function PostsView({
     refetchOnMount: false,
   }).data;
   const profileLabels = labelsOf(profiles);
+  const techNames = new Map(labels.techs.map((t) => [t.value, t.label]));
 
   return (
     <div className="flex flex-col gap-4">
@@ -605,6 +609,7 @@ export function PostsView({
             now={now}
             emailEnv={emailEnv}
             profileLabels={profileLabels}
+            techLabel={(c) => techNames.get(c) ?? c}
             scrollRoot={view.listColumn.root}
           />
         }

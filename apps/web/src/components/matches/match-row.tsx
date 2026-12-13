@@ -1,14 +1,34 @@
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
-import { arrangementLine } from '@/lib/matches/facts';
+import { arrangementLine, unitLabel } from '@/lib/matches/facts';
 import { isNew, postedAge } from '@/lib/matches/freshness';
 import type { MatchedJob } from '@/lib/matches/group';
 import { channelBadges } from '@/lib/matches/sources';
 import { inPlace } from '@/lib/lists/plain-click';
 import { cn } from '@/lib/utils';
 
-export const stackScoreText = (score: number | null): string =>
-  score === null ? 'n/a' : `${Math.round(score * 100)}%`;
+/** The most missing technologies a card names; the rest show as "+n". */
+const MISSING_SHOWN = 3;
+
+/** "Missing: a, b, c +n" for a card; nothing when the job misses nothing. */
+export function MissingLine({
+  units,
+  techLabel = (c) => c,
+}: {
+  units: string[];
+  techLabel?: (code: string) => string;
+}) {
+  if (units.length === 0) return null;
+  const names = units
+    .slice(0, MISSING_SHOWN)
+    .map((u) => unitLabel(u, techLabel));
+  const more = units.length - MISSING_SHOWN;
+  return (
+    <span className="min-w-0 break-words">
+      {`Missing: ${names.join(', ')}${more > 0 ? ` +${more}` : ''}`}
+    </span>
+  );
+}
 
 /** One job in the list: a link that opens it in the detail. */
 export function MatchRowLink({
@@ -19,6 +39,7 @@ export function MatchRowLink({
   now,
   showProfiles,
   profileLabels,
+  techLabel,
 }: {
   job: MatchedJob;
   href: string;
@@ -28,6 +49,8 @@ export function MatchRowLink({
   now: Date;
   showProfiles: boolean;
   profileLabels: Record<string, string>;
+  /** Turns a tech code into its name for the Missing line; codes show as they are without it. */
+  techLabel?: (code: string) => string;
 }) {
   const first = job.rows[0];
   const meta = [first.companyName, first.location, arrangementLine(first.facts)]
@@ -76,7 +99,7 @@ export function MatchRowLink({
               {profileLabels[r.profileId] ?? 'Profile'}
             </Badge>
           ))}
-        <span>Stack {stackScoreText(job.bestStackScore)}</span>
+        <MissingLine units={job.missingUnits} techLabel={techLabel} />
         <span className="ml-auto">{postedAge(job, now)}</span>
       </div>
     </Link>
