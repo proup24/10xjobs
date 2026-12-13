@@ -150,6 +150,23 @@ describe('sendFit', () => {
         null,
       ),
     ).toEqual({ code: 'location_unconfirmed', why: 'other' }));
+  it('nothing required covered: names the missing units', () =>
+    expect(
+      sendFit(
+        [locationCheck('pass'), stackCheck('pass', [], 0, ['kafka', 'docker'])],
+        null,
+      ),
+    ).toEqual({ code: 'lead_stack_uncovered', missing: ['kafka', 'docker'] }));
+  it('nothing required covered, no missing array: nothing named', () =>
+    expect(
+      sendFit(
+        [
+          locationCheck('pass'),
+          { rule: 'stack', outcome: 'pass', detail: { mains: [] } },
+        ],
+        null,
+      ),
+    ).toEqual({ code: 'lead_stack_uncovered', missing: [] }));
   it('no mains key: nothing missing', () =>
     expect(sendFit([locationCheck('pass'), stackCheck('pass')], null)).toEqual({
       code: 'lead_stack_uncovered',

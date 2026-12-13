@@ -516,7 +516,10 @@ describe('emailRow ordering', () => {
   const stack = {
     rule: 'stack',
     outcome: 'pass',
-    detail: { mains: [{ unit: 'go', covered: true, mainCovered: true }] },
+    detail: {
+      mains: [{ unit: 'go', covered: true, mainCovered: true }],
+      requiredCovered: 1,
+    },
   };
   it('prefers a row that fits over an earlier one the fit holds', () => {
     const held = { outcome: 'qualified', checks: [loc('unknown'), stack] };

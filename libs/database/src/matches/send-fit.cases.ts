@@ -67,8 +67,14 @@ export const unrecognisedCheck = locationCheck(
   UNRECOGNISED_REASON,
 );
 // The stack check as the matcher stores it: detail is StackDetail (mains, missing, ...). With
-// no mains, the detail is a row decided before mains (an empty object).
-export const stackCheck = (outcome: string, mains?: Main[]) => ({
+// no mains, the detail is a row decided before mains (an empty object). `requiredCovered`
+// defaults to the covered mains; `missing` adds `extraMissing` (uncovered must units).
+export const stackCheck = (
+  outcome: string,
+  mains?: Main[],
+  requiredCovered: number = (mains ?? []).filter((m) => m.covered).length,
+  extraMissing: string[] = [],
+) => ({
   rule: 'stack',
   outcome,
   detail:
@@ -76,10 +82,14 @@ export const stackCheck = (outcome: string, mains?: Main[]) => ({
       ? {}
       : {
           mains,
-          missing: mains.filter((m) => !m.covered).map((m) => m.unit),
+          missing: [
+            ...mains.filter((m) => !m.covered).map((m) => m.unit),
+            ...extraMissing,
+          ],
           missingLanguages: [],
           niceCovered: [],
           niceMissing: [],
+          requiredCovered,
         },
 });
 
@@ -215,10 +225,54 @@ export const SEND_FIT_CASES: readonly SendFitCase[] = [
     code: 'lead_stack_uncovered',
   },
   {
-    name: 'stack pass, no main requirement',
-    checks: [locationCheck('pass'), stackCheck('pass', [])],
+    name: 'stack pass, no main requirement, a must covered',
+    checks: [locationCheck('pass'), stackCheck('pass', [], 1, ['docker'])],
     reviewedRule: null,
     code: null,
+  },
+  {
+    name: 'stack pass, no main requirement, nothing required covered',
+    checks: [
+      locationCheck('pass'),
+      stackCheck('pass', [], 0, ['kafka', 'docker']),
+    ],
+    reviewedRule: null,
+    code: 'lead_stack_uncovered',
+  },
+  {
+    name: 'stack pass, nothing required covered but reviewed on stack',
+    checks: [
+      locationCheck('pass'),
+      stackCheck('pass', [], 0, ['kafka', 'docker']),
+    ],
+    reviewedRule: 'stack',
+    code: null,
+  },
+  {
+    name: 'stack pass, no main, written before requiredCovered',
+    checks: [
+      locationCheck('pass'),
+      {
+        rule: 'stack',
+        outcome: 'pass',
+        detail: { mains: [], missing: ['kafka'] },
+      },
+    ],
+    reviewedRule: null,
+    code: 'lead_stack_uncovered',
+  },
+  {
+    name: 'stack pass, requiredCovered not a JSON number',
+    checks: [
+      locationCheck('pass'),
+      {
+        rule: 'stack',
+        outcome: 'pass',
+        detail: { mains: [], missing: [], requiredCovered: '1' },
+      },
+    ],
+    reviewedRule: null,
+    code: 'lead_stack_uncovered',
   },
   {
     name: 'stack pass, a main covered is not a JSON true',

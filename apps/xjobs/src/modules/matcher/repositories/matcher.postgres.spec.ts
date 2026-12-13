@@ -1114,7 +1114,6 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         factsHash: 'h1',
         outcome: 'qualified',
         unverified: false,
-        // Task 5 stores stackMissing; until then it reads back null.
         stackMissing: null,
       });
       expect(stored?.checks).toHaveLength(1);

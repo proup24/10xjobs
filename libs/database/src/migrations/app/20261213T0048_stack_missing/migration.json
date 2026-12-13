@@ -5,10 +5,11 @@
     "stack-missing-details",
     "stack-missing-filtered",
     "stack-missing-keys",
+    "stack-missing-nestjs-implies",
     "stack-missing-page",
     "stack-missing-rows",
     "stack-missing-send-fit"
   ],
   "createdAt": "2026-12-13T00:48:31.313Z",
-  "migrationHash": "55d90334d9d6ff77996f4e76ed629dec4664a5b8d0ff712d0567b73708c3c2b5"
+  "migrationHash": "d2fc5326c6631481a76e164d8fe05f9b5e171879f595fd8aaae384a34e8ab805"
 }

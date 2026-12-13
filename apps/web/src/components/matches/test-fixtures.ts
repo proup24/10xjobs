@@ -54,6 +54,7 @@ export const checks = [
     reason: 'requires go, Kubernetes, which are not in your skills',
     detail: {
       mains: [{ unit: 'typescript', covered: true, mainCovered: true }],
+      requiredCovered: 1,
       missing: ['go', 'Kubernetes'],
       missingLanguages: ['go'],
       niceCovered: ['docker'],

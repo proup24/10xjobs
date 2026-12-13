@@ -1011,6 +1011,7 @@ describe('hand send of a fit-blocked role (send fit)', () => {
                 missingLanguages: [],
                 niceCovered: [],
                 niceMissing: [],
+                requiredCovered: 1,
               },
             },
           ];

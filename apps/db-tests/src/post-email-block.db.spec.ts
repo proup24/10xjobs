@@ -144,6 +144,7 @@ const stackMains = (...covered: boolean[]) => ({
     missingLanguages: [],
     niceCovered: [],
     niceMissing: [],
+    requiredCovered: covered.filter((c) => c).length,
   },
 });
 
@@ -897,7 +898,7 @@ describe('post_email_block', () => {
       await expectBlock(e, 'lead_stack_uncovered');
     });
 
-    it('lead_stack_uncovered: every main unit must be covered', async () => {
+    it('lead_stack_uncovered: every main unit and some required unit must be covered', async () => {
       const e = await seedEmailable();
       await setChecks(
         e.matchId,
@@ -906,8 +907,16 @@ describe('post_email_block', () => {
       await expectBlock(e, 'lead_stack_uncovered');
       await setChecks(e.matchId, fitChecks({ stack: stackMains(true, true) }));
       await expectBlock(e, null);
-      // No main requirement: the pass is enough.
-      await setChecks(e.matchId, fitChecks({ stack: stackMains() }));
+      // No main requirement: the pass is enough once a must unit is covered.
+      const noMain = stackMains();
+      await setChecks(e.matchId, fitChecks({ stack: noMain }));
+      await expectBlock(e, 'lead_stack_uncovered');
+      await setChecks(
+        e.matchId,
+        fitChecks({
+          stack: { detail: { ...noMain.detail, requiredCovered: 1 } },
+        }),
+      );
       await expectBlock(e, null);
     });
 

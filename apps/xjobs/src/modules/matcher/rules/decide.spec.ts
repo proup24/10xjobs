@@ -447,7 +447,7 @@ describe('decide', () => {
     expect(d.unverified).toBe(false);
   });
 
-  it('golden 1288: fullstack job is rejected on position and stack', () => {
+  it('golden 1288: fullstack job is rejected on position; the stack passes', () => {
     const file = join(__dirname, '../../processor/golden/cases/1288.json');
     const { expected } = JSON.parse(readFileSync(file, 'utf8'));
     const doc = factsDoc((x) => {
@@ -484,7 +484,8 @@ describe('decide', () => {
     const by = Object.fromEntries(d.checks.map((c) => [c.rule, c.outcome]));
     expect(d.outcome).toBe('rejected');
     expect(by.position).toBe('fail');
-    expect(by.stack).toBe('fail');
+    // Python main covers rule 1, and NestJS implies TypeScript, so rule 2 passes too.
+    expect(by.stack).toBe('pass');
     expect(d.unverified).toBe(false);
     expect(by.seniority).toBe('unknown');
     // A remote opening with no region stated is tier 2.

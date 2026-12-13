@@ -25,6 +25,9 @@ import {
 //   with every main covered (decision 22); a row decided before mains is held.
 // - match_details (20261212T0300_match_tiers_lists): returns "stackMissing" in place of
 //   "stackScore" (a new return type: dropped and created, grants as in 20261204T1716_paged_lists).
+// - email_send_fit also needs detail.requiredCovered (a JSON number) above 0: a pass with no
+//   main unit and no main or must unit covered is held; a detail without it reads as 0.
+// - tech_tags: nestjs implies typescript (with 20261212T0449_stack_profile_skills's implies).
 
 const matchListKeys = String.raw`DROP FUNCTION IF EXISTS public.match_list_keys(text, text, uuid);
 CREATE FUNCTION public.match_list_keys(p_scope text, p_list text, p_profile_id uuid)
@@ -629,9 +632,10 @@ AS $function$
                               ELSE false
                          END) IS NOT TRUE THEN 'location_unconfirmed'
            -- Automatic only on a stack pass with every main unit covered by your technologies
-           -- (detail.mains[].covered a JSON true); missing must units are allowed, and a job
-           -- with no main unit needs only the pass. A row decided before mains (no mains array)
-           -- is sent by hand.
+           -- (detail.mains[].covered a JSON true) and at least one main or must unit covered
+           -- (detail.requiredCovered a JSON number above 0; absent or not a number holds);
+           -- missing must units are allowed. A row decided before mains (no mains array) is
+           -- sent by hand.
            WHEN p_reviewed_rule IS DISTINCT FROM 'stack'
                 AND NOT (CASE
                            WHEN c.stack ->> 'outcome' = 'pass'
@@ -640,6 +644,11 @@ AS $function$
                              SELECT 1
                                FROM jsonb_array_elements(c.stack -> 'detail' -> 'mains') u
                               WHERE (u -> 'covered') IS DISTINCT FROM 'true'::jsonb)
+                                AND CASE
+                                      WHEN jsonb_typeof(c.stack -> 'detail' -> 'requiredCovered') = 'number'
+                                      THEN (c.stack -> 'detail' ->> 'requiredCovered')::numeric > 0
+                                      ELSE false
+                                    END
                            ELSE false
                          END) THEN 'lead_stack_uncovered'
          END
@@ -653,7 +662,21 @@ AS $function$
 $function$;
 REVOKE EXECUTE ON FUNCTION public.email_send_fit(jsonb, text) FROM PUBLIC, anon, authenticated;`;
 
-const op = (invariantId: string, id: string, label: string, sqlText: string) =>
+// Idempotent: added only when both codes are approved tags and it is not there yet.
+const nestjsImpliesTypescript = String.raw`UPDATE public.tech_tags t
+   SET implies = t.implies || 'typescript'::text
+ WHERE t.code = 'nestjs'
+   AND t.status = 'approved'
+   AND NOT ('typescript' = ANY (t.implies))
+   AND EXISTS (SELECT 1 FROM public.tech_tags x WHERE x.code = 'typescript' AND x.status = 'approved');`;
+
+const op = (
+  invariantId: string,
+  id: string,
+  label: string,
+  sqlText: string,
+  table = 'job_matches',
+) =>
   rawSql({
     id,
     invariantId,
@@ -661,7 +684,7 @@ const op = (invariantId: string, id: string, label: string, sqlText: string) =>
     operationClass: 'data',
     target: {
       id: 'postgres',
-      details: { schema: 'public', objectType: 'table', name: 'job_matches' },
+      details: { schema: 'public', objectType: 'table', name: table },
     },
     precheck: [],
     execute: [{ description: label, sql: sqlText }],
@@ -724,7 +747,7 @@ export default class M extends Migration<Start, End> {
       op(
         'stack-missing-send-fit',
         'functions.email_send_fit_mains',
-        'email_send_fit: a stack pass with every main covered',
+        'email_send_fit: a stack pass with every main and some required covered',
         emailSendFit,
       ),
       op(
@@ -732,6 +755,13 @@ export default class M extends Migration<Start, End> {
         'functions.match_details_stack_missing',
         'match_details: stackMissing in place of stackScore',
         matchDetails,
+      ),
+      op(
+        'stack-missing-nestjs-implies',
+        'data.tech_tags_nestjs_implies_typescript',
+        'tech_tags: nestjs implies typescript',
+        nestjsImpliesTypescript,
+        'tech_tags',
       ),
     ];
   }

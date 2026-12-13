@@ -39,6 +39,19 @@ const mainsOf = (
   );
 };
 
+// How many main and must units your technologies cover (StackDetail.requiredCovered); 0 when
+// it is not a JSON number (a detail written before the field).
+const requiredCoveredOf = (detail: unknown): number =>
+  isObject(detail) && typeof detail['requiredCovered'] === 'number'
+    ? detail['requiredCovered']
+    : 0;
+
+// The stack check's missing units (StackDetail.missing), strings only; [] when absent.
+const missingOf = (detail: unknown): string[] =>
+  isObject(detail) && Array.isArray(detail['missing'])
+    ? detail['missing'].filter((x): x is string => typeof x === 'string')
+    : [];
+
 // The location check's detail is `{ tier, openings }`; rows decided before tiers hold the
 // openings array itself.
 const openingsOf = (detail: unknown): unknown =>
@@ -98,10 +111,12 @@ export function sendFit(
     return { code: 'location_unconfirmed', ...locationWhy(location, tier) };
   }
 
-  // Automatic only on a stack pass with every main unit covered (spec 2026-12-12 decision 22);
-  // missing must units are allowed. A row decided before mains is held.
+  // Automatic only on a stack pass with every main unit covered (spec 2026-12-12 decision 22)
+  // and at least one main or must unit covered (detail.requiredCovered, a JSON number; absent
+  // reads as 0); missing must units are allowed. A row decided before mains is held.
   if (reviewedRule !== 'stack') {
-    const mains = mainsOf(stack?.['detail']);
+    const detail = stack?.['detail'];
+    const mains = mainsOf(detail);
     const fits =
       stack?.['outcome'] === 'pass' &&
       mains !== null &&
@@ -113,6 +128,8 @@ export function sendFit(
           !m.covered && m.unit !== null ? [m.unit] : [],
         ),
       };
+    if (!(requiredCoveredOf(detail) > 0))
+      return { code: 'lead_stack_uncovered', missing: missingOf(detail) };
   }
   return null;
 }

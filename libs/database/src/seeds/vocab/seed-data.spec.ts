@@ -143,6 +143,7 @@ describe('processor seed data', () => {
     ['rails', 'ruby'],
     ['dotnet', 'csharp'],
     ['nestjs', 'nodejs'],
+    ['nestjs', 'typescript'],
     ['express', 'nodejs'],
     ['nodejs', 'javascript'],
     ['nextjs', 'react'],

@@ -18,9 +18,14 @@ const MIGRATION = join(
   '../../../libs/database/src/migrations/app/20261212T0449_stack_profile_skills/ops.json',
 );
 
+const STACK_MISSING = join(
+  __dirname,
+  '../../../libs/database/src/migrations/app/20261213T0048_stack_missing/ops.json',
+);
+
 /** One data op's SQL, read from the migration so the test runs what ships. */
-function opSql(id: string): string {
-  const ops = JSON.parse(readFileSync(MIGRATION, 'utf8')) as {
+function opSql(id: string, migration = MIGRATION): string {
+  const ops = JSON.parse(readFileSync(migration, 'utf8')) as {
     id: string;
     execute: { sql: string }[];
   }[];
@@ -265,6 +270,55 @@ describe('tech_tags language flag and implies', () => {
       expect((await tag(db, 'fastapi')).implies).toEqual(['python']);
       expect((await tag(db, 'nextjs')).implies).toEqual(['react']);
       expect((await tag(db, 'nestjs')).implies).toEqual(['rest', 'nodejs']);
+    });
+  });
+});
+
+describe('nestjs implies typescript (20261213T0048_stack_missing)', () => {
+  const implies = async (db: pg.Client, code: string) => {
+    const { rows } = await db.query(
+      `SELECT implies FROM public.tech_tags WHERE code = $1`,
+      [code],
+    );
+    return (rows[0] as { implies: string[] }).implies;
+  };
+  const op = () =>
+    opSql('data.tech_tags_nestjs_implies_typescript', STACK_MISSING);
+
+  it('the seed has nestjs imply typescript, and nextjs does not', async () => {
+    await withCatalog(async (db) => {
+      expect(await implies(db, 'nestjs')).toContain('typescript');
+      expect(await implies(db, 'nextjs')).not.toContain('typescript');
+    });
+  });
+
+  it('the migration appends typescript once', async () => {
+    await rolledBack(async (db) => {
+      await db.query(
+        `UPDATE public.tech_tags SET implies = '{rest,nodejs}' WHERE code = 'nestjs'`,
+      );
+      // Twice: the second run changes nothing.
+      await db.query(op());
+      await db.query(op());
+      expect(await implies(db, 'nestjs')).toEqual([
+        'rest',
+        'nodejs',
+        'typescript',
+      ]);
+      expect(await implies(db, 'nextjs')).not.toContain('typescript');
+    });
+  });
+
+  it('the migration adds nothing while typescript is not approved', async () => {
+    await rolledBack(async (db) => {
+      await db.query(
+        `UPDATE public.tech_tags SET implies = '{rest,nodejs}' WHERE code = 'nestjs'`,
+      );
+      await db.query(
+        `UPDATE public.tech_tags SET status = 'proposed' WHERE code = 'typescript'`,
+      );
+      await db.query(op());
+      expect(await implies(db, 'nestjs')).toEqual(['rest', 'nodejs']);
     });
   });
 });

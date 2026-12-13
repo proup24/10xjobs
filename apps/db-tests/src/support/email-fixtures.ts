@@ -53,6 +53,7 @@ export const SEND_FIT_CHECKS = [
       missingLanguages: [],
       niceCovered: [],
       niceMissing: [],
+      requiredCovered: 1,
     },
   },
 ];

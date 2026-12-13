@@ -297,6 +297,97 @@ describe('checkStack', () => {
     });
   });
 
+  describe('requiredCovered', () => {
+    it('counts the covered main and must units', () => {
+      const r = run(
+        stackOf([
+          req('typescript', 'main'),
+          req('react', 'must'),
+          req('kafka', 'must'),
+          req('python', 'nice'),
+        ]),
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(detail(r).requiredCovered).toBe(2);
+    });
+
+    it('is 0 on a pass with no main unit and nothing required covered', () => {
+      const r = run(stackOf([req('kafka', 'must'), req('docker', 'must')]));
+      expect(r.check.outcome).toBe('pass');
+      expect(detail(r).mains).toEqual([]);
+      expect(detail(r).requiredCovered).toBe(0);
+    });
+  });
+
+  describe('duplicates', () => {
+    it('an ungrouped code listed twice is one unit', () => {
+      const r = run(
+        stackOf([
+          req('typescript', 'main'),
+          req('kafka', 'must'),
+          req('kafka', 'must'),
+        ]),
+      );
+      expect(detail(r).missing).toEqual(['kafka']);
+      expect(r.missing).toBe(1);
+      expect(r.check.reason).toBe('Missing: kafka');
+    });
+
+    it('the merged unit keeps the highest kind', () => {
+      const r = run(stackOf([req('kafka', 'nice'), req('kafka', 'main')]));
+      expect(detail(r).mains).toEqual([
+        { unit: 'kafka', covered: false, mainCovered: false },
+      ]);
+      expect(detail(r).niceMissing).toEqual([]);
+    });
+
+    it('the merged unit is unsure only when every copy is', () => {
+      const oneSure = run(
+        stackOf([
+          req('spring', 'main', { confidence: 'unsure' }),
+          req('spring', 'must'),
+        ]),
+      );
+      expect(oneSure.check).toMatchObject({ outcome: 'fail', unsure: false });
+      const allUnsure = run(
+        stackOf([
+          req('spring', 'main', { confidence: 'unsure' }),
+          req('spring', 'must', { confidence: 'unsure' }),
+        ]),
+      );
+      expect(allUnsure.check).toMatchObject({ outcome: 'fail', unsure: true });
+    });
+
+    it('uncoded requirements merge by identical text', () => {
+      const r = run(
+        stackOf([
+          req('typescript', 'main'),
+          req(null, 'must', { text: 'TaskRouter' }),
+          req(null, 'must', { text: 'TaskRouter' }),
+          req(null, 'must', { text: 'Twilio' }),
+        ]),
+      );
+      expect(detail(r).missing).toEqual(['TaskRouter', 'Twilio']);
+    });
+
+    it('a code listed twice in a group counts once toward min', () => {
+      const r = run(
+        stackOf(
+          [
+            req('python', 'main', { group: 'g' }),
+            req('python', 'main', { group: 'g' }),
+            req('ruby', 'main', { group: 'g' }),
+          ],
+          [{ id: 'g', min: 2 }],
+        ),
+      );
+      expect(r.check.outcome).toBe('fail');
+      expect(detail(r).mains).toEqual([
+        { unit: 'python or ruby', covered: false, mainCovered: false },
+      ]);
+    });
+  });
+
   describe('unsure', () => {
     it('an unsure fact makes a pass unsure', () => {
       const r = run(
@@ -328,11 +419,25 @@ describe('checkStack', () => {
       });
     });
 
-    it('a fail decided by an unsure main requirement is unsure', () => {
+    it('a rule-1 fail is sure when one main unit is sure, even beside an unsure one', () => {
       const r = run(
         stackOf([
-          req('java', 'main', { confidence: 'unsure' }),
-          req('spring', 'main'),
+          req('spring', 'main', { confidence: 'unsure' }),
+          req('kafka', 'main'),
+        ]),
+      );
+      expect(r.check).toMatchObject({
+        outcome: 'fail',
+        unsure: false,
+        unsureField: null,
+      });
+    });
+
+    it('a rule-1 fail is unsure when every main unit is unsure', () => {
+      const r = run(
+        stackOf([
+          req('spring', 'main', { confidence: 'unsure' }),
+          req('kafka', 'main', { confidence: 'unsure' }),
         ]),
       );
       expect(r.check).toMatchObject({

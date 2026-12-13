@@ -18,6 +18,12 @@ export interface StackDetail {
   missingLanguages: string[];
   niceCovered: string[];
   niceMissing: string[];
+  /**
+   * How many main and must units your technologies cover. The automatic email needs at least
+   * one (a pass with no main unit and nothing required covered is held); a detail without it
+   * (written before the field) reads as 0.
+   */
+  requiredCovered: number;
 }
 
 type Kind = Requirement['kind'];
@@ -30,7 +36,10 @@ interface Unit {
   codes: (string | null)[];
   /** Each member's label: its code, or its text when uncoded. */
   labels: string[];
-  /** Whether any member requirement is unsure. */
+  /**
+   * Whether the unit is unsure: in a group, any member requirement is; outside a group (the
+   * same technology listed more than once), every copy is.
+   */
   unsure: boolean;
 }
 
@@ -45,28 +54,45 @@ function technologies(skills: MatchSkill[], tech: TechInfo): Set<string> {
   return out;
 }
 
-/** Requirements sharing a group are one unit; every other requirement is its own. */
+/**
+ * Requirements sharing a group are one unit, each technology counted once in it. Every other
+ * requirement is its own unit, except that the same technology listed again outside a group
+ * (same code, or same text when uncoded) joins the first one, at the highest kind. Units keep
+ * the order they first appear in.
+ */
 function unitsOf(stack: TechStack): Unit[] {
   const minOf = new Map(stack.groups.map((g) => [g.id, g.min]));
   const units = new Map<string, Unit>();
-  stack.requirements.forEach((r, i) => {
-    const key = r.group === null ? `#${i}` : `g:${r.group}`;
+  for (const r of stack.requirements) {
+    const code = r.technology.code;
+    const label = code ?? r.technology.text;
+    const member = code !== null ? `c:${code}` : `t:${label}`;
+    const group = r.group;
+    const grouped = group !== null;
+    const key = grouped ? `g:${group}` : member;
+    const unsure = r.confidence === 'unsure';
     let unit = units.get(key);
     if (!unit) {
       unit = {
         kind: r.kind,
-        min: r.group === null ? 1 : (minOf.get(r.group) ?? 1),
+        min: group !== null ? (minOf.get(group) ?? 1) : 1,
         codes: [],
         labels: [],
-        unsure: false,
+        unsure,
       };
       units.set(key, unit);
+    } else {
+      unit.unsure = grouped ? unit.unsure || unsure : unit.unsure && unsure;
     }
     if (KIND_RANK[r.kind] > KIND_RANK[unit.kind]) unit.kind = r.kind;
-    if (r.confidence === 'unsure') unit.unsure = true;
-    unit.codes.push(r.technology.code);
-    unit.labels.push(r.technology.code ?? r.technology.text);
-  });
+    const seen = unit.codes.some((c, i) =>
+      code !== null ? c === code : c === null && unit.labels[i] === label,
+    );
+    if (!seen) {
+      unit.codes.push(code);
+      unit.labels.push(label);
+    }
+  }
   return [...units.values()];
 }
 
@@ -78,7 +104,8 @@ function unitsOf(stack: TechStack): Unit[] {
  *
  * `confidence` is the tech stack fact's own: an unsure fact makes any outcome unsure. A
  * fail is otherwise unsure only when every rule that fails rests on an unsure unit (rule 1:
- * some main unit is unsure; rule 2: every failing language unit is).
+ * every main unit is unsure, since a sure uncovered main keeps it failing whatever the unsure
+ * ones are; rule 2: every failing language unit is).
  */
 export function checkStack(
   stack: TechStack | null,
@@ -115,6 +142,7 @@ export function checkStack(
     missingLanguages: languageFails.map(label),
     niceCovered: nice.filter((u) => coveredBy(u, yours)).map(label),
     niceMissing: nice.filter((u) => !coveredBy(u, yours)).map(label),
+    requiredCovered: required.length - uncovered.length,
   };
   const jobValue = required.map(label);
 
@@ -141,7 +169,7 @@ export function checkStack(
   const rule2Fails = languageFails.length > 0;
   if (rule1Fails || rule2Fails) {
     const surely =
-      (rule1Fails && !mainUnits.some((u) => u.unsure)) ||
+      (rule1Fails && mainUnits.some((u) => !u.unsure)) ||
       languageFails.some((u) => !u.unsure);
     const reason = rule1Fails
       ? `built on ${mainUnits.map(label).join(', ')}; ${

@@ -110,6 +110,7 @@
     "stack-missing-filtered",
     "stack-missing-page",
     "stack-missing-send-fit",
-    "stack-missing-details"
+    "stack-missing-details",
+    "stack-missing-nestjs-implies"
   ]
 }
