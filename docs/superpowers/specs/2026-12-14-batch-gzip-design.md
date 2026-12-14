@@ -10,7 +10,7 @@ On 2026-12-14 at 10:17 UTC the Europe remote job-board run (Apify run `hIyqUaVXj
 
 - The cloud project's upload limit is 50 MB, the Free plan's ceiling, so it cannot be raised (owner, 2026-12-14). The `collection-batches` bucket has no limit of its own.
 - Job-board batch files take about 16 KiB per row (harvestapi, last 30 days: daily averages 14.4–19.3 KiB). Posts take about 4 KiB, Indeed about 14 KiB.
-- The same tick stored a 2,322-row file of 40.89 MiB (about 43 MB), so the limit is already close. At about $0.33 per 1,000 rows, the failed run held about 1,850 rows (the brief's "617 rows" is wrong).
+- The same tick stored a 2,322-row file of 40.89 MiB (about 43 MB), so the limit is already close. The failed run fetched 617 rows ($0.618, $0.001 a row), but its file holds each row once per member search, and its segment has 6 members: 3,702 entries, about 58 MB. (An earlier revision of this spec said about 1,850 rows; the run's record shows 617.)
 - One run has at most one batch (`CollectionBatch.segmentRunId` is unique), and a failed run keeps its `apifyRunId`, window and `queryIds`.
 
 ## Goals
