@@ -247,7 +247,7 @@ describe.skipIf(!url)('PrismaRetentionRepository history steps', () => {
       unverified: false,
       reviewRule: null,
       reviewField: null,
-      stackScore: '0.5',
+      stackMissing: 0,
       checks: [],
       decidedAt: now,
       profileVersion: profile.matchVersion,

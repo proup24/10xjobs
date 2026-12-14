@@ -432,11 +432,11 @@ describe.skipIf(!url)('activity in PostgreSQL', () => {
     await exec(
       db.raw.sql`INSERT INTO job_matches
           (id, "userId", "profileId", "jobId", "extractionId", "matcherVersion",
-           outcome, unverified, "reviewRule", "reviewField", "stackScore", checks,
+           outcome, unverified, "reviewRule", "reviewField", "stackMissing", checks,
            "decidedAt", "createdAt", "updatedAt")
         VALUES (${id}::uuid, ${userId}::uuid, ${profileId}::uuid, ${job.jobId}::uuid,
           ${job.extractionId}::uuid, 1, ${outcome}::text, false,
-          NULLIF(${review}::text, ''), NULLIF(${review}::text, ''), 0.5, '[]'::jsonb,
+          NULLIF(${review}::text, ''), NULLIF(${review}::text, ''), 0, '[]'::jsonb,
           ${(over.decidedAt ?? MATCHED).toISOString()}::timestamptz, now(), now())`,
     );
     return id;

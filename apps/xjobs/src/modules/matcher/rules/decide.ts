@@ -7,7 +7,7 @@ import { checkBlockedAuthor, checkHiringVerdict, checkPostAge } from './post';
 import { checkPostingLanguage } from './posting-language';
 import { checkCurrency, checkSalary } from './salary';
 import { checkSeniority } from './seniority';
-import { checkStack, type ImpliesMap } from './stack';
+import { checkStack, type TechInfo } from './stack';
 import {
   restsOn,
   type Check,
@@ -20,7 +20,7 @@ import { checkWorkAuthorization } from './work-authorization';
 
 export interface MatchContext {
   places: PlaceIndex;
-  implies: ImpliesMap;
+  tech: TechInfo;
   /** Units of each currency per one USD. */
   rates: Map<string, number>;
 }
@@ -34,7 +34,8 @@ export interface Decision {
   unverified: boolean;
   /** On `review`: the first unsure failing check, in rule order, and the fact it rests on. */
   review: { rule: RuleName; field: string } | null;
-  stackScore: number | null;
+  /** On a stack pass, the number of missing main and must units; otherwise null. */
+  stackMissing: number | null;
   /** The location check's tier, whatever the outcome. */
   locationTier: LocationTier;
   /**
@@ -55,7 +56,7 @@ export function decide(
   const stack = checkStack(
     doc.techStack.value,
     profile.skills,
-    ctx.implies,
+    ctx.tech,
     doc.techStack.confidence,
   );
   const stackUnknown = stack.check.outcome === 'unknown';
@@ -122,7 +123,7 @@ export function decide(
       outcome === 'review' && doubt
         ? { rule: doubt.rule, field: doubt.unsureField }
         : null,
-    stackScore: stack.score,
+    stackMissing: stack.missing,
     locationTier,
     checks,
   };

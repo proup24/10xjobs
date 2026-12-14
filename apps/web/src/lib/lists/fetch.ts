@@ -83,6 +83,10 @@ export async function fetchListPage(
     // Only a cursor from a tiered page sends the tier: the first page then also reads a
     // database still on the function without p_after_tier (the web deploys first).
     ...(typeof after?.tier === 'number' ? { p_after_tier: after.tier } : {}),
+    // The list orders by (tier, missing): the page after a row needs both.
+    ...(typeof after?.tier === 'number' && typeof after.missing === 'number'
+      ? { p_after_missing: after.missing }
+      : {}),
     p_after_k1: (after?.k1 ?? null) as string,
     p_after_k2: (after?.k2 ?? null) as string,
     p_after_job: (after?.jobId ?? null) as string,
@@ -94,7 +98,13 @@ export async function fetchListPage(
   const next: Cursor | null =
     rows.length < limit || !last
       ? null
-      : { tier: last.tier, k1: last.k1, k2: last.k2, jobId: last.jobId };
+      : {
+          tier: last.tier,
+          missing: last.missing,
+          k1: last.k1,
+          k2: last.k2,
+          jobId: last.jobId,
+        };
   const empty: ListPage = {
     items: [],
     jobs: [],

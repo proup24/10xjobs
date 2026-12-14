@@ -10,6 +10,7 @@ export function MatchList({
   now,
   showProfiles,
   profileLabels,
+  techLabel,
   label = 'Matches',
 }: {
   jobs: MatchedJob[];
@@ -20,6 +21,7 @@ export function MatchList({
   now: Date;
   showProfiles: boolean;
   profileLabels: Record<string, string>;
+  techLabel?: (code: string) => string;
   /** The list's accessible name. */
   label?: string;
 }) {
@@ -35,6 +37,7 @@ export function MatchList({
             now={now}
             showProfiles={showProfiles}
             profileLabels={profileLabels}
+            techLabel={techLabel}
           />
         </li>
       ))}

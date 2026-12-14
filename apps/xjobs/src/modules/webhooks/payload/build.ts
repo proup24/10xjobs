@@ -10,7 +10,8 @@ export interface PayloadInput {
     /** `job_matches.checks`, as stored. */
     checks: unknown;
     unverified: boolean;
-    stackScore: number | null;
+    /** `job_matches.stackMissing`; null when the stack check did not pass, or decided before it. */
+    stackMissing: number | null;
     /** `job_matches.locationTier`; null on a match decided before tiers. */
     locationTier: 1 | 2 | 3 | 4 | null;
     trigger: WebhookTrigger;
@@ -70,7 +71,16 @@ export interface WebhookPayloadV1 {
   match: {
     id: string;
     unverified: boolean;
-    stackScore: number | null;
+    /**
+     * How many of the job's main and must technologies you do not have, on a stack pass; null
+     * when the stack check did not pass, or the match was decided before the count.
+     */
+    stackMissing: number | null;
+    /**
+     * The job's main and must technologies you do not have, labelled, in reading order (a group
+     * reads "C# or .NET"); empty when none, or when the match has no stack detail.
+     */
+    missing: string[];
     /**
      * The location tier: 1 open anywhere, or open to where you live or can work, or a hybrid or
      * onsite fit; 2 region not stated or not recognised; 3 limited to one of your OK-too places
@@ -235,6 +245,22 @@ function salary(facts: unknown): WebhookPayloadV1['job']['salary'] {
   };
 }
 
+/**
+ * The stack check's `detail.missing` (StackDetail: tag codes, "a or b" for a group, raw text for
+ * an uncoded requirement), each code replaced by its label.
+ */
+function missingLabels(checks: unknown, labels: Labels): string[] {
+  if (!Array.isArray(checks)) return [];
+  const stack = checks.find((c) => isObject(c) && c.rule === 'stack');
+  const detail = isObject(stack) ? stack.detail : null;
+  if (!isObject(detail) || !Array.isArray(detail.missing)) return [];
+  const label = (code: string) =>
+    labels.techs.find((t) => t.value === code)?.label ?? code;
+  return detail.missing.flatMap((m) =>
+    typeof m === 'string' ? [m.split(' or ').map(label).join(' or ')] : [],
+  );
+}
+
 function techStack(facts: unknown): string[] | null {
   const v = factValue(facts, 'techStack');
   if (!isObject(v) || !Array.isArray(v.requirements)) return null;
@@ -354,7 +380,8 @@ function build(
     match: match && {
       id: match.id,
       unverified: match.unverified,
-      stackScore: match.stackScore,
+      stackMissing: match.stackMissing,
+      missing: missingLabels(match.checks, labels),
       locationTier: match.locationTier,
       reasons: checkLines(match.checks, labels).map(({ rule, mark, text }) => ({
         check: rule,
@@ -422,7 +449,7 @@ const EXAMPLE_INPUT: PayloadInput = {
   match: {
     id: NIL,
     unverified: false,
-    stackScore: 0.72,
+    stackMissing: 0,
     locationTier: 1,
     trigger: 'decision',
     checks: [

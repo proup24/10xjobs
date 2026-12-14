@@ -1557,7 +1557,7 @@ export const SEED_TECH_EXTRAS: Record<
   angular: { family: 'js_ts', implies: [] },
   svelte: { family: 'js_ts', implies: [] },
   nodejs: { family: 'js_ts', implies: ['javascript'] },
-  nestjs: { family: 'js_ts', implies: ['rest', 'nodejs'] },
+  nestjs: { family: 'js_ts', implies: ['rest', 'nodejs', 'typescript'] },
   express: { family: 'js_ts', implies: ['rest', 'nodejs'] },
   react_native: { family: 'js_ts', implies: ['react'] },
   python: { family: 'python', implies: [], isLanguage: true },

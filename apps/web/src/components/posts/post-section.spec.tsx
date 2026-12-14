@@ -350,15 +350,15 @@ describe('PostSection', () => {
 });
 
 describe('PostSection send fit words', () => {
-  const unit = (code: string, importance: number, mastery: number | null) => ({
+  const unit = (code: string, covered: boolean) => ({
     unit: code,
-    importance,
-    mastery,
+    covered,
+    mainCovered: covered,
   });
-  const stack = (units: unknown[]) => ({
+  const stack = (mains: unknown[]) => ({
     rule: 'stack',
     outcome: 'pass',
-    detail: { units },
+    detail: { mains, missing: [], missingLanguages: [] },
   });
   const loc = (detail: unknown) => ({
     rule: 'location',
@@ -371,11 +371,10 @@ describe('PostSection send fit words', () => {
       openings: [{ places: [{ kind: 'country', code: 'FR' }] }],
     }),
     stack([
-      unit('csharp', 9, null),
-      unit('dotnet', 9, null),
-      unit('react', 8, 10),
-      unit('typescript', 8, 10),
-      unit('azure', 6, null),
+      unit('csharp', false),
+      unit('dotnet', false),
+      unit('react', true),
+      unit('typescript', true),
     ]),
   ];
   const label = (c: string) => ({ csharp: 'C#', dotnet: '.NET' })[c] ?? c;

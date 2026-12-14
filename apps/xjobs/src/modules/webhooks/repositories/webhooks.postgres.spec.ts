@@ -259,12 +259,12 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     await db.execute(
       db.raw.sql`INSERT INTO job_matches
           (id, "userId", "profileId", "jobId", "extractionId", "matcherVersion",
-           outcome, unverified, "reviewRule", "reviewField", "stackScore", checks,
+           outcome, unverified, "reviewRule", "reviewField", "stackMissing", checks,
            "decidedAt", "createdAt", "updatedAt")
         VALUES (${matchId}::uuid, ${userId}::uuid, ${profileId}::uuid, ${job.jobId}::uuid,
           ${job.extractionId}::uuid, 1, ${outcome}::text, false,
           NULLIF(${review ? 'seniority' : ''}::text, ''), NULLIF(${review ? 'seniority' : ''}::text, ''),
-          0.725,
+          3,
           ${JSON.stringify([{ rule: 'position', outcome: 'pass', reason: 'fits' }])}::jsonb,
           now(), now(), now())`
         .affectedCount()
@@ -318,7 +318,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     expect(input?.match).toMatchObject({
       id: s.matchId,
       trigger: 'review',
-      stackScore: 0.725,
+      stackMissing: 3,
       unverified: false,
     });
     expect(input?.job).toMatchObject({

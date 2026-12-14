@@ -43,6 +43,42 @@ function renderRow(tierLabel: string | null) {
 }
 
 describe('PostRow', () => {
+  it('shows the missing technologies in place of the stack score', () => {
+    const [item] = matchedJobItems(
+      groupByJob([
+        matchRow({
+          kind: 'post_role',
+          postedAt: hoursAgo(2),
+          stackMissing: 4,
+          checks: [
+            {
+              rule: 'stack',
+              outcome: 'pass',
+              reason: 'r',
+              detail: { mains: [], missing: ['a', 'b', 'c', 'd'] },
+            },
+          ],
+        }),
+      ]),
+    );
+    render(
+      <PostRow
+        item={item}
+        list="matches"
+        extras={undefined}
+        href="/posts?job=J"
+        selected={false}
+        now={new Date(NOW)}
+        failedReason={null}
+        showProfiles={false}
+        profileLabels={{}}
+      />,
+    );
+    const link = screen.getByRole('link');
+    expect(within(link).getByText('Missing: a, b, c +1')).toBeTruthy();
+    expect(within(link).queryByText(/^Stack/)).toBeNull();
+  });
+
   it('shows the location tier label of a tier 3 role, as the job card does, and none without one', () => {
     const label = 'US only, the form may ask for work authorization';
     expect(within(renderRow(label)).getByText(label)).toBeTruthy();

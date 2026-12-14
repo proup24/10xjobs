@@ -115,7 +115,7 @@ describe.skipIf(!url || !isLocalUrl(url))('POST /api/webhooks/callback', () => {
       matcherVersion: 1,
       outcome: 'qualified',
       unverified: false,
-      stackScore: 0.5,
+      stackMissing: 0,
       checks: [],
       decidedAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),

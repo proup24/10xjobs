@@ -176,11 +176,11 @@ describe.skipIf(!url)('callbacks repository in PostgreSQL', () => {
     await exec(
       db.raw.sql`INSERT INTO job_matches
           (id, "userId", "profileId", "jobId", "extractionId", "matcherVersion",
-           outcome, unverified, "reviewRule", "reviewField", "stackScore", checks,
+           outcome, unverified, "reviewRule", "reviewField", "stackMissing", checks,
            "decidedAt", "createdAt", "updatedAt")
         VALUES (${randomUUID()}::uuid, ${userId}::uuid, ${profileId}::uuid, ${job.jobId}::uuid,
           ${job.extractionId}::uuid, 3, ${outcome}::text, false,
-          NULLIF(${review}::text, ''), NULLIF(${review}::text, ''), 0.5,
+          NULLIF(${review}::text, ''), NULLIF(${review}::text, ''), 0,
           ${JSON.stringify(checks)}::jsonb, now(), now(), now())`,
     );
   }

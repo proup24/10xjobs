@@ -14,27 +14,53 @@ const row = (over: Over = {}): MatchRow =>
     publishedAt: null,
     firstSeenAt: '2026-11-10T13:00:00Z',
     viewedAt: null,
-    stackScore: null,
+    stackMissing: null,
+    checks: [],
     ...over,
   }) as MatchRow;
 
 describe('groupByJob', () => {
-  it('merges one job across profiles and keeps the best stack score', () => {
+  it('merges one job across profiles and keeps the fewest missing', () => {
     const jobs = groupByJob([
-      row({ profileId: 'P1', stackScore: 0.5 }),
-      row({ profileId: 'P2', stackScore: 0.8 }),
+      row({ profileId: 'P1', stackMissing: 3 }),
+      row({ profileId: 'P2', stackMissing: 1 }),
     ]);
     expect(jobs).toHaveLength(1);
     expect(jobs[0].rows).toHaveLength(2);
-    expect(jobs[0].bestStackScore).toBe(0.8);
+    expect(jobs[0].fewestMissing).toBe(1);
   });
-  it('treats null as the lowest score and null when all are null', () => {
+  it('ignores null (a stack fail) and is null when all are null', () => {
     const [a] = groupByJob([
-      row({ profileId: 'P1', stackScore: null }),
-      row({ profileId: 'P2', stackScore: 0.2 }),
+      row({ profileId: 'P1', stackMissing: null }),
+      row({ profileId: 'P2', stackMissing: 2 }),
     ]);
-    expect(a.bestStackScore).toBe(0.2);
-    expect(groupByJob([row()])[0].bestStackScore).toBeNull();
+    expect(a.fewestMissing).toBe(2);
+    expect(groupByJob([row()])[0].fewestMissing).toBeNull();
+  });
+  it('lists the missing units of the row with the fewest missing', () => {
+    const stack = (missing: string[]) => [
+      { rule: 'stack', detail: { mains: [], missing } },
+    ];
+    const [a] = groupByJob([
+      row({ profileId: 'P1', stackMissing: 2, checks: stack(['a', 'b']) }),
+      row({ profileId: 'P2', stackMissing: 1, checks: stack(['c']) }),
+    ]);
+    expect(a.missingUnits).toEqual(['c']);
+  });
+  it('lists the missing units of a stack fail, and none for a legacy detail', () => {
+    const [a] = groupByJob([
+      row({
+        stackMissing: null,
+        checks: [{ rule: 'stack', detail: { mains: [], missing: ['go'] } }],
+      }),
+    ]);
+    expect(a.missingUnits).toEqual(['go']);
+    const [b] = groupByJob([
+      row({
+        checks: [{ rule: 'stack', detail: { covered: ['a'], score: 0.5 } }],
+      }),
+    ]);
+    expect(b.missingUnits).toEqual([]);
   });
   it('drops closed jobs', () => {
     expect(groupByJob([row({ closed: true })])).toEqual([]);

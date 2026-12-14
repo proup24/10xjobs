@@ -1568,14 +1568,10 @@ describe('PostsView', () => {
       });
 
       it('names the technologies when opened from Review', async () => {
-        const unit = (
-          code: string,
-          importance: number,
-          mastery: number | null,
-        ) => ({
+        const mainUnit = (code: string, covered: boolean) => ({
           unit: code,
-          importance,
-          mastery,
+          covered,
+          mainCovered: covered,
         });
         renderView(
           { list: 'review', job: 'rv1' },
@@ -1597,11 +1593,11 @@ describe('PostsView', () => {
                     rule: 'stack',
                     outcome: 'pass',
                     detail: {
-                      units: [
-                        unit('csharp', 9, null),
-                        unit('dotnet', 9, null),
-                        unit('react', 8, 10),
-                        unit('typescript', 8, 10),
+                      mains: [
+                        mainUnit('csharp', false),
+                        mainUnit('dotnet', false),
+                        mainUnit('react', true),
+                        mainUnit('typescript', true),
                       ],
                     },
                   },

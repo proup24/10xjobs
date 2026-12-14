@@ -308,7 +308,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     unverified: false,
     review: null,
     locationTier: null,
-    stackScore: 0.75,
+    stackMissing: null,
     checks: [
       {
         rule: 'position',
@@ -586,7 +586,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         yearsOfExperience: 6,
         timezoneMin: -60,
         timezoneMax: 180,
-        skills: [{ technology: 'python', mastery: 10, importance: 5 }],
+        skills: [{ technology: 'python', isMain: true }],
         matchVersion: p.matchVersion,
         eligibilityVersion: 0,
       });
@@ -734,12 +734,14 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
   });
 
   describe('loadContext', () => {
-    it('reads regions, cities, approved countries and tech implications', async () => {
+    it('reads regions, cities, approved countries, tech implications and languages', async () => {
       const ctx = await repo.loadContext();
       expect(ctx.places.countriesOfRegion.size).toBeGreaterThan(0);
       expect(ctx.places.countries.has('FR')).toBe(true);
       expect(ctx.places.countries.has('UK')).toBe(false);
-      expect(ctx.implies.has('nestjs')).toBe(true);
+      expect(ctx.tech.implies.has('nestjs')).toBe(true);
+      expect(ctx.tech.languages.has('python')).toBe(true);
+      expect(ctx.tech.languages.has('react')).toBe(false);
     });
   });
 
@@ -974,9 +976,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([
-        row(p, j, { outcome: 'rejected', stackScore: null }),
-      ]);
+      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
       const before = await matchRow(p.id, j.id);
       await setMatchVersion(p.id, p.matchVersion + 1);
       const [edited] = await repo.listPublishedProfiles({
@@ -1061,6 +1061,30 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       ).rejects.toThrow();
     });
 
+    it('stores the missing technologies count and reads it back; null stays null', async () => {
+      const p = await profile();
+      const j = await job();
+      const other = await profile();
+      await repo.upsertMatches([
+        row(p, j, { stackMissing: 1 }),
+        row(other, j, { stackMissing: null }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ stackMissing: 1 });
+      expect(await matchRow(other.id, j.id)).toMatchObject({
+        stackMissing: null,
+      });
+      const stored = await repo.matchesForJob(j.id);
+      expect(stored.find((m) => m.profileId === p.id)?.stackMissing).toBe(1);
+      expect(
+        stored.find((m) => m.profileId === other.id)?.stackMissing,
+      ).toBeNull();
+      await repo.upsertMatches([row(p, j, { stackMissing: 0 })]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ stackMissing: 0 });
+      await expect(
+        repo.upsertMatches([row(p, j, { stackMissing: -1 })]),
+      ).rejects.toThrow();
+    });
+
     it('refuses a review without its rule and field, and a rule on another outcome', async () => {
       const p = await profile();
       const j = await job();
@@ -1080,7 +1104,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     it('stores and reads back a decision', async () => {
       const p = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p, j, { stackScore: 0.5 })]);
+      await repo.upsertMatches([row(p, j)]);
       const [stored] = await repo.matchesForJob(j.id);
       expect(stored).toMatchObject({
         profileId: p.id,
@@ -1090,7 +1114,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         factsHash: 'h1',
         outcome: 'qualified',
         unverified: false,
-        stackScore: 0.5,
+        stackMissing: null,
       });
       expect(stored?.checks).toHaveLength(1);
       expect(await matchRow(p.id, j.id)).toMatchObject({
@@ -1104,14 +1128,14 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
     });
 
-    it('reads a null stack score back as null and orders by profile', async () => {
+    it('reads stackMissing back as null and orders by profile', async () => {
       const p1 = await profile();
       const p2 = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p1, j, { stackScore: null }), row(p2, j)]);
+      await repo.upsertMatches([row(p1, j), row(p2, j)]);
       const rows = await repo.matchesForJob(j.id);
       expect(rows.map((r) => r.profileId)).toEqual([p1.id, p2.id].sort());
-      expect(rows.find((r) => r.profileId === p1.id)?.stackScore).toBeNull();
+      expect(rows.find((r) => r.profileId === p1.id)?.stackMissing).toBeNull();
     });
 
     it('keeps decidedAt for the same outcome and moves it on a change', async () => {

@@ -1,4 +1,5 @@
 import type { Database } from '@xjobs/database/types';
+import { missingUnits } from './facts';
 import { effectivePostedAt } from './freshness';
 
 export type MatchRow =
@@ -13,7 +14,10 @@ export type MatchedJob = {
   postedExact: boolean;
   channels: string[];
   viewed: boolean;
-  bestStackScore: number | null;
+  /** The fewest technologies missing in any matched profile; null when none has a count. */
+  fewestMissing: number | null;
+  /** The missing units (tech codes or raw text) of the profile with the fewest missing. */
+  missingUnits: string[];
   unverified: boolean;
   /**
    * The location check's reason, for a job on location tier 2 or 3 (what the user may still be
@@ -58,9 +62,10 @@ export function groupByJob(
     // The job's columns are the same on every row; the first stands for them.
     const first = list[0];
     const { at, exact } = effectivePostedAt(first);
-    const scores = list
-      .map((r) => r.stackScore)
-      .filter((s): s is number => s !== null && s !== undefined);
+    // The row with the fewest missing stands for the card; a stack fail (null) comes last.
+    const best = list.reduce((a, r) =>
+      (r.stackMissing ?? Infinity) < (a.stackMissing ?? Infinity) ? r : a,
+    );
     jobs.push({
       jobId,
       rows: list,
@@ -68,7 +73,8 @@ export function groupByJob(
       postedExact: exact,
       channels: first.channels ?? [],
       viewed: first.viewedAt != null,
-      bestStackScore: scores.length ? Math.max(...scores) : null,
+      fewestMissing: best.stackMissing ?? null,
+      missingUnits: missingUnits(best.checks),
       unverified: list.some((r) => r.unverified),
     });
   }

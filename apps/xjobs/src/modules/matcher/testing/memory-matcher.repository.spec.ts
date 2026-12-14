@@ -15,7 +15,7 @@ const row = (jobId: string): StoredMatch =>
     unverified: false,
     review: null,
     locationTier: null,
-    stackScore: null,
+    stackMissing: null,
     checks: [],
   }) as StoredMatch;
 

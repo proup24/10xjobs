@@ -99,12 +99,14 @@ function JobListPane({
   onOpen,
   now,
   profileLabels,
+  techLabel,
   scrollRoot,
 }: {
   empty: EmptyProps;
   onOpen: (job: string) => void;
   now: Date;
   profileLabels: Record<string, string>;
+  techLabel: (code: string) => string;
   /** The column the list scrolls in from `md` up; the viewport below it. */
   scrollRoot?: RefObject<HTMLDivElement | null>;
 }) {
@@ -127,6 +129,7 @@ function JobListPane({
         now={now}
         showProfiles={state.profile === 'all'}
         profileLabels={profileLabels}
+        techLabel={techLabel}
         label={state.list === 'review' ? 'Review' : 'Matches'}
       />
       <ScrollSentinel
@@ -262,6 +265,7 @@ export function MatchesView({
   }
 
   const profileLabels = labelsOf(profiles);
+  const techNames = new Map(labels.techs.map((t) => [t.value, t.label]));
   // The URL's source stays offered when the list has none of it.
   const sourceItems = [
     { value: 'all', label: 'All sources' },
@@ -326,6 +330,7 @@ export function MatchesView({
             onOpen={(job) => go({ job })}
             now={now}
             profileLabels={profileLabels}
+            techLabel={(c) => techNames.get(c) ?? c}
             scrollRoot={view.listColumn.root}
           />
         }

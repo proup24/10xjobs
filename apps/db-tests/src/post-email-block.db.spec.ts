@@ -132,14 +132,19 @@ const fitChecks = (
   { ...FIT_STACK, ...o.stack },
 ];
 
-/** A stack check's detail with these [importance, mastery] units. */
-const stackUnits = (...units: [number, number | null][]) => ({
+/** A stack check's detail with main units covered or not, in order. */
+const stackMains = (...covered: boolean[]) => ({
   detail: {
-    units: units.map(([importance, mastery], i) => ({
+    mains: covered.map((c, i) => ({
       unit: `tech${i}`,
-      importance,
-      mastery,
+      covered: c,
+      mainCovered: c,
     })),
+    missing: covered.flatMap((c, i) => (c ? [] : [`tech${i}`])),
+    missingLanguages: [],
+    niceCovered: [],
+    niceMissing: [],
+    requiredCovered: covered.filter((c) => c).length,
   },
 });
 
@@ -884,25 +889,33 @@ describe('post_email_block', () => {
       await expectBlock(e, 'location_unconfirmed');
     });
 
-    it('lead_stack_uncovered: the stack check fails, or passes with no units', async () => {
+    it('lead_stack_uncovered: the stack check fails, or passes with no mains (decided before mains)', async () => {
       const e = await seedEmailable();
       await setChecks(e.matchId, fitChecks({ stack: { outcome: 'fail' } }));
       await expectBlock(e, 'lead_stack_uncovered');
-      // JSON drops the undefined detail: no units key at all.
+      // JSON drops the undefined detail: no mains key at all.
       await setChecks(e.matchId, fitChecks({ stack: { detail: undefined } }));
       await expectBlock(e, 'lead_stack_uncovered');
     });
 
-    it('lead_stack_uncovered: every unit of the highest importance must be covered', async () => {
+    it('lead_stack_uncovered: every main unit and some required unit must be covered', async () => {
       const e = await seedEmailable();
       await setChecks(
         e.matchId,
-        fitChecks({ stack: stackUnits([5, 8], [5, null], [3, 9]) }),
+        fitChecks({ stack: stackMains(true, false, true) }),
       );
+      await expectBlock(e, 'lead_stack_uncovered');
+      await setChecks(e.matchId, fitChecks({ stack: stackMains(true, true) }));
+      await expectBlock(e, null);
+      // No main requirement: the pass is enough once a must unit is covered.
+      const noMain = stackMains();
+      await setChecks(e.matchId, fitChecks({ stack: noMain }));
       await expectBlock(e, 'lead_stack_uncovered');
       await setChecks(
         e.matchId,
-        fitChecks({ stack: stackUnits([5, 8], [3, null]) }),
+        fitChecks({
+          stack: { detail: { ...noMain.detail, requiredCovered: 1 } },
+        }),
       );
       await expectBlock(e, null);
     });
@@ -916,7 +929,7 @@ describe('post_email_block', () => {
         e.matchId,
         fitChecks({
           location: { outcome: 'fail' },
-          stack: stackUnits([5, null], [3, 9]),
+          stack: stackMains(false, true),
         }),
       );
       await expectBlock(e, 'lead_stack_uncovered');

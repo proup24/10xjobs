@@ -457,12 +457,35 @@ describe('MatchDetail', () => {
     );
   });
 
-  it('shows the stack coverage with labels', () => {
+  it('lists what the job is built on, what is missing and the nice to have, with labels', () => {
     renderDetail();
-    expect(screen.getByText('Coverage 71%')).toBeTruthy();
-    expect(screen.getByText('TypeScript')).toBeTruthy();
-    expect(screen.getByText('Go')).toBeTruthy();
-    expect(screen.getByText('Kubernetes')).toBeTruthy();
+    expect(screen.queryByText(/Coverage/)).toBeNull();
+    for (const t of ['Built on', 'Missing', 'Nice to have'])
+      expect(screen.getByText(t)).toBeTruthy();
+    const list = (title: string) =>
+      screen.getByText(title).nextElementSibling?.textContent;
+    expect(list('Built on')).toBe('TypeScript');
+    expect(list('Missing')).toBe('GoKubernetes');
+    expect(list('Nice to have')).toBe('Docker');
+  });
+
+  it('shows no stack lists for a stack check decided before mains', () => {
+    renderDetail([
+      matchRow({
+        stackMissing: null,
+        checks: [
+          {
+            rule: 'stack',
+            outcome: 'pass',
+            reason: 'job stack covered at 0.5: react',
+            detail: { covered: ['react'], uncovered: [], score: 0.5 },
+          },
+        ],
+      }),
+    ]);
+    expect(screen.queryByText('Built on')).toBeNull();
+    expect(screen.queryByText('Missing')).toBeNull();
+    expect(screen.queryByText(/Coverage/)).toBeNull();
   });
 
   it('says why it matched and what was not checked', () => {
@@ -521,7 +544,7 @@ describe('MatchDetail', () => {
       matchRow({ profileId: P1 }),
       matchRow({
         profileId: P2,
-        stackScore: 0.5,
+        stackMissing: 1,
         checks: [
           {
             ...checks[0],
@@ -1214,16 +1237,16 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
 });
 
 describe('MatchDetail sendHeld', () => {
-  const unit = (code: string, importance: number, mastery: number | null) => ({
+  const unit = (code: string, covered: boolean) => ({
     unit: code,
-    importance,
-    mastery,
+    covered,
+    mainCovered: covered,
   });
   const BHG = [
-    unit('csharp', 9, null),
-    unit('dotnet', 9, null),
-    unit('react', 8, 10),
-    unit('typescript', 8, 10),
+    unit('csharp', false),
+    unit('dotnet', false),
+    unit('react', true),
+    unit('typescript', true),
   ];
   const loc = (outcome: string) => ({
     rule: 'location',
@@ -1235,11 +1258,11 @@ describe('MatchDetail sendHeld', () => {
       openings: [{ places: [{ kind: 'country', code: 'FR' }] }],
     },
   });
-  const stack = (units = BHG) => ({
+  const stack = (mains = BHG) => ({
     rule: 'stack',
     outcome: 'pass',
     reason: 'job stack covered at 0.5: react',
-    detail: { units },
+    detail: { mains, missing: [], missingLanguages: [] },
   });
   const held = (rows: MatchRow[], sendHeld = true) =>
     render(
@@ -1322,7 +1345,7 @@ describe('MatchDetail sendHeld', () => {
     held([
       matchRow({
         outcome: 'rejected',
-        checks: [loc('fail'), stack(BHG.map((u) => ({ ...u, mastery: null })))],
+        checks: [loc('fail'), stack()],
       }),
     ]);
     expect(screen.queryByLabelText('Held the email')).toBeNull();

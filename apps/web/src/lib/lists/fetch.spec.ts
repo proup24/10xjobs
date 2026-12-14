@@ -91,6 +91,34 @@ describe('fetchListPage', () => {
     expect(pages[1].args.p_after_tier).toBe(9);
   });
 
+  it('the cursor sends the last row missing count with its tier', async () => {
+    const { supabase, calls } = stub({});
+    await fetchListPage(supabase, board, {
+      tier: 1,
+      missing: 2,
+      k1: 'a',
+      k2: 'b',
+      jobId: 'c',
+    });
+    const args = calls.find((c) => c.fn === 'match_list_page')!.args;
+    expect(args.p_after_tier).toBe(1);
+    expect(args.p_after_missing).toBe(2);
+  });
+
+  it('next carries the last row missing count (99 when it has none)', async () => {
+    const full = page(Array.from({ length: 20 }, (_, i) => `J${i}`)).map(
+      (r) => ({ ...r, missing: 99 }),
+    );
+    full[19].missing = 3;
+    const { supabase } = stub({
+      match_list_page: () => full,
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) => matchRow({ jobId })),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    expect(r.next?.missing).toBe(3);
+  });
+
   it('a cursor with no tier (a page from a database before tiers) sends no tier', async () => {
     const { supabase, calls } = stub({});
     await fetchListPage(supabase, board, {
@@ -113,6 +141,7 @@ describe('fetchListPage', () => {
     const r = await fetchListPage(supabase, board, null);
     expect(r.next).toEqual({
       tier: 9,
+      missing: undefined,
       k1: full[19].k1,
       k2: full[19].k2,
       jobId: 'J19',

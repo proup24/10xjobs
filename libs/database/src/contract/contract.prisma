@@ -1445,7 +1445,9 @@ model JobMatch {
   // On a review: the first rule that failed only on an unsure fact, and that fact.
   reviewRule     String?
   reviewField    String?
-  stackScore     Numeric(4, 3)?
+  // On a stack pass: how many of the job's main and must units your technologies miss; null
+  // when the stack check did not pass, or on rows decided before the count. Matches sorts by it.
+  stackMissing   SmallInt?
   checks         Jsonb
   decidedAt      TimestamptzJsDate(3)
   // What the decision read: the profile's matchVersion and the user's eligibilityVersion.
@@ -1461,7 +1463,7 @@ model JobMatch {
 
   @@check(expression: sql`outcome IN ('qualified','rejected','review')`, name: "job_matches_outcome")
   @@check(expression: sql`(outcome = 'review') = ("reviewRule" IS NOT NULL AND "reviewField" IS NOT NULL) AND ("reviewRule" IS NULL) = ("reviewField" IS NULL)`, name: "job_matches_review_reason")
-  @@check(expression: sql`"stackScore" IS NULL OR "stackScore" BETWEEN 0 AND 1`, name: "job_matches_stack_score_range")
+  @@check(expression: sql`"stackMissing" IS NULL OR "stackMissing" >= 0`, name: "job_matches_stack_missing")
   @@check(expression: sql`NOT (outcome IN ('rejected','review') AND unverified)`, name: "job_matches_rejected_verified")
   @@check(expression: sql`"locationTier" IS NULL OR "locationTier" BETWEEN 1 AND 4`, name: "job_matches_location_tier")
   @@unique([profileId, jobId])

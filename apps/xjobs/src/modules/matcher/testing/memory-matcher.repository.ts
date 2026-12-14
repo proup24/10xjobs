@@ -28,7 +28,7 @@ export class MemoryMatcherRepository extends MatcherRepository {
       countryOfCity: new Map(),
       countries: new Set(),
     },
-    implies: new Map(),
+    tech: { implies: new Map(), languages: new Set() },
     rates: new Map(),
   };
   contextLoads = 0;
