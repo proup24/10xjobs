@@ -12,7 +12,7 @@ Of the owner's 92 stack dismissals in the last 30 days on dev, 11 still qualify 
 - **Platform jobs (3):** Twilio Flex (main JavaScript or TypeScript, React; Twilio Flex only `must`), NetSuite (main JavaScript, Node.js, uncoded SuiteScript 2.x), SharePoint (main uncoded SPFx, JavaScript, TypeScript, React). Rule 1 passes them on the JavaScript and React mains.
 - **Not a stack reading problem (3):** the "Azure DevOps" job is read as main Python, FastAPI or Flask (missing only Git, Azure DevOps, Docker), so no stack rule catches it; one fully covered TS/JS game job; one Node.js/Angular job missing only Angular.
 
-`tech_tags` on dev already holds the links a framework rule needs: `dotnet → csharp`, `rails → ruby`, `spring → java`, `laravel → php`, `django`, `flask`, `fastapi → python`, `nodejs → javascript`, `nestjs → typescript` (with `rest`, `nodejs`). `aspnet` implies nothing. The JS front-end tags (`react`, `angular`, `vue`, `svelte`, `nextjs`, `express`, `react_native`) imply no language. Vendor platforms (`salesforce`, `sap`, `servicenow`, `power_platform`, `mendix`, …) imply nothing.
+`tech_tags` on dev already holds the links a framework rule needs: `dotnet → csharp`, `rails → ruby`, `spring → java`, `laravel → php`, `django`, `flask`, `fastapi → python`, `nodejs → javascript`, `nestjs → typescript` (with `rest`, `nodejs`). `aspnet` is only a proposed tag (implies nothing); "asp.net" and "asp.net core" are already aliases of `dotnet`. The JS front-end tags (`react`, `angular`, `vue`, `svelte`, `nextjs`, `express`, `react_native`) imply no language. Vendor platforms (`salesforce`, `sap`, `servicenow`, `power_platform`, `mendix`, …) imply nothing.
 
 ## Goals
 
@@ -58,7 +58,7 @@ For shipping: **two independent PRs from `main`** (chosen): the matcher change n
    - A group "Spring or Node.js": passes when you have Java or JavaScript (or Spring or Node.js).
    - Only `implies` entries that are languages count. `nestjs → rest, nodejs, typescript` counts through `typescript`.
 2. **Reason.** A framework names its language: "requires dotnet (csharp), which is not in your skills"; a language stays as today ("requires java, …"). A framework required next to its language lists both: "requires csharp, dotnet (csharp), which are not in your skills" (builder may tidy the wording; my call: no deduplication logic). The labels in `detail.missingLanguages` follow the same form, so cards and webhooks show it as they show languages today.
-3. **Vocabulary.** A migration adds `aspnet → csharp`. Nothing else: the JS front-end frameworks stay unlinked (my call, the owner did not object: front-end frameworks are usually the second half of a fullstack job, and linking them would make backend profiles reject them). Seeds match the migration.
+3. **Vocabulary: no migration** (corrected while planning: ASP.NET already resolves to `dotnet`, which implies `csharp`; the proposed `aspnet` tag is left to `db:vocab` review, where aliasing it to `dotnet` is the natural answer). Nothing else changes: the JS front-end frameworks stay unlinked (my call, the owner did not object: front-end frameworks are usually the second half of a fullstack job, and linking them would make backend profiles reject them).
 4. **`db:vocab techTags approve` asks for the implied language** when approving a tag that is not a language (my call): an optional `--implies <code>` flag, so the link is decided when a person looks at the tag. Approving without it keeps today's behaviour.
 5. **`MATCHER_VERSION` 18 → 19**; the sweep re-decides every match. No schema or reading change.
 6. The matcher README "Tech stack" section and the reason examples are updated.
@@ -85,7 +85,6 @@ Profile: owner's fullstack (main TypeScript, Node.js, React, Next.js, NestJS, Re
 | main nodejs, react                                  | Python, FastAPI, React | reject, rule 2: requires nodejs (javascript) |
 | main react; must express                            | Python, FastAPI, React | qualified, Missing: express (no link)        |
 | group "spring or nodejs" (min 1)                    | fullstack              | passes rule 2 (javascript)                   |
-| main aspnet                                         | fullstack              | reject, rule 2: requires aspnet (csharp)     |
 | main Twilio Flex (uncoded); must JS, TS, React      | fullstack              | reject, rule 1 (reading is a golden case)    |
 | main SuiteScript, NetSuite (uncoded); must JS, Node | fullstack              | reject, rule 1 (reading is a golden case)    |
 
@@ -93,7 +92,7 @@ Profile: owner's fullstack (main TypeScript, Node.js, React, Next.js, NestJS, Re
 
 Never stacked: PR 2 opens from `main`, independent of PR 1; either may merge first, though PR 1 is expected first.
 
-1. **PR 1, matcher.** Rule 2, reason, `aspnet` migration (advance the migration ref hash and regenerate `database.types.ts` if the migration tooling needs it), `db:vocab --implies`, `MATCHER_VERSION` 19, README.
+1. **PR 1, matcher.** Rule 2, reason, `db:vocab --implies`, `MATCHER_VERSION` 19, README.
 2. **PR 2, reading.** Prompt sentence, golden cases, scorer change, prompt spec test. Listing eval before merge.
 3. After #250 and PR 2 have merged: one `--posts` run, owner sets the new `EMAIL_SENDING_KEY`.
 
