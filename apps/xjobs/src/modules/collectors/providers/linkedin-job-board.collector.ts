@@ -7,7 +7,10 @@ import type {
 } from '../types/collector';
 import { reachedChargeCap } from '../utils/collected-job';
 import { oneSearchInput } from '../utils/linkedin-board-run';
-import { ApifyActorProvider } from './apify/apify.provider';
+import {
+  ApifyActorProvider,
+  type ApifyRunResult,
+} from './apify/apify.provider';
 import {
   harvestGroupKey,
   type HarvestJobSearchInput,
@@ -71,16 +74,28 @@ export class LinkedinJobBoardCollector {
 
   async collect(segment: SegmentSearch): Promise<SegmentResult> {
     const config = LinkedinJobBoardCollector.config;
-    const rows = config.maxRowsPerSearch;
     const maxChargeUsd = config.maxRunChargeUsd;
     // Throws for a place with no geoId; that failure must reach the caller.
     const { input } = this.inputFor(segment);
-    const { items, costUsd, runId, statusMessage } = await this.actor.run(
-      config.actor,
-      input,
-      { maxChargeUsd, waitSecs: config.waitSecs },
-    );
+    const run = await this.actor.run(config.actor, input, {
+      maxChargeUsd,
+      waitSecs: config.waitSecs,
+    });
+    return this.resultFrom(segment, run);
+  }
 
+  /**
+   * The segment's result from a finished run's items: what `collect` returns
+   * after the run, and what `db:recover-run` builds from a failed run's
+   * dataset, so both attribute items the same way.
+   */
+  resultFrom(
+    segment: SegmentSearch,
+    run: Pick<ApifyRunResult, 'items' | 'costUsd' | 'runId' | 'statusMessage'>,
+  ): SegmentResult {
+    const config = LinkedinJobBoardCollector.config;
+    const rows = config.maxRowsPerSearch;
+    const { items, costUsd, runId, statusMessage } = run;
     // The actor reports no position; `rank` is dataset order (the new search has no sort).
     const found = items.map((payload, i) => ({ rank: i + 1, payload }));
     // Full only at the row limit; LinkedIn's total is stored, never judged.
@@ -93,7 +108,7 @@ export class LinkedinJobBoardCollector {
       statusMessage,
       searchTotals: searchTotals(items[0]),
       costUsd,
-      capped: reachedChargeCap(costUsd, maxChargeUsd),
+      capped: reachedChargeCap(costUsd, config.maxRunChargeUsd),
       source: { actor: config.actor, apifyRunId: runId },
     };
   }
