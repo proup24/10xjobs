@@ -1174,7 +1174,8 @@ function buildRun(
   };
 }
 
-function buildBatch(
+/** The batch file of a segment run's result; `db:recover-run` builds its file the same way. */
+export function buildBatch(
   search: SegmentSearch,
   result: SegmentResult,
   runId: string,

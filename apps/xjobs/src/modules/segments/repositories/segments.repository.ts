@@ -69,6 +69,15 @@ export interface NewCollectionTick {
 }
 
 /** Why a member was not claimed. */
+/** A failed run as `db:recover-run` reads it. */
+export interface RecoverableRun {
+  run: SearchSegmentRunRow;
+  /** Whether a batch is already recorded for the run. */
+  hasBatch: boolean;
+  /** The run's queries that still exist, in the run's order. */
+  queries: { id: string; keyword: string; params: Record<string, unknown> }[];
+}
+
 export type ClaimSkipReason = 'in-flight' | 'already-covered';
 
 /** The interval a run claims its members for. */
@@ -156,6 +165,16 @@ export abstract class SearchSegmentsRepository {
    * replaced (its arrays and `finishedAt`), never an error.
    */
   abstract recordTick(tick: NewCollectionTick): Promise<void>;
+  /** The run with its batch flag and surviving queries, or null when unknown. */
+  abstract findRunForRecovery(runId: string): Promise<RecoverableRun | null>;
+  /**
+   * Records a recovered run's batch as `pending`. The run keeps its status and
+   * error, and no cursor moves. Rejects a second batch for the run.
+   */
+  abstract recordRecoveredBatch(
+    run: { id: string; channel: Channel },
+    batch: NewCollectionBatch,
+  ): Promise<void>;
 }
 
 @Injectable()
@@ -360,6 +379,47 @@ export class PrismaSearchSegmentsRepository extends SearchSegmentsRepository {
     await this.database.db.orm.public.SearchSegmentRun.where((row) =>
       row.id.eq(id),
     ).updateAll({ costMicroUsd, costFinalAt: finalAt });
+  }
+
+  async findRunForRecovery(runId: string): Promise<RecoverableRun | null> {
+    const { orm } = this.database.db;
+    const run = await orm.public.SearchSegmentRun.where({ id: runId }).first();
+    if (!run) return null;
+    const batch = await orm.public.CollectionBatch.where({
+      segmentRunId: runId,
+    }).first();
+    const rows =
+      run.queryIds.length === 0
+        ? []
+        : await orm.public.QuerySearchBuilder.where((row) =>
+            row.id.in(run.queryIds),
+          ).all();
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const queries = run.queryIds.flatMap((id) => {
+      const row = byId.get(id);
+      return row
+        ? [
+            {
+              id: row.id,
+              keyword: row.keyword,
+              params: row.params as Record<string, unknown>,
+            },
+          ]
+        : [];
+    });
+    return { run, hasBatch: batch != null, queries };
+  }
+
+  async recordRecoveredBatch(
+    run: { id: string; channel: Channel },
+    batch: NewCollectionBatch,
+  ): Promise<void> {
+    await this.database.db.orm.public.CollectionBatch.create({
+      ...batch,
+      channel: run.channel,
+      segmentRunId: run.id,
+      status: 'pending',
+    });
   }
 
   async recordTick(tick: NewCollectionTick): Promise<void> {

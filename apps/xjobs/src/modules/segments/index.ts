@@ -7,6 +7,7 @@ export {
   type NewCollectionBatch,
   type NewCollectionTick,
   type NewSegmentRun,
+  type RecoverableRun,
   type SegmentQueryOutcome,
   type SegmentRunStatus,
   type UnsettledCost,

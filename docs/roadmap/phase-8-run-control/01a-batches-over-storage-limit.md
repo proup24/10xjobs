@@ -1,12 +1,12 @@
 # 01a: Batches over the storage limit
 
-Status: Brief.
+Status: built (this PR). Spec: [batch gzip design](../../superpowers/specs/2026-12-14-batch-gzip-design.md). Batch files are gzipped (format version 2, about 4× smaller), a file over 45 MB fails its run with its size, and `db:recover-run` stores a failed job-board run's rows from Apify. Rollout: recover the 2026-12-14 Europe run before about 2026-12-21.
 
 ## Problem
 
 A collection run that returns many rows cannot be saved, and its rows are lost after Apify has charged for them.
 
-On 2026-12-14 the 10:00 UTC job-board tick was the first clean 24-hour window after the Apify outage. The Europe remote run (geoId 100506914) fetched 617 rows ($0.61) and failed with:
+On 2026-12-14 the 10:00 UTC job-board tick was the first clean 24-hour window after the Apify outage. The Europe remote run (geoId 100506914) fetched about 1,850 rows ($0.61, at about $0.33 per 1,000 rows; an earlier count of 617 was wrong) and failed with:
 
 > Storage upload to collection-batches/LINKEDIN_JOB_BOARD/2026-12-14/….json failed: The object exceeded the maximum allowed size
 
@@ -31,4 +31,4 @@ Each run is written to Supabase Storage as one batch file, so the file grows wit
 
 - The cloud project's current limit, and what the plan allows.
 - Rows per MiB on the new search: how many rows fit under the limit.
-- Whether the 617 lost rows can be recovered from the Apify dataset (it is kept for a limited time).
+- Whether the about 1,850 lost rows can be recovered from the Apify dataset (it is kept for a limited time).
