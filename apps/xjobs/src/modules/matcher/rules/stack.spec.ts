@@ -208,15 +208,114 @@ describe('checkStack', () => {
             req('typescript', 'main'),
             req('java', 'must', { group: 'g' }),
             req('kotlin', 'must', { group: 'g' }),
-            req('spring', 'must', { group: 'g' }),
+            req('docker', 'must', { group: 'g' }),
           ],
           [{ id: 'g', min: 1 }],
         ),
       );
       expect(r.check.outcome).toBe('pass');
-      expect(detail(r).missing).toEqual(['java or kotlin or spring']);
+      expect(detail(r).missing).toEqual(['java or kotlin or docker']);
       expect(detail(r).missingLanguages).toEqual([]);
       expect(r.missing).toBe(1);
+    });
+  });
+
+  describe('rule 2 frameworks', () => {
+    const py = ['python', 'fastapi', 'react'].map((technology) => ({
+      technology,
+      isMain: true,
+    }));
+    it('.NET + React fails rule 2 on dotnet', () => {
+      const r = run(stackOf([req('dotnet', 'main'), req('react', 'main')]));
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check.reason).toBe(
+        'requires dotnet (csharp), which is not in your skills',
+      );
+      expect(detail(r).missingLanguages).toEqual(['dotnet (csharp)']);
+    });
+    it('Rails + React + JavaScript fails rule 2 on rails', () => {
+      const r = run(
+        stackOf([
+          req('rails', 'main'),
+          req('react', 'main'),
+          req('javascript', 'main'),
+        ]),
+      );
+      expect(r.check.reason).toBe(
+        'requires rails (ruby), which is not in your skills',
+      );
+    });
+    it('language without framework passes', () => {
+      const r = run(stackOf([req('dotnet', 'main'), req('react', 'main')]), [
+        ...owner,
+        { technology: 'csharp', isMain: true },
+      ]);
+      expect(r.check.outcome).toBe('pass');
+      expect(r.check.reason).toBe('Missing: dotnet');
+    });
+    it('a framework next to its language names both', () => {
+      const r = run(
+        stackOf([
+          req('csharp', 'main'),
+          req('dotnet', 'main'),
+          req('react', 'main'),
+        ]),
+      );
+      expect(r.check.reason).toBe(
+        'requires csharp, dotnet (csharp), which are not in your skills',
+      );
+    });
+    it('Node.js fails rule 2 for a Python-only profile', () => {
+      const r = run(stackOf([req('nodejs', 'main'), req('react', 'main')]), py);
+      expect(r.check.reason).toBe(
+        'requires nodejs (javascript), which is not in your skills',
+      );
+    });
+    it('a framework implying no language is missing, not a rule-2 fail', () => {
+      const r = run(
+        stackOf([req('react', 'main'), req('express', 'must')]),
+        py,
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(detail(r).missing).toEqual(['express']);
+    });
+    it('a framework group passes when you have the language behind one member', () => {
+      const r = run(
+        stackOf(
+          [
+            req('typescript', 'main'),
+            req('spring', 'must', { group: 'g' }),
+            req('nodejs', 'must', { group: 'g' }),
+          ],
+          [{ id: 'g', min: 1 }],
+        ),
+      );
+      expect(r.check.outcome).toBe('pass');
+    });
+    it('a group with a member implying no language stays out of rule 2', () => {
+      const r = run(
+        stackOf(
+          [
+            req('typescript', 'main'),
+            req('spring', 'must', { group: 'g' }),
+            req('docker', 'must', { group: 'g' }),
+          ],
+          [{ id: 'g', min: 1 }],
+        ),
+        owner.filter((s) => s.technology !== 'docker'),
+      );
+      expect(r.check.outcome).toBe('pass');
+      expect(detail(r).missingLanguages).toEqual([]);
+    });
+    it('an unsure framework unit makes the rule-2 fail unsure', () => {
+      const r = run(
+        stackOf([
+          req('dotnet', 'main', { confidence: 'unsure' }),
+          req('react', 'main'),
+        ]),
+      );
+      expect(r.check.outcome).toBe('fail');
+      expect(r.check).toMatchObject({ outcome: 'fail', unsure: true });
     });
   });
 
