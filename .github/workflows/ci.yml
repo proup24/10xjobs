@@ -106,8 +106,11 @@ jobs:
           NX_BASE: ${{ needs.changes.outputs.base }}
           NX_HEAD: ${{ needs.changes.outputs.head }}
       # Nx Cloud recommends fixes for failures to help you get CI green faster. Learn more: https://nx.dev/ci/features/self-healing-ci
+      # Advisory only: when Nx Cloud is unreachable or disabled (2026-12-14: the
+      # free plan was exceeded) it must not fail a job whose tasks all passed.
       - run: pnpm exec nx fix-ci
         if: always()
+        continue-on-error: true
 
   database:
     needs: changes
