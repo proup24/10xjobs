@@ -22,5 +22,7 @@ export {
   BatchFileError,
   batchStorageKey,
   parseBatchFile,
+  BatchFileTooLargeError,
   serializeBatchFile,
 } from './utils/batch-file';
+export { storeBatchFile } from './utils/store-batch-file';

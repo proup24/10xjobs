@@ -1,3 +1,4 @@
+import { gunzipSync } from 'node:zlib';
 import { Logger } from '@nestjs/common';
 import { Arrangement, Channel, SkillDomain } from 'src/common/enums';
 import type { QuerySearchBuilderRow } from 'src/database';
@@ -249,7 +250,7 @@ describe('CollectionService.collect', () => {
     const [collected] = segments.collected;
     const { run, batch } = collected!;
     expect(batch).toMatchObject({
-      formatVersion: 1,
+      formatVersion: 2,
       itemCount: 3,
       actor: 'apify/google-search-scraper',
       apifyRunId: 'run-1',
@@ -482,6 +483,62 @@ describe('CollectionService.collect', () => {
       segments: 2,
       segmentsFailed: 1,
       batches: 1,
+    });
+  });
+
+  describe('batch file size', () => {
+    const jobBoard = () =>
+      builders(2, {
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        type: Arrangement.onsite,
+        params: { location: 'emea' },
+      });
+    const limits = ingestConfig as { maxBatchFileBytes: number };
+    let limit: number;
+    beforeEach(() => {
+      limit = limits.maxBatchFileBytes;
+    });
+    afterEach(() => {
+      limits.maxBatchFileBytes = limit;
+    });
+
+    it('stores the batch as format version 2', async () => {
+      const { collection, segments, storage } = setup(
+        jobBoard(),
+        async (s) => resultFor(s),
+        Channel.LINKEDIN_JOB_BOARD,
+      );
+      await collection.collect(Channel.LINKEDIN_JOB_BOARD);
+
+      const [{ batch }] = segments.collected;
+      expect(batch.formatVersion).toBe(2);
+      const data = await storage.get(ingestConfig.bucket, batch.storageKey);
+      expect(JSON.parse(gunzipSync(data).toString('utf8'))).toMatchObject({
+        formatVersion: 2,
+      });
+    });
+
+    it('fails a run whose file is over the limit with its size and its Apify run id', async () => {
+      limits.maxBatchFileBytes = 10;
+      const { collection, segments, storage, ingestQueue } = setup(
+        jobBoard(),
+        async (s) => resultFor(s),
+        Channel.LINKEDIN_JOB_BOARD,
+      );
+      await expect(
+        collection.collect(Channel.LINKEDIN_JOB_BOARD),
+      ).rejects.toThrow();
+
+      expect(segments.collected).toEqual([]);
+      expect(segments.runs[0]).toMatchObject({
+        status: 'failed',
+        apifyRunId: 'run-1',
+      });
+      expect(segments.runs[0].error).toContain('over the');
+      expect(segments.runs[0].error).toContain('for 3 rows');
+      expect(storage.keys(ingestConfig.bucket)).toEqual([]);
+      expect(segments.cursors.size).toBe(0);
+      expect(ingestQueue.enqueue).not.toHaveBeenCalled();
     });
   });
 

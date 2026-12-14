@@ -10,6 +10,16 @@ export class BatchFileError extends Error {
   }
 }
 
+/** A serialized batch file is too large to upload. */
+export class BatchFileTooLargeError extends Error {
+  constructor(bytes: number, rows: number, limit: number) {
+    super(
+      `batch file is ${bytes} bytes for ${rows} rows, over the ${limit}-byte limit`,
+    );
+    this.name = 'BatchFileTooLargeError';
+  }
+}
+
 const channels = new Set<string>(Object.values(Channel));
 
 function isObject(value: unknown): value is Record<string, unknown> {
