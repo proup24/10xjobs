@@ -34,7 +34,7 @@
         "kind": "must",
         "domain": null,
         "years": null,
-        "group": null
+        "group": "g1"
       },
       {
         "text": "TypeScript",
@@ -42,7 +42,7 @@
         "kind": "must",
         "domain": null,
         "years": null,
-        "group": null
+        "group": "g1"
       },
       {
         "text": "React",
@@ -69,7 +69,12 @@
         "group": null
       }
     ],
-    "groups": [],
+    "groups": [
+      {
+        "id": "g1",
+        "min": 1
+      }
+    ],
     "requiredLanguages": [],
     "sponsorship": "unstated",
     "salary": null,
