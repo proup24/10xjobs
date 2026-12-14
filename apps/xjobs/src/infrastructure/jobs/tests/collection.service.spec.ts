@@ -256,7 +256,7 @@ describe('CollectionService.collect', () => {
       observedAt: run.windowEnd,
     });
     expect(batch.storageKey).toBe(
-      `ASHBY/${run.windowEnd.toISOString().slice(0, 10)}/${run.id}.json`,
+      `ASHBY/${run.windowEnd.toISOString().slice(0, 10)}/${run.id}.json.gz`,
     );
     const file = parseBatchFile(
       await storage.get(ingestConfig.bucket, batch.storageKey),

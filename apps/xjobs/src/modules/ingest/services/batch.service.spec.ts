@@ -239,10 +239,10 @@ describe('BatchIngestService', () => {
     const key = repo.batches.get('b1')!.storageKey;
     storage.objects
       .get(ingestConfig.bucket)!
-      .set(key, Buffer.from(JSON.stringify({ ...file(), formatVersion: 2 })));
+      .set(key, Buffer.from(JSON.stringify({ ...file(), formatVersion: 3 })));
 
     await service.ingestBatch('b1', { final: false });
-    expect(repo.failed.get('b1')).toMatch(/format version 2/);
+    expect(repo.failed.get('b1')).toMatch(/format version 3/);
     expect(repo.saved).toEqual([]);
   });
 

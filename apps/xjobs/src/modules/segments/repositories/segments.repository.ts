@@ -17,7 +17,7 @@ export interface SegmentQueryOutcome {
 export interface NewCollectionBatch {
   id: string;
   storageKey: string;
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   observedAt: Date;
   itemCount: number;
   actor: string;
