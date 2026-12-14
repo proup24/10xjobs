@@ -188,7 +188,7 @@ Each requirement has:
 
 ### \`kind: "main"\`
 
-The main programming languages or frameworks the role is mostly written in, never a database, cloud, tool or AI concept. "A Python backend with a React frontend" -> two \`main\` requirements. A choice is one group: "Python, TypeScript or Go" -> three \`main\` requirements in one group with \`min: 1\`. Leave out of \`main\` a language the role is not mostly written in: one asked for only as experience to have ("experience with Go or a strong willingness to use it"), as a plus, or as an open choice ("Python; .NET or anything else of your taste"). Those are \`must\` or \`nice\`, never \`main\`. "Node.js, TypeScript and React; experience with Go or a willingness to use it" -> \`main\` for Node.js, TypeScript and React only.
+The main programming languages or frameworks the role is mostly written in, never a database, cloud, tool or AI concept. "A Python backend with a React frontend" -> two \`main\` requirements. A choice is one group: "Python, TypeScript or Go" -> three \`main\` requirements in one group with \`min: 1\`. Leave out of \`main\` a language the role is not mostly written in: one asked for only as experience to have ("experience with Go or a strong willingness to use it"), as a plus, or as an open choice ("Python; .NET or anything else of your taste"). Those are \`must\` or \`nice\`, never \`main\`. "Node.js, TypeScript and React; experience with Go or a willingness to use it" -> \`main\` for Node.js, TypeScript and React only. When the job is built on a platform or product (Twilio Flex, NetSuite, Salesforce, Shopify, SAP), that platform is \`main\`; JavaScript or React used to customise it is \`must\`.
 
 ### \`kind: "must"\` and \`kind: "nice"\`
 
