@@ -324,7 +324,7 @@ describe('PostAssembler', () => {
   describe('markdown posts', () => {
     // Golden post #80 (index 80): bold labels and ### headings.
     const case80 = loadPostGolden()[80];
-    const text80 = case80.sources[0].text;
+    const text80 = case80.sources[0].text ?? '';
     const input80: PostingInput = {
       jobId: 'j',
       title: null,
