@@ -102,13 +102,14 @@ function unitsOf(stack: TechStack): Unit[] {
 /**
  * Three rules, in order. Rule 1: a job with main units, none covered by your main
  * technologies, fails. Rule 2: a main or must unit made only of languages or of frameworks that
- * imply one, not covered by your technologies or the language behind them, fails. Otherwise the stack passes, listing the uncovered main and must
- * units as missing. No main or must unit at all is unknown.
+ * imply one, not covered by your technologies or the language behind them, fails. Otherwise the
+ * stack passes, listing the uncovered main and must units as missing. No main or must unit at
+ * all is unknown.
  *
  * `confidence` is the tech stack fact's own: an unsure fact makes any outcome unsure. A
  * fail is otherwise unsure only when every rule that fails rests on an unsure unit (rule 1:
  * every main unit is unsure, since a sure uncovered main keeps it failing whatever the unsure
- * ones are; rule 2: every failing language unit is).
+ * ones are; rule 2: every failing language or framework unit is).
  */
 export function checkStack(
   stack: TechStack | null,
