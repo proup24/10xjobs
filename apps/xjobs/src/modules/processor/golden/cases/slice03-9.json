@@ -11,7 +11,10 @@
           "remote"
         ],
         "places": [],
-        "placeStrictness": "unstated"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
     "roleKind": "backend_engineer",

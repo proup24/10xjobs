@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { confidenceSchema } from './fact';
 import {
-  PLACE_STRICTNESS,
   languageSchema,
   salarySchema,
   termSchema,
   timezoneSchema,
   workAuthorizationSchema,
 } from './shared';
+import { PLACE_STRICTNESS } from './extraction-v4';
 
 /**
  * The extraction document as stored before schema version 2, kept only to

@@ -17,7 +17,10 @@
             "countryCode": "ES"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

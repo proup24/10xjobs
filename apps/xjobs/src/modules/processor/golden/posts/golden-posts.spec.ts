@@ -15,6 +15,17 @@ describe('the post golden set', () => {
     );
   });
 
+  it('labels every role opening in the v5 shape', () => {
+    const text = JSON.stringify(cases);
+    expect(text).not.toContain('placeStrictness');
+    for (const c of cases)
+      for (const r of c.roles)
+        for (const o of r.facts.openings ?? []) {
+          const placed = o.scope.kind === 'stated' || o.scope.kind === 'hinted';
+          expect(o.scope.places.length > 0, r.title).toBe(placed);
+        }
+  });
+
   it('holds each raw item once', () => {
     const ids = cases.map((c) => c.rawItemId);
     expect(new Set(ids).size).toBe(ids.length);
@@ -88,11 +99,13 @@ describe('the post golden set', () => {
       expect(cases[i].note).not.toContain('unreviewed');
     }
     expect(cases[151].roles[0].facts.openings).toEqual([
-      { arrangements: ['remote'], places: [], placeStrictness: 'unstated' },
+      {
+        arrangements: ['remote'],
+        places: [],
+        scope: { kind: 'unstated', places: [] },
+      },
     ]);
-    expect(cases[151].roles[0].contactEmail).toBe(
-      'nagurbi@timecodeglobal.com',
-    );
+    expect(cases[151].roles[0].contactEmail).toBe('nagurbi@timecodeglobal.com');
     expect(
       cases[153].roles.find((r) => r.title.startsWith('Senior AI & MLOps'))
         ?.facts.roleKind,

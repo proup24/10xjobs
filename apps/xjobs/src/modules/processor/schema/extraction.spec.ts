@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { LIST_NAMES } from '../vocab/lists';
 import {
   EXTRACTION_SCHEMA_VERSION,
+  FACTS_SCHEMA_VERSIONS,
+  MATCHABLE_SCHEMA_VERSIONS,
   extractionDocumentSchema,
   parseStoredDocument,
 } from './extraction';
@@ -12,11 +14,13 @@ import {
   extractionDocumentV3Schema,
   verificationSchema,
 } from './extraction-v3';
+import { extractionDocumentV4Schema } from './extraction-v4';
 import { factSchema } from './fact';
 import { fixtureDocument } from './fixture.testing';
 import { fixtureDocumentV1 } from './fixture-v1.testing';
 import { fixtureDocumentV2 } from './fixture-v2.testing';
 import { fixtureDocumentV3 } from './fixture-v3.testing';
+import { fixtureDocumentV4 } from './fixture-v4.testing';
 import {
   modelOutputJsonSchema,
   modelOutputSchema,
@@ -35,10 +39,79 @@ describe('extractionDocumentSchema', () => {
     );
   });
 
-  it('rejects unstated strictness with places', () => {
+  it('rejects a stated scope with no places', () => {
     const doc = fixtureDocument();
-    doc.openings[0].placeStrictness = 'unstated';
-    expect(extractionDocumentSchema.safeParse(doc).success).toBe(false);
+    doc.openings[0].scope = { kind: 'stated', places: [], quote: '' };
+    const r = extractionDocumentSchema.safeParse(doc);
+    expect(r.success).toBe(false);
+    expect(JSON.stringify(r.error?.issues)).toContain(
+      'scope.places is non-empty exactly when kind is stated or hinted',
+    );
+  });
+
+  it('rejects an anywhere or unstated scope with places', () => {
+    for (const kind of ['anywhere', 'unstated'] as const) {
+      const doc = fixtureDocument();
+      doc.openings[0].scope = {
+        kind,
+        places: [{ kind: 'country', code: 'US' }],
+        quote: 'q',
+      };
+      expect(extractionDocumentSchema.safeParse(doc).success).toBe(false);
+    }
+  });
+
+  it('accepts a hinted scope and an anywhere scope', () => {
+    const doc = fixtureDocument();
+    doc.openings[0].scope = {
+      kind: 'hinted',
+      places: [{ kind: 'country', code: 'US' }],
+      quote: '401(k)',
+    };
+    expect(extractionDocumentSchema.safeParse(doc).success).toBe(true);
+    doc.openings[0].scope = { kind: 'anywhere', places: [], quote: 'anywhere' };
+    expect(extractionDocumentSchema.safeParse(doc).success).toBe(true);
+  });
+
+  it('never takes a worldwide place', () => {
+    const inPlaces = fixtureDocument() as unknown as {
+      openings: { places: unknown[]; scope: { places: unknown[] } }[];
+      companyLocation: { places: unknown[] };
+    };
+    inPlaces.openings[0].places = [{ kind: 'worldwide' }];
+    expect(extractionDocumentSchema.safeParse(inPlaces).success).toBe(false);
+    const inScope = fixtureDocument() as unknown as typeof inPlaces;
+    inScope.openings[0].scope.places = [{ kind: 'worldwide' }];
+    expect(extractionDocumentSchema.safeParse(inScope).success).toBe(false);
+    const inCompany = fixtureDocument() as unknown as typeof inPlaces;
+    inCompany.companyLocation.places = [{ kind: 'worldwide' }];
+    expect(extractionDocumentSchema.safeParse(inCompany).success).toBe(false);
+  });
+
+  it('keeps office places beside the scope, and company places apart', () => {
+    const doc = fixtureDocument();
+    doc.openings[0].arrangements = ['hybrid', 'remote'];
+    doc.openings[0].places = [
+      { kind: 'city', name: 'Paris', countryCode: 'FR', cityId: null },
+    ];
+    doc.openings[0].scope = { kind: 'unstated', places: [], quote: '' };
+    doc.companyLocation = {
+      places: [{ kind: 'country', code: 'DE' }],
+      quote: 'offices in Germany',
+    };
+    expect(extractionDocumentSchema.safeParse(doc).success).toBe(true);
+  });
+
+  it('rejects a document with no companyLocation, or with placeStrictness', () => {
+    const { companyLocation: _c, ...noCompany } = fixtureDocument();
+    expect(extractionDocumentSchema.safeParse(noCompany).success).toBe(false);
+    const doc = fixtureDocument();
+    expect(
+      extractionDocumentSchema.safeParse({
+        ...doc,
+        openings: [{ ...doc.openings[0], placeStrictness: 'limit' }],
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects fromUtc out of range', () => {
@@ -53,11 +126,23 @@ describe('extractionDocumentSchema', () => {
     expect(extractionDocumentSchema.safeParse(doc).success).toBe(false);
   });
 
-  it('is schema version 4', () => {
-    expect(EXTRACTION_SCHEMA_VERSION).toBe(4);
+  it('is schema version 5', () => {
+    expect(EXTRACTION_SCHEMA_VERSION).toBe(5);
   });
 
-  it('a v4 document has no conflicts key', () => {
+  it('matches only on versions facts are built from', () => {
+    expect(MATCHABLE_SCHEMA_VERSIONS).toEqual([4, 5]);
+    for (const v of MATCHABLE_SCHEMA_VERSIONS)
+      expect(FACTS_SCHEMA_VERSIONS).toContain(v);
+  });
+
+  it('rejects a v4 document', () => {
+    expect(
+      extractionDocumentSchema.safeParse(fixtureDocumentV4()).success,
+    ).toBe(false);
+  });
+
+  it('a v5 document has no conflicts key', () => {
     const doc = fixtureDocument();
     expect(doc).not.toHaveProperty('conflicts');
     expect(extractionDocumentSchema.safeParse(doc).success).toBe(true);
@@ -142,6 +227,26 @@ describe('fact envelope', () => {
   });
 });
 
+describe('extractionDocumentV4Schema', () => {
+  it('parses a document stored at version 4, places with a strictness', () => {
+    expect(
+      extractionDocumentV4Schema.safeParse(fixtureDocumentV4()).success,
+    ).toBe(true);
+  });
+
+  it('rejects unstated strictness with places', () => {
+    const doc = fixtureDocumentV4();
+    doc.openings[0].placeStrictness = 'unstated';
+    expect(extractionDocumentV4Schema.safeParse(doc).success).toBe(false);
+  });
+
+  it('rejects a v5 document', () => {
+    expect(
+      extractionDocumentV4Schema.safeParse(fixtureDocument()).success,
+    ).toBe(false);
+  });
+});
+
 describe('extractionDocumentV3Schema', () => {
   it('parses a document stored at version 3, verification included', () => {
     expect(
@@ -149,7 +254,10 @@ describe('extractionDocumentV3Schema', () => {
     ).toBe(true);
   });
 
-  it('rejects a v4 document', () => {
+  it('rejects a v4 or v5 document', () => {
+    expect(
+      extractionDocumentV3Schema.safeParse(fixtureDocumentV4()).success,
+    ).toBe(false);
     expect(
       extractionDocumentV3Schema.safeParse(fixtureDocument()).success,
     ).toBe(false);
@@ -211,10 +319,17 @@ describe('extractionDocumentV1Schema', () => {
 });
 
 describe('parseStoredDocument', () => {
-  it('reads a v4 document as version 4', () => {
+  it('reads a v5 document as version 5', () => {
     expect(parseStoredDocument(fixtureDocument())).toEqual({
-      version: 4,
+      version: 5,
       document: fixtureDocument(),
+    });
+  });
+
+  it('reads a stored v4 document as version 4', () => {
+    expect(parseStoredDocument(fixtureDocumentV4())).toEqual({
+      version: 4,
+      document: fixtureDocumentV4(),
     });
   });
 
@@ -326,12 +441,13 @@ describe('modelOutputSchema', () => {
         {
           arrangements: ['a'],
           places: [],
-          placeStrictness: 'unstated',
+          scope: { kind: 'unstated', places: [], quote: '' },
           timezones: [],
           quote: '',
           confidence: 'sure',
         },
       ],
+      companyLocation: { places: [], quote: '' },
       contractType: { value: null, quote: '', confidence: 'sure' },
       engagement: { value: null, quote: '', confidence: 'sure' },
       contractMonths: { value: null, quote: '', confidence: 'sure' },
@@ -419,11 +535,14 @@ describe('modelOutputSchema', () => {
       expect([...used].filter((k) => !allowed.has(k))).toEqual([]);
     });
 
-    it('keeps the place union as anyOf, each branch tagged by kind', () => {
+    it('keeps the place union as anyOf, each branch tagged by kind, with no worldwide', () => {
       const places = nodes.find(([p]) =>
         p.endsWith('.openings.items.properties.places.items'),
       )?.[1];
-      expect(places?.anyOf).toHaveLength(4);
+      expect(places?.anyOf).toHaveLength(3);
+      expect(JSON.stringify(modelOutputJsonSchema(options))).not.toContain(
+        'worldwide',
+      );
     });
   });
 });

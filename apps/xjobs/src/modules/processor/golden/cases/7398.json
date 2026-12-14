@@ -11,7 +11,15 @@
           "remote"
         ],
         "places": [],
-        "placeStrictness": "unstated"
+        "scope": {
+          "kind": "hinted",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "backend_engineer",

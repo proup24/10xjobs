@@ -10,12 +10,11 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "worldwide"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        }
       },
       {
         "arrangements": [
@@ -43,9 +42,13 @@
             "countryCode": "DE"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "devrel",
     "seniority": "unstated",
     "yearsRequired": {

@@ -10,14 +10,17 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "city",
-            "name": "Belo Horizonte",
-            "countryCode": "BR"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Belo Horizonte",
+              "countryCode": "BR"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "platform_engineer",

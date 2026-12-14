@@ -9,6 +9,7 @@ import {
 import type { SeedEnvironmentVariables } from 'src/config';
 import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
+import { fixtureDocumentV4 } from 'src/modules/processor/schema/fixture-v4.testing';
 import { FACTS_VERSION } from 'src/modules/facts/config/facts.config';
 import {
   MATCHER_VERSION,
@@ -116,7 +117,9 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       promptHash: 'p',
       decisionModel: 'd',
       extractionModel: 'e',
-      data: fixtureDocument() as never,
+      data: (schemaVersion === 4
+        ? fixtureDocumentV4()
+        : fixtureDocument()) as never,
       needsReview: false,
       arrangement: null,
       seniority: null,
@@ -565,6 +568,17 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(await repo.loadCandidate(j.id)).toBeNull();
       expect(await repo.listMatchableJobs()).not.toContain(j.id);
       expect(await repo.listStaleJobs(10)).not.toContain(j.id);
+    });
+
+    it('admits a v4 and a v5 extraction', async () => {
+      const v4 = await job({ schemaVersion: 4 });
+      const v5 = await job({ schemaVersion: 5 });
+      for (const j of [v4, v5]) {
+        expect(await repo.loadCandidate(j.id)).toMatchObject({
+          extractionId: j.extractionId,
+        });
+        expect(await repo.listMatchableJobs()).toContain(j.id);
+      }
     });
 
     it('returns null for an unknown job', async () => {

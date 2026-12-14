@@ -16,7 +16,15 @@
             "code": "CA"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "CA"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

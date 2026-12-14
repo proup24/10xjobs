@@ -16,7 +16,15 @@
             "code": "PL"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "PL"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "backend_engineer",

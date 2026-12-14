@@ -16,7 +16,15 @@
             "code": "PL"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "PL"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

@@ -17,19 +17,25 @@
             "countryCode": "US"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       },
       {
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "country",
-            "code": "US"
-          }
-        ],
-        "placeStrictness": "label"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "ai_engineer",

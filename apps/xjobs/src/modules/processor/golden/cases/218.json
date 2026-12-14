@@ -10,17 +10,20 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "region",
-            "code": "EUROPE"
-          },
-          {
-            "kind": "country",
-            "code": "GB"
-          }
-        ],
-        "placeStrictness": "label"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "region",
+              "code": "EUROPE"
+            },
+            {
+              "kind": "country",
+              "code": "GB"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

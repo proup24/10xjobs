@@ -1,11 +1,18 @@
 import type { NewAttempt } from '../repositories/processor.repository';
-import type { Confidence, DecidedBy, ExtractionDocument } from '../schema';
+import type {
+  Confidence,
+  DecidedBy,
+  ExtractionDocument,
+  Opening,
+  Place,
+} from '../schema';
 import type {
   DraftedKey,
   GoldenCase,
   GoldenFacts,
   GoldenPlace,
   GoldenRange,
+  GoldenScope,
 } from './golden';
 
 export const FACT_NAMES = [
@@ -17,7 +24,8 @@ export const FACT_NAMES = [
   'yearsRequired',
   'contractMonths',
   'openingPlaces',
-  'openingStrictness',
+  'openingScope',
+  'companyLocation',
   'openingTimezones',
   'mainStack',
   'requiredLanguages',
@@ -154,7 +162,7 @@ const sameSet = (a: Iterable<string>, b: Iterable<string>): boolean => {
 };
 
 /** Countries, regions and worldwide; a city counts as its country. */
-function placeKeys(places: readonly GoldenPlace[]): string[] {
+function placeKeys(places: readonly (GoldenPlace | Place)[]): string[] {
   return places.flatMap((p): string[] => {
     if (p.kind === 'worldwide') return ['worldwide'];
     if (p.kind === 'region')
@@ -206,7 +214,8 @@ export function scoreCase(
   scoreScalars(doc, golden, facts);
   scoreRoleKind(doc, golden, facts);
   scoreOpeningPlaces(doc, c, facts);
-  scoreOpeningStrictness(doc, c, facts);
+  scoreOpeningScope(doc, c, facts);
+  scoreCompanyLocation(doc, c, facts);
   scoreOpeningTimezones(doc, c, facts);
   scoreMainStack(doc, c, facts);
   scoreRequiredLanguages(doc, c, facts);
@@ -347,16 +356,28 @@ function scoreRoleKind(
   );
 }
 
+/** An opening's office and scope places as keys; an anywhere scope counts as worldwide. */
+const openingPlaceKeys = (o: {
+  places: readonly (GoldenPlace | Place)[];
+  scope: { kind: string; places: readonly (GoldenPlace | Place)[] };
+}): string[] => [
+  ...placeKeys(o.places),
+  ...placeKeys(o.scope.places),
+  ...(o.scope.kind === 'anywhere' ? ['worldwide'] : []),
+];
+
+/**
+ * Every place the openings give, office and scope alike, as a set of keys. Company
+ * places are left out: they never decide.
+ */
 function scoreOpeningPlaces(
   doc: ExtractionDocument,
   c: GoldenCase,
   facts: FactScores['facts'],
 ): void {
   if (!c.expected.openings) return;
-  const want = placeKeys(
-    c.expected.openings.flatMap((opening) => opening.places),
-  );
-  const got = placeKeys(doc.openings.flatMap((opening) => opening.places));
+  const want = c.expected.openings.flatMap(openingPlaceKeys);
+  const got = doc.openings.flatMap(openingPlaceKeys);
   facts.openingPlaces = {
     correct: sameSet(want, got) ? 1 : 0,
     total: 1,
@@ -375,16 +396,20 @@ const openingsConfidence = (doc: ExtractionDocument): Confidence =>
     ? 'sure'
     : 'unsure';
 
-/** Each opening's `placeStrictness`, compared as a sorted multiset. */
-function scoreOpeningStrictness(
+/** A scope as one key: its kind, then its place keys (`stated:country:US`). */
+const scopeKey = (scope: GoldenScope | Opening['scope']): string =>
+  [scope.kind, ...[...new Set(placeKeys(scope.places))].sort()].join(':');
+
+/** Each opening's hiring scope (kind and places), compared as a sorted multiset. */
+function scoreOpeningScope(
   doc: ExtractionDocument,
   c: GoldenCase,
   facts: FactScores['facts'],
 ): void {
   if (!c.expected.openings) return;
-  const want = c.expected.openings.map((o) => o.placeStrictness).sort();
-  const got = doc.openings.map((o) => o.placeStrictness).sort();
-  facts.openingStrictness = {
+  const want = c.expected.openings.map((o) => scopeKey(o.scope)).sort();
+  const got = doc.openings.map((o) => scopeKey(o.scope)).sort();
+  facts.openingScope = {
     correct:
       want.length === got.length && want.every((v, i) => v === got[i]) ? 1 : 0,
     total: 1,
@@ -392,7 +417,27 @@ function scoreOpeningStrictness(
     confidence: openingsConfidence(doc),
     want,
     got,
-    quote: doc.openings.map((opening) => opening.quote).join(' | '),
+    quote: doc.openings.map((o) => o.scope.quote).join(' | '),
+  };
+}
+
+/** The company's places as a set of keys, when the golden case sets them. */
+function scoreCompanyLocation(
+  doc: ExtractionDocument,
+  c: GoldenCase,
+  facts: FactScores['facts'],
+): void {
+  if (c.expected.companyLocation === undefined) return;
+  const want = placeKeys(c.expected.companyLocation);
+  const got = placeKeys(doc.companyLocation.places);
+  facts.companyLocation = {
+    correct: sameSet(want, got) ? 1 : 0,
+    total: 1,
+    decidedBy: 'generator',
+    confidence: 'sure',
+    want: [...new Set(want)].sort(),
+    got: [...new Set(got)].sort(),
+    quote: doc.companyLocation.quote,
   };
 }
 
@@ -733,7 +778,8 @@ type ScoredEntry = { e: FactScore; caseId: string };
  */
 const REPORTED_ONLY: ReadonlySet<FactName> = new Set([
   'mainStack',
-  'openingStrictness',
+  'openingScope',
+  'companyLocation',
   'openingTimezones',
   'workAuthorization',
 ]);

@@ -18,9 +18,13 @@
             "countryCode": "DE"
           }
         ],
-        "placeStrictness": "mention"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "fullstack_engineer",
     "seniority": "senior",
     "yearsRequired": null,

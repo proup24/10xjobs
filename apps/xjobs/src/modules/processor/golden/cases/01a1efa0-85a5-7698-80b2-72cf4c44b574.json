@@ -37,7 +37,10 @@
             "countryCode": "US"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

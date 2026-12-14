@@ -17,7 +17,10 @@
             "countryCode": "IT"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
     "roleKind": "mobile_engineer",

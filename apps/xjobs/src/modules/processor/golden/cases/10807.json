@@ -10,14 +10,18 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "city",
-            "name": "New York",
-            "countryCode": "US"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
+      }
+    ],
+    "companyLocation": [
+      {
+        "kind": "city",
+        "name": "New York",
+        "countryCode": "US"
       }
     ],
     "roleKind": "fullstack_engineer",

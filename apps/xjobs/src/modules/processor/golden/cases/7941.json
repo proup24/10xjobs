@@ -10,13 +10,16 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "region",
-            "code": "EU"
-          }
-        ],
-        "placeStrictness": "label"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "region",
+              "code": "EU"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "ai_engineer",

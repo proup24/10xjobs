@@ -10,14 +10,14 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "worldwide"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "site_reliability_engineer",
     "seniority": "senior",
     "yearsRequired": null,

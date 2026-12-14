@@ -16,7 +16,15 @@
             "code": "US"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "frontend_engineer",

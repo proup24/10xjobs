@@ -3,7 +3,6 @@ import { stackIssues } from '../rules/stack';
 import { LIST_NAMES } from '../vocab/lists';
 import { confidenceSchema, decidedBySchema } from './fact';
 import {
-  PLACE_STRICTNESS,
   languageSchema,
   rangeSchema,
   salarySchema,
@@ -11,6 +10,7 @@ import {
   timezoneSchema,
   workAuthorizationSchema,
 } from './shared';
+import { PLACE_STRICTNESS } from './extraction-v4';
 
 /**
  * The extraction document as stored at schema version 3, kept to read

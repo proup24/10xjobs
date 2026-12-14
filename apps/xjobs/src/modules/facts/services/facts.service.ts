@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { parseStoredDocument } from 'src/modules/processor/schema/extraction';
+import {
+  FACTS_SCHEMA_VERSIONS,
+  parseStoredDocument,
+} from 'src/modules/processor/schema/extraction';
 import { canonical } from 'src/modules/processor/rules/input';
 import { FACTS_VERSION } from '../config/facts.config';
 import type { PlaceVocabulary } from '../places/resolver';
@@ -21,7 +24,7 @@ export type BuildResult =
     }
   | {
       status: 'skipped';
-      /** `invalid_document`: a v3 row whose stored document does not parse. */
+      /** `invalid_document`: a v3–v5 row whose stored document does not parse. */
       reason: 'no_extraction' | 'old_schema' | 'invalid_document';
     };
 
@@ -54,10 +57,15 @@ export class FactsService {
   async build(jobId: string): Promise<BuildResult> {
     const inputs = await this.repo.loadInputs(jobId);
     if (!inputs) return { status: 'skipped', reason: 'no_extraction' };
-    if (inputs.schemaVersion !== 3 && inputs.schemaVersion !== 4)
+    if (!FACTS_SCHEMA_VERSIONS.includes(inputs.schemaVersion))
       return { status: 'skipped', reason: 'old_schema' };
+    // v5 is read as is; v4 and v3 (the same openings) are translated by combineFacts.
     const stored = parseStoredDocument(inputs.extraction);
-    if (stored?.version !== 3 && stored?.version !== 4) {
+    if (
+      stored?.version !== 5 &&
+      stored?.version !== 4 &&
+      stored?.version !== 3
+    ) {
       this.logger.warn(
         `job ${jobId}: extraction ${inputs.extractionId} is schema v${inputs.schemaVersion} but its document is not a valid document of that version; no facts built`,
       );

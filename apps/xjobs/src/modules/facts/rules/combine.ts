@@ -4,6 +4,10 @@ import type {
   Opening,
   Place,
 } from '../../processor/schema/extraction';
+import type {
+  ExtractionDocumentV4,
+  OpeningV4,
+} from '../../processor/schema/extraction-v4';
 import { FACTS_VERSION } from '../config/facts.config';
 import {
   EXPERIENCE_LEVEL_SENIORITY,
@@ -15,6 +19,7 @@ import { findCity, type PlaceVocabulary } from '../places/resolver';
 import type {
   FactOpening,
   FactSalary,
+  HiringScope,
   JobFactsDocument,
   SourcedFact,
 } from '../schema/facts';
@@ -32,6 +37,22 @@ export interface FactConflict {
 }
 
 const UNSTATED = 'unstated';
+
+/**
+ * An extraction facts can read: version 5 natively, and version 4 (or the
+ * version 3 shape, whose openings are the same) through `translateOpening`.
+ */
+export type ReadableExtraction = ExtractionDocument | ExtractionDocumentV4;
+
+/**
+ * A version 5 extraction carries `companyLocation`; v3 and v4 never do (their
+ * strict schemas reject the key, and v5's requires it). Callers pass a document
+ * `parseStoredDocument` has already validated as one version, so the shape
+ * names the version exactly; dispatching on it keeps `combineFacts` free of a
+ * separate version argument that could disagree with the document.
+ */
+const isV5 = (e: ReadableExtraction): e is ExtractionDocument =>
+  'companyLocation' in e;
 
 function fromDescription<T>(fact: Fact<T>): SourcedFact<T> {
   return {
@@ -52,51 +73,73 @@ function resolvePlace(place: Place, vocab: PlaceVocabulary): Place {
   return { ...place, cityId };
 }
 
-interface DescribedOpening {
-  opening: FactOpening;
-  /** Company-only places, resolved, with the opening's quote. */
-  company: Place[];
-  quote: string;
-}
-
-/** A description opening, translated from its v4 reading to places, scope and company. */
-function descriptionOpening(
-  o: Opening,
+/** A description opening in the facts' fields, translated or read as is. */
+function factOpening(
+  o: Pick<Opening, 'arrangements' | 'timezones' | 'quote' | 'confidence'>,
+  places: Place[],
+  scope: HiringScope,
   vocab: PlaceVocabulary,
-): DescribedOpening {
-  const t = translateOpening(o);
+): FactOpening {
   return {
-    opening: {
-      arrangements: o.arrangements,
-      places: t.places.map((p) => resolvePlace(p, vocab)),
-      scope: {
-        ...t.scope,
-        places: t.scope.places.map((p) => resolvePlace(p, vocab)),
-      },
-      timezones: o.timezones,
-      quote: o.quote,
-      confidence: o.confidence,
-      arrangementSource: 'description',
-      placesSource: 'description',
-      scopeSource: 'description',
+    arrangements: o.arrangements,
+    places: places.map((p) => resolvePlace(p, vocab)),
+    scope: {
+      ...scope,
+      places: scope.places.map((p) => resolvePlace(p, vocab)),
     },
-    company: t.company.map((p) => resolvePlace(p, vocab)),
+    timezones: o.timezones,
     quote: o.quote,
+    confidence: o.confidence,
+    arrangementSource: 'description',
+    placesSource: 'description',
+    scopeSource: 'description',
   };
 }
 
-/** Every opening's company places, deduplicated, with the quotes of those that gave some. */
-function combineCompany(
-  described: DescribedOpening[],
-): JobFactsDocument['companyLocation'] {
-  const places = new Map<string, Place>();
+/**
+ * The description's openings and company location. A version 5 extraction is
+ * used as is (places resolved); a version 4 one is translated opening by
+ * opening, its company places deduplicated with the quotes of the openings
+ * that gave some.
+ */
+function describe(
+  extraction: ReadableExtraction,
+  vocab: PlaceVocabulary,
+): {
+  openings: FactOpening[];
+  companyLocation: JobFactsDocument['companyLocation'];
+} {
+  if (isV5(extraction))
+    return {
+      openings: extraction.openings.map((o) =>
+        factOpening(o, o.places, o.scope, vocab),
+      ),
+      companyLocation: {
+        places: extraction.companyLocation.places.map((p) =>
+          resolvePlace(p, vocab),
+        ),
+        quote: extraction.companyLocation.quote,
+      },
+    };
+  const company = new Map<string, Place>();
   const quotes: string[] = [];
-  for (const d of described) {
-    if (d.company.length === 0) continue;
-    for (const p of d.company) places.set(JSON.stringify(p), p);
-    if (d.quote && !quotes.includes(d.quote)) quotes.push(d.quote);
-  }
-  return { places: [...places.values()], quote: quotes.join(' | ') };
+  const openings = extraction.openings.map((o: OpeningV4) => {
+    const t = translateOpening(o);
+    for (const p of t.company) {
+      const resolved = resolvePlace(p, vocab);
+      company.set(JSON.stringify(resolved), resolved);
+    }
+    if (t.company.length > 0 && o.quote && !quotes.includes(o.quote))
+      quotes.push(o.quote);
+    return factOpening(o, t.places, t.scope, vocab);
+  });
+  return {
+    openings,
+    companyLocation: {
+      places: [...company.values()],
+      quote: quotes.join(' | '),
+    },
+  };
 }
 
 /** Whether `outer` contains `inner` (or equals it), by the place hierarchy. */
@@ -142,7 +185,7 @@ function listingQuote(...parts: (string | null)[]): string {
 
 /** The description's top-level arrangement, when it states one. */
 function statedArrangement(
-  extraction: ExtractionDocument,
+  extraction: ReadableExtraction,
 ): Fact<string> | null {
   const top = extraction.arrangement;
   return top.value !== null && top.value !== UNSTATED ? top : null;
@@ -267,7 +310,7 @@ function fillArrangement(
  * several, so the openings speak for themselves); else the listing's.
  */
 function combineArrangement(
-  extraction: ExtractionDocument,
+  extraction: ReadableExtraction,
   listing: ListingFacts,
 ): SourcedFact<string> {
   const described = extraction.arrangement;
@@ -305,7 +348,7 @@ function combineArrangement(
 }
 
 function arrangementConflict(
-  extraction: ExtractionDocument,
+  extraction: ReadableExtraction,
   listing: ListingFacts,
 ): FactConflict | null {
   if (listing.arrangement === null) return null;
@@ -375,7 +418,7 @@ function salariesDisagree(a: FactSalary, b: FactSalary): boolean {
 }
 
 function combineSalary(
-  extraction: ExtractionDocument,
+  extraction: ReadableExtraction,
   listing: ListingFacts,
 ): { fact: SourcedFact<FactSalary>; conflict: FactConflict | null } {
   const described = extraction.salary;
@@ -442,17 +485,15 @@ function codeConflict(
  * Every disagreement is returned as a conflict.
  */
 export function combineFacts(args: {
-  extraction: ExtractionDocument;
+  extraction: ReadableExtraction;
   listing: ListingFacts;
   vocab: PlaceVocabulary;
   now: Date;
   descriptionText: string | null;
 }): { facts: JobFactsDocument; conflicts: FactConflict[] } {
   const { extraction, listing, vocab, now, descriptionText } = args;
-  const describedFull = extraction.openings.map((o) =>
-    descriptionOpening(o, vocab),
-  );
-  const described = describedFull.map((d) => d.opening);
+  const description = describe(extraction, vocab);
+  const described = description.openings;
   const salary = combineSalary(extraction, listing);
 
   const facts: JobFactsDocument = {
@@ -477,7 +518,7 @@ export function combineFacts(args: {
     ),
     salary: salary.fact,
     closed: listing.expiresAt !== null && listing.expiresAt <= now,
-    companyLocation: combineCompany(describedFull),
+    companyLocation: description.companyLocation,
     postingLanguages: detectPostingLanguages(descriptionText ?? ''),
   };
 

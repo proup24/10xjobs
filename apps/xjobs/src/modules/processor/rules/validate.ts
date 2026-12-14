@@ -82,16 +82,37 @@ function checkOpeningQuotes(
     if (isBad(opening.quote)) {
       invalidateQuote(opening);
       failures++;
-    } else if (
-      opening.quote === '' &&
+    }
+    if (isBad(opening.scope.quote)) {
+      // The words that set the scope are not in the posting: the scope is not supported.
+      opening.scope.quote = '';
+      opening.confidence = 'unsure';
+      failures++;
+    }
+    if (
       opening.confidence === 'sure' &&
       opening.decidedBy === 'generator' &&
-      opening.places.length > 0
+      opening.quote === '' &&
+      (opening.places.length > 0 ||
+        (opening.scope.quote === '' &&
+          (opening.scope.places.length > 0 ||
+            opening.scope.kind === 'anywhere')))
     ) {
+      // Places, or an open-to-anyone scope, with nothing quoted for them are not supported.
       opening.confidence = 'unsure';
     }
   }
   return failures;
+}
+
+/** The company location is display only: an unsupported quote is cleared, nothing downgraded. */
+function checkCompanyQuote(
+  company: ExtractionDocument['companyLocation'],
+  isBad: (quote: string) => boolean,
+): number {
+  if (!isBad(company.quote)) return 0;
+  company.quote = '';
+  return 1;
 }
 
 function checkTechStackQuotes(
@@ -163,6 +184,7 @@ export function checkQuotes(
   let quoteFailures = 0;
   quoteFailures += checkFactQuotes(facts, bad);
   quoteFailures += checkOpeningQuotes(out.openings, bad);
+  quoteFailures += checkCompanyQuote(out.companyLocation, bad);
   quoteFailures += checkTechStackQuotes(out.techStack, bad);
   quoteFailures += checkEnvelopeListQuotes(out.requiredLanguages, bad);
   quoteFailures += checkEnvelopeListQuotes(out.junkFlags, bad);
@@ -186,6 +208,15 @@ export function checkConsistency(
     out.arrangement.confidence = 'unsure';
     for (const o of out.openings) o.confidence = 'unsure';
   }
+
+  // A remote-only opening has no office: places on it contradict its arrangement.
+  for (const o of out.openings)
+    if (
+      o.places.length > 0 &&
+      o.arrangements.length > 0 &&
+      o.arrangements.every((a) => a === 'remote')
+    )
+      o.confidence = 'unsure';
 
   const isEngineering = out.isSoftwareEngineeringRole.value;
   const roleKind = out.position.value?.roleKind;

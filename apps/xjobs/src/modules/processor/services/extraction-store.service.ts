@@ -18,7 +18,11 @@ import {
 import { inputHash } from '../rules/input';
 import { deriveTypedColumns } from '../rules/typed-columns';
 import { needsReview } from '../rules/validate';
-import { EXTRACTION_SCHEMA_VERSION, type ExtractionDocument } from '../schema';
+import {
+  EXTRACTION_SCHEMA_VERSION,
+  documentPlaces,
+  type ExtractionDocument,
+} from '../schema';
 import type { ListName } from '../vocab/lists';
 import type { AttemptLog } from './attempt-log';
 import type { AssembledDocument } from './fact-assembler.service';
@@ -120,13 +124,12 @@ export class ExtractionStore {
     cities,
   }: AssembledDocument): Promise<ExtractionDocument> {
     const ids = await this.vocab.upsertCities(cities);
-    for (const opening of doc.openings)
-      for (const place of opening.places)
-        if (place.kind === 'city' && place.countryCode !== null)
-          place.cityId =
-            ids.get(
-              cityKey({ name: place.name, countryCode: place.countryCode }),
-            ) ?? null;
+    for (const { place } of documentPlaces(doc))
+      if (place.kind === 'city' && place.countryCode !== null)
+        place.cityId =
+          ids.get(
+            cityKey({ name: place.name, countryCode: place.countryCode }),
+          ) ?? null;
     return doc;
   }
 }
@@ -143,13 +146,12 @@ function usedCodes(doc: ExtractionDocument): [ListName, string[]][] {
   add('contractTypes', doc.contractType.value);
   add('engagements', doc.engagement.value);
   for (const f of doc.junkFlags.value ?? []) add('junkFlags', f.code);
-  for (const o of doc.openings) {
+  for (const o of doc.openings)
     for (const a of o.arrangements) add('arrangements', a);
-    for (const p of o.places) {
-      if (p.kind === 'region') add('regions', p.code);
-      else if (p.kind === 'country') add('countries', p.code);
-      else if (p.kind === 'city') add('countries', p.countryCode);
-    }
+  for (const { place: p } of documentPlaces(doc)) {
+    if (p.kind === 'region') add('regions', p.code);
+    else if (p.kind === 'country') add('countries', p.code);
+    else add('countries', p.countryCode);
   }
   for (const r of doc.techStack.value?.requirements ?? [])
     add('techTags', r.technology.code);

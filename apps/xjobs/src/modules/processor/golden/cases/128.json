@@ -10,13 +10,16 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "country",
-            "code": "NL"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "NL"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

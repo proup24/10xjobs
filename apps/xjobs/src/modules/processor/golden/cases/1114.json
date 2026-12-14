@@ -10,14 +10,18 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "city",
-            "name": "London",
-            "countryCode": "GB"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
+      }
+    ],
+    "companyLocation": [
+      {
+        "kind": "city",
+        "name": "London",
+        "countryCode": "GB"
       }
     ],
     "roleKind": "ai_engineer",

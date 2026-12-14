@@ -12,7 +12,10 @@
           "hybrid"
         ],
         "places": [],
-        "placeStrictness": "unstated"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
     "roleKind": "devops_engineer",

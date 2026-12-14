@@ -1,4 +1,4 @@
-import type { ExtractionDocument } from '../schema';
+import { documentPlaces, type ExtractionDocument } from '../schema';
 
 export interface TypedColumns {
   arrangement: string | null;
@@ -29,21 +29,23 @@ const uniqueSorted = (values: Iterable<string>): string[] =>
 const codesOf = (terms: readonly { code: string | null }[]): string[] =>
   terms.flatMap((t) => (t.code === null ? [] : [t.code]));
 
-/** The filterable columns of a job_extractions row, derived from its document. */
+/**
+ * The filterable columns of a job_extractions row, derived from its document.
+ * Places come from every opening's places and scope and the company location
+ * (`cityIds` must name every city the document holds); `worldwide` is an
+ * `anywhere` scope.
+ */
 export function deriveTypedColumns(doc: ExtractionDocument): TypedColumns {
   const regions: string[] = [];
   const countries: string[] = [];
   const cities: string[] = [];
-  let worldwide = false;
-  for (const opening of doc.openings) {
-    for (const place of opening.places) {
-      if (place.kind === 'worldwide') worldwide = true;
-      else if (place.kind === 'region') regions.push(place.code);
-      else if (place.kind === 'country') countries.push(place.code);
-      else {
-        if (place.countryCode !== null) countries.push(place.countryCode);
-        if (place.cityId !== null) cities.push(place.cityId);
-      }
+  const worldwide = doc.openings.some((o) => o.scope.kind === 'anywhere');
+  for (const { place } of documentPlaces(doc)) {
+    if (place.kind === 'region') regions.push(place.code);
+    else if (place.kind === 'country') countries.push(place.code);
+    else {
+      if (place.countryCode !== null) countries.push(place.countryCode);
+      if (place.cityId !== null) cities.push(place.cityId);
     }
   }
 

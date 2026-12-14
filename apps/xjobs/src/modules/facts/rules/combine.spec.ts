@@ -1,8 +1,14 @@
 import type {
-  ExtractionDocument,
-  Opening,
+  ExtractionDocument as ExtractionDocumentV5,
+  Opening as OpeningV5,
 } from '../../processor/schema/extraction';
-import { fixtureDocument } from '../../processor/schema/fixture.testing';
+// Most cases below read a version 4 extraction, translated by `translateOpening`.
+import type {
+  ExtractionDocumentV4 as ExtractionDocument,
+  OpeningV4 as Opening,
+} from '../../processor/schema/extraction-v4';
+import { fixtureDocument as fixtureDocumentV5 } from '../../processor/schema/fixture.testing';
+import { fixtureDocumentV4 as fixtureDocument } from '../../processor/schema/fixture-v4.testing';
 import type { PlaceVocabulary } from '../places/resolver';
 import { jobFactsDocumentSchema } from '../schema/facts';
 import { combineFacts } from './combine';
@@ -73,7 +79,10 @@ function doc(
   return { ...base, ...rest };
 }
 
-const combine = (extraction: ExtractionDocument, l: ListingFacts) =>
+const combine = (
+  extraction: ExtractionDocument | ExtractionDocumentV5,
+  l: ListingFacts,
+) =>
   combineFacts({
     extraction,
     listing: l,
@@ -986,7 +995,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(11);
+    expect(facts.version).toBe(12);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',
@@ -1260,5 +1269,134 @@ describe('combineFacts', () => {
       bad({ kind: 'stated', places: [{ kind: 'worldwide' }], quote: 'x' }),
     ).toBe(false);
     expect(bad({ kind: 'anywhere', places: [], quote: 'x' })).toBe(true);
+  });
+});
+
+describe('combineFacts of a version 5 extraction', () => {
+  const v5opening = (p: Partial<OpeningV5> = {}): OpeningV5 => ({
+    arrangements: ['remote'],
+    places: [],
+    scope: { kind: 'unstated', places: [], quote: '' },
+    timezones: [],
+    quote: '',
+    confidence: 'sure',
+    decidedBy: 'generator',
+    ...p,
+  });
+  const v5doc = (
+    openings: OpeningV5[],
+    companyLocation: ExtractionDocumentV5['companyLocation'] = {
+      places: [],
+      quote: '',
+    },
+  ): ExtractionDocumentV5 => ({
+    ...fixtureDocumentV5(),
+    openings,
+    companyLocation,
+  });
+
+  it('keeps its scope unchanged, places resolved', () => {
+    const scope = {
+      kind: 'hinted' as const,
+      places: [
+        {
+          kind: 'city' as const,
+          name: 'Paris',
+          countryCode: 'FR',
+          cityId: null,
+        },
+      ],
+      quote: 'in-person interview in Paris',
+    };
+    const { facts } = combine(
+      v5doc([v5opening({ scope, quote: 'Remote' })]),
+      listing({ place: { kind: 'country', code: 'US' } }),
+    );
+    expect(facts.openings).toEqual([
+      {
+        arrangements: ['remote'],
+        places: [],
+        scope: {
+          ...scope,
+          places: [{ ...scope.places[0], cityId: 'c-paris' }],
+        },
+        timezones: [],
+        quote: 'Remote',
+        confidence: 'sure',
+        arrangementSource: 'description',
+        placesSource: 'description',
+        scopeSource: 'description',
+      },
+    ]);
+    expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
+  });
+
+  it('keeps a stated and an anywhere scope as read', () => {
+    for (const scope of [
+      {
+        kind: 'stated' as const,
+        places: [{ kind: 'region' as const, code: 'EMEA' }],
+        quote: 'Remote, EMEA',
+      },
+      { kind: 'anywhere' as const, places: [], quote: 'work from anywhere' },
+    ]) {
+      const { facts } = combine(
+        v5doc([v5opening({ scope })]),
+        listing({ place: { kind: 'country', code: 'US' } }),
+      );
+      expect(facts.openings[0].scope).toEqual(scope);
+      expect(facts.openings[0].scopeSource).toBe('description');
+    }
+  });
+
+  it('keeps the office places of a hybrid-or-remote opening, scope unstated', () => {
+    const paris = {
+      kind: 'city' as const,
+      name: 'Paris',
+      countryCode: 'FR',
+      cityId: null,
+    };
+    const { facts } = combine(
+      v5doc([
+        v5opening({ arrangements: ['hybrid', 'remote'], places: [paris] }),
+      ]),
+      listing(),
+    );
+    expect(facts.openings[0]).toMatchObject({
+      places: [{ ...paris, cityId: 'c-paris' }],
+      scope: { kind: 'unstated', places: [] },
+      placesSource: 'description',
+    });
+  });
+
+  it('a remote-only unstated scope still takes the listing place', () => {
+    const { facts } = combine(
+      v5doc([v5opening()]),
+      listing({ place: { kind: 'country', code: 'US' } }),
+    );
+    expect(facts.openings[0]).toMatchObject({
+      scope: { kind: 'stated', places: [{ kind: 'country', code: 'US' }] },
+      scopeSource: 'linkedin',
+    });
+  });
+
+  it('carries its companyLocation, places resolved', () => {
+    const { facts } = combine(
+      v5doc([v5opening()], {
+        places: [
+          { kind: 'city', name: 'Lyon', countryCode: 'FR', cityId: null },
+          { kind: 'country', code: 'DE' },
+        ],
+        quote: 'offices in Lyon and Germany',
+      }),
+      listing(),
+    );
+    expect(facts.companyLocation).toEqual({
+      places: [
+        { kind: 'city', name: 'Lyon', countryCode: 'FR', cityId: 'c-lyon' },
+        { kind: 'country', code: 'DE' },
+      ],
+      quote: 'offices in Lyon and Germany',
+    });
   });
 });

@@ -96,23 +96,11 @@ A post usually gives a role a title and a line or two of skills, not a job ad's 
 
 ### Where a post's role is, when it does not say
 
-Many posts give no location line. A few strong clues still tell where the role is, and only these set a place. This is the one exception to "nothing is inferred", and it adds a \`placeStrictness\` value that exists only in a post: \`"implied"\`.
-
-When an opening states no place, a clue in the post sets its \`places\`, with \`placeStrictness: "implied"\`, the clue's own words as the opening's \`quote\`, and \`confidence: "sure"\`:
-
-- An interview or the work held in person in a named city -> that city: "Interview Location: Pune, all rounds in person" -> [city Pune, IN].
-- Pay in PKR -> PK; pay in ₹ or INR, or in LPA or LPM terms -> IN. Any other currency, US dollars and euros included, sets no place, and so does "CTC" on its own.
-- "Outside IR35" or "Inside IR35" -> GB.
-- A 401k benefit -> US.
-
-Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place, whatever country it sounds like.
-
-The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [country IN], implied }\`, quote "12-18 LPA". An in-person interview states no arrangement.
+Many posts give no location line. A few strong clues still tell where the role is, and only these set a place. This is the one exception to "nothing is inferred": the clues listed under "Hints" in the job-posting rules below set a \`"hinted"\` scope, with the clue's own words as \`scope.quote\` and \`confidence: "sure"\`. In a post, also:
 
 - A line naming a time zone and no place ("UAE timings (GST)", "EST hours") fills the opening's \`timezones\` by the time-zone rules below and sets no place.
 - A line asking for a country's hours with no zone named ("US Team Shift Overlap", "US hours", "US time zones") takes that country's span: US -> -8...-5 (\`{ "fromUtc": -8, "toUtc": -5, "label": "US Team Shift Overlap" }\`) and sets no place. It is posting-wide, so it goes on every opening. A line that names no country ("overlap with the client's team") sets no time zone.
-- When one line or one quote gives two openings and only one has a place, the placeless one takes that place's country, \`implied\`, with that line as its quote: "Remote / Bengaluru (Hybrid)" -> \`{ ["remote"], [country IN], implied }\` and \`{ ["hybrid"], [city Bengaluru, IN], label }\`. Openings from separate statements ("Bengaluru office ... We also hire remote") borrow nothing.
-- A stated place always wins: \`implied\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none: the opening stays \`unstated\`.
+- When one line or one quote gives two openings and only one has a place, the remote one takes that place's country as its scope, \`"hinted"\`, with that line as its \`scope.quote\`: "Remote / Bengaluru (Hybrid)" -> \`{ ["remote"], [], scope hinted [country IN] }\` and \`{ ["hybrid"], [city Bengaluru, IN], scope unstated }\`. Openings from separate statements ("Bengaluru office ... We also hire remote") borrow nothing.
 - These never give a place: email or website domains (\`.in\`, \`.pk\`), phone numbers (+91), the author's or the agency's country or headline, and a "Company: X (Country)" line.
 
 ### Hashtags

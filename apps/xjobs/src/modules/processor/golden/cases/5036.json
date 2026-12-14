@@ -16,7 +16,15 @@
             "code": "AR"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "AR"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "support",

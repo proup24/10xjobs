@@ -13,6 +13,7 @@ import {
   type ExtractionDocument,
   type ExtractionDocumentV1,
   type ExtractionDocumentV2,
+  type ExtractionDocumentV4,
   parseStoredDocument,
 } from '../schema';
 import type { PostDocument } from '../schema/post-extraction';
@@ -140,16 +141,17 @@ export interface JobState {
     needsReview: boolean;
     costUsd: number;
     /** The schema version the stored data reads as; null when none reads it. */
-    schemaVersion: 1 | 2 | 3 | 4 | null;
+    schemaVersion: 1 | 2 | 3 | 4 | 5 | null;
     data:
       | ExtractionDocument
+      | ExtractionDocumentV4
       | ExtractionDocumentV2
       | ExtractionDocumentV1
       | null;
   } | null;
 }
 
-/** A stored extraction's `data`, read as v4, else v3, v2, else v1. */
+/** A stored extraction's `data`, read as v5, else v4, v3, v2, else v1. */
 export function readStoredData(
   data: unknown,
 ): Pick<NonNullable<JobState['extraction']>, 'schemaVersion' | 'data'> {

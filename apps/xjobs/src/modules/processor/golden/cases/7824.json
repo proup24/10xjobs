@@ -24,7 +24,23 @@
             "code": "ES"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "FR"
+            },
+            {
+              "kind": "country",
+              "code": "BE"
+            },
+            {
+              "kind": "country",
+              "code": "ES"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "other",

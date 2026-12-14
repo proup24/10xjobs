@@ -1,4 +1,5 @@
-import type { Opening, Place } from '../../processor/schema/extraction';
+import type { Place } from '../../processor/schema/extraction';
+import type { OpeningV4 as Opening } from '../../processor/schema/extraction-v4';
 import { translateOpening } from './scope';
 
 const city = (name: string, countryCode: string): Place => ({

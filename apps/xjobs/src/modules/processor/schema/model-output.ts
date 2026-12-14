@@ -2,8 +2,7 @@ import { z } from 'zod';
 import type { ListName } from '../vocab/lists';
 import { confidenceSchema } from './fact';
 import {
-  LISTING_PLACE_STRICTNESS,
-  PLACE_STRICTNESS,
+  SCOPE_KINDS,
   languageSchema,
   rangeSchema,
   salarySchema,
@@ -28,10 +27,9 @@ const modelFact = <T extends z.ZodType>(value: T) =>
     confidence: confidenceSchema,
   });
 
-/** The place union the generator may return. */
+/** The place union the generator may return: never worldwide (that is an `anywhere` scope). */
 function buildModelPlace(options: ListOptions) {
   return z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('worldwide') }),
     z.strictObject({
       kind: z.literal('region'),
       code: codeEnum('regions', options.regions),
@@ -48,19 +46,20 @@ function buildModelPlace(options: ListOptions) {
   ]);
 }
 
-export function buildModelOutput(
-  options: ListOptions,
-  opts: { impliedPlaces?: boolean } = {},
-) {
+/** The model output of a listing, and of each role of a post: the same opening for both. */
+export function buildModelOutput(options: ListOptions) {
   const place = buildModelPlace(options);
   const opening = z.strictObject({
     arrangements: z
       .array(codeEnum('arrangements', options.arrangements))
       .min(1),
     places: z.array(place),
-    placeStrictness: z.enum(
-      opts.impliedPlaces ? PLACE_STRICTNESS : LISTING_PLACE_STRICTNESS,
-    ),
+    // Places are non-empty exactly for stated and hinted; the document checks it.
+    scope: z.strictObject({
+      kind: z.enum(SCOPE_KINDS),
+      places: z.array(place),
+      quote: z.string(),
+    }),
     timezones: z.array(
       z.strictObject({
         fromUtc: utcOffset,
@@ -84,6 +83,10 @@ export function buildModelOutput(
     yearsRequired: modelFact(rangeSchema),
     arrangement: modelFact(codeEnum('arrangements', options.arrangements)),
     openings: z.array(opening).min(1),
+    companyLocation: z.strictObject({
+      places: z.array(place),
+      quote: z.string(),
+    }),
     contractType: modelFact(codeEnum('contractTypes', options.contractTypes)),
     engagement: modelFact(codeEnum('engagements', options.engagements)),
     contractMonths: modelFact(z.number().positive()),

@@ -1,26 +1,52 @@
 import { z } from 'zod';
 import { confidenceSchema } from './fact';
 
+/** Every place a stored extraction may hold; v1–v4 openings may hold `worldwide`. */
+export const placeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('worldwide') }),
+  z.strictObject({ kind: z.literal('region'), code: z.string().min(1) }),
+  z.strictObject({ kind: z.literal('country'), code: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal('city'),
+    name: z.string().min(1),
+    countryCode: z.string().nullable(),
+    cityId: z.string().nullable(),
+  }),
+]);
+
 /**
- * Every strictness a stored extraction may hold. The stored schemas accept
- * `implied` on any document; only the listing model output
- * (`LISTING_PLACE_STRICTNESS`) keeps listings from emitting it.
+ * A region, country or city: every place a version 5 extraction holds.
+ * "Anyone in the world" is a scope (`anywhere`), never a place.
  */
-export const PLACE_STRICTNESS = [
-  'limit',
-  'label',
-  'mention',
-  'implied',
+export const namedPlaceSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('region'), code: z.string().min(1) }),
+  z.strictObject({ kind: z.literal('country'), code: z.string().min(1) }),
+  z.strictObject({
+    kind: z.literal('city'),
+    name: z.string().min(1),
+    countryCode: z.string().nullable(),
+    cityId: z.string().nullable(),
+  }),
+]);
+
+/** Who can be hired for an opening's remote work. */
+export const SCOPE_KINDS = [
+  'anywhere',
+  'stated',
+  'hinted',
   'unstated',
 ] as const;
 
-/** What a listing's model output may say: only posts can imply a place. */
-export const LISTING_PLACE_STRICTNESS = [
-  'limit',
-  'label',
-  'mention',
-  'unstated',
-] as const;
+/**
+ * An opening's hiring scope. `places` is non-empty exactly for `stated` and
+ * `hinted` (checked by the document, so the model output stays a plain JSON
+ * schema); `quote` is the words that set it, '' for `unstated`.
+ */
+export const scopeSchema = z.strictObject({
+  kind: z.enum(SCOPE_KINDS),
+  places: z.array(namedPlaceSchema),
+  quote: z.string(),
+});
 
 export const utcOffset = z.number().min(-12).max(14);
 

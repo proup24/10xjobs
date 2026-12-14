@@ -31,6 +31,7 @@ describe('normalizeForQuote', () => {
 function quietDocument() {
   const doc = fixtureDocument();
   doc.openings[0].quote = '';
+  doc.openings[0].scope.quote = '';
   doc.requiredLanguages.value![0].quote = '';
   return doc;
 }
@@ -67,6 +68,69 @@ describe('checkQuotes', () => {
     expect(r.quoteFailures).toBe(1);
     expect(r.doc.seniority).toMatchObject({ quote: '', confidence: 'unsure' });
     expect(doc.seniority.quote).toBe('made up');
+  });
+});
+
+describe('checkQuotes on openings', () => {
+  it('clears a scope quote that is not in the input and downgrades the opening', () => {
+    const doc = quietDocument();
+    doc.openings[0].quote = 'Remote';
+    doc.openings[0].scope.quote = '401(k) match';
+    const r = checkQuotes(doc, input('Remote role'));
+    expect(r.quoteFailures).toBe(1);
+    expect(r.doc.openings[0]).toMatchObject({
+      quote: 'Remote',
+      confidence: 'unsure',
+      scope: { kind: 'stated', quote: '' },
+    });
+  });
+
+  it('keeps a sure opening whose scope places are quoted by the scope', () => {
+    const doc = quietDocument();
+    doc.openings[0].scope.quote = 'Remote in EMEA';
+    const r = checkQuotes(doc, input('Remote in EMEA'));
+    expect(r.quoteFailures).toBe(0);
+    expect(r.doc.openings[0].confidence).toBe('sure');
+  });
+
+  it('downgrades an opening whose scope places have no quote at all', () => {
+    const r = checkQuotes(quietDocument(), input('anything'));
+    expect(r.doc.openings[0].confidence).toBe('unsure');
+  });
+
+  it('downgrades an anywhere scope with nothing quoted for it', () => {
+    const doc = quietDocument();
+    doc.openings[0].scope = { kind: 'anywhere', places: [], quote: '' };
+    const r = checkQuotes(doc, input('anything'));
+    expect(r.doc.openings[0].confidence).toBe('unsure');
+  });
+
+  it('keeps an anywhere scope sure when its words are quoted', () => {
+    const doc = quietDocument();
+    doc.openings[0].scope = {
+      kind: 'anywhere',
+      places: [],
+      quote: 'work from anywhere in the world',
+    };
+    const r = checkQuotes(
+      doc,
+      input('You can work from anywhere in the world'),
+    );
+    expect(r.quoteFailures).toBe(0);
+    expect(r.doc.openings[0].confidence).toBe('sure');
+  });
+
+  it('clears an unsupported company quote without downgrading anything', () => {
+    const doc = quietDocument();
+    doc.openings[0].scope.quote = 'Remote in EMEA';
+    doc.companyLocation = {
+      places: [{ kind: 'country', code: 'DE' }],
+      quote: 'offices in Berlin',
+    };
+    const r = checkQuotes(doc, input('Remote in EMEA'));
+    expect(r.quoteFailures).toBe(1);
+    expect(r.doc.companyLocation.quote).toBe('');
+    expect(r.doc.openings[0].confidence).toBe('sure');
   });
 });
 
@@ -145,9 +209,9 @@ describe('schema rules the validation relies on', () => {
     doc.openings[0].timezones = [{ fromUtc: 5, toUtc: 1, label: 'x' }];
     expect(extractionDocumentSchema.safeParse(doc).success).toBe(false);
   });
-  it('rejects placeStrictness unstated with places', () => {
+  it('rejects an unstated scope with places', () => {
     const doc = fixtureDocument();
-    doc.openings[0].placeStrictness = 'unstated';
+    doc.openings[0].scope.kind = 'unstated';
     expect(extractionDocumentSchema.safeParse(doc).success).toBe(false);
   });
 });
@@ -162,6 +226,23 @@ describe('checkConsistency', () => {
     const out = checkConsistency(doc, ENG);
     expect(out.arrangement.confidence).toBe('unsure');
     expect(out.openings[0].confidence).toBe('unsure');
+  });
+
+  it('downgrades a remote-only opening that has office places, keeping the document', () => {
+    const doc = fixtureDocument();
+    doc.openings[0].places = [{ kind: 'country', code: 'FR' }];
+    const out = checkConsistency(doc, ENG);
+    expect(out.openings[0].confidence).toBe('unsure');
+    expect(out.openings[0].places).toEqual([{ kind: 'country', code: 'FR' }]);
+    expect(extractionDocumentSchema.safeParse(out).success).toBe(true);
+  });
+
+  it('keeps a hybrid-or-remote opening with office places sure', () => {
+    const doc = fixtureDocument();
+    doc.arrangement.value = 'unstated';
+    doc.openings[0].arrangements = ['hybrid', 'remote'];
+    doc.openings[0].places = [{ kind: 'country', code: 'FR' }];
+    expect(checkConsistency(doc, ENG).openings[0].confidence).toBe('sure');
   });
 
   it('accepts an unstated arrangement', () => {

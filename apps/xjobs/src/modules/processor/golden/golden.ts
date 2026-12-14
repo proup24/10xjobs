@@ -13,11 +13,28 @@ export type LabelKey =
  */
 export type DraftedKey = LabelKey | 'requirements';
 
+/** "Anyone in the world" is an `anywhere` scope, never a place. */
 export type GoldenPlace =
-  | { kind: 'worldwide' }
   | { kind: 'region'; code: string }
   | { kind: 'country'; code: string }
   | { kind: 'city'; name: string; countryCode: string | null };
+
+/** A hiring scope as labelled: places exactly for `stated` and `hinted`. */
+export interface GoldenScope {
+  kind: 'anywhere' | 'stated' | 'hinted' | 'unstated';
+  places: GoldenPlace[];
+}
+
+/** One opening as labelled: the office places and the hiring scope (schema v5). */
+export interface GoldenOpening {
+  arrangements: string[];
+  /** Where the work is done: the office or site. */
+  places: GoldenPlace[];
+  /** Who can be hired for the remote work. */
+  scope: GoldenScope;
+  /** UTC offset ranges; scored only when a golden opening sets them. */
+  timezones?: { fromUtc: number; toUtc: number }[];
+}
 
 export interface GoldenTerm {
   text: string;
@@ -48,13 +65,9 @@ export interface GoldenFacts {
   seniority: string;
   yearsRequired: GoldenRange | null;
   contractMonths: number | null;
-  openings: {
-    arrangements: string[];
-    places: GoldenPlace[];
-    placeStrictness: string;
-    /** UTC offset ranges; scored only when a golden opening sets them. */
-    timezones?: { fromUtc: number; toUtc: number }[];
-  }[];
+  openings: GoldenOpening[];
+  /** Places that describe only the company; absent when never labelled, and then not scored. */
+  companyLocation?: GoldenPlace[];
   requirements: GoldenRequirement[];
   groups: { id: string; min: number }[];
   requiredLanguages: { lang: string; level: string }[];

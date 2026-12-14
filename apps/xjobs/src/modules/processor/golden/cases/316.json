@@ -10,17 +10,18 @@
         "arrangements": [
           "unstated"
         ],
-        "places": [
-          {
-            "kind": "worldwide"
-          },
-          {
-            "kind": "city",
-            "name": "London",
-            "countryCode": "GB"
-          }
-        ],
-        "placeStrictness": "mention"
+        "places": [],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        }
+      }
+    ],
+    "companyLocation": [
+      {
+        "kind": "city",
+        "name": "London",
+        "countryCode": "GB"
       }
     ],
     "roleKind": "frontend_engineer",

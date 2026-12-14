@@ -17,19 +17,25 @@
             "countryCode": "FR"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       },
       {
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "country",
-            "code": "FR"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "FR"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

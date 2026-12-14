@@ -17,9 +17,13 @@
             "countryCode": "PL"
           }
         ],
-        "placeStrictness": "mention"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
+    "companyLocation": [],
     "roleKind": "backend_engineer",
     "seniority": "senior",
     "yearsRequired": {

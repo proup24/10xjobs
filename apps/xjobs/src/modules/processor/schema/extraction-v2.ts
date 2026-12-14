@@ -4,7 +4,6 @@ import { LIST_NAMES } from '../vocab/lists';
 import { verificationSchema } from './extraction-v3';
 import { confidenceSchema } from './fact';
 import {
-  PLACE_STRICTNESS,
   languageSchema,
   rangeSchema,
   salarySchema,
@@ -12,6 +11,7 @@ import {
   timezoneSchema,
   workAuthorizationSchema,
 } from './shared';
+import { PLACE_STRICTNESS } from './extraction-v4';
 
 /**
  * The extraction document as stored at schema version 2, kept to read

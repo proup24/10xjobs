@@ -91,7 +91,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      '36c37396347cef15f3bf318af7dc833184b835683f7aef626b5cc9df223ca642',
+      'a2a5cd0c45173665a2d9d037d48fb1e24517d34d10714c35bf32fc241bde1a27',
     );
   });
 
@@ -158,6 +158,59 @@ describe('postSystemPrompt', () => {
   });
 });
 
+describe('hiring scope (schema v5)', () => {
+  const prompts = { listing: SYSTEM_PROMPT, post: postSystemPrompt() };
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt teaches the four scope kinds and companyLocation',
+    (_, text) => {
+      for (const kind of ['anywhere', 'stated', 'hinted', 'unstated'])
+        expect(text).toContain(`"${kind}"`);
+      expect(text).toContain('companyLocation');
+      expect(text).toMatch(
+        /"Hybrid or remote, Paris" -> [^\n]*\[city Paris, FR\][^\n]*scope unstated/,
+      );
+      expect(text).not.toContain('placeStrictness');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a worldwide or global location line as anywhere',
+    (_, text) => {
+      expect(text).toContain(
+        'A location line or title that names "Worldwide", "Global" or "Anywhere"',
+      );
+      expect(text).toContain('never `stated [region GLOBAL]`');
+    },
+  );
+
+  it('teaches the listing hints in the shared prompt', () => {
+    for (const clue of ['401(k)', 'LPA', 'IR35', 'in person'])
+      expect(SYSTEM_PROMPT).toContain(clue);
+    expect(SYSTEM_PROMPT).toContain(
+      'Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place',
+    );
+    expect(SYSTEM_PROMPT).toContain('and so does "CTC" on its own');
+    expect(SYSTEM_PROMPT).toContain('Nor is a salary in dollars');
+    expect(SYSTEM_PROMPT).toContain(
+      'A single pay range for one country, such as a US pay-transparency range, is neither a stated scope nor a hint.',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Any other currency, US dollars and euros included, sets no place',
+    );
+  });
+
+  it('keeps an authorization line out of the scope', () => {
+    expect(SYSTEM_PROMPT).toContain('An authorization line is not a place');
+  });
+
+  it('keeps the sibling-borrow rule in the post prompt only', () => {
+    expect(POST_PROMPT_HEAD).toContain('Remote / Bengaluru (Hybrid)');
+    expect(POST_PROMPT_HEAD).toMatch(/scope hinted \[country IN\]/);
+    expect(SYSTEM_PROMPT).not.toContain('Remote / Bengaluru (Hybrid)');
+  });
+});
+
 describe('post roles', () => {
   it('records every role, software or not (golden case 77)', () => {
     expect(POST_PROMPT_HEAD).toContain(
@@ -168,29 +221,25 @@ describe('post roles', () => {
 });
 
 describe('post place inference', () => {
-  it('teaches implied post places from strong clues only', () => {
+  it('teaches hinted post places from strong clues only', () => {
     for (const s of [
-      '"implied"',
+      '"hinted"',
       'Interview Location',
       'LPA',
       'IR35',
-      '401k',
+      '401(k)',
       'UAE timings',
       'Remote / Bengaluru (Hybrid)',
     ])
-      expect(POST_PROMPT_HEAD).toContain(s);
+      expect(postSystemPrompt()).toContain(s);
   });
 
   it('never takes a place from notice-period wording', () => {
-    expect(POST_PROMPT_HEAD).toContain(
-      'Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place',
-    );
-    expect(POST_PROMPT_HEAD).not.toContain('Notice-period wording -> IN');
+    expect(postSystemPrompt()).not.toContain('Notice-period wording -> IN');
   });
 
   it('never takes a place from "CTC" alone', () => {
-    expect(POST_PROMPT_HEAD).toContain('and so does "CTC" on its own');
-    expect(POST_PROMPT_HEAD).not.toContain('LPM or CTC terms');
+    expect(postSystemPrompt()).not.toContain('LPM or CTC terms');
   });
 
   it('keeps the no-guessing rule with its one named exception', () => {
@@ -203,10 +252,7 @@ describe('post place inference', () => {
   });
 
   it('closes the pay clues to the named terms', () => {
-    expect(POST_PROMPT_HEAD).toContain(
-      'Any other currency, US dollars and euros included, sets no place',
-    );
-    expect(POST_PROMPT_HEAD).not.toContain("a country's own currency");
+    expect(postSystemPrompt()).not.toContain("a country's own currency");
   });
 
   it('has no placeHint anywhere', () => {
@@ -239,7 +285,7 @@ describe('post place inference', () => {
       expect(POST_PROMPT_HEAD).toContain(s);
   });
 
-  it('never teaches implied places to listings', () => {
+  it('keeps the post-only clues out of the listing prompt', () => {
     expect(SYSTEM_PROMPT).not.toContain('"implied"');
     expect(SYSTEM_PROMPT).not.toContain('`implied`');
     expect(SYSTEM_PROMPT).not.toContain('placeHint');

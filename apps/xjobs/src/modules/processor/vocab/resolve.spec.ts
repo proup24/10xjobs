@@ -83,6 +83,31 @@ describe('resolveTerms', () => {
     expect(r.cities).toEqual([{ name: 'Paris', countryCode: 'FR' }]);
   });
 
+  it('checks and collects scope and company places too, with their paths', () => {
+    const doc = fixtureDocument();
+    doc.openings[0].scope.places = [
+      { kind: 'city', name: 'Lyon', countryCode: 'FR', cityId: null },
+      { kind: 'city', name: 'Atlantis', countryCode: null, cityId: null },
+    ];
+    doc.companyLocation.places = [
+      { kind: 'city', name: 'Paris', countryCode: 'FR', cityId: null },
+    ];
+    const r = resolveTerms(doc, vocab());
+    expect(r.cities).toEqual([
+      { name: 'Lyon', countryCode: 'FR' },
+      { name: 'Paris', countryCode: 'FR' },
+    ]);
+    expect(r.doc.unmatched).toContainEqual({
+      list: 'cities',
+      text: 'Atlantis',
+      at: 'openings.0.scope.places.1',
+    });
+    doc.companyLocation.places = [{ kind: 'region', code: 'NOPE' }];
+    expect(() => resolveTerms(doc, vocab())).toThrow(
+      expect.objectContaining({ path: 'companyLocation.places.0.code' }),
+    );
+  });
+
   it('throws for an unapproved city country code', () => {
     const doc = fixtureDocument();
     doc.openings[0].places = [

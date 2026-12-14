@@ -22,7 +22,10 @@
             "countryCode": "DE"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
     "roleKind": "other",

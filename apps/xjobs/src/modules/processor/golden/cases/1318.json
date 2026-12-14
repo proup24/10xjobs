@@ -20,7 +20,19 @@
             "code": "CA"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            },
+            {
+              "kind": "country",
+              "code": "CA"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "platform_engineer",

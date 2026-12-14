@@ -10,12 +10,11 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "worldwide"
-          }
-        ],
-        "placeStrictness": "label"
+        "places": [],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        }
       }
     ],
     "roleKind": "ai_training",

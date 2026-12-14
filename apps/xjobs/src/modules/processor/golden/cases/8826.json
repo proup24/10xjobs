@@ -16,7 +16,15 @@
             "code": "EMEA"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "region",
+              "code": "EMEA"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

@@ -35,10 +35,11 @@ function matchingCase(id = 'c1'): GoldenCase {
       openings: [
         {
           arrangements: ['remote'],
-          places: [{ kind: 'region', code: 'EMEA' }],
-          placeStrictness: 'limit',
+          places: [],
+          scope: { kind: 'stated', places: [{ kind: 'region', code: 'EMEA' }] },
         },
       ],
+      companyLocation: [],
       requirements: [
         req('Node', 'nodejs', 'main'),
         req('SQL', 'sql', 'must'),
@@ -152,7 +153,7 @@ describe('scoreCase', () => {
 
   it('lists opening places as compared, and required codes missed or added', () => {
     const doc = fixtureDocument();
-    doc.openings[0].places = [{ kind: 'worldwide' }];
+    doc.openings[0].scope = { kind: 'anywhere', places: [], quote: '' };
     doc.techStack.value!.requirements = doc.techStack.value!.requirements.map(
       (r) =>
         r.technology.code === 'sql'
@@ -192,46 +193,116 @@ describe('openingPlaces confidence', () => {
 });
 
 describe('location inference facts', () => {
-  /** A document whose one opening is India, implied by a pay clue. */
-  function impliedDoc() {
+  /** A document whose one opening is India, hinted by a pay clue. */
+  function hintedDoc() {
     const doc = fixtureDocument();
-    doc.openings[0].places = [{ kind: 'country', code: 'IN' }];
-    doc.openings[0].placeStrictness = 'implied';
+    doc.openings[0].scope = {
+      kind: 'hinted',
+      places: [{ kind: 'country', code: 'IN' }],
+      quote: '12-18 LPA',
+    };
     doc.openings[0].quote = '12-18 LPA';
     return doc;
   }
-  const opening = (placeStrictness: string) => ({
+  const opening = (kind: 'stated' | 'hinted', places = ['IN']) => ({
     arrangements: ['remote'],
-    places: [{ kind: 'country' as const, code: 'IN' }],
-    placeStrictness,
+    places: [],
+    scope: {
+      kind,
+      places: places.map((code) => ({ kind: 'country' as const, code })),
+    },
   });
 
-  it('scores an implied opening against an implied label as right', () => {
+  it('scores a hinted opening against a hinted label as right', () => {
     const c = matchingCase();
-    c.expected.openings = [opening('implied')];
-    expect(scoreCase(impliedDoc(), c).facts.openingStrictness).toMatchObject({
+    c.expected.openings = [opening('hinted')];
+    expect(scoreCase(hintedDoc(), c).facts.openingScope).toMatchObject({
       correct: 1,
-      want: ['implied'],
-      got: ['implied'],
+      want: ['hinted:country:IN'],
+      got: ['hinted:country:IN'],
+      quote: '12-18 LPA',
     });
   });
 
-  it('scores an implied opening against a label as wrong', () => {
+  it('scores a hinted opening against a stated label as wrong', () => {
     const c = matchingCase();
-    c.expected.openings = [opening('label')];
-    expect(scoreCase(impliedDoc(), c).facts.openingStrictness).toMatchObject({
+    c.expected.openings = [opening('stated')];
+    expect(scoreCase(hintedDoc(), c).facts.openingScope).toMatchObject({
       correct: 0,
+      want: ['stated:country:IN'],
+      got: ['hinted:country:IN'],
     });
   });
 
-  it('compares opening strictness as a multiset', () => {
-    const doc = impliedDoc();
-    doc.openings.push({ ...doc.openings[0], placeStrictness: 'label' });
+  it('compares the scope places too', () => {
     const c = matchingCase();
-    c.expected.openings = [opening('label'), opening('implied')];
-    expect(scoreCase(doc, c).facts.openingStrictness?.correct).toBe(1);
-    c.expected.openings = [opening('label'), opening('label')];
-    expect(scoreCase(doc, c).facts.openingStrictness?.correct).toBe(0);
+    c.expected.openings = [opening('hinted', ['PK'])];
+    expect(scoreCase(hintedDoc(), c).facts.openingScope?.correct).toBe(0);
+  });
+
+  it('compares opening scopes as a multiset', () => {
+    const doc = hintedDoc();
+    doc.openings.push({
+      ...doc.openings[0],
+      scope: { ...doc.openings[0].scope, kind: 'stated' },
+    });
+    const c = matchingCase();
+    c.expected.openings = [opening('stated'), opening('hinted')];
+    expect(scoreCase(doc, c).facts.openingScope?.correct).toBe(1);
+    c.expected.openings = [opening('stated'), opening('stated')];
+    expect(scoreCase(doc, c).facts.openingScope?.correct).toBe(0);
+  });
+
+  it('counts office and scope places alike in openingPlaces, company places not', () => {
+    const doc = fixtureDocument();
+    doc.openings[0] = {
+      ...doc.openings[0],
+      arrangements: ['hybrid', 'remote'],
+      places: [
+        { kind: 'city', name: 'Paris', countryCode: 'FR', cityId: null },
+      ],
+      scope: { kind: 'unstated', places: [], quote: '' },
+    };
+    doc.companyLocation = {
+      places: [{ kind: 'country', code: 'US' }],
+      quote: 'offices in the US',
+    };
+    const c = matchingCase();
+    // A label with Paris as a stated scope still has the same places.
+    c.expected.openings = [
+      {
+        arrangements: ['hybrid', 'remote'],
+        places: [],
+        scope: {
+          kind: 'stated',
+          places: [{ kind: 'city', name: 'Paris', countryCode: 'FR' }],
+        },
+      },
+    ];
+    const scores = scoreCase(doc, c);
+    expect(scores.facts.openingPlaces).toMatchObject({
+      correct: 1,
+      want: ['country:FR'],
+      got: ['country:FR'],
+    });
+    expect(scores.facts.openingScope?.correct).toBe(0);
+    expect(scores.facts.companyLocation).toMatchObject({
+      correct: 0,
+      want: [],
+      got: ['country:US'],
+    });
+  });
+
+  it('scores companyLocation only when the label sets it', () => {
+    const c = matchingCase();
+    delete c.expected.companyLocation;
+    expect(
+      scoreCase(fixtureDocument(), c).facts.companyLocation,
+    ).toBeUndefined();
+    c.expected.companyLocation = [];
+    expect(scoreCase(fixtureDocument(), c).facts.companyLocation?.correct).toBe(
+      1,
+    );
   });
 
   it('scores opening time zones only when a golden opening has them', () => {
@@ -241,9 +312,7 @@ describe('location inference facts', () => {
     expect(scoreCase(doc, c).facts.openingTimezones).toBeUndefined();
     c.expected.openings = [
       {
-        arrangements: ['remote'],
-        places: [{ kind: 'region', code: 'EMEA' }],
-        placeStrictness: 'limit',
+        ...c.expected.openings![0],
         timezones: [{ fromUtc: 4, toUtc: 4 }],
       },
     ];
@@ -285,15 +354,24 @@ describe('location inference facts', () => {
     c.expected.openings = [
       {
         arrangements: ['remote'],
-        places: [{ kind: 'region', code: 'EMEA' }],
-        placeStrictness: 'label',
+        places: [],
+        // An unstated scope contradicts the document's stated one.
+        scope: { kind: 'unstated', places: [] },
         timezones: [{ fromUtc: 4, toUtc: 4 }],
       },
+      // The second opening keeps openingPlaces right, so only the reported facts miss.
+      {
+        arrangements: ['remote'],
+        places: [{ kind: 'region', code: 'EMEA' }],
+        scope: { kind: 'unstated', places: [] },
+      },
     ];
+    c.expected.companyLocation = [{ kind: 'country', code: 'GB' }];
     c.expected.workAuthorization = [];
     const scores = scoreCase(doc, c);
     for (const name of [
-      'openingStrictness',
+      'openingScope',
+      'companyLocation',
       'openingTimezones',
       'workAuthorization',
     ] as const)
@@ -302,7 +380,8 @@ describe('location inference facts', () => {
         confidence: 'sure',
       });
     const report = summarize([scores]);
-    expect(report.facts.openingStrictness).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.facts.openingScope).toEqual({ scored: 1, accuracy: 0 });
+    expect(report.facts.companyLocation).toEqual({ scored: 1, accuracy: 0 });
     expect(report.facts.openingTimezones).toEqual({ scored: 1, accuracy: 0 });
     expect(report.facts.workAuthorization).toEqual({ scored: 1, accuracy: 0 });
     expect(report.sureContradicted).toBe(0);

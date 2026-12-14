@@ -16,7 +16,15 @@
             "code": "LATAM"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "region",
+              "code": "LATAM"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

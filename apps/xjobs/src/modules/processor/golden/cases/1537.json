@@ -10,13 +10,16 @@
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "country",
-            "code": "CR"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "CR"
+            }
+          ]
+        }
       },
       {
         "arrangements": [
@@ -30,7 +33,10 @@
             "countryCode": "CA"
           }
         ],
-        "placeStrictness": "limit"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       }
     ],
     "roleKind": "fullstack_engineer",

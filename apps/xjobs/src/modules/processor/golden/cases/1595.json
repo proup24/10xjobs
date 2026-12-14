@@ -17,19 +17,25 @@
             "countryCode": "PT"
           }
         ],
-        "placeStrictness": "label"
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
       },
       {
         "arrangements": [
           "remote"
         ],
-        "places": [
-          {
-            "kind": "region",
-            "code": "EUROPE"
-          }
-        ],
-        "placeStrictness": "limit"
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "region",
+              "code": "EUROPE"
+            }
+          ]
+        }
       }
     ],
     "roleKind": "ai_engineer",
