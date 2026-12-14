@@ -45,6 +45,11 @@ In `processor/rules/validate.ts`, beside `quoteFinder`:
 
 Every processor call site in decision 2 uses the folding finder. A `grep` for `quoteFinder(` must show the email writer as the only call site that does not fold.
 
+Two calls made while planning (2026-12-14, owner approved):
+
+- **The employer name stays strict.** The post assembler also uses its finder to check a role's employer _name_ (`inText(employer.name)`), which is not a quote: it becomes the role job's `companyName`. That check keeps today's matching, so a name written as `**Joblet-AI**` is still dropped. The grep rule above therefore reads: the email writer and the post assembler's employer-name finder are the only non-folding call sites.
+- **A quote that is empty after folding is not found.** `**` or `###` alone would otherwise match any post, and the verdict check would pass on it.
+
 Quotes are stored as the model wrote them. Only the comparison changes, so nothing is rewritten in stored documents or shown differently on the web.
 
 `#` is folded everywhere in the text, including hashtags. `#hiring` in the post and `hiring` in a quote now match, and `#hiring` in a quote still matches `#hiring` in the post. Since both sides fold, a match can only get easier, and only where the quote's words are all in the post in that order.
