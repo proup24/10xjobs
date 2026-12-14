@@ -1,16 +1,16 @@
 # 01a: Batches over the storage limit
 
-Status: Brief.
+Status: built (this PR). Spec: [batch gzip design](../../superpowers/specs/2026-12-14-batch-gzip-design.md). Batch files are gzipped (format version 2, about 4× smaller), a file over 45 MB fails its run with its size, and `db:recover-run` stores a failed job-board run's rows from Apify. Rollout: recover the 2026-12-14 Europe run before about 2026-12-21.
 
 ## Problem
 
 A collection run that returns many rows cannot be saved, and its rows are lost after Apify has charged for them.
 
-On 2026-12-14 the 10:00 UTC job-board tick was the first clean 24-hour window after the Apify outage. The Europe remote run (geoId 100506914) fetched 617 rows ($0.61) and failed with:
+On 2026-12-14 the 10:00 UTC job-board tick was the first clean 24-hour window after the Apify outage. The Europe remote run (geoId 100506914) fetched 617 rows ($0.618: $0.001 a row plus the start) and failed with:
 
 > Storage upload to collection-batches/LINKEDIN_JOB_BOARD/2026-12-14/….json failed: The object exceeded the maximum allowed size
 
-Each run is written to Supabase Storage as one batch file, so the file grows with the rows. Europe remote fetched up to 1,868 rows a day in November, and slice 02 may raise the row cap, so this will happen again. It is the "missing the right jobs" anti-goal, at a cost.
+Each run is written to Supabase Storage as one batch file, so the file grows with the rows. The job-board batch file holds every row once per member search, and this segment had 6 members: 617 rows made 3,702 entries, about 58 MB. Europe remote fetched up to 1,868 rows a day in November, and slice 02 may raise the row cap, so this will happen again. It is the "missing the right jobs" anti-goal, at a cost.
 
 ## What exists
 

@@ -300,6 +300,80 @@ describe.skipIf(!url)('segment claims in PostgreSQL', () => {
     expect(row?.claimRunId).toBeNull();
   });
 
+  describe('recovery', () => {
+    const failed = (id: string, queryIds: string[]) => ({
+      ...run(id, queryIds),
+      channel: Channel.LINKEDIN_JOB_BOARD,
+      status: 'failed' as const,
+      error: 'The object exceeded the maximum allowed size',
+      apifyRunId: 'hIy',
+    });
+
+    it('findRunForRecovery returns the run, whether it has a batch, and its surviving queries', async () => {
+      const kept = await builder({ channel: Channel.LINKEDIN_JOB_BOARD });
+      const gone = await builder({ channel: Channel.LINKEDIN_JOB_BOARD });
+      const id = randomUUID();
+      await repo.recordRun(failed(id, [kept, gone]));
+      await db.orm.public.QuerySearchBuilder.where({ id: gone }).deleteAll();
+
+      const found = await repo.findRunForRecovery(id);
+
+      expect(found?.run).toMatchObject({
+        id,
+        status: 'failed',
+        apifyRunId: 'hIy',
+        queryIds: [kept, gone],
+      });
+      expect(found?.hasBatch).toBe(false);
+      expect(found?.queries).toEqual([
+        { id: kept, keyword: 'backend', params: {} },
+      ]);
+      expect(await repo.findRunForRecovery(randomUUID())).toBeNull();
+    });
+
+    it('recordRecoveredBatch inserts a pending batch and leaves the run and cursors alone', async () => {
+      const a = await builder({
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        coveredUntil: t0,
+      });
+      const id = randomUUID();
+      await repo.recordRun(failed(id, [a]));
+      const recovered = batch();
+
+      await repo.recordRecoveredBatch(
+        { id, channel: Channel.LINKEDIN_JOB_BOARD },
+        recovered,
+      );
+
+      const runRow = await db.orm.public.SearchSegmentRun.where({ id }).first();
+      expect(runRow).toMatchObject({
+        status: 'failed',
+        error: 'The object exceeded the maximum allowed size',
+      });
+      const batchRow = await db.orm.public.CollectionBatch.where({
+        id: recovered.id,
+      }).first();
+      expect(batchRow).toMatchObject({
+        segmentRunId: id,
+        channel: Channel.LINKEDIN_JOB_BOARD,
+        status: 'pending',
+      });
+      expect((await load(a))?.coveredUntil).toEqual(t0);
+      expect((await repo.findRunForRecovery(id))?.hasBatch).toBe(true);
+    });
+
+    it('recordRecoveredBatch rejects a second batch for the same run', async () => {
+      const id = randomUUID();
+      await repo.recordRun(failed(id, []));
+      const target = { id, channel: Channel.LINKEDIN_JOB_BOARD };
+      await repo.recordRecoveredBatch(target, batch());
+
+      await expect(
+        repo.recordRecoveredBatch(target, batch()),
+      ).rejects.toThrow();
+    });
+  });
+
   it('markRunsFailed flips status and error on the given runs only', async () => {
     const a = await builder();
     const [one, two, three] = [randomUUID(), randomUUID(), randomUUID()];

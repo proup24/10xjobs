@@ -3,9 +3,12 @@ import type { RawCollectedItem } from '../../collectors/types/collector';
 
 export type { RawCollectedItem };
 
-/** The stored, untouched result of one segment run (format version 1). */
+/**
+ * The stored, untouched result of one segment run. Version 2 is stored
+ * gzipped, version 1 (written before gzip) as plain JSON.
+ */
 export interface BatchFile {
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   batchId: string;
   channel: Channel;
   segmentRunId: string;

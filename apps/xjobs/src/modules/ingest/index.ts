@@ -18,8 +18,11 @@ export type {
   RawCollectedItem,
 } from './types';
 export {
+  BATCH_FILE_CONTENT_TYPE,
   BatchFileError,
   batchStorageKey,
   parseBatchFile,
+  BatchFileTooLargeError,
   serializeBatchFile,
 } from './utils/batch-file';
+export { storeBatchFile } from './utils/store-batch-file';

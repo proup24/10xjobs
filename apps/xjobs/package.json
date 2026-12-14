@@ -14,6 +14,7 @@
     "db:recheck-skips": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/recheck-skips.ts",
     "db:retention": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/retention.ts",
     "db:archive-actor": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/archive-actor-jobs.ts",
+    "db:recover-run": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/recover-run.ts",
     "db:places": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/places-recheck.ts",
     "db:match-shares": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/match-shares.ts",
     "db:actor-compare": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/actor-compare.ts",
