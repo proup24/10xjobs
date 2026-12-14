@@ -18,10 +18,31 @@ export function normalizeForQuote(s: string): string {
     .toLowerCase();
 }
 
-/** A test for whether a quote is in `text`, compared after normalizeForQuote. */
-export function quoteFinder(text: string): (quote: string) => boolean {
-  const haystack = normalizeForQuote(text);
-  return (quote) => haystack.includes(normalizeForQuote(quote));
+/** Remove markdown emphasis and heading markers (`*` and `#`). */
+export function stripEmphasis(s: string): string {
+  return s.replace(/[*#]/g, '');
+}
+
+/**
+ * A test for whether a quote is in `text`, compared after normalizeForQuote.
+ * With `ignoreEmphasis`, `*` and `#` are removed from both sides first, so
+ * `Company: Joblet-AI` is found in `**Company:** Joblet-AI`; a quote that is
+ * empty after that is never found. The default compares strictly, for values
+ * that are used word for word.
+ */
+export function quoteFinder(
+  text: string,
+  options: { ignoreEmphasis?: boolean } = {},
+): (quote: string) => boolean {
+  if (!options.ignoreEmphasis) {
+    const haystack = normalizeForQuote(text);
+    return (quote) => haystack.includes(normalizeForQuote(quote));
+  }
+  const haystack = normalizeForQuote(stripEmphasis(text));
+  return (quote) => {
+    const needle = normalizeForQuote(stripEmphasis(quote));
+    return needle !== '' && haystack.includes(needle);
+  };
 }
 
 /** Whether a value says something about the posting (null, unstated and empty do not). */
@@ -162,6 +183,7 @@ export function checkQuotes(
   const out = structuredClone(doc);
   const found = quoteFinder(
     [input.title, input.description].filter((s): s is string => !!s).join('\n'),
+    { ignoreEmphasis: true },
   );
   const bad = (quote: string): boolean => quote !== '' && !found(quote);
 
