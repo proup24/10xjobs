@@ -1,0 +1,34 @@
+# 01a: Batches over the storage limit
+
+Status: Brief.
+
+## Problem
+
+A collection run that returns many rows cannot be saved, and its rows are lost after Apify has charged for them.
+
+On 2026-12-14 the 10:00 UTC job-board tick was the first clean 24-hour window after the Apify outage. The Europe remote run (geoId 100506914) fetched 617 rows ($0.61) and failed with:
+
+> Storage upload to collection-batches/LINKEDIN_JOB_BOARD/2026-12-14/….json failed: The object exceeded the maximum allowed size
+
+Each run is written to Supabase Storage as one batch file, so the file grows with the rows. Europe remote fetched up to 1,868 rows a day in November, and slice 02 may raise the row cap, so this will happen again. It is the "missing the right jobs" anti-goal, at a cost.
+
+## What exists
+
+- `CollectionService` writes one batch file per run (`apps/xjobs/src/infrastructure/jobs/steps/collect/collection.service.ts`, `storage.put`) to the `collection-batches` bucket. Ingest reads it back (`modules/ingest/services/batch-file-reader.service.ts`).
+- Size limits: `supabase/config.toml` sets `file_size_limit` 50 MiB locally. The cloud project's limit (global and per bucket) is set in the dashboard and is not recorded in the repo.
+
+## Approach (to confirm in the brainstorm)
+
+- **Split a batch into several files** when it is over a size threshold, and ingest reads all of a batch's parts. Rows are never lost to the file size, whatever the cap is _(my proposal)_.
+- **Raise the storage file size limit** on the cloud project as well, as a margin, within what the plan allows _(owner to check)_.
+- A failed upload keeps the rows somewhere they can be recovered, or at least records the Apify run id so the dataset can be fetched again _(my proposal)_.
+
+## Out of scope
+
+- The row cap itself and how searches are split ([02](02-searches-over-row-cap.md)).
+
+## Open questions
+
+- The cloud project's current limit, and what the plan allows.
+- Rows per MiB on the new search: how many rows fit under the limit.
+- Whether the 617 lost rows can be recovered from the Apify dataset (it is kept for a limited time).
