@@ -477,16 +477,17 @@ function scoreMainStack(
   facts: FactScores['facts'],
 ): void {
   if (!c.expected.requirements) return;
-  const want = codesOf(c.expected.requirements, ['main']);
+  const want = mainKeys(c.expected.requirements, ['main']);
   if (want.size === 0) return;
-  const got = codesOf(docRequirements(doc), ['main']);
+  const got = mainKeys(docRequirements(doc), ['main']);
+  const shown = (keys: Set<string>) => [...keys].map((k) => k.slice(2)).sort();
   facts.mainStack = {
-    correct: [...want].filter((code) => got.has(code)).length,
+    correct: [...want].filter((key) => got.has(key)).length,
     total: want.size,
     decidedBy: doc.techStack.decidedBy,
     confidence: doc.techStack.confidence,
-    want: [...want].sort(),
-    got: [...got].sort(),
+    want: shown(want),
+    got: shown(got),
     quote: '',
   };
 }
@@ -494,6 +495,7 @@ function scoreMainStack(
 type Kind = 'main' | 'must' | 'nice';
 type CodedRequirement = {
   code: string | null;
+  text: string;
   kind: Kind;
   domain: string | null;
   years: GoldenRange | null;
@@ -502,6 +504,7 @@ type CodedRequirement = {
 const docRequirements = (doc: ExtractionDocument): CodedRequirement[] =>
   (doc.techStack.value?.requirements ?? []).map((r) => ({
     code: r.technology.code,
+    text: r.technology.text,
     kind: r.kind,
     domain: r.domain,
     years: r.years,
@@ -514,6 +517,23 @@ const codesOf = (
   new Set(
     requirements.flatMap((r) =>
       r.code !== null && kinds.includes(r.kind) ? [r.code] : [],
+    ),
+  );
+
+/**
+ * Keys of the requirements of these kinds: `c:<code>` when coded, else
+ * `t:<text trimmed, lower-cased>`, so an uncoded main matches by text and a
+ * text key never matches a code.
+ */
+const mainKeys = (
+  requirements: readonly CodedRequirement[],
+  kinds: readonly Kind[],
+): Set<string> =>
+  new Set(
+    requirements.flatMap((r) =>
+      kinds.includes(r.kind)
+        ? [r.code !== null ? `c:${r.code}` : `t:${r.text.trim().toLowerCase()}`]
+        : [],
     ),
   );
 

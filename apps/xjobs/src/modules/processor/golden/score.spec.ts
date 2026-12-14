@@ -403,6 +403,78 @@ describe('location inference facts', () => {
   });
 });
 
+describe('scoreCase main stack by text', () => {
+  const uncodedCase = (text: string) => {
+    const c = matchingCase();
+    c.expected.requirements = [
+      {
+        text,
+        code: null,
+        kind: 'main',
+        domain: null,
+        years: null,
+        group: null,
+      },
+    ];
+    return c;
+  };
+  const withReading = (
+    code: string | null,
+    text: string,
+    kind: 'main' | 'must',
+  ) => {
+    const doc = fixtureDocument();
+    doc.techStack.value!.requirements = [
+      {
+        ...doc.techStack.value!.requirements[0],
+        technology: { code, text },
+        kind,
+      },
+    ];
+    return doc;
+  };
+
+  it('matches an uncoded main by trimmed, case-insensitive text', () => {
+    const doc = withReading(null, ' twilio flex ', 'main');
+    expect(
+      scoreCase(doc, uncodedCase('Twilio Flex')).facts.mainStack,
+    ).toMatchObject({
+      correct: 1,
+      total: 1,
+      want: ['twilio flex'],
+      got: ['twilio flex'],
+    });
+  });
+
+  it('does not match when the reading lists the text as must', () => {
+    const doc = withReading(null, 'Twilio Flex', 'must');
+    expect(
+      scoreCase(doc, uncodedCase('Twilio Flex')).facts.mainStack,
+    ).toMatchObject({
+      correct: 0,
+      total: 1,
+    });
+  });
+
+  it('never matches a text key to a code', () => {
+    const doc = withReading('react', 'React', 'main');
+    expect(scoreCase(doc, uncodedCase('React')).facts.mainStack).toMatchObject({
+      correct: 0,
+      total: 1,
+    });
+  });
+
+  it('still scores a coded main by code', () => {
+    expect(
+      scoreCase(fixtureDocument(), matchingCase()).facts.mainStack,
+    ).toMatchObject({
+      correct: 1,
+      total: 1,
+      want: ['nodejs'],
+    });
+  });
+});
+
 describe('summarize', () => {
   it('passes when every bar holds', () => {
     const report = summarize([
