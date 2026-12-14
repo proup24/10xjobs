@@ -26,6 +26,20 @@ const run = (
   );
 
 describe('checkDraft', () => {
+  it('refuses a company that carries the post markdown markers', () => {
+    const ctx = {
+      postText: '**Company:** Joblet-AI',
+      extractedTitle: 'Backend Engineer',
+      tech: [],
+    };
+    const r = checkDraft({ ...base, company: '**Joblet-AI**' }, ctx);
+    expect(r.slots.company).toBeNull();
+    // Control: the same name without markers is kept.
+    expect(
+      checkDraft({ ...base, company: 'Joblet-AI' }, ctx).slots.company,
+    ).toBe('Joblet-AI');
+  });
+
   it('keeps a company found in the post', () => {
     const r = run({ company: 'Northwind Labs' });
     expect(r.slots.company).toBe('Northwind Labs');
