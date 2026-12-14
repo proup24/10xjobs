@@ -678,6 +678,8 @@ export interface MemoryCity {
 /** The list tables in memory, seeded as approved from `SEED` by default. */
 export class MemoryVocabRepository extends VocabRepository {
   readonly lists: Record<ListName, ListTableRow[]>;
+  /** The `implies` links `approve` recorded, by tech tag code. */
+  readonly implies = new Map<string, string[]>();
   readonly cities: MemoryCity[] = [];
   /** City ids an extraction names; a proposed city in it cannot be rejected. */
   readonly citiesInUse = new Set<string>();
@@ -814,10 +816,19 @@ export class MemoryVocabRepository extends VocabRepository {
       .sort((a, b) => b.occurrences - a.occurrences);
   }
 
-  async approve(list: ListName, code: string): Promise<boolean> {
+  async approve(
+    list: ListName,
+    code: string,
+    options: { language?: boolean; implies?: string[] } = {},
+  ): Promise<boolean> {
     const row = this.row(list, code);
     if (row?.status !== 'proposed') return false;
+    const implies = options.implies ?? [];
+    for (const target of implies)
+      if (this.row(list, target)?.status !== 'approved')
+        throw new Error(`${list}: ${target} is not an approved term`);
     row.status = 'approved';
+    if (implies.length > 0) this.implies.set(code, [...implies]);
     return true;
   }
 
