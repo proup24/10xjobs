@@ -22,7 +22,7 @@ Same as the earlier phases: each slice is a short brief covering the goal, what 
 | #   | Slice                                                               | Status             |
 | --- | ------------------------------------------------------------------- | ------------------ |
 | 01  | [Job board on the new search](01-job-board-new-search.md)           | Building (PR #231) |
-| 01a | [Batches over the storage limit](01a-batches-over-storage-limit.md) | Brief              |
+| 01a | [Batches over the storage limit](01a-batches-over-storage-limit.md) | Built              |
 | 02  | [Searches over the row cap](02-searches-over-row-cap.md)            | Brief              |
 | 03  | [Cadence from data](03-cadence-from-data.md)                        | Brief              |
 | 04  | [Manual run in the engine](04-manual-run-engine.md)                 | Brief              |

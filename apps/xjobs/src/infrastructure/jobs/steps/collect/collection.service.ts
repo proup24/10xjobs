@@ -24,9 +24,8 @@ import {
 import {
   type BatchFile,
   batchStorageKey,
-  ingestConfig,
   INGEST_WAITING_CHANNELS,
-  serializeBatchFile,
+  storeBatchFile,
 } from 'src/modules/ingest';
 import { QuerySearchService } from 'src/modules/queries';
 import {
@@ -959,18 +958,13 @@ export class CollectionService {
       file.unattributed.length,
     );
     const storageKey = batchStorageKey(file.channel, run.windowEnd, run.id);
-    await this.storage.put(
-      ingestConfig.bucket,
-      storageKey,
-      serializeBatchFile(file),
-      'application/json',
-    );
+    await storeBatchFile(this.storage, storageKey, file, itemCount);
     await this.segments.recordCollectedRun(
       { ...run, finishedAt: new Date() },
       {
         id: file.batchId,
         storageKey,
-        formatVersion: 1,
+        formatVersion: 2,
         observedAt: run.windowEnd,
         itemCount,
         actor: file.source.actor,
@@ -1180,13 +1174,14 @@ function buildRun(
   };
 }
 
-function buildBatch(
+/** The batch file of a segment run's result; `db:recover-run` builds its file the same way. */
+export function buildBatch(
   search: SegmentSearch,
   result: SegmentResult,
   runId: string,
 ): BatchFile {
   return {
-    formatVersion: 1,
+    formatVersion: 2,
     batchId: randomUUID(),
     channel: search.channel,
     segmentRunId: runId,

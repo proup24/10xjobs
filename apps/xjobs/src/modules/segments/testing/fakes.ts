@@ -6,6 +6,7 @@ import {
   type NewCollectionBatch,
   type NewCollectionTick,
   type NewSegmentRun,
+  type RecoverableRun,
   SearchSegmentsRepository,
   type UnsettledCost,
 } from '../repositories/segments.repository';
@@ -175,6 +176,27 @@ export class FakeSearchSegmentsRepository extends SearchSegmentsRepository {
   ): Promise<void> {
     const run = this.allRuns().find((candidate) => candidate.id === id);
     if (run) Object.assign(run, { costMicroUsd, costFinalAt: finalAt });
+  }
+
+  /** What `findRunForRecovery` returns, by run id. */
+  recoverable = new Map<string, RecoverableRun>();
+  /** Batches `recordRecoveredBatch` recorded. */
+  recovered: {
+    run: { id: string; channel: Channel };
+    batch: NewCollectionBatch;
+  }[] = [];
+
+  async findRunForRecovery(runId: string): Promise<RecoverableRun | null> {
+    return this.recoverable.get(runId) ?? null;
+  }
+
+  async recordRecoveredBatch(
+    run: { id: string; channel: Channel },
+    batch: NewCollectionBatch,
+  ): Promise<void> {
+    if (this.recovered.some((entry) => entry.run.id === run.id))
+      throw new Error(`run ${run.id} already has a batch`);
+    this.recovered.push({ run, batch });
   }
 
   async recordTick(tick: NewCollectionTick): Promise<void> {
