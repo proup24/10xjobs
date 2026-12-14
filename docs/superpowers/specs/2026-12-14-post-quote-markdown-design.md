@@ -52,7 +52,7 @@ Two calls made while planning (2026-12-14, owner approved):
 
 Quotes are stored as the model wrote them. Only the comparison changes, so nothing is rewritten in stored documents or shown differently on the web.
 
-`#` is folded everywhere in the text, including hashtags. `#hiring` in the post and `hiring` in a quote now match, and `#hiring` in a quote still matches `#hiring` in the post. Since both sides fold, a match can only get easier, and only where the quote's words are all in the post in that order.
+`#` is folded wherever it does not follow a letter, digit, `_` or `+`, so headings and hashtags fold. `#hiring` in the post and `hiring` in a quote now match, and `#hiring` in a quote still matches `#hiring` in the post. `C#` and `F#` keep their `#` (final review, 2026-12-14): folding it would let a quote `strong C# experience` match a post that asks for C, and keep a wrong tech requirement `sure`. Since both sides fold, a match can only get easier, and only where the quote's words are all in the post in that order.
 
 ## Test cases
 

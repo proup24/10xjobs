@@ -374,6 +374,9 @@ describe('quoteFinder ignoreEmphasis', () => {
     ['We are #hiring now', 'We are hiring now', true],
     ['Company: Joblet-AI', 'Company: Acme', false],
     ['email first_last@acme.io', 'first_last@acme.io', true],
+    ['We need strong C experience', 'strong C# experience', false],
+    ['Senior F# engineer', 'Senior F engineer', false],
+    ['We use C# and .NET', 'We use C# and .NET', true],
   ];
   it.each(cases)('%j holds %j: %s', (text, quote, found) => {
     expect(quoteFinder(text, { ignoreEmphasis: true })(quote)).toBe(found);

@@ -18,9 +18,13 @@ export function normalizeForQuote(s: string): string {
     .toLowerCase();
 }
 
-/** Remove markdown emphasis and heading markers (`*` and `#`). */
+/**
+ * Remove markdown emphasis and heading markers: every `*`, and every `#` that
+ * does not follow a word character or `+`, so headings and hashtags fold but
+ * `C#` and `F#` keep their meaning.
+ */
 export function stripEmphasis(s: string): string {
-  return s.replace(/[*#]/g, '');
+  return s.replace(/\*/g, '').replace(/(?<![\w+])#+/g, '');
 }
 
 /**
