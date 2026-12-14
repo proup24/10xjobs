@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadPostGolden } from '../golden/posts/golden-posts';
 import { ExtractionInvalidError } from '../models/errors';
 import type { ModelCallMeta, PostingInput } from '../models/types';
 import type { Vocabulary } from '../repositories/vocab.repository';
@@ -318,5 +319,81 @@ describe('PostAssembler', () => {
     expect(error).toBeInstanceOf(ExtractionInvalidError);
     expect(error.path.startsWith('roles.1.')).toBe(true);
     expect(error.message).toContain('roles.1.');
+  });
+
+  describe('markdown posts', () => {
+    // Golden post #80 (index 80): bold labels and ### headings.
+    const case80 = loadPostGolden()[80];
+    const text80 = case80.sources[0].text ?? '';
+    const input80: PostingInput = {
+      jobId: 'j',
+      title: null,
+      description: text80,
+      truncated: false,
+    };
+    const noLinks = { emails: [], linkedinJobIds: [], urls: [] };
+    const employerRun = (name: string) => {
+      const o = output(
+        role({ email: null, emailQuote: '', kinds: ['unstated'], quote: '' }),
+      );
+      o.verdict.quote = 'Company: Joblet-AI';
+      o.roles[0].employer = { name, quote: 'Company: Joblet-AI' };
+      return run(o, input80, noLinks, text80);
+    };
+
+    it('is golden post #80', () => {
+      expect(case80.rawItemId).toBe('01a2020e-82e4-716c-a3d6-bb071505c668');
+      expect(text80).toContain('**Company:** Joblet-AI');
+    });
+
+    it('assembles #80 with a verdict quote written without the markers', async () => {
+      const o = output(
+        role({ email: null, emailQuote: '', kinds: ['unstated'], quote: '' }),
+      );
+      o.verdict.quote = 'Company: Joblet-AI';
+      await expect(run(o, input80, noLinks, text80)).resolves.toBeDefined();
+    });
+
+    it('still throws on a verdict quote of markers only', async () => {
+      const o = output();
+      o.verdict.quote = '**';
+      expect(await invalidPath(o, input80, noLinks, text80)).toBe(
+        'verdict.quote',
+      );
+    });
+
+    it('drops an employer name that carries markers, and keeps a plain one', async () => {
+      const marked = await employerRun('**Joblet-AI**');
+      const plain = await employerRun('Joblet-AI');
+      expect(marked.doc.roles[0].employer).toEqual({
+        name: null,
+        quote: 'Company: Joblet-AI',
+      });
+      expect(plain.doc.roles[0].employer).toEqual({
+        name: 'Joblet-AI',
+        quote: 'Company: Joblet-AI',
+      });
+      expect(marked.quoteFailures - plain.quoteFailures).toBe(1);
+    });
+
+    it('accepts an email quote without markers and finds an underscore address', async () => {
+      const text = '**Email:** first_last@acme.io\nWe are hiring';
+      const i: PostingInput = { ...input80, description: text };
+      const o = output(
+        role({
+          email: 'first_last@acme.io',
+          emailQuote: 'Email: first_last@acme.io',
+          quote: 'Email: first_last@acme.io',
+        }),
+      );
+      o.roles[0].employer = { name: null, quote: '' };
+      const out = await run(
+        o,
+        i,
+        { emails: ['first_last@acme.io'], linkedinJobIds: [], urls: [] },
+        text,
+      );
+      expect(out.doc.roles[0].howToApply.email).toBe('first_last@acme.io');
+    });
   });
 });

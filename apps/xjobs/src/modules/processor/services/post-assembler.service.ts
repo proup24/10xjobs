@@ -67,7 +67,11 @@ export class PostAssembler {
     vocabulary: Vocabulary,
   ): AssembledPost {
     // The links block lists every address and link, so a quote from it proves nothing.
-    const inText = quoteFinder(postText);
+    // Quotes ignore markdown `*` and `#`: the model quotes what it reads.
+    const inText = quoteFinder(postText, { ignoreEmphasis: true });
+    // Strict: the employer name becomes the role job's companyName word for
+    // word, so a name that carries markers must not pass.
+    const nameInText = quoteFinder(postText);
 
     const { verdict } = output;
     if (verdict.quote === '' || !inText(verdict.quote))
@@ -118,7 +122,7 @@ export class PostAssembler {
         const quote = clearBad(employer.quote);
         if (employer.name === null) return { name: null, quote };
         if (quote === '' && employer.quote !== '') return { name: null, quote };
-        if (inText(employer.name)) return { name: employer.name, quote };
+        if (nameInText(employer.name)) return { name: employer.name, quote };
         quoteFailures++;
         return { name: null, quote };
       };
