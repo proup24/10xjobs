@@ -14,7 +14,10 @@ export interface StackDetail {
   mains: { unit: string; covered: boolean; mainCovered: boolean }[];
   /** Uncovered main and must units, uncoded ones included, in reading order. */
   missing: string[];
-  /** The uncovered main and must units made only of languages (rule 2). */
+  /**
+   * The uncovered main and must units made only of languages or of frameworks that imply
+   * one, not covered through the language (rule 2); a framework reads "dotnet (csharp)".
+   */
   missingLanguages: string[];
   niceCovered: string[];
   niceMissing: string[];
@@ -98,14 +101,15 @@ function unitsOf(stack: TechStack): Unit[] {
 
 /**
  * Three rules, in order. Rule 1: a job with main units, none covered by your main
- * technologies, fails. Rule 2: a main or must unit made only of languages, not covered by
- * your technologies, fails. Otherwise the stack passes, listing the uncovered main and must
- * units as missing. No main or must unit at all is unknown.
+ * technologies, fails. Rule 2: a main or must unit made only of languages or of frameworks that
+ * imply one, not covered by your technologies or the language behind them, fails. Otherwise the
+ * stack passes, listing the uncovered main and must units as missing. No main or must unit at
+ * all is unknown.
  *
  * `confidence` is the tech stack fact's own: an unsure fact makes any outcome unsure. A
  * fail is otherwise unsure only when every rule that fails rests on an unsure unit (rule 1:
  * every main unit is unsure, since a sure uncovered main keeps it failing whatever the unsure
- * ones are; rule 2: every failing language unit is).
+ * ones are; rule 2: every failing language or framework unit is).
  */
 export function checkStack(
   stack: TechStack | null,
@@ -124,14 +128,39 @@ export function checkStack(
   const label = (u: Unit) => u.labels.join(' or ');
   const coveredBy = (u: Unit, have: Set<string>) =>
     u.codes.filter((c) => c !== null && have.has(c)).length >= u.min;
+  // The languages a code stands for: itself when it is a language, else the languages it
+  // implies (one level, languages only).
+  const languagesOf = (code: string): string[] =>
+    tech.languages.has(code)
+      ? [code]
+      : (tech.implies.get(code) ?? []).filter((l) => tech.languages.has(l));
+  // Rule 2 units: every member coded and standing for at least one language.
   const isLanguageUnit = (u: Unit) =>
-    u.codes.every((c) => c !== null && tech.languages.has(c));
+    u.codes.every((c) => c !== null && languagesOf(c).length > 0);
+  // A member is language-covered when you have it, or any language it stands for.
+  const languageCovered = (u: Unit) =>
+    u.codes.filter(
+      (c) =>
+        c !== null &&
+        (yours.has(c) || languagesOf(c).some((l) => yours.has(l))),
+    ).length >= u.min;
+  // A framework member reads "dotnet (csharp)"; a language reads as its label.
+  const languageLabel = (u: Unit) =>
+    u.codes
+      .map((c, i) =>
+        c !== null && !tech.languages.has(c)
+          ? `${u.labels[i]} (${languagesOf(c).join(', ')})`
+          : u.labels[i],
+      )
+      .join(' or ');
 
   const nice = units.filter((u) => u.kind === 'nice');
   const required = units.filter((u) => u.kind !== 'nice');
   const mainUnits = required.filter((u) => u.kind === 'main');
   const uncovered = required.filter((u) => !coveredBy(u, yours));
-  const languageFails = uncovered.filter(isLanguageUnit);
+  const languageFails = uncovered.filter(
+    (u) => isLanguageUnit(u) && !languageCovered(u),
+  );
   const detail: StackDetail = {
     mains: mainUnits.map((u) => ({
       unit: label(u),
@@ -139,7 +168,7 @@ export function checkStack(
       mainCovered: coveredBy(u, yourMains),
     })),
     missing: uncovered.map(label),
-    missingLanguages: languageFails.map(label),
+    missingLanguages: languageFails.map(languageLabel),
     niceCovered: nice.filter((u) => coveredBy(u, yours)).map(label),
     niceMissing: nice.filter((u) => !coveredBy(u, yours)).map(label),
     requiredCovered: required.length - uncovered.length,

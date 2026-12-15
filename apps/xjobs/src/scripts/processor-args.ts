@@ -45,6 +45,8 @@ export type VocabCommand =
       code: string;
       /** `techTags approve <code> --language`: a general-purpose programming language. */
       language?: true;
+      /** `techTags approve <code> --implies a,b`: approved languages the framework implies. */
+      implies?: string[];
     }
   | { list: 'cities'; action: 'alias'; code: string; spelling: string }
   | { list: ListName; action: 'alias'; code: string; to: string };
@@ -66,11 +68,29 @@ export function parseVocabArgs(rawArgv: readonly string[]): VocabCommand {
         `${action} needs a ${named === 'cities' ? 'city id' : 'code'}`,
       );
     if (action !== 'alias') {
-      const language =
-        named === 'techTags' &&
-        action === 'approve' &&
-        rest[0] === '--language';
-      const extra = rest.slice(language ? 1 : 0);
+      const tagApprove = named === 'techTags' && action === 'approve';
+      const language = tagApprove && rest[0] === '--language';
+      const hasImplies = tagApprove && rest[0] === '--implies';
+      const used = language || hasImplies ? 1 : 0;
+      if (hasImplies) {
+        const codes = (rest[1] ?? '')
+          .split(',')
+          .map((c) => c.trim())
+          .filter((c) => c !== '');
+        if (codes.length === 0 || rest[1]?.startsWith('--'))
+          throw new Error('--implies needs one or more codes, like a,b');
+        const extra = rest.slice(2);
+        if (extra.length > 0)
+          throw new Error(
+            extra[0] === '--language'
+              ? '--language and --implies exclude each other'
+              : `unexpected argument: ${extra[0]}`,
+          );
+        return { list: named, action, code, implies: codes };
+      }
+      const extra = rest.slice(used);
+      if (tagApprove && extra[0] === '--implies')
+        throw new Error('--language and --implies exclude each other');
       if (extra.length > 0) throw new Error(`unexpected argument: ${extra[0]}`);
       return language
         ? { list: named, action, code, language }

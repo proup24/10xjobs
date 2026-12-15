@@ -2,7 +2,7 @@
 
 Found 2026-12-14, after the stack rules went live (PRs 243 and 245). Of the owner's 92 stack dismissals in the last 30 days, 81 now reject by themselves and 11 still qualify.
 
-**Idea; brainstorm with the owner before a spec.**
+**Building.** [Spec](../../superpowers/specs/2026-12-14-stack-reading-design.md) and [plan](../../superpowers/plans/2026-12-14-stack-reading.md) (2026-12-14). Two independent PRs: PR 1 matcher (rule 2 counts a framework by the language it implies, `db:vocab --implies`, matcher v19), PR #254; PR 2 reading (platform as `main`, golden cases), PR #255 (owner label review and listing eval before merge).
 
 ## Background
 

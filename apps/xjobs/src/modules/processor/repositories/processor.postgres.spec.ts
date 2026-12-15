@@ -1918,6 +1918,29 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       expect(jsonnet).toMatchObject({ status: 'approved', isLanguage: false });
     });
 
+    it('approves a proposed tech tag with the approved tags it implies', async () => {
+      await vocab.propose([
+        { list: 'techTags', text: 'Phoenix' },
+        { list: 'techTags', text: 'Lucky' },
+      ]);
+      await vocab.approve('techTags', 'react');
+      await expect(
+        vocab.approve('techTags', 'phoenix', { implies: ['nope'] }),
+      ).rejects.toThrow('techTags: nope is not an approved term');
+      await expect(
+        vocab.approve('techTags', 'phoenix', { implies: ['lucky'] }),
+      ).rejects.toThrow('techTags: lucky is not an approved term');
+      expect(
+        await db.orm.public.TechTag.where({ code: 'phoenix' }).first(),
+      ).toMatchObject({ status: 'proposed', implies: [] });
+      expect(
+        await vocab.approve('techTags', 'phoenix', { implies: ['react'] }),
+      ).toBe(true);
+      expect(
+        await db.orm.public.TechTag.where({ code: 'phoenix' }).first(),
+      ).toMatchObject({ status: 'approved', implies: ['react'] });
+    });
+
     it('approve leaves an already approved row alone', async () => {
       const before = await db.orm.public.TechTag.where({
         code: 'react',
