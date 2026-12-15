@@ -10,6 +10,7 @@ import {
   checkQuotes,
   needsReview,
   normalizeForQuote,
+  quoteFinder,
 } from './validate';
 
 const input = (description: string): PostingInput => ({
@@ -45,6 +46,14 @@ describe('normalizeForQuote invisibles', () => {
 });
 
 describe('checkQuotes', () => {
+  it('keeps a quote that drops the markdown markers of the input', () => {
+    const doc = quietDocument();
+    doc.seniority.quote = 'Salary: $120k';
+    const r = checkQuotes(doc, input('**Salary:** $120k\n### Requirements'));
+    expect(r.quoteFailures).toBe(0);
+    expect(r.doc.seniority.quote).toBe('Salary: $120k');
+  });
+
   it('passes a quote found in the input', () => {
     const doc = quietDocument();
     doc.seniority.quote = '5+ years';
@@ -349,5 +358,51 @@ describe('checkConsistency with the seeded engineering role kinds', () => {
     const out = checkConsistency(doc, new Set(ENGINEERING_ROLE_KINDS));
     expect(out.isSoftwareEngineeringRole.confidence).not.toBe('unsure');
     expect(out.position.confidence).not.toBe('unsure');
+  });
+});
+
+describe('quoteFinder ignoreEmphasis', () => {
+  const cases: [string, string, boolean][] = [
+    ['**Company:** Joblet-AI', 'Company: Joblet-AI', true],
+    [
+      '**REMOTE OPPORTUNITY | FORWARD DEPLOYED ENGINEER (FDE) **',
+      'REMOTE OPPORTUNITY | FORWARD DEPLOYED ENGINEER (FDE)',
+      true,
+    ],
+    ["### What You'll Do", "What You'll Do", true],
+    ['**Company:** Joblet-AI', '**Company:** Joblet-AI', true],
+    ['We are #hiring now', 'We are hiring now', true],
+    ['Company: Joblet-AI', 'Company: Acme', false],
+    ['email first_last@acme.io', 'first_last@acme.io', true],
+    ['We need strong C experience', 'strong C# experience', false],
+    ['Senior F# engineer', 'Senior F engineer', false],
+    ['We use C# and .NET', 'We use C# and .NET', true],
+  ];
+  it.each(cases)('%j holds %j: %s', (text, quote, found) => {
+    expect(quoteFinder(text, { ignoreEmphasis: true })(quote)).toBe(found);
+  });
+
+  it('does not fold by default (a marker inside the quote span is not found today)', () => {
+    expect(quoteFinder('**Company:** Joblet-AI')('Company: Joblet-AI')).toBe(
+      false,
+    );
+    expect(
+      quoteFinder('### Role\n**Location:** Remote')('Role Location: Remote'),
+    ).toBe(false);
+  });
+
+  it('does not fold _ or backticks', () => {
+    const found = quoteFinder('use __bold__ and `code`', {
+      ignoreEmphasis: true,
+    });
+    expect(found('use bold and code')).toBe(false);
+  });
+
+  it('never finds a quote that is empty after folding', () => {
+    const found = quoteFinder('**Company:** Joblet-AI', {
+      ignoreEmphasis: true,
+    });
+    expect(found('**')).toBe(false);
+    expect(found(' ### ')).toBe(false);
   });
 });

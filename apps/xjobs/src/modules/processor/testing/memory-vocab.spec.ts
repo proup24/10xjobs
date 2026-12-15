@@ -11,6 +11,20 @@ describe('MemoryVocabRepository snapshot', () => {
 });
 
 describe('MemoryVocabRepository approve and reject', () => {
+  it('approve --implies records approved targets and refuses others', async () => {
+    const vocab = new MemoryVocabRepository();
+    await vocab.propose([{ list: 'techTags', text: 'Phoenix' }]);
+    await expect(
+      vocab.approve('techTags', 'phoenix', { implies: ['nope'] }),
+    ).rejects.toThrow('techTags: nope is not an approved term');
+    expect(vocab.implies.has('phoenix')).toBe(false);
+    expect(await vocab.listProposed('techTags')).toHaveLength(1);
+    expect(
+      await vocab.approve('techTags', 'phoenix', { implies: ['react'] }),
+    ).toBe(true);
+    expect(vocab.implies.get('phoenix')).toEqual(['react']);
+  });
+
   it('report whether anything changed', async () => {
     const vocab = new MemoryVocabRepository();
     await vocab.propose([{ list: 'techTags', text: 'Bun' }]);

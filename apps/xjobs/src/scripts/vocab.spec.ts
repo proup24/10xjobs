@@ -85,6 +85,54 @@ describe('parseVocabArgs', () => {
     ).toThrow('unexpected argument: x');
   });
 
+  it('reads --implies on a techTags approve', () => {
+    expect(
+      parseVocabArgs(['techTags', 'approve', 'phoenix', '--implies', 'elixir']),
+    ).toEqual({
+      list: 'techTags',
+      action: 'approve',
+      code: 'phoenix',
+      implies: ['elixir'],
+    });
+    expect(
+      parseVocabArgs(['techTags', 'approve', 'x', '--implies', 'a,b']),
+    ).toMatchObject({ implies: ['a', 'b'] });
+  });
+
+  it('refuses a bad --implies', () => {
+    expect(() =>
+      parseVocabArgs(['techTags', 'approve', 'x', '--implies']),
+    ).toThrow('--implies needs one or more codes');
+    expect(() =>
+      parseVocabArgs([
+        'techTags',
+        'approve',
+        'x',
+        '--language',
+        '--implies',
+        'y',
+      ]),
+    ).toThrow('--language and --implies exclude each other');
+    expect(() =>
+      parseVocabArgs([
+        'techTags',
+        'approve',
+        'x',
+        '--implies',
+        'y',
+        '--language',
+      ]),
+    ).toThrow('--language and --implies exclude each other');
+    for (const args of [
+      ['techTags', 'reject', 'x', '--implies', 'y'],
+      ['techTags', 'alias', 'x', '--to', 'y', '--implies', 'z'],
+      ['junkFlags', 'approve', 'x', '--implies', 'y'],
+    ])
+      expect(() => parseVocabArgs(args)).toThrow(
+        'unexpected argument: --implies',
+      );
+  });
+
   it('parses list, approve, reject and alias', () => {
     expect(parseVocabArgs(['techTags', 'list'])).toEqual({
       list: 'techTags',

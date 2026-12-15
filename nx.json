@@ -118,7 +118,6 @@
       }
     ]
   },
-  "nxCloudId": "6ae34a14fb2ae7b3022caf5f",
   "generators": {
     "@nx/next": {
       "application": {

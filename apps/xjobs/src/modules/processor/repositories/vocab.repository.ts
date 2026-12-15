@@ -39,11 +39,14 @@ export abstract class VocabRepository {
    * Makes a proposed term approved; false (nothing changed) when it is missing
    * or already approved. `language` marks an approved tech tag as a
    * general-purpose programming language (`tech_tags.isLanguage`).
+   * `implies` links an approved tech tag to the approved tags it implies (a
+   * framework to its language, `tech_tags.implies`); throws, changing nothing,
+   * when any is not an approved term.
    */
   abstract approve(
     list: ListName,
     code: string,
-    options?: { language?: boolean },
+    options?: { language?: boolean; implies?: string[] },
   ): Promise<boolean>;
   /**
    * Adds the proposed term's label (lower-case) to the approved target's
@@ -301,14 +304,24 @@ export class PrismaVocabRepository extends VocabRepository {
   async approve(
     list: ListName,
     code: string,
-    options: { language?: boolean } = {},
+    options: { language?: boolean; implies?: string[] } = {},
   ): Promise<boolean> {
     if (options.language && list !== 'techTags')
       throw new Error(`${list}: only techTags take --language`);
+    const implies = options.implies ?? [];
+    if (implies.length > 0 && list !== 'techTags')
+      throw new Error(`${list}: only techTags take --implies`);
     return inRetriedTransaction(this.database, async (tx) => {
       const table = listTables(tx)[list];
       const row = await table.where({ code }).forNoKeyUpdate().first();
       if (row?.status !== 'proposed') return false;
+      for (const target of implies) {
+        const found = await tx.orm.public.TechTag.where({ code: target })
+          .forNoKeyUpdate()
+          .first();
+        if (found?.status !== 'approved')
+          throw new Error(`${list}: ${target} is not an approved term`);
+      }
       await table
         .where({ code })
         .updateAll({ status: 'approved', approvedAt: new Date() });
@@ -316,6 +329,8 @@ export class PrismaVocabRepository extends VocabRepository {
         await tx.orm.public.TechTag.where({ code }).updateAll({
           isLanguage: true,
         });
+      if (implies.length > 0)
+        await tx.orm.public.TechTag.where({ code }).updateAll({ implies });
       return true;
     });
   }
