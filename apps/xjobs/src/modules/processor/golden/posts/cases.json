@@ -8227,98 +8227,13 @@
       }
     ],
     "verdict": {
-      "value": "hiring",
-      "reason": "hiring",
+      "value": "junk",
+      "reason": "no_clear_employer",
       "reviewed": true,
       "reviewedBy": "owner"
     },
-    "roles": [
-      {
-        "title": "AI Engineer",
-        "applyKinds": ["email"],
-        "contactEmail": "ahsanjawaid1001@gmail.com",
-        "facts": {
-          "roleKind": "ai_engineer",
-          "arrangement": "remote",
-          "openings": [
-            {
-              "arrangements": ["remote"],
-              "places": [],
-              "scope": {
-                "kind": "unstated",
-                "places": []
-              },
-              "timezones": [
-                {
-                  "fromUtc": 4,
-                  "toUtc": 4
-                }
-              ]
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "AI Automation Engineer",
-        "applyKinds": ["email"],
-        "contactEmail": "ahsanjawaid1001@gmail.com",
-        "facts": {
-          "roleKind": "ai_engineer",
-          "arrangement": "remote",
-          "openings": [
-            {
-              "arrangements": ["remote"],
-              "places": [],
-              "scope": {
-                "kind": "unstated",
-                "places": []
-              },
-              "timezones": [
-                {
-                  "fromUtc": 4,
-                  "toUtc": 4
-                }
-              ]
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "AI Product / Prototyping Engineer",
-        "applyKinds": ["email"],
-        "contactEmail": "ahsanjawaid1001@gmail.com",
-        "facts": {
-          "roleKind": "ai_engineer",
-          "arrangement": "remote",
-          "openings": [
-            {
-              "arrangements": ["remote"],
-              "places": [],
-              "scope": {
-                "kind": "unstated",
-                "places": []
-              },
-              "timezones": [
-                {
-                  "fromUtc": 4,
-                  "toUtc": 4
-                }
-              ]
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      }
-    ],
-    "note": "location inference (owner ruling 12-09): a time-zone line (UAE timings) gives UTC+4 and no place; hiring is a toss-up the prompt records as hiring, unsure; the employer is a judgment call, so it is not labelled. (post job 01a25475-2687-75b5-a078-225dd930c9ec)"
+    "roles": [],
+    "note": "owner (2026-12-15): junk, no_clear_employer: an unnamed \"multinational e-commerce company headquartered in the UK\", applications to a personal gmail address; Extract said junk (no_clear_employer, sure) on 2026-12-14. Was: location inference (owner ruling 12-09): a time-zone line (UAE timings) gives UTC+4 and no place; hiring is a toss-up the prompt records as hiring, unsure; the employer is a judgment call, so it is not labelled. (post job 01a25475-2687-75b5-a078-225dd930c9ec)"
   },
   {
     "rawItemId": "01a2570a-2930-71cd-80a2-45d0f3e32679",
