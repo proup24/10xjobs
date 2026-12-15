@@ -39,7 +39,7 @@
     "requirements": [
       {
         "text": "PySpark",
-        "code": null,
+        "code": "pyspark",
         "kind": "main",
         "domain": null,
         "years": null,

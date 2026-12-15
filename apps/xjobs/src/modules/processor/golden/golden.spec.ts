@@ -192,8 +192,8 @@ describe('convertGoldenCase', () => {
       expect(convertGoldenCase(structuredClone(c))).toEqual(c);
   });
 
-  it('holds all 94 cases in the converted shape', () => {
-    expect(cases).toHaveLength(94);
+  it('holds all 96 cases in the converted shape', () => {
+    expect(cases).toHaveLength(96);
     for (const c of cases) {
       expect(c.expected).not.toHaveProperty('mainStack');
       expect(Array.isArray(c.expected.requirements)).toBe(true);

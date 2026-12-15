@@ -1,0 +1,101 @@
+{
+  "id": "01a1f043-1042-762a-be20-963823a051bb",
+  "input": {
+    "title": "Twilio Flex Solutions Engineer",
+    "description": "Job Summary:\n\n\nWe are seeking an experienced Twilio Flex Solutions Engineer to serve as the core technical expert responsible for designing, configuring, extending, and deploying the Twilio Flex Agent Desktop as an enterprise live-agent platform.\n\nThe role will focus on building seamless AI-to-human escalation experiences for guest messaging and digital chat, integrating upstream AI agentic orchestration with live contact center agents. The engineer will be responsible for Twilio Flex customization, Flex UI plugin development, intelligent TaskRouter workflows, CRM and guest-context integrations, APIs, and automated multi-environment deployments.\n\nThe ideal candidate combines strong software engineering capabilities with hands-on expertise in Twilio Flex and cloud-based contact center solutions.\n\n\nKey Responsibilities: Twilio Flex Engineering & Customization\n\n\n• Design, configure, customize, and deploy Twilio Flex Agent Desktop for enterprise contact center operations.\n\n• Develop and maintain custom Flex UI plugins to enhance agent workflows and user experience.\n\n• Build reusable UI components, agent actions, notifications, and contextual experiences within the Flex desktop.\n\n• Configure Flex capabilities to support guest messaging, digital chat, and live-agent engagement channels.\n\n• Troubleshoot complex Flex UI, routing, integration, and production issues.\n\nAI-to-Human Escalation\n\n• Design and implement end-to-end escalation pathways between AI-driven conversational experiences and human contact center agents.\n\n• Integrate upstream AI agentic orchestration layers with Twilio Flex to enable intelligent live-agent handoffs.\n\n• Ensure conversation history, guest information, intent, authentication status, and relevant interaction context are transferred to the live agent during escalation.\n\n• Develop escalation logic based on business rules, guest requests, AI confidence, exceptions, or other defined triggers.\n\n• Support seamless transitions between automated and human-assisted customer experiences.\n\nTaskRouter & Intelligent Routing\n\n• Architect and configure advanced Twilio TaskRouter workflows for intelligent routing and task distribution.\n\n• Configure workers, queues, skills, attributes, priorities, routing rules, and escalation paths.\n\n• Implement skills-based and context-aware routing strategies to connect guests with the appropriate agents.\n\n• Optimize routing workflows to improve agent utilization, response times, and customer experience.\n\n• Diagnose and resolve routing, queue, and task-assignment issues.\n\nAPI & Enterprise Integrations\n\n• Design and implement integrations between Twilio Flex and CRM, guest-profile, messaging, identity, and enterprise backend systems.\n\n• Develop API-driven solutions to retrieve and display relevant guest context within the Flex Agent Desktop.\n\n• Integrate conversation history and customer/guest attributes into agent workflows.\n\n• Work with REST APIs, webhooks, event-driven services, and secure integration patterns.\n\n• Collaborate with upstream and downstream engineering teams to define interface contracts and integration requirements.\n\nDevOps & Deployment Automation\n\n• Establish automated CI/CD pipelines for Twilio Flex plugins, configurations, and supporting services.\n\n• Manage deployment processes across development, QA, staging, and production environments.\n\n• Implement versioning, release management, configuration management, and rollback strategies.\n\n• Support automated testing and deployment validation to improve release quality and reliability.\n\n• Ensure environment-specific configurations and credentials are managed securely.\n\nEngineering, Security & Operational Excellence\n\n• Participate in solution architecture, technical design, code reviews, testing, and production-readiness activities.\n\n• Implement secure authentication and authorization patterns for integrations.\n\n• Follow enterprise standards for security, privacy, observability, logging, monitoring, and error handling.\n\n• Monitor solutions, troubleshoot production incidents, perform root-cause analysis, and drive corrective actions.\n\n• Create technical documentation covering architecture, configuration, integrations, deployment procedures, and operational support.\n\n• Identify opportunities to improve platform scalability, resilience, maintainability, and agent experience.\n\n\nRequired Skills:\n\n\n• Strong hands-on experience with Twilio Flex implementation and customization.\n\n• Strong experience developing Twilio Flex UI plugins.\n\n• Hands-on experience with Twilio TaskRouter, including routing workflows, queues, worker attributes, and skills-based routing.\n\n• Strong development experience with JavaScript/TypeScript and React for Flex UI customization.\n\n• Experience with Twilio Conversations, Messaging, APIs, webhooks, and related Twilio capabilities.\n\n• Strong understanding of REST APIs, JSON, authentication, API integrations, and event-driven architecture.\n\n• Experience integrating Flex with CRM and customer/guest-profile platforms.\n\n• Experience implementing digital chat and messaging-to-live-agent escalation workflows.\n\n• Experience developing integrations between AI/chatbot platforms and contact center solutions.\n\n• Good understanding of CI/CD, Git, automated deployments, environment management, and DevOps practices.\n\n• Experience troubleshooting distributed systems, integrations, messaging flows, and production issues."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["unstated"],
+        "places": [],
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
+      }
+    ],
+    "roleKind": "fullstack_engineer",
+    "seniority": "unstated",
+    "yearsRequired": null,
+    "contractMonths": null,
+    "requirements": [
+      {
+        "text": "Twilio Flex",
+        "code": null,
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "JavaScript",
+        "code": "javascript",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "TypeScript",
+        "code": "typescript",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "React",
+        "code": "react",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "Twilio TaskRouter",
+        "code": null,
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "REST APIs",
+        "code": "rest",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      }
+    ],
+    "groups": [
+      {
+        "id": "g1",
+        "min": 1
+      }
+    ],
+    "requiredLanguages": [],
+    "sponsorship": "unstated",
+    "salary": null,
+    "junkFlags": []
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "unstated",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": true
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    },
+    "requirements": {
+      "value": null,
+      "reviewed": true
+    }
+  }
+}

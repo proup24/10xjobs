@@ -1,0 +1,120 @@
+{
+  "id": "01a1e43b-8a5e-768f-a22b-a993747b5abe",
+  "input": {
+    "title": "NetSuite Developer",
+    "description": "Full Stack Developer – NetSuite\n\n\nBillingPlatform is an industry-leading US SaaS company. Our award-winning, cloud-based revenue lifecycle management platform is leveraged by leading global enterprises to automate and streamline the entire quote-to-cash process.\n\nBacked by leading private equity firms FTV Capital and Columbia Capital, we have achieved remarkable industry recognition for growth, including being listed for the fifth consecutive year on Deloitte’s Technology Fast 500™ list of fastest-growing technology companies and ranked on the Inc. 5000 list for six years running.\n\nOur ability to innovate market-leading solutions has been validated by major industry analyst firms, including being named a Leader in the first-ever Gartner® Magic Quadrant™ for Recurring Billing Applications and being recognized as the Leader in Forrester Research’s The Forrester Wave™: SaaS Recurring Billing Solutions.\n\nTo learn more about us, visit billingplatform.com.\n\n\nResponsibilities\n\n * Own, maintain, and enhance the BillingPlatform NetSuite Connector.\n * Develop new third-party connectors and integrations.\n * Develop and maintain NetSuite solutions using SuiteScript 2.x and SuiteCloud Development Framework (SDF).\n * Build integration services using JavaScript/Node.js.\n * Develop and maintain REST API integrations between NetSuite, BillingPlatform, and third-party systems.\n * Troubleshoot and resolve connector and integration issues.\n * Write clean, maintainable, and testable code and participate in code reviews.\n * Collaborate with Product, Engineering, and other teams to deliver reliable integration solutions.\n\n\nQualifications\n\n * Strong hands-on experience with NetSuite development, including SuiteScript 2.x.\n * Experience customizing NetSuite and developing integrations with external systems.\n * Good knowledge of JavaScript.\n * Experience working with REST APIs.\n * Strong problem-solving skills and ability to work in a collaborative engineering team.\n\n\nNice-to-haves\n\n * Experience with SuiteCloud Development Framework (SDF).\n * Experience with Java, React, or TypeScript.\n * Familiarity with SaaS, billing, or financial systems.\n\n\nBenefits\n\n * Highly competitive compensation package.\n * Discretionary paid time off to support work-life balance.\n * Opportunity to work alongside experienced senior professionals and learn from industry experts.\n * Collaboration with a talented, international team across global markets.\n * Fully remote work environment.\n * Career growth opportunities within a fast-growing, industry-leading SaaS company.\n * Supportive, collaborative culture that values innovation, ownership, and teamwork.\n * Company-sponsored English language lessons for non-native speakers.\n\n\nBillingPlatform provides equal employment opportunity (EEO) to all persons regardless of age, color, national origin, citizenship status, physical or mental disability, race, religion, creed, gender, sex, pregnancy, sexual orientation, gender identity and/or expression, genetic information, marital status, status with regard to public assistance, veteran status, or any other characteristic protected by federal, state, or local law."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote"],
+        "places": [],
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
+      }
+    ],
+    "roleKind": "fullstack_engineer",
+    "seniority": "unstated",
+    "yearsRequired": null,
+    "contractMonths": null,
+    "requirements": [
+      {
+        "text": "NetSuite",
+        "code": null,
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "SuiteScript 2.x",
+        "code": null,
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "JavaScript",
+        "code": "javascript",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "Node.js",
+        "code": "nodejs",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "REST APIs",
+        "code": "rest",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "SuiteCloud Development Framework",
+        "code": null,
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "Java",
+        "code": "java",
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "React",
+        "code": "react",
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "TypeScript",
+        "code": "typescript",
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
+      }
+    ],
+    "groups": [],
+    "requiredLanguages": [],
+    "sponsorship": "unstated",
+    "salary": null,
+    "junkFlags": []
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": true
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    },
+    "requirements": {
+      "value": null,
+      "reviewed": true
+    }
+  }
+}

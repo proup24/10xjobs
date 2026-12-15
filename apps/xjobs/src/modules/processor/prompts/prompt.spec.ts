@@ -56,6 +56,17 @@ describe('systemPrompt', () => {
     expect(text).toContain('hybrid and remote options');
   });
 
+  it('reads the platform a job is built on as main, in the main section', () => {
+    const sentence =
+      'When the job is built on a platform or product (Twilio Flex, NetSuite, Salesforce, Shopify, SAP), that platform is `main`; JavaScript or React used to customise it is `must`.';
+    const main = text.slice(
+      text.indexOf('### `kind: "main"`'),
+      text.indexOf('### `kind: "must"'),
+    );
+    expect(main).toContain(sentence);
+    expect(postSystemPrompt()).toContain(sentence);
+  });
+
   it('gives must-have alternatives their own example, not the main one', () => {
     const must = text.slice(text.indexOf('`kind: "must"`'));
     expect(must).toContain('"PostgreSQL or MySQL"');
@@ -91,7 +102,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      'a2a5cd0c45173665a2d9d037d48fb1e24517d34d10714c35bf32fc241bde1a27',
+      '1102f5766a028bd88877c4319c2d54b5fc4dda9eebcefd34f9ece50f1327583a',
     );
   });
 
