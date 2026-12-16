@@ -33,17 +33,6 @@ const write = (qc: QueryClient, key: QueryKey, data: unknown) =>
     updatedAt: qc.getQueryState(key)?.dataUpdatedAt ?? Date.now(),
   });
 
-const DAY_MS = 24 * 3600_000;
-
-/** The time the list's 24h window reads: first seen on Junk, effective posted time elsewhere. */
-function windowTime(page: ListPage, list: ListName, jobId: string) {
-  const item = page.items.find((i) => i.jobId === jobId);
-  if (item)
-    return (list === 'junk' ? item.firstSeenAt : item.postedAt).getTime();
-  const job = page.jobs.find((j) => j.jobId === jobId);
-  return job ? job.postedAt.getTime() : NaN;
-}
-
 const holds = (data: Pages | undefined, jobId: string) =>
   data?.pages.some(
     (pg) =>
@@ -140,23 +129,20 @@ export function removeJob(
   jobId: string,
 ): () => void {
   const undos: (() => void)[] = [];
+  // The cached counts were read with the cached pages, so a 24h page holding the job means the
+  // 24h count includes it, whatever its age is now; the 7d pages hold only jobs older than 24
+  // hours, so holding it there only (neither sort's 24h page has it) means it does not count there.
   let in24h = false;
-  // The 7d window holds only jobs older than 24 hours, so which cache holds the job says nothing
-  // about its age: the job's own window time does, and the counts drop once whatever caches hold it.
   for (const sort of SORTS) {
     for (const window of WINDOWS) {
       const key = listKey({ ...p, window, sort });
       const data = qc.getQueryData<Pages>(key);
       if (!data || !holds(data, jobId)) continue;
-      for (const pg of data.pages) {
-        const t = windowTime(pg, p.list, jobId);
-        if (!Number.isNaN(t) && Date.now() - t <= DAY_MS) in24h = true;
-      }
+      if (window === '24h') in24h = true;
       const undo = takeOut(qc, key, LIST_FIELDS, jobId);
       if (undo) undos.push(undo);
     }
   }
-
   const cKey = countsKey(p);
   const counts = qc.getQueryData<Counts>(cKey);
   let lowered = { '24h': 0, '7d': 0 };
