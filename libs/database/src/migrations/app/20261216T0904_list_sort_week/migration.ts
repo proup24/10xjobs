@@ -27,7 +27,10 @@ SELECT s."jobId", s.k1, s.k2, s."rescueOrigin", s."profileIds", s."blockedAddres
   FROM (
     -- Under 'recent' every row has no tier and no missing count (9, 99), so the one ORDER BY below
     -- is k1 DESC, k2 DESC, jobId; under 'top' the row's own tier and missing count lead it.
-    SELECT k."jobId", k.k1, k.k2, k."rescueOrigin", k."profileIds", k."blockedAddress", k."tierReason",
+    SELECT k."jobId", k.k1, k.k2, k."rescueOrigin", k."profileIds", k."blockedAddress",
+           -- Under 'recent' the row's tier is 9, so the web cannot tell a tier-1 reason from a tier-2 or
+           -- tier-3 one: keep the reason only for the real tiers 2 and 3 (the cards' labels).
+           (CASE WHEN p_sort = 'top' OR k.tier IN (2, 3) THEN k."tierReason" END) AS "tierReason",
            (CASE WHEN p_sort = 'top' THEN k.tier ELSE 9 END)::smallint AS tier,
            (CASE WHEN p_sort = 'top' THEN k.missing ELSE 99 END)::smallint AS missing
       FROM public.match_list_filtered(p_scope, p_list, p_profile_id, p_source) k
@@ -60,7 +63,7 @@ export default class M extends Migration<Start, End> {
         id: 'functions.match_list_page_sort',
         invariantId: 'list-sort-week-page',
         label:
-          'match_list_page: p_sort (recent default) and 7d is older than 24 hours',
+          'match_list_page: p_sort (recent default; tier reasons only for tiers 2 and 3 under recent) and 7d is older than 24 hours',
         operationClass: 'data',
         target: {
           id: 'postgres',
@@ -74,7 +77,7 @@ export default class M extends Migration<Start, End> {
         execute: [
           {
             description:
-              'match_list_page: p_sort (recent default) and 7d is older than 24 hours',
+              'match_list_page: p_sort (recent default; tier reasons only for tiers 2 and 3 under recent) and 7d is older than 24 hours',
             sql: matchListPage,
           },
         ],

@@ -112,7 +112,6 @@
     "stack-missing-send-fit",
     "stack-missing-details",
     "stack-missing-nestjs-implies",
-    "list-sort-week-page",
-    "list-sort-tier-reason"
+    "list-sort-week-page"
   ]
 }
