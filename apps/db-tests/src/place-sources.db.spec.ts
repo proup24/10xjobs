@@ -283,7 +283,7 @@ describe('drop_unseen_location_dismissal', () => {
     expect(await placeSourcesOf(a.id, job.jobId)).toEqual([kenya]);
   });
 
-  it('with no list, a same-posting source linked after the decision keeps it', async () => {
+  it('with no list, any source linked after the decision is unseen, a same-posting one too', async () => {
     const id = await match(null);
     await dismiss('location');
     const twin = await seedSamePosting(job.jobId);
@@ -299,8 +299,51 @@ describe('drop_unseen_location_dismissal', () => {
       placePostedAt: null,
       placeFirstSeenAt: new Date().toISOString(),
     });
-    expect(await drop(id)).toBe(false);
-    expect(await placeSourcesOf(a.id, job.jobId)).toBeNull();
+    expect(await drop(id)).toBe(true);
+    expect(await placeSourcesOf(a.id, job.jobId)).toBeUndefined();
+  });
+
+  describe('a dismissal carried from a folded copy', () => {
+    let canada: string;
+    let id: string;
+
+    // The user dismissed copy B (Canada); B folded into this job A (Kenya), carrying its list.
+    beforeEach(async () => {
+      id = await match(null);
+      canada = await seedFoldCopy(job.jobId);
+      await withCatalog(async (c) => {
+        await c.query('BEGIN');
+        await c.query(
+          "SELECT set_config('xjobs.carry_place_sources', 'on', true)",
+        );
+        await c.query(
+          `INSERT INTO public.job_decisions ("userId", "jobId", status, reason, "placeSources")
+           VALUES ($1, $2, 'dismissed', 'location', ARRAY[$3]::uuid[])`,
+          [a.id, job.jobId, canada],
+        );
+        await c.query('COMMIT');
+      });
+    });
+
+    it("drops when the survivor's own place qualifies: the user never saw it", async () => {
+      await setPlaceTimes(id, {
+        fitSources: [kenya],
+        placePostedAt: null,
+        placeFirstSeenAt: new Date().toISOString(),
+      });
+      expect(await drop(id)).toBe(true);
+      expect(await placeSourcesOf(a.id, job.jobId)).toBeUndefined();
+    });
+
+    it("stays when only the copy's own place fits", async () => {
+      await setPlaceTimes(id, {
+        fitSources: [canada],
+        placePostedAt: null,
+        placeFirstSeenAt: new Date().toISOString(),
+      });
+      expect(await drop(id)).toBe(false);
+      expect(await placeSourcesOf(a.id, job.jobId)).toEqual([canada]);
+    });
   });
 
   it('only the engine runs it', async () => {

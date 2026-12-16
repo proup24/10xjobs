@@ -12,7 +12,7 @@ import {
 } from '@prisma/orm-postgres/migration';
 
 // NOTE: this migration changes no contract (same start and end hash), so its invariant
-// (place-sources-fold-copies) in ../refs/db.json decides whether it runs. Advancing the `db` ref
+// (place-sources-seen-identity) in ../refs/db.json decides whether it runs. Advancing the `db` ref
 // writes `invariants: []`; re-add every earlier invariant and this one.
 //
 // The column "placeSources" is added by 20261216T1025_place_sources.
@@ -28,12 +28,15 @@ import {
 //   (PostgREST exposes no set_config), and the list only ever affects the user's own decision.
 // - drop_unseen_location_dismissal(p_match): for a `qualified` match, deletes its user's
 //   `dismissed` / `location` decision on the job when a fitting source (the match's
-//   "fitSources"; null means every place fits, so every current source of the job) is a fold
-//   copy (its version's own key names a job merged with "mergeReason" 'fold' into this job's
-//   merge chain, as fold.writer.ts ownKeys keys a moved copy) and is not in "placeSources", or,
-//   with "placeSources" null (a decision from before this migration), was linked to the job
-//   (normalized_job_sources."linkedAt") after the decision's "decidedAt". A second source of
-//   the same posting (a key merge, a trial twin, another channel) never counts as unseen.
+//   "fitSources"; null means every place fits, so every current source of the job) is unseen.
+//   A source's own-key identity is the job its version's key names, followed through key
+//   merges (mergeReason null) but not past a job the role fold merged: for a fold copy, the
+//   folded job; for a key or twin join, the linked job itself; with no such job, the job it is
+//   linked to. A fitting source is seen when a source in "placeSources" has the same identity,
+//   so a second source of the same posting is seen and a fold survivor's own place, when the
+//   decision came from a folded copy, is not. With "placeSources" null (a decision from before
+//   this migration), a source is unseen when it was linked to the job
+//   (normalized_job_sources."linkedAt") after the decision's "decidedAt".
 //   On an update that leaves status and reason as they were, the trigger keeps the old list.
 //   Returns whether it deleted. Engine only (no grants); the matcher calls it for every qualified
 //   row before the email and webhook calls, in the same transaction.
@@ -76,33 +79,46 @@ WITH m AS (
     FROM public.job_matches m
    WHERE m.id = p_match AND m.outcome = 'qualified'
 ),
+dec AS (
+  SELECT d.id, d."placeSources", d."decidedAt"
+    FROM public.job_decisions d JOIN m ON d."userId" = m."userId" AND d."jobId" = m."jobId"
+   WHERE d.status = 'dismissed' AND d.reason = 'location'
+),
+-- The own-key identity of each fitting source and each source the user saw: the job its
+-- version's key names, followed through key merges (mergeReason null, at most 10 steps, as
+-- webhook_enqueue_match) so every source of one posting shares it; a job the role fold merged
+-- stops the walk, so a folded copy keeps its own. A key that names no job: the linked job.
+ident AS (
+  SELECT s."rawItemId" AS raw, s."jobId", s."linkedAt", COALESCE(who.id, s."jobId") AS who
+    FROM m CROSS JOIN dec
+    JOIN public.normalized_job_sources s
+      ON s."rawItemId" = ANY (m.fit || COALESCE(dec."placeSources", '{}'::uuid[]))
+    JOIN public.normalized_versions v ON v.id = s."normalizedVersionId"
+    LEFT JOIN LATERAL (
+      WITH RECURSIVE chain (id, keyMerged, next, depth) AS (
+        SELECT k.id, k.status = 'merged' AND k."mergeReason" IS NULL, k."mergedIntoId", 0
+          FROM public.normalized_jobs k WHERE k."jobKey" = v."jobKey"
+        UNION ALL
+        SELECT n.id, n.status = 'merged' AND n."mergeReason" IS NULL, n."mergedIntoId", c.depth + 1
+          FROM chain c JOIN public.normalized_jobs n ON n.id = c.next
+         WHERE c.keyMerged AND c.depth < 10)
+      SELECT chain.id FROM chain WHERE NOT chain.keyMerged) who ON true
+),
 gone AS (
   DELETE FROM public.job_decisions d
-   USING m
-   WHERE d."userId" = m."userId" AND d."jobId" = m."jobId"
-     AND d.status = 'dismissed' AND d.reason = 'location'
+   USING m, dec
+   WHERE d.id = dec.id
      AND EXISTS (
        SELECT 1
          FROM unnest(m.fit) f(id)
-         JOIN public.normalized_job_sources s ON s."rawItemId" = f.id AND s."jobId" = m."jobId"
-         JOIN public.normalized_versions v ON v.id = s."normalizedVersionId"
-         -- A fold copy: its own key names a job the role fold merged, whose merge chain
-         -- (at most 10 steps, as webhook_enqueue_match) ends on this job. A source of the
-         -- same posting (its key, or a twin's) is never a place the user did not see.
-         JOIN public.normalized_jobs k ON k."jobKey" = v."jobKey"
-        WHERE k.id <> m."jobId" AND k.status = 'merged' AND k."mergeReason" = 'fold'
-          AND EXISTS (
-            WITH RECURSIVE chain (id, next, depth) AS (
-              SELECT k.id, k."mergedIntoId", 0
-              UNION ALL
-              SELECT n.id, n."mergedIntoId", c.depth + 1
-                FROM chain c JOIN public.normalized_jobs n ON n.id = c.next
-               WHERE c.depth < 10)
-            SELECT 1 FROM chain WHERE chain.next = m."jobId")
-          AND CASE
-                WHEN d."placeSources" IS NOT NULL THEN NOT (f.id = ANY (d."placeSources"))
-                -- A decision from before the list: a copy linked after it is unseen.
-                ELSE s."linkedAt" > d."decidedAt"
+         JOIN ident fi ON fi.raw = f.id AND fi."jobId" = m."jobId"
+        WHERE CASE
+                -- Seen when a source the user saw has the same identity.
+                WHEN dec."placeSources" IS NOT NULL THEN NOT EXISTS (
+                  SELECT 1 FROM ident pi
+                   WHERE pi.raw = ANY (dec."placeSources") AND pi.who = fi.who)
+                -- A decision from before the list: a source linked after it is unseen.
+                ELSE fi."linkedAt" > dec."decidedAt"
               END)
   RETURNING d.id
 )
@@ -118,7 +134,7 @@ export default class M extends Migration<Start, End> {
     return [
       rawSql({
         id: 'functions.place_sources_dismissals',
-        invariantId: 'place-sources-fold-copies',
+        invariantId: 'place-sources-seen-identity',
         label:
           'job_decisions_place_sources trigger and drop_unseen_location_dismissal',
         operationClass: 'data',
