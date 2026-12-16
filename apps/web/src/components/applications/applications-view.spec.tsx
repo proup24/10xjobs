@@ -710,14 +710,16 @@ describe('ApplicationsView detail', () => {
     });
     const a = await article();
     expect(within(a).getByText('Merged · 2 postings')).toBeTruthy();
-    expect(within(a).getByText('2 postings of this job')).toBeTruthy();
+    expect(
+      within(a).getByText('2 postings share this apply link'),
+    ).toBeTruthy();
   });
 
   it('shows no merged postings for a decided job with one posting', async () => {
     renderView({ initial: { job: A1 } });
     await article();
     expect(screen.queryByText(/Merged ·/)).toBeNull();
-    expect(screen.queryByText(/postings of this job/)).toBeNull();
+    expect(screen.queryByText(/share this apply link/)).toBeNull();
   });
 
   it('shows a closed job that still has its match', async () => {

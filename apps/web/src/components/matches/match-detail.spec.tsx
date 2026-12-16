@@ -336,6 +336,12 @@ describe('MatchDetail', () => {
     expect(open.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  it('has no "Apply" for an apply URL that is not http(s); "Open post" stays', () => {
+    renderDetail([matchRow({ applyUrl: 'javascript:alert(1)' })]);
+    expect(screen.queryByRole('link', { name: 'Apply' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open post' })).toBeTruthy();
+  });
+
   it('has no "Apply" without an apply URL, and one with it', () => {
     renderDetail();
     expect(screen.queryByRole('link', { name: 'Apply' })).toBeNull();

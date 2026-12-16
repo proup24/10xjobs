@@ -256,6 +256,46 @@ describe('job_postings', () => {
     expect(data![0]).toHaveProperty('places');
   });
 
+  it("reads only the caller's matches for fits", async () => {
+    const job = await seedDetailedJob({ channels: [] });
+    const ids = await seedPostings(job.jobId, [
+      ANGULAR_EN,
+      { ...ANGULAR_EN, location: 'Canada', countryCode: 'CA' },
+      { ...ANGULAR_EN, location: 'Mexico', countryCode: 'MX' },
+    ]);
+    const matchA = await seedMatchOn(a.id, profileA, job);
+    const profileB = await seedProfile(b.id);
+    await publishProfile(profileB);
+    const matchB = await seedMatchOn(b.id, profileB, job);
+    const fitA = await admin()
+      .from('job_matches')
+      .update({ fitSources: [ids[1]] })
+      .eq('id', matchA);
+    expect(fitA.error).toBeNull();
+    const read = async () =>
+      (await postings(a, job.jobId)).map((r) => [r.rawItemId, r.fits]);
+    const expected = [
+      [ids[1], true],
+      [ids[0], false],
+      [ids[2], false],
+    ];
+    // B's match has no place list (every place fits B): A's fits stay A's.
+    expect(await read()).toEqual(expected);
+    const fitB = await admin()
+      .from('job_matches')
+      .update({ fitSources: [ids[2]] })
+      .eq('id', matchB);
+    expect(fitB.error).toBeNull();
+    expect(await read()).toEqual(expected);
+    expect(
+      (await postings(b, job.jobId)).map((r) => [r.rawItemId, r.fits]),
+    ).toEqual([
+      [ids[2], true],
+      [ids[0], false],
+      [ids[1], false],
+    ]);
+  });
+
   it('does not count a rejected match as a fit', async () => {
     const job = await seedDetailedJob({ channels: [] });
     await seedPostings(job.jobId, [ANGULAR_EN]);

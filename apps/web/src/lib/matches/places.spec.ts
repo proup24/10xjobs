@@ -89,6 +89,68 @@ describe('placeLine', () => {
   });
 });
 
+describe('one place seen through several sources', () => {
+  const gh = place('gh', 'Paris, France', {
+    channel: 'GREENHOUSE',
+    countryCode: 'FR',
+    city: 'Paris',
+    postingUrl: 'https://boards.greenhouse.io/acme/jobs/1',
+  });
+  const li = place('li', 'Paris, Île-de-France, France', {
+    countryCode: 'fr',
+    city: ' paris ',
+  });
+
+  it('reads the plain location for a Greenhouse posting and its LinkedIn listing in one city', () => {
+    expect(
+      line([
+        matchRow({
+          location: 'Paris, France',
+          places: [gh, li],
+          fitSources: null,
+        }),
+      ]),
+    ).toBe('Paris, France');
+  });
+
+  it('reads "+1 place" for two cities', () => {
+    const berlin = place('be', 'Berlin, Germany', {
+      countryCode: 'DE',
+      city: 'Berlin',
+    });
+    expect(
+      line([
+        matchRow({
+          location: 'Paris, France',
+          places: [gh, li, berlin],
+          fitSources: null,
+        }),
+      ]),
+    ).toBe('Paris, France +1 place');
+  });
+
+  it('fits the place when any of its sources fits', () => {
+    const berlin = place('be', 'Berlin, Germany', {
+      countryCode: 'DE',
+      city: 'Berlin',
+      postedAt: '2026-11-01T09:00:00.000Z',
+    });
+    expect(
+      line([
+        matchRow({
+          location: 'Berlin, Germany',
+          places: [berlin, gh, li],
+          fitSources: ['li'],
+        }),
+      ]),
+    ).toBe('Paris, France +1 place');
+    expect(jobPlaces([gh, li, berlin]).map((p) => p.rawItemIds)).toEqual([
+      ['gh', 'li'],
+      ['be'],
+    ]);
+  });
+});
+
 describe('jobPlaces', () => {
   it("counts both LinkedIn actors' copies of one job as one place", () => {
     const copies = jobPlaces([

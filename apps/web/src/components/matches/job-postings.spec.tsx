@@ -138,7 +138,7 @@ describe('one LinkedIn job seen by both actors', () => {
   it("shows one row with harvestapi's fields and a badge per actor, harvestapi first", () => {
     render(<JobPostings postings={[cheap, harvest, other]} now={now} />);
     fireEvent.click(
-      screen.getByRole('button', { name: '2 postings of this job' }),
+      screen.getByRole('button', { name: '2 postings share this apply link' }),
     );
     const [first, second] = screen.getAllByRole('listitem');
     expect(first.textContent).toContain('Backend Engineer');
@@ -174,7 +174,7 @@ describe('merged postings', () => {
   it('starts collapsed', () => {
     render(<JobPostings postings={two} now={now} />);
     const toggle = screen.getByRole('button', {
-      name: '2 postings of this job',
+      name: '2 postings share this apply link',
     });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('Backend Engineer')).toBeNull();
@@ -184,7 +184,7 @@ describe('merged postings', () => {
   it('lists each posting when opened', () => {
     render(<JobPostings postings={two} now={now} />);
     const toggle = screen.getByRole('button', {
-      name: '2 postings of this job',
+      name: '2 postings share this apply link',
     });
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -222,7 +222,7 @@ describe('merged postings', () => {
 });
 
 describe('each place with its own apply link', () => {
-  it("links each posting's apply link, else its posting link", () => {
+  it("links each posting's apply link and its own posting link, the posting link alone without one", () => {
     render(
       <JobPostings
         postings={[
@@ -235,6 +235,7 @@ describe('each place with its own apply link', () => {
           posting({
             rawItemId: 'b',
             location: 'Canada',
+            placeDiffers: true,
             applyUrl: null,
             postingUrl: 'https://www.linkedin.com/jobs/view/2',
           }),
@@ -246,18 +247,94 @@ describe('each place with its own apply link', () => {
       screen.getByRole('button', { name: '2 postings of this job' }),
     );
     const [first, second] = screen.getAllByRole('listitem');
-    const apply = within(first).getByRole('link');
+    const [apply, own] = within(first).getAllByRole('link');
     expect(apply.textContent).toBe('Apply');
     expect(apply.getAttribute('href')).toBe(
       'https://jobs.example.com/apply/us',
     );
     expect(apply.getAttribute('target')).toBe('_blank');
     expect(apply.getAttribute('rel')).toBe('noopener noreferrer');
-    const view = within(second).getByRole('link');
-    expect(view.textContent).toBe('View on LinkedIn');
-    expect(view.getAttribute('href')).toBe(
+    expect(own.textContent).toBe('View on LinkedIn');
+    expect(own.getAttribute('href')).toBe(
+      'https://www.linkedin.com/jobs/view/1',
+    );
+    const links = within(second).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['View on LinkedIn']);
+    expect(links[0].getAttribute('href')).toBe(
       'https://www.linkedin.com/jobs/view/2',
     );
+  });
+
+  it('shows one link when the apply link is the posting link', () => {
+    const url = 'https://boards.greenhouse.io/acme/jobs/1';
+    render(
+      <JobPostings
+        postings={[
+          posting({ rawItemId: 'a', shown: true }),
+          posting({
+            rawItemId: 'b',
+            channel: 'GREENHOUSE',
+            applyUrl: url,
+            postingUrl: url,
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const [, second] = screen.getAllByRole('listitem');
+    expect(
+      within(second)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Apply']);
+  });
+
+  it('follows only an http(s) apply link, else the posting link', () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({ rawItemId: 'a', shown: true }),
+          posting({
+            rawItemId: 'b',
+            applyUrl: 'javascript:alert(1)',
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const [, second] = screen.getAllByRole('listitem');
+    const links = within(second).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['View on LinkedIn']);
+  });
+
+  it('reads "share this apply link" for one place, "of this job" for several', () => {
+    const one = [
+      posting({ rawItemId: 'a', shown: true }),
+      posting({
+        rawItemId: 'b',
+        postingUrl: 'https://www.linkedin.com/jobs/view/2',
+      }),
+    ];
+    render(<JobPostings postings={one} now={now} />);
+    expect(
+      screen.getByRole('button', { name: '2 postings share this apply link' }),
+    ).toBeTruthy();
+    cleanup();
+    render(
+      <JobPostings
+        postings={[
+          one[0],
+          { ...one[1], placeDiffers: true, location: 'Canada' },
+        ]}
+        now={now}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: '2 postings of this job' }),
+    ).toBeTruthy();
   });
 
   it('marks a closed posting', () => {

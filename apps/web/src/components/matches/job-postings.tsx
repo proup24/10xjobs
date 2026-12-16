@@ -11,6 +11,7 @@ import {
   CHANNEL_LABELS,
 } from '@/lib/matches/sources';
 import { timeAgo } from '@/lib/matches/freshness';
+import { isHttpUrl } from '@/lib/setup/answers';
 import { groupPostings } from '@/lib/matches/posting-groups';
 import type { JobPosting } from '@/lib/matches/postings';
 
@@ -43,8 +44,8 @@ function marks(p: JobPosting): string[] {
 
 /**
  * Every posting of the job (each place it is posted in, and the postings merged into it), the
- * ones that fit first, each with its own apply link (else its posting link); collapsed until
- * asked for.
+ * ones that fit first, each with its own apply link and its posting link (the posting link
+ * alone when it has no apply link); collapsed until asked for.
  */
 export function JobPostings({
   postings,
@@ -58,6 +59,9 @@ export function JobPostings({
   const groups = groupPostings(postings);
   if (groups.length < 2) return null;
   const Chevron = open ? ChevronDown : ChevronRight;
+  // One place (postings merged by their shared apply link) reads as before; a role posted in
+  // several places lists each place with its own apply link.
+  const placesDiffer = groups.some((g) => g.placeDiffers);
   return (
     <section className="flex flex-col gap-2">
       <Button
@@ -68,7 +72,9 @@ export function JobPostings({
         onClick={() => setOpen((o) => !o)}
       >
         <Chevron aria-hidden />
-        {`${groups.length} postings of this job`}
+        {placesDiffer
+          ? `${groups.length} postings of this job`
+          : `${groups.length} postings share this apply link`}
       </Button>
       <ul id={listId} hidden={!open} className="flex flex-col gap-3">
         {open &&
@@ -79,29 +85,31 @@ export function JobPostings({
                 ? `posted ${timeAgo(new Date(p.postedAt), now)}`
                 : null,
             ].filter(Boolean);
+            // Only an http(s) apply link is followed; the posting link stands in for any other.
+            const apply =
+              p.applyUrl && isHttpUrl(p.applyUrl) ? p.applyUrl : null;
             return (
               <li key={p.rawItemId} className="flex min-w-0 flex-col gap-1">
                 <span className="break-words">{p.title ?? 'Untitled'}</span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
                   {details.length > 0 && <span>{details.join(' · ')}</span>}
-                  {p.applyUrl ? (
+                  {apply && (
                     <TextLink
-                      href={p.applyUrl}
+                      href={apply}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       Apply
                     </TextLink>
-                  ) : (
-                    p.postingUrl && (
-                      <TextLink
-                        href={p.postingUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {postingLinkText(p.channel)}
-                      </TextLink>
-                    )
+                  )}
+                  {p.postingUrl && p.postingUrl !== apply && (
+                    <TextLink
+                      href={p.postingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {postingLinkText(p.channel)}
+                    </TextLink>
                   )}
                   {p.closed && <Badge variant="secondary">Closed</Badge>}
                   {channelBadges(p.channels).map((b) => (

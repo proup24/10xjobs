@@ -41,6 +41,7 @@ import {
   isLinkedinJobBoard,
   sourceText,
 } from '@/lib/matches/sources';
+import { isHttpUrl } from '@/lib/setup/answers';
 import type { SaveResult } from '@/lib/setup/save-result';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { DismissDialog } from './dismiss-dialog';
@@ -252,7 +253,7 @@ export function PostLinks({
           Open post
         </a>
       )}
-      {applyUrl && (
+      {applyUrl && isHttpUrl(applyUrl) && (
         <a
           href={applyUrl}
           target="_blank"
