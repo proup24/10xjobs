@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { admin, anon } from './support/admin.js';
 import { seedSend } from './support/email-fixtures.js';
@@ -12,6 +13,7 @@ import {
   seedPostRawItem,
   seedPostRole,
   seedProfile,
+  setPlaceTimes,
 } from './support/fixtures.js';
 import {
   cleanupTestUsers,
@@ -97,6 +99,16 @@ async function pageAll(
     if (rows.length < 10) return out;
     after = rows[rows.length - 1];
   }
+}
+
+async function jobPostedAt(jobId: string): Promise<string | null> {
+  const { data, error } = await admin()
+    .from('normalized_jobs')
+    .select('postedAt')
+    .eq('id', jobId)
+    .single();
+  expect(error).toBeNull();
+  return (data as { postedAt: string | null }).postedAt;
 }
 
 async function userWithProfile(profile: Record<string, unknown> = {}) {
@@ -419,5 +431,69 @@ describe('match_list_counts and match_list_sources', () => {
     });
     expect(s.error).toBeNull();
     expect(s.data).toEqual([{ source: 'LINKEDIN_JOB_BOARD' }]);
+  });
+  it("a job's posted time is that of its earliest place that fits the profile", async () => {
+    // One role, a US place posted three weeks ago and a Canada place posted an hour ago.
+    const { user, profileId: canadaOnly } = await userWithProfile();
+    const usOnly = await seedProfile(user.id);
+    await publishProfile(usOnly);
+    const job = await seedDetailedJob({ postedAt: ago(21 * DAY) });
+    const canadaMatch = await seedMatchOn(user.id, canadaOnly, job);
+    await setPlaceTimes(canadaMatch, {
+      fitSources: [randomUUID()],
+      placePostedAt: ago(HOUR),
+      placeFirstSeenAt: ago(HOUR),
+    });
+    const usMatch = await seedMatchOn(user.id, usOnly, job);
+    await setPlaceTimes(usMatch, {
+      fitSources: [randomUUID()],
+      placePostedAt: ago(21 * DAY),
+      placeFirstSeenAt: ago(21 * DAY),
+    });
+
+    expect((await counts(user, 'board', null, canadaOnly)).matches).toEqual({
+      count24h: 1,
+      count7d: 1,
+    });
+    expect((await counts(user, 'board', null, usOnly)).matches).toEqual({
+      count24h: 0,
+      count7d: 1,
+    });
+    // All profiles: the earliest over the job's rows.
+    expect((await counts(user, 'board')).matches).toEqual({
+      count24h: 0,
+      count7d: 1,
+    });
+
+    const { data, error } = await user.client.rpc('match_list_page', {
+      p_scope: 'board',
+      p_list: 'matches',
+      p_window: '24h',
+      p_profile_id: canadaOnly,
+    });
+    expect(error).toBeNull();
+    const rows = (data ?? []) as PageRow[];
+    expect(rows.map((r) => r.jobId)).toEqual([job.jobId]);
+    expect(
+      Math.abs(new Date(rows[0].k1).getTime() - (Date.now() - HOUR)),
+    ).toBeLessThan(60_000);
+  });
+
+  it('a job with no place times keeps its own posted time', async () => {
+    const { user, profileId } = await userWithProfile();
+    const job = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
+    await seedMatchOn(user.id, profileId, job);
+    const { data, error } = await user.client.rpc('match_list_page', {
+      p_scope: 'board',
+      p_list: 'matches',
+      p_window: '24h',
+      p_profile_id: profileId,
+    });
+    expect(error).toBeNull();
+    const rows = (data ?? []) as PageRow[];
+    expect(rows.map((r) => r.jobId)).toEqual([job.jobId]);
+    expect(new Date(rows[0].k1).getTime()).toBe(
+      new Date((await jobPostedAt(job.jobId)) as string).getTime(),
+    );
   });
 });

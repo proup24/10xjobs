@@ -133,6 +133,20 @@ export async function fetchListPage(
     tierLabel: labels.get(j.jobId) ?? null,
   });
 
+  // A job posted in several places is timed, per profile, by its earliest place that fits
+  // (match_list_keys: k2 is the earliest over the listed rows of the match's placePostedAt, else
+  // the job's effective posted time). A k2 other than the job's own time is such a place's
+  // posted time, which is exact; so "New" and the card's age read it.
+  const posted = new Map(rows.map((r) => [r.jobId, r.k2]));
+  const placeTimed = (j: MatchedJob): MatchedJob => {
+    const k2 = posted.get(j.jobId);
+    if (!k2) return j;
+    const at = new Date(k2);
+    return Number.isNaN(at.getTime()) || at.getTime() === j.postedAt.getTime()
+      ? j
+      : { ...j, postedAt: at, postedExact: true };
+  };
+
   if (p.scope !== 'posts') {
     const outcome = p.list === 'review' ? 'review' : 'qualified';
     const matchRows = await details(supabase, ids, {
@@ -140,7 +154,7 @@ export async function fetchListPage(
       full: false,
       kind: 'job',
     });
-    const jobs = inOrder(groupByJob(matchRows)).map(withLabel);
+    const jobs = inOrder(groupByJob(matchRows)).map(withLabel).map(placeTimed);
     return { ...empty, jobs };
   }
 

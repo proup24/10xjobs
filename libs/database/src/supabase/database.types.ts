@@ -3357,7 +3357,7 @@ export type Database = {
         }[];
       };
       job_switch_first_seen: {
-        Args: { p_job: string; p_switch: string };
+        Args: { p_job: string; p_sources?: string[]; p_switch: string };
         Returns: string;
       };
       link_group_all_blocked: {
@@ -3636,7 +3636,7 @@ export type Database = {
         Returns: string;
       };
       profile_job_may_act: {
-        Args: { p_job: string; p_profile: string };
+        Args: { p_job: string; p_profile: string; p_sources?: string[] };
         Returns: boolean;
       };
       profile_sees_job: {

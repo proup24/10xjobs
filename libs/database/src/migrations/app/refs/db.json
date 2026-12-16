@@ -111,6 +111,9 @@
     "stack-missing-page",
     "stack-missing-send-fit",
     "stack-missing-details",
-    "stack-missing-nestjs-implies"
+    "stack-missing-nestjs-implies",
+    "job-place-times-keys",
+    "job-place-times-switch-helpers",
+    "job-place-times-webhook-enqueue"
   ]
 }

@@ -14,6 +14,11 @@ export interface PayloadInput {
     stackMissing: number | null;
     /** `job_matches.locationTier`; null on a match decided before tiers. */
     locationTier: 1 | 2 | 3 | 4 | null;
+    /**
+     * `job_matches.fitSources`: the raw items of the job's places that fit the profile, set only
+     * when some but not all of a job's places fit; null (or unset) otherwise.
+     */
+    fitSources?: string[] | null;
     trigger: WebhookTrigger;
   } | null;
   /** The sent email of an `emailed` delivery (`email_sends`); unset or null otherwise. */
@@ -37,6 +42,11 @@ export interface PayloadInput {
     postedAt: Date | null;
     firstSeenAt: Date;
     descriptionText: string | null;
+    /**
+     * `normalized_jobs.places` as stored (PlaceEntry[]: one per source, first seen first); null
+     * (or unset) for a post role or a job not yet rebuilt with places.
+     */
+    places?: unknown;
   };
   /** The job's `job_facts.facts` document (raw, with codes); null when the job has no facts row. */
   facts: unknown;
@@ -107,10 +117,16 @@ export interface WebhookPayloadV1 {
     source: 'job_board' | 'social_post';
     title: string | null;
     company: { name: string | null; url: string | null };
+    /**
+     * When only some of the job's places fit the profile, `postingUrl` and `applyUrl` are the
+     * earliest posted fitting place's; otherwise the job's.
+     */
     postingUrl: string;
     applyUrl: string | null;
     postedAt: string | null;
     firstSeenAt: string;
+    /** Every place the role is posted in, first seen first; empty when the job has no places list. */
+    places: PayloadPlace[];
     locations: { arrangement: string | null; places: string[] }[] | null;
     seniority: string | null;
     contractType: string | null;
@@ -140,6 +156,14 @@ export interface WebhookPayloadV1 {
   links: { match: string | null };
 }
 
+export interface PayloadPlace {
+  /** The posting's location text, as the source gave it. */
+  location: string | null;
+  applyUrl: string | null;
+  postingUrl: string;
+  closed: boolean;
+}
+
 export interface PostPerson {
   name: string | null;
   /** Their LinkedIn profile or company page. */
@@ -160,6 +184,58 @@ const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => str(x) !== null) : [];
 const num = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null;
+
+/** A stored place entry, with what the payload and the fitting-place choice read. */
+interface StoredPlace extends PayloadPlace {
+  rawItemId: string;
+  postedAt: string | null;
+  firstSeenAt: string;
+}
+
+/** `normalized_jobs.places`, keeping the well-formed entries; empty when null. */
+function storedPlaces(v: unknown): StoredPlace[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((e) => {
+    if (!isObject(e)) return [];
+    const rawItemId = str(e.rawItemId);
+    const postingUrl = str(e.postingUrl);
+    const firstSeenAt = str(e.firstSeenAt);
+    if (!rawItemId || !postingUrl || !firstSeenAt) return [];
+    return [
+      {
+        rawItemId,
+        location: str(e.location),
+        applyUrl: str(e.applyUrl),
+        postingUrl,
+        closed: e.closed === true,
+        postedAt: str(e.postedAt),
+        firstSeenAt,
+      },
+    ];
+  });
+}
+
+/**
+ * The place a user's automation applies through: of the places that fit the profile
+ * (`fitSources`), the earliest posted (no posted time last), then the earliest first seen.
+ * Null when the match has no fitting sources or none of them is listed.
+ */
+function fittingPlace(
+  places: StoredPlace[],
+  fitSources: string[] | null | undefined,
+): StoredPlace | null {
+  if (!fitSources || fitSources.length === 0) return null;
+  const fit = new Set(fitSources);
+  const time = (v: string | null) => (v ? Date.parse(v) : Infinity);
+  const [first] = places
+    .filter((p) => fit.has(p.rawItemId))
+    .sort(
+      (a, b) =>
+        time(a.postedAt) - time(b.postedAt) ||
+        time(a.firstSeenAt) - time(b.firstSeenAt),
+    );
+  return first ?? null;
+}
 
 /** A fact's value, or null when the fact is missing or JSON null. */
 function factValue(facts: unknown, field: string): unknown {
@@ -364,6 +440,8 @@ function build(
   // Do not end on half of a surrogate pair.
   if (description && /[\uD800-\uDBFF]$/.test(description))
     description = description.slice(0, -1);
+  const places = storedPlaces(job.places);
+  const fitting = fittingPlace(places, match?.fitSources);
   return {
     version: 1,
     event,
@@ -402,10 +480,16 @@ function build(
       source: job.kind === 'post_role' ? 'social_post' : 'job_board',
       title: job.title,
       company: { name: job.companyName, url: job.companyUrl },
-      postingUrl: job.postingUrl,
-      applyUrl: job.applyUrl,
+      postingUrl: fitting ? fitting.postingUrl : job.postingUrl,
+      applyUrl: fitting ? fitting.applyUrl : job.applyUrl,
       postedAt: job.postedAt?.toISOString() ?? null,
       firstSeenAt: job.firstSeenAt.toISOString(),
+      places: places.map(({ location, applyUrl, postingUrl, closed }) => ({
+        location,
+        applyUrl,
+        postingUrl,
+        closed,
+      })),
       locations: locations(facts, labels),
       seniority: known(factValue(facts, 'seniority')),
       contractType: known(factValue(facts, 'contractType')),
