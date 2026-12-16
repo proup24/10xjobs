@@ -240,9 +240,13 @@ describe('fitPlaces', () => {
 
   it('an entry with no listing place fits', () => {
     expect(
-      fitPlaces(listingPlaces.slice(1), entries, remoteProfile(['CA']), tierIdx, [
-        Arrangement.remote,
-      ]),
+      fitPlaces(
+        listingPlaces.slice(1),
+        entries,
+        remoteProfile(['CA']),
+        tierIdx,
+        [Arrangement.remote],
+      ),
     ).toBeNull();
   });
 });
