@@ -39,8 +39,12 @@ async function page(
 /**
  * Rebuilds every normalized job from raw storage at the current normalizer
  * version: re-normalizes each raw item's latest version, re-links and
- * re-merges, every non-trial channel before the trial channels. Never changes processing status, so a rebuild sends nothing to
- * Process. Safe while ingest runs: each item is linked under its row lock.
+ * re-merges, every non-trial channel before the trial channels. It changes
+ * processing status only where linking itself does in a rebuild: a post job
+ * whose last post became a drop is archived, a copy the role fold splits back
+ * out is `pending` (`new`), and an open prefilter-skipped job that gains a
+ * place first seen in the last 24 hours is `pending` (`folded`). Safe while
+ * ingest runs: each item is linked under its row lock.
  */
 export async function renormalizeJobs(
   database: Pick<DatabaseService, 'db'>,

@@ -5,6 +5,7 @@ import { createDatabaseClient, type DatabaseClient } from '@xjobs/database';
 import { RenormalizeService } from '../services/renormalize.service';
 import { contentHash, sourceKey } from '../utils';
 import harvestJobs from '../utils/fixtures/linkedin-job-harvest.json';
+import { refolds } from './fold.writer';
 import {
   PrismaRawStorageRepository,
   type SaveItemInput,
@@ -52,7 +53,7 @@ const MEXICO: Place = {
 function copy(
   id: string,
   place: Place,
-  options: { language?: string; title?: string } = {},
+  options: { language?: string; title?: string; expireAt?: string } = {},
 ): Record<string, unknown> {
   const language = options.language ?? 'Java';
   const country = place.text.split(', ').at(-1);
@@ -60,6 +61,7 @@ function copy(
     ...structuredClone(base),
     id,
     linkedinUrl: `https://www.linkedin.com/jobs/view/${id}/`,
+    expireAt: options.expireAt ?? '2099-01-01T00:00:00.000Z',
     title: options.title ?? 'Senior Backend Engineer',
     descriptionHtml: `<p>Acme is hiring a Senior Backend Engineer based in ${country}.</p><p>You will design, build and run the payment services that move money for millions of customers, write ${language} every day, own services end to end and mentor the engineers around you.</p><p>We offer a competitive salary, remote work from ${country} and a yearly team trip.</p>`,
     location: {
@@ -77,6 +79,55 @@ function copy(
     },
   };
 }
+
+describe('refolds', () => {
+  const at = new Date('2026-12-16T12:00:00Z');
+  const place = (rawItemId: string, firstSeenAt: string) => ({
+    rawItemId,
+    firstSeenAt,
+  });
+  const job = (over: Record<string, unknown>) =>
+    ({
+      closed: false,
+      expiresAt: null,
+      places: [place('a', '2026-12-01T00:00:00Z')],
+      ...over,
+    }) as never;
+  const before = job({});
+  const gained = [
+    place('a', '2026-12-01T00:00:00Z'),
+    place('b', '2026-12-16T02:00:00Z'),
+  ];
+
+  it('is true for an open job gaining a place first seen in the last 24 hours', () => {
+    expect(refolds(job({ places: gained }), before, at)).toBe(true);
+  });
+
+  it('is false for a closed job', () => {
+    expect(refolds(job({ places: gained, closed: true }), before, at)).toBe(
+      false,
+    );
+  });
+
+  it('is false for an expired job or an old gained place', () => {
+    expect(
+      refolds(
+        job({ places: gained, expiresAt: new Date('2026-12-16T00:00:00Z') }),
+        before,
+        at,
+      ),
+    ).toBe(false);
+    expect(
+      refolds(
+        job({
+          places: [gained[0], place('b', '2026-12-14T00:00:00Z')],
+        }),
+        before,
+        at,
+      ),
+    ).toBe(false);
+  });
+});
 
 describe.skipIf(!url)('role fold in PostgreSQL', () => {
   let db: DatabaseClient;
@@ -553,21 +604,59 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
     ]);
   });
 
-  it('sends a prefilter-skipped survivor that gains a place back to pending', async () => {
-    await save(copy('4500000001', KENYA), t1);
-    const kenya = await jobOf('4500000001');
-    await db.orm.public.NormalizedJob.where({ id: kenya.id }).updateAll({
-      processingStatus: 'skipped',
-      processingReason: null,
-      processingRequestedAt: null,
+  describe('a prefilter-skipped survivor gaining a place', () => {
+    const hours = (n: number) => new Date(Date.now() - n * 3_600_000);
+    const skip = async (jobId: string) =>
+      db.orm.public.NormalizedJob.where({ id: jobId }).updateAll({
+        processingStatus: 'skipped',
+        processingReason: null,
+        processingRequestedAt: null,
+      });
+
+    it('goes back to pending, folded, for a copy first seen now', async () => {
+      await save(copy('4500000001', KENYA), hours(240));
+      const kenya = await jobOf('4500000001');
+      await skip(kenya.id);
+
+      await save(copy('4500000002', CANADA), hours(0));
+
+      expect(await byId(kenya.id)).toMatchObject({
+        status: 'active',
+        processingStatus: 'pending',
+        processingReason: 'folded',
+      });
     });
 
-    await save(copy('4500000002', CANADA), t1);
+    it('stays skipped for a copy first seen days ago (the renormalize case)', async () => {
+      await save(copy('4500000001', KENYA), hours(240));
+      const kenya = await jobOf('4500000001');
+      await skip(kenya.id);
 
-    expect(await byId(kenya.id)).toMatchObject({
-      status: 'active',
-      processingStatus: 'pending',
-      processingReason: 'folded',
+      await save(copy('4500000002', CANADA), hours(200));
+
+      expect(await byId(kenya.id)).toMatchObject({
+        processingStatus: 'skipped',
+      });
+      expect(await jobOf('4500000002')).toMatchObject({
+        status: 'merged',
+        mergedIntoId: kenya.id,
+      });
+    });
+
+    it('stays skipped when the survivor is past its expiry', async () => {
+      // A LinkedIn listing is never closed (only an ATS posting is); expiry is
+      // the same guard db:recheck-skips reads (NOT closed AND not expired).
+      const past = { expireAt: hours(48).toISOString() };
+      await save(copy('4500000001', KENYA, past), hours(240));
+      const kenya = await jobOf('4500000001');
+      await skip(kenya.id);
+
+      await save(copy('4500000002', CANADA, past), hours(0));
+
+      expect(await byId(kenya.id)).toMatchObject({
+        status: 'active',
+        processingStatus: 'skipped',
+      });
     });
   });
 

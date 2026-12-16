@@ -272,12 +272,37 @@ const bySurvivor = (a: NormalizedJobRow, b: NormalizedJobRow): number =>
   a.firstSeenAt.getTime() - b.firstSeenAt.getTime() ||
   (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-const placeIds = (job: NormalizedJobRow | undefined): Set<string> =>
-  new Set(
-    Array.isArray(job?.places)
-      ? (job.places as { rawItemId: string }[]).map((p) => p.rawItemId)
-      : [],
+type PlaceTimes = { rawItemId: string; firstSeenAt: string };
+
+const placesOf = (job: NormalizedJobRow | undefined): PlaceTimes[] =>
+  Array.isArray(job?.places) ? (job.places as PlaceTimes[]) : [];
+
+/** How recent a gained place must be (by its first sighting) to send a skipped job back. */
+export const REFOLD_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether a prefilter-`skipped` job that gained places in a fold goes back to
+ * `pending` (`folded`): it is still open (not closed, not past `expiresAt`, as
+ * db:recheck-skips reads it) and a place it gained was first seen within
+ * REFOLD_WINDOW_MS of now. So a db:renormalize over old copies sends nothing
+ * old to Process; a rebuild's observation time is the item's old last
+ * sighting, so the window is read against the clock.
+ */
+export function refolds(
+  after: NormalizedJobRow,
+  before: NormalizedJobRow | undefined,
+  at: Date,
+): boolean {
+  if (after.closed) return false;
+  if (after.expiresAt && after.expiresAt.getTime() <= at.getTime())
+    return false;
+  const had = new Set(placesOf(before).map((p) => p.rawItemId));
+  return placesOf(after).some(
+    (p) =>
+      !had.has(p.rawItemId) &&
+      at.getTime() - new Date(p.firstSeenAt).getTime() <= REFOLD_WINDOW_MS,
   );
+}
 
 /**
  * Settles the role-fold component of a just-linked listing item (spec "Ingest:
@@ -303,8 +328,8 @@ const placeIds = (job: NormalizedJobRow | undefined): Set<string> =>
  *    `merged` with `mergeReason = 'fold'` and its decisions and views move
  *    (applied beats dismissed beats expired). Nothing moves when nothing changed.
  * 5. Re-merges each job that gained a source (leaveJob re-merged those that
- *    lost one); a prefilter-`skipped` job that gained a place goes back to
- *    `pending`, reason `folded`.
+ *    lost one); a prefilter-`skipped` job that gained a fresh place goes back
+ *    to `pending`, reason `folded` (see refolds).
  *
  * Returns the job the item ends on, and whether this settle created it.
  */
@@ -313,6 +338,7 @@ export async function settleFold(
   rawItemId: string,
   observedAt: Date,
   held: FoldLocks = new Set(),
+  now: () => Date = () => new Date(),
 ): Promise<{ jobId: string; created: boolean }> {
   const { orm } = tx;
   const link = await orm.public.NormalizedJobSource.where({
@@ -452,20 +478,24 @@ export async function settleFold(
         .map((r) => must(own, r.rawItemId));
       picked = await swapKey(tx, held, key, copies);
     }
-    if (picked.status === 'merged') {
+    // Only a job this settle created or revived is sent to Process as new; an
+    // active key job taken as it is keeps its processing state.
+    const revived = picked.status === 'merged';
+    if (revived) {
       await copyDecisionsBack(tx, picked.id);
       await copyViewsBack(tx, picked.id);
     }
-    await orm.public.NormalizedJob.where({ id: picked.id }).updateAll({
-      status: 'active',
-      mergedIntoId: null,
-      mergeReason: null,
-      ...processingColumns({
-        status: 'pending',
-        reason: 'new',
-        requestedAt: observedAt,
-      }),
-    });
+    if (revived || createdNow)
+      await orm.public.NormalizedJob.where({ id: picked.id }).updateAll({
+        status: 'active',
+        mergedIntoId: null,
+        mergeReason: null,
+        ...processingColumns({
+          status: 'pending',
+          reason: 'new',
+          requestedAt: observedAt,
+        }),
+      });
     owner.set(picked.id, c);
     survivors.set(c, picked.id);
     fresh.add(picked.id);
@@ -495,8 +525,7 @@ export async function settleFold(
     const after = await orm.public.NormalizedJob.where({ id }).first();
     if (!after || fresh.has(id) || after.processingStatus !== 'skipped')
       continue;
-    const before = placeIds(jobs.get(id));
-    if ([...placeIds(after)].some((p) => !before.has(p)))
+    if (refolds(after, jobs.get(id), now()))
       await orm.public.NormalizedJob.where({ id }).updateAll(
         processingColumns({
           status: 'pending',
