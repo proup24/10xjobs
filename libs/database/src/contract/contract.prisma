@@ -982,6 +982,8 @@ model NormalizedJob {
   fieldSources          Jsonb
   // Every post source's details ({ sources: PostDetail[] }); null on a job with no post source.
   postSources           Jsonb?
+  // Every counted source's place (PlaceEntry[], first seen first); null on a post and until the job is next remerged.
+  places                Jsonb?
   firstSeenAt           TimestamptzJsDate(3)
   lastSeenAt            TimestamptzJsDate(3)
   processingStatus      String?

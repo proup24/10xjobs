@@ -5332,6 +5332,13 @@
                   "kind": "scalar"
                 }
               },
+              "places": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
               "postSources": {
                 "nullable": true,
                 "type": {
@@ -5926,6 +5933,9 @@
                 },
                 "parentJobId": {
                   "column": "parentJobId"
+                },
+                "places": {
+                  "column": "places"
                 },
                 "postSources": {
                   "column": "postSources"
@@ -15742,6 +15752,11 @@
                   "dataType": "pg/uuid",
                   "nullable": true
                 },
+                "places": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
                 "postSources": {
                   "codecId": "pg/jsonb@1",
                   "dataType": "pg/jsonb",
@@ -19636,7 +19651,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c308242543f05660cea57485425317f7d1033b3ce78c0d44e9d571fb10ec7f9a"
+    "storageHash": "877ea0d0e319803423f138834c8bd57a7070b7e0659533a7c994b5fca2152f2b"
   },
   "execution": {
     "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",

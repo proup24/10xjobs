@@ -1636,6 +1636,7 @@ export type Database = {
           mergedIntoId: string | null;
           normalizerVersion: number;
           parentJobId: string | null;
+          places: Json | null;
           postedAt: string | null;
           posterName: string | null;
           posterProfileUrl: string | null;
@@ -1699,6 +1700,7 @@ export type Database = {
           mergedIntoId?: string | null;
           normalizerVersion: number;
           parentJobId?: string | null;
+          places?: Json | null;
           postedAt?: string | null;
           posterName?: string | null;
           posterProfileUrl?: string | null;
@@ -1761,6 +1763,7 @@ export type Database = {
           mergedIntoId?: string | null;
           normalizerVersion?: number;
           parentJobId?: string | null;
+          places?: Json | null;
           postedAt?: string | null;
           posterName?: string | null;
           posterProfileUrl?: string | null;
