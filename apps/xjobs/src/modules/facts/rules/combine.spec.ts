@@ -9,9 +9,9 @@ import type {
 } from '../../processor/schema/extraction-v4';
 import { fixtureDocument as fixtureDocumentV5 } from '../../processor/schema/fixture.testing';
 import { fixtureDocumentV4 as fixtureDocument } from '../../processor/schema/fixture-v4.testing';
-import type { PlaceVocabulary } from '../places/resolver';
+import type { PlaceVocabulary, ResolvedPlace } from '../places/resolver';
 import { jobFactsDocumentSchema } from '../schema/facts';
-import { combineFacts } from './combine';
+import { combineFacts, samePlace } from './combine';
 import type { ListingFacts } from './listing';
 
 const vocab: PlaceVocabulary = {
@@ -36,9 +36,16 @@ const vocab: PlaceVocabulary = {
 
 const NOW = new Date('2026-11-12T12:00:00Z');
 
-const listing = (p: Partial<ListingFacts> = {}): ListingFacts => ({
+/** `place` is the one listing place of a one-place job; `places` sets several. */
+const listing = ({
+  place = null,
+  ...p
+}: Partial<ListingFacts> & {
+  place?: ResolvedPlace | null;
+} = {}): ListingFacts => ({
   arrangement: null,
-  place: null,
+  places: place ? [place] : [],
+  listingPlaces: [],
   locationText: null,
   salary: null,
   experienceLevel: null,
@@ -515,7 +522,7 @@ describe('combineFacts', () => {
   describe('place overlap', () => {
     const placesConflicts = (
       described: Opening['places'][number],
-      listed: NonNullable<ListingFacts['place']>,
+      listed: ResolvedPlace,
     ) =>
       combine(
         doc({
@@ -995,7 +1002,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(12);
+    expect(facts.version).toBe(13);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',
@@ -1398,5 +1405,226 @@ describe('combineFacts of a version 5 extraction', () => {
       ],
       quote: 'offices in Lyon and Germany',
     });
+  });
+});
+
+describe('samePlace', () => {
+  it('compares kind and code, a city by id else by country and folded name', () => {
+    expect(samePlace({ kind: 'worldwide' }, { kind: 'worldwide' })).toBe(true);
+    expect(
+      samePlace(
+        { kind: 'country', code: 'KE' },
+        { kind: 'country', code: 'KE' },
+      ),
+    ).toBe(true);
+    expect(
+      samePlace(
+        { kind: 'country', code: 'KE' },
+        { kind: 'country', code: 'CA' },
+      ),
+    ).toBe(false);
+    expect(
+      samePlace(
+        { kind: 'region', code: 'EU' },
+        { kind: 'country', code: 'FR' },
+      ),
+    ).toBe(false);
+    expect(
+      samePlace({ kind: 'region', code: 'EU' }, { kind: 'region', code: 'EU' }),
+    ).toBe(true);
+    const city = (
+      name: string,
+      countryCode: string | null,
+      cityId: string | null,
+    ) => ({ kind: 'city', name, countryCode, cityId }) as const;
+    expect(
+      samePlace(
+        city('Paris', 'FR', 'c-paris'),
+        city('Paname', 'FR', 'c-paris'),
+      ),
+    ).toBe(true);
+    expect(
+      samePlace(city('Paris', 'FR', 'c-paris'), city('Paris', 'FR', 'c-other')),
+    ).toBe(false);
+    expect(
+      samePlace(city('Vélizy', 'FR', null), city('velizy', 'FR', 'c-v')),
+    ).toBe(true);
+    expect(
+      samePlace(city('Paris', 'FR', null), city('Paris', 'US', null)),
+    ).toBe(false);
+  });
+});
+
+describe('combineFacts with several listing places', () => {
+  const kenya = { kind: 'country' as const, code: 'KE' };
+  const canada = { kind: 'country' as const, code: 'CA' };
+  const silent = () =>
+    doc({ arrangementValue: 'unstated', openings: [opening()] });
+  const several = (p: Partial<ListingFacts> = {}) =>
+    listing({
+      places: [kenya, canada],
+      locationText: 'Kenya; Canada',
+      ...p,
+    });
+
+  it('a silent description with an onsite listing builds one opening with every place', () => {
+    const { facts } = combine(silent(), several({ arrangement: 'onsite' }));
+    expect(facts.openings).toHaveLength(1);
+    expect(facts.openings[0]).toMatchObject({
+      arrangements: ['onsite'],
+      places: [kenya, canada],
+      scope: { kind: 'unstated', places: [] },
+      placesSource: 'linkedin',
+    });
+  });
+
+  it('a silent description with a remote listing states every place as scope', () => {
+    const { facts } = combine(silent(), several({ arrangement: 'remote' }));
+    expect(facts.openings[0]).toMatchObject({
+      arrangements: ['remote'],
+      places: [],
+      scope: { kind: 'stated', places: [kenya, canada] },
+      scopeSource: 'linkedin',
+    });
+    expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
+  });
+
+  it('one worldwide listing place makes the remote scope anywhere', () => {
+    const { facts } = combine(
+      silent(),
+      several({
+        arrangement: 'remote',
+        places: [kenya, { kind: 'worldwide' }],
+      }),
+    );
+    expect(facts.openings[0].scope).toMatchObject({
+      kind: 'anywhere',
+      places: [],
+    });
+    expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
+  });
+
+  it('a remote-only opening with no scope takes every place', () => {
+    const { facts } = combine(
+      doc({
+        arrangementValue: 'remote',
+        openings: [opening({ arrangements: ['remote'], quote: 'remote' })],
+      }),
+      several({ arrangement: 'remote' }),
+    );
+    expect(facts.openings[0]).toMatchObject({
+      scope: { kind: 'stated', places: [kenya, canada] },
+      scopeSource: 'linkedin',
+    });
+  });
+
+  const v5 = (o: Partial<OpeningV5>): ExtractionDocumentV5 => ({
+    ...fixtureDocumentV5(),
+    openings: [
+      {
+        arrangements: ['remote'],
+        places: [],
+        scope: { kind: 'unstated', places: [], quote: '' },
+        timezones: [],
+        quote: '',
+        confidence: 'sure',
+        decidedBy: 'generator',
+        ...o,
+      },
+    ],
+    companyLocation: { places: [], quote: '' },
+  });
+
+  it('a described scope place that is a listing place becomes every listing place', () => {
+    const { facts, conflicts } = combine(
+      v5({
+        quote: 'based in Kenya',
+        scope: { kind: 'stated', places: [kenya], quote: 'based in Kenya' },
+      }),
+      several({ arrangement: 'remote' }),
+    );
+    expect(facts.openings[0]).toMatchObject({
+      scope: { kind: 'stated', places: [kenya, canada] },
+      scopeSource: 'description',
+      quote: 'based in Kenya | Listing: Kenya; Canada',
+    });
+    expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
+  });
+
+  it('a described office place that is a listing place becomes every listing place', () => {
+    const { facts } = combine(
+      v5({
+        arrangements: ['hybrid'],
+        places: [canada],
+        quote: 'office in Canada',
+      }),
+      several({ arrangement: 'hybrid' }),
+    );
+    expect(facts.openings[0]).toMatchObject({
+      places: [kenya, canada],
+      placesSource: 'description',
+      quote: 'office in Canada | Listing: Kenya; Canada',
+    });
+  });
+
+  it('a described place that is no listing place is left alone, and is a conflict', () => {
+    const lisbon = {
+      kind: 'city' as const,
+      name: 'Lisbon',
+      countryCode: 'PT',
+      cityId: null,
+    };
+    const { facts, conflicts } = combine(
+      v5({
+        arrangements: ['hybrid'],
+        places: [lisbon],
+        quote: 'office in Lisbon',
+      }),
+      several({ arrangement: 'hybrid' }),
+    );
+    expect(facts.openings[0]).toMatchObject({
+      places: [lisbon],
+      quote: 'office in Lisbon',
+    });
+    expect(conflicts.filter((c) => c.field === 'places')).toEqual([
+      {
+        field: 'places',
+        listingValue: kenya,
+        descriptionValue: [lisbon],
+        quote: 'office in Lisbon',
+        winner: 'description',
+      },
+    ]);
+  });
+
+  it('a described place overlapping any listing place is no conflict', () => {
+    const { conflicts } = combine(
+      v5({
+        arrangements: ['hybrid'],
+        places: [canada],
+        quote: 'office in Canada',
+      }),
+      several({ arrangement: 'hybrid' }),
+    );
+    expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
+  });
+
+  it('carries the listing places with their raw items', () => {
+    const listingPlaces = [
+      { rawItemId: 'r1', place: kenya },
+      { rawItemId: 'r2', place: null },
+    ];
+    const { facts } = combine(silent(), several({ listingPlaces }));
+    expect(facts.listingPlaces).toEqual(listingPlaces);
+    expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
+  });
+
+  it('facts stored before listingPlaces still parse, with none', () => {
+    const { facts } = combine(silent(), several());
+    const old: Partial<typeof facts> = { ...facts };
+    delete old.listingPlaces;
+    const parsed = jobFactsDocumentSchema.safeParse(old);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.listingPlaces).toEqual([]);
   });
 });

@@ -2,6 +2,10 @@ import { mapHarvestJob } from '../../ingest/normalize/mappers/harvest-job.mapper
 import harvest from '../../ingest/utils/fixtures/linkedin-job-harvest.json';
 import type { PlaceVocabulary } from '../places/resolver';
 import { cleanCurrency, ISO_4217 } from './currency';
+import { fixtureDocumentV4 } from '../../processor/schema/fixture-v4.testing';
+import { Channel } from 'src/common/enums';
+import type { PlaceEntry } from '../../ingest/normalize/merge';
+import { combineFacts } from './combine';
 import { listingFacts, type ListingRow } from './listing';
 
 const vocab: PlaceVocabulary = {
@@ -29,6 +33,7 @@ const row = (p: Partial<ListingRow> = {}): ListingRow => ({
   experienceLevel: null,
   contractType: null,
   expiresAt: null,
+  places: null,
   ...p,
 });
 
@@ -119,17 +124,152 @@ describe('listingFacts', () => {
       ),
     ).toEqual({
       arrangement: 'hybrid',
-      place: {
-        kind: 'city',
-        name: 'Paris',
-        countryCode: 'FR',
-        cityId: 'c-paris',
-      },
+      places: [
+        {
+          kind: 'city',
+          name: 'Paris',
+          countryCode: 'FR',
+          cityId: 'c-paris',
+        },
+      ],
+      listingPlaces: [],
       locationText: 'Paris, Île-de-France, France',
       salary: null,
       experienceLevel: 'Mid-Senior level',
       contractText: 'Full-time',
       expiresAt,
     });
+  });
+});
+
+describe('listingFacts of several places', () => {
+  const entry = (
+    p: Partial<PlaceEntry> & { rawItemId: string },
+  ): PlaceEntry => ({
+    channel: Channel.LINKEDIN_JOB_BOARD,
+    location: null,
+    city: null,
+    state: null,
+    countryCode: null,
+    regionCode: null,
+    geoId: null,
+    applyUrl: null,
+    postingUrl: `https://example.com/${p.rawItemId}`,
+    closed: false,
+    postedAt: null,
+    firstSeenAt: '2026-12-16T00:00:00.000Z',
+    ...p,
+  });
+
+  it('resolves every entry, deduplicated, and keeps each with its raw item', () => {
+    const facts = listingFacts(
+      row({
+        countryCode: 'FR',
+        city: 'Paris',
+        location: 'Paris, France',
+        places: [
+          entry({
+            rawItemId: 'r1',
+            countryCode: 'FR',
+            city: 'Paris',
+            location: 'Paris, France',
+          }),
+          entry({
+            rawItemId: 'r2',
+            countryCode: 'US',
+            location: 'United States',
+          }),
+          entry({
+            rawItemId: 'r3',
+            countryCode: 'FR',
+            city: 'paris',
+            location: 'Paris, France',
+          }),
+          entry({ rawItemId: 'r4', countryCode: 'ZZ' }),
+        ],
+      }),
+      vocab,
+    );
+    const paris = {
+      kind: 'city',
+      name: 'Paris',
+      countryCode: 'FR',
+      cityId: 'c-paris',
+    } as const;
+    const us = { kind: 'country', code: 'US' } as const;
+    expect(facts.places).toEqual([paris, us]);
+    expect(facts.listingPlaces).toEqual([
+      { rawItemId: 'r1', place: paris },
+      { rawItemId: 'r2', place: us },
+      { rawItemId: 'r3', place: paris },
+      { rawItemId: 'r4', place: null },
+    ]);
+    expect(facts.locationText).toBe('Paris, France; United States');
+  });
+
+  it('falls back to the row when places is null or empty', () => {
+    for (const places of [null, []]) {
+      const facts = listingFacts(
+        row({ countryCode: 'MA', location: 'Morocco', places }),
+        vocab,
+      );
+      expect(facts.places).toEqual([{ kind: 'country', code: 'MA' }]);
+      expect(facts.listingPlaces).toEqual([]);
+      expect(facts.locationText).toBe('Morocco');
+    }
+    expect(listingFacts(row(), vocab).places).toEqual([]);
+  });
+
+  it('one entry gives the same facts as no places list', () => {
+    const base = {
+      workplaceType: 'remote' as const,
+      countryCode: 'FR',
+      city: 'Paris',
+      location: 'Paris, France',
+    };
+    const one = row({
+      ...base,
+      places: [
+        entry({
+          rawItemId: 'r1',
+          countryCode: 'FR',
+          city: 'Paris',
+          location: 'Paris, France',
+        }),
+      ],
+    });
+    const none = row(base);
+    const silent = {
+      ...fixtureDocumentV4(),
+      openings: [
+        {
+          arrangements: ['unstated'],
+          places: [],
+          placeStrictness: 'unstated' as const,
+          timezones: [],
+          quote: '',
+          confidence: 'sure' as const,
+          decidedBy: 'generator' as const,
+        },
+      ],
+    };
+    for (const extraction of [fixtureDocumentV4(), silent]) {
+      const combine = (r: ListingRow) =>
+        combineFacts({
+          extraction,
+          listing: listingFacts(r, vocab),
+          vocab,
+          now: new Date('2026-12-16T00:00:00Z'),
+          descriptionText: null,
+        });
+      const a = combine(one);
+      const b = combine(none);
+      expect(a.facts.listingPlaces).toHaveLength(1);
+      expect({ ...a.facts, listingPlaces: [] }).toEqual(b.facts);
+      expect(a.conflicts).toEqual(b.conflicts);
+    }
+    expect({ ...listingFacts(one, vocab), listingPlaces: [] }).toEqual(
+      listingFacts(none, vocab),
+    );
   });
 });

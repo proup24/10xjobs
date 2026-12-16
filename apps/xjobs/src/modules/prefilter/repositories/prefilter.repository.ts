@@ -8,6 +8,7 @@ import {
 } from 'src/modules/processor/repositories/processor.repository';
 import type { PlacesByArrangement } from 'src/modules/users/types/place.types';
 import {
+  listingCountryCodes,
   onSiteDemand,
   type OnSiteDemand,
   type PrefilterJob,
@@ -45,8 +46,8 @@ export abstract class PrefilterRepository {
   abstract loadDemand(): Promise<OnSiteDemand>;
   /**
    * `pending` → `skipped` with `reason`, only while the job still passes the
-   * `listUncheckedPending` test and carries the tag and country the reason
-   * names; false when it changed since (an extraction, a claim, a join).
+   * `listUncheckedPending` test and carries the tag and first country the
+   * reason names; false when it changed since (an extraction, a claim, a join).
    */
   abstract markSkipped(jobId: string, reason: SkipReason): Promise<boolean>;
   /**
@@ -80,11 +81,13 @@ type Raw = DatabaseTransaction['raw'];
 const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 const BOOL = 'pg/bool@1';
+const JSONB = 'pg/jsonb@1';
 
 const JOB_COLUMNS = {
   id: UUID,
   workplaceType: TEXT,
   countryCode: TEXT,
+  places: JSONB,
   remoteAllowed: BOOL,
   title: TEXT,
   location: TEXT,
@@ -97,11 +100,32 @@ function uncheckedSql(raw: Raw) {
     AND j."processingReason" IS DISTINCT FROM 'joined'`.returns('pg/bool@1');
 }
 
+/**
+ * The first country of the job `j` as `listingCountryCodes` reads it: its `places`
+ * entries' first non-null country, else its country column; uppercased.
+ */
+function firstCountrySql(raw: Raw) {
+  return raw.sql`upper(COALESCE(
+    (SELECT e->>'countryCode'
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(j.places) = 'array'
+          THEN j.places ELSE '[]'::jsonb END) WITH ORDINALITY x(e, n)
+      WHERE e->>'countryCode' <> '' ORDER BY n LIMIT 1),
+    j."countryCode"))`.returns(TEXT);
+}
+
 function toJob(row: Record<string, unknown>): UncheckedJob {
+  const places = Array.isArray(row.places)
+    ? (row.places as { countryCode?: string | null }[]).map((e) => ({
+        countryCode: e.countryCode ?? null,
+      }))
+    : null;
   return {
     id: row.id as string,
     workplaceType: (row.workplaceType as string | null) ?? null,
-    countryCode: (row.countryCode as string | null) ?? null,
+    countryCodes: listingCountryCodes(
+      places,
+      (row.countryCode as string | null) ?? null,
+    ),
     remoteAllowed: (row.remoteAllowed as boolean | null) ?? null,
     title: (row.title as string | null) ?? null,
     location: (row.location as string | null) ?? null,
@@ -123,12 +147,12 @@ export class PrismaPrefilterRepository extends PrefilterRepository {
     const { raw } = this.db;
     // The scope and order of `listPendingInScope`, so every job it lists was checked.
     const rows = await this.db.query(
-      raw.sql`SELECT j.id, j."workplaceType", j."countryCode", j."remoteAllowed",
+      raw.sql`SELECT j.id, j."workplaceType", j."countryCode", j.places, j."remoteAllowed",
           j.title, j.location, j."descriptionText"
         FROM normalized_jobs j
         WHERE ${uncheckedSql(raw)} AND j.status = 'active' AND j.kind = 'job'
           AND j."workplaceType" IN ('hybrid', 'onsite')
-          AND j."countryCode" IS NOT NULL AND j."remoteAllowed" IS NOT TRUE
+          AND ${firstCountrySql(raw)} IS NOT NULL AND j."remoteAllowed" IS NOT TRUE
           AND j.id IN (${linkedInJobIds(raw)})
         ORDER BY j."processingRequestedAt" ASC NULLS FIRST, j.id ASC
         LIMIT ${limit}::int`
@@ -141,7 +165,7 @@ export class PrismaPrefilterRepository extends PrefilterRepository {
   async findUncheckedPending(jobId: string): Promise<UncheckedJob | null> {
     const { raw } = this.db;
     const [row] = await this.db.query(
-      raw.sql`SELECT j.id, j."workplaceType", j."countryCode", j."remoteAllowed",
+      raw.sql`SELECT j.id, j."workplaceType", j."countryCode", j.places, j."remoteAllowed",
           j.title, j.location, j."descriptionText"
         FROM normalized_jobs j
         WHERE j.id = ${jobId}::uuid AND ${uncheckedSql(raw)}
@@ -182,7 +206,7 @@ export class PrismaPrefilterRepository extends PrefilterRepository {
         WHERE j.id = ${jobId}::uuid AND ${uncheckedSql(raw)}
           AND j.status = 'active' AND j.kind = 'job'
           AND j."workplaceType" = ${reason.tag}::text
-          AND upper(j."countryCode") = ${reason.country}::text
+          AND ${firstCountrySql(raw)} = ${reason.country}::text
           AND ${hasLinkedInSourceSql(raw, 'j')}
         RETURNING j.id`
         .returnsRow({ id: UUID })

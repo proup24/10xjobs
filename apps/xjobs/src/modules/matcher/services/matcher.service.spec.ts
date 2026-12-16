@@ -41,6 +41,7 @@ const listing = (p: Partial<ListingRow> = {}): ListingRow => ({
   experienceLevel: null,
   contractType: null,
   expiresAt: null,
+  places: null,
   ...p,
 });
 

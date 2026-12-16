@@ -10,14 +10,19 @@ import {
   type UncheckedProfile,
 } from '../repositories/prefilter.repository';
 import {
+  listingCountryCodes,
   onSiteDemand,
   type OnSiteDemand,
   type PrefilterJob,
   type SkipReason,
 } from '../rules/check';
 
-export interface MemoryPrefilterJob extends PrefilterJob {
+export interface MemoryPrefilterJob extends Omit<PrefilterJob, 'countryCodes'> {
   id: string;
+  /** The country column. */
+  countryCode: string | null;
+  /** The `places` list's countries; null when the row has no list. */
+  places: { countryCode: string | null }[] | null;
   kind: 'job' | 'post' | 'post_role';
   status: 'active' | 'merged';
   /** Has a LinkedIn job board source. */
@@ -77,6 +82,7 @@ export class MemoryPrefilterRepository extends PrefilterRepository {
       firstSeenAt: this.now(),
       workplaceType: 'onsite',
       countryCode: 'FR',
+      places: null,
       remoteAllowed: false,
       title: 'Backend Engineer',
       location: 'Paris',
@@ -115,7 +121,7 @@ export class MemoryPrefilterRepository extends PrefilterRepository {
     return {
       id: j.id,
       workplaceType: j.workplaceType,
-      countryCode: j.countryCode,
+      countryCodes: listingCountryCodes(j.places, j.countryCode),
       remoteAllowed: j.remoteAllowed,
       title: j.title,
       location: j.location,
@@ -129,7 +135,7 @@ export class MemoryPrefilterRepository extends PrefilterRepository {
         (j) =>
           this.unchecked(j) &&
           (j.workplaceType === 'hybrid' || j.workplaceType === 'onsite') &&
-          j.countryCode !== null &&
+          listingCountryCodes(j.places, j.countryCode).length > 0 &&
           j.remoteAllowed !== true,
       )
       .sort(
@@ -162,7 +168,7 @@ export class MemoryPrefilterRepository extends PrefilterRepository {
       !job ||
       !this.unchecked(job) ||
       job.workplaceType !== reason.tag ||
-      job.countryCode?.toUpperCase() !== reason.country
+      listingCountryCodes(job.places, job.countryCode)[0] !== reason.country
     )
       return false;
     job.processingStatus = 'skipped';

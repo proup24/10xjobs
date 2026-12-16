@@ -2,6 +2,7 @@ import type { PlaceIndex } from 'src/modules/matcher/rules/places';
 import type { PlacesByArrangement } from 'src/modules/users/types/place.types';
 import {
   checkBeforeProcessing,
+  listingCountryCodes,
   onSiteDemand,
   type OnSiteDemand,
   type PrefilterJob,
@@ -20,10 +21,14 @@ const none: PlacesByArrangement = {
 };
 const demandMA: OnSiteDemand = { anywhere: false, countries: new Set(['MA']) };
 
-function job(over: Partial<PrefilterJob> = {}): PrefilterJob {
+/** `countryCode` sets a one-place job's codes; `countryCodes` sets several. */
+function job({
+  countryCode = 'FR',
+  ...over
+}: Partial<PrefilterJob> & { countryCode?: string | null } = {}): PrefilterJob {
   return {
     workplaceType: 'onsite',
-    countryCode: 'FR',
+    countryCodes: countryCode === null ? [] : [countryCode],
     remoteAllowed: false,
     title: 'Engineer',
     location: 'Paris',
@@ -61,7 +66,7 @@ describe('checkBeforeProcessing', () => {
   it('skips onsite in FR when no profile wants it', () => {
     expect(checkBeforeProcessing(job(), demandMA)).toEqual({
       process: false,
-      reason: { version: 1, tag: 'onsite', country: 'FR' },
+      reason: { version: 2, tag: 'onsite', country: 'FR' },
     });
   });
 
@@ -106,6 +111,47 @@ describe('checkBeforeProcessing', () => {
       countries: new Set(),
     });
     expect(r).toEqual({ process: true, why: 'demand' });
+  });
+});
+
+describe('checkBeforeProcessing of a job in several places', () => {
+  it('processes a hybrid job when any place is wanted', () => {
+    const r = checkBeforeProcessing(
+      job({ workplaceType: 'hybrid', countryCodes: ['DE', 'MA'] }),
+      demandMA,
+    );
+    expect(r).toEqual({ process: true, why: 'demand' });
+  });
+
+  it('skips only when every place fails, naming the first', () => {
+    const r = checkBeforeProcessing(
+      job({ workplaceType: 'hybrid', countryCodes: ['DE', 'FR'] }),
+      demandMA,
+    );
+    expect(r).toEqual({
+      process: false,
+      reason: { version: 2, tag: 'hybrid', country: 'DE' },
+    });
+  });
+});
+
+describe('listingCountryCodes', () => {
+  it('reads the places, else the country column, uppercased, nulls and repeats dropped', () => {
+    expect(
+      listingCountryCodes(
+        [
+          { countryCode: 'de' },
+          { countryCode: null },
+          { countryCode: 'MA' },
+          { countryCode: 'DE' },
+        ],
+        'FR',
+      ),
+    ).toEqual(['DE', 'MA']);
+    expect(listingCountryCodes(null, 'fr')).toEqual(['FR']);
+    expect(listingCountryCodes([], 'FR')).toEqual(['FR']);
+    expect(listingCountryCodes([{ countryCode: null }], 'FR')).toEqual(['FR']);
+    expect(listingCountryCodes(null, null)).toEqual([]);
   });
 });
 

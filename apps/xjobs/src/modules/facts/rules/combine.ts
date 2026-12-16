@@ -177,6 +177,34 @@ function overlaps(a: Place, b: Place, vocab: PlaceVocabulary): boolean {
   return contains(a, b, vocab) || contains(b, a, vocab);
 }
 
+/**
+ * The same place: the same kind and the same region or country code, or for a city
+ * the same city id, else (one has no id) the same country and folded name.
+ */
+export function samePlace(a: Place, b: Place): boolean {
+  switch (a.kind) {
+    case 'worldwide':
+      return b.kind === 'worldwide';
+    case 'region':
+    case 'country':
+      return b.kind === a.kind && b.code === a.code;
+    case 'city':
+      if (b.kind !== 'city') return false;
+      if (a.cityId !== null && b.cityId !== null) return a.cityId === b.cityId;
+      return (
+        a.countryCode === b.countryCode &&
+        foldPlaceName(a.name) === foldPlaceName(b.name)
+      );
+  }
+}
+
+/** The places in order, each kept only the first time `samePlace` sees it. */
+export function distinctPlaces<T extends Place>(places: T[]): T[] {
+  const kept: T[] = [];
+  for (const p of places) if (!kept.some((k) => samePlace(k, p))) kept.push(p);
+  return kept;
+}
+
 /** "Listing: remote, Paris, France": the quote of a fact taken from the listing. */
 function listingQuote(...parts: (string | null)[]): string {
   const said = parts.filter((p): p is string => !!p);
@@ -217,11 +245,11 @@ function combineOpenings(
   const stated = described.some((o) =>
     o.arrangements.some((a) => a !== UNSTATED),
   );
-  const place = listing.place;
+  const places = listing.places;
   // The listing opening is built only when the listing gives it something: a place, or an
   // arrangement the description does not state anywhere.
   const listed =
-    place !== null || (top === null && listing.arrangement !== null);
+    places.length > 0 || (top === null && listing.arrangement !== null);
   if (silent && listed && !stated) {
     const arrangement = top?.value ?? listing.arrangement ?? UNSTATED;
     const quote = top
@@ -243,10 +271,11 @@ function combineOpenings(
       places: [],
       quote: '',
     };
-    if (place === null) return [{ ...base, places: [], scope: unstatedScope }];
+    if (places.length === 0)
+      return [{ ...base, places: [], scope: unstatedScope }];
     if (arrangement === 'remote')
-      return [{ ...base, places: [], scope: listingScope(place, quote) }];
-    return [{ ...base, places: [place], scope: unstatedScope }];
+      return [{ ...base, places: [], scope: listingScope(places, quote) }];
+    return [{ ...base, places: [...places], scope: unstatedScope }];
   }
   // The listing supplies only the place, to each opening with none: as the office of one
   // with an office arrangement, as the scope of a remote-only one that states none. The
@@ -254,33 +283,71 @@ function combineOpenings(
   const filled = described.map((o) =>
     fillArrangement(o, top, listing.arrangement),
   );
-  if (place === null) return filled;
+  if (places.length === 0) return filled;
   return filled.map((o) => {
     const added = [o.quote, listingQuote(listing.locationText)]
       .filter(Boolean)
       .join(' | ');
     if (isRemoteOnly(o)) {
-      if (o.scope.kind !== 'unstated') return o;
+      if (o.scope.kind !== 'unstated')
+        return places.length > 1 ? widenToListing(o, places, added) : o;
       return {
         ...o,
-        scope: listingScope(place, added),
+        scope: listingScope(places, added),
         quote: added,
         scopeSource: 'linkedin',
       };
     }
-    if (o.places.length > 0) return o;
-    return { ...o, places: [place], quote: added, placesSource: 'linkedin' };
+    if (o.places.length > 0)
+      return places.length > 1 ? widenToListing(o, places, added) : o;
+    return {
+      ...o,
+      places: [...places],
+      quote: added,
+      placesSource: 'linkedin',
+    };
   });
+}
+
+/**
+ * A job posted in several places (spec "Places the description names"): the description
+ * was read from one copy, so an office or scope place it names that is one of the
+ * listing's places stands for every listing place. Places that are no listing place stay.
+ * The opening's quote gains the listing's when anything changed; a scope that would take
+ * the worldwide place becomes `anywhere`.
+ */
+function widenToListing(
+  o: FactOpening,
+  listed: Place[],
+  added: string,
+): FactOpening {
+  const widen = (ps: Place[]): Place[] | null =>
+    ps.some((p) => listed.some((l) => samePlace(p, l)))
+      ? distinctPlaces(
+          ps.flatMap((p) =>
+            listed.some((l) => samePlace(p, l)) ? listed : [p],
+          ),
+        )
+      : null;
+  const places = widen(o.places);
+  const scopePlaces = widen(o.scope.places);
+  if (places === null && scopePlaces === null) return o;
+  let scope = o.scope;
+  if (scopePlaces !== null)
+    scope = scopePlaces.some((p) => p.kind === 'worldwide')
+      ? { kind: 'anywhere', places: [], quote: o.scope.quote }
+      : { ...o.scope, places: scopePlaces };
+  return { ...o, places: places ?? o.places, scope, quote: added };
 }
 
 const isRemoteOnly = (o: FactOpening): boolean =>
   o.arrangements.every((a) => a === 'remote');
 
-/** The scope a listing's place sets for remote work; a worldwide place is `anywhere`. */
-function listingScope(place: Place, quote: string): FactOpening['scope'] {
-  return place.kind === 'worldwide'
+/** The scope a listing's places set for remote work; a worldwide place makes it `anywhere`. */
+function listingScope(places: Place[], quote: string): FactOpening['scope'] {
+  return places.some((p) => p.kind === 'worldwide')
     ? { kind: 'anywhere', places: [], quote }
-    : { kind: 'stated', places: [place], quote };
+    : { kind: 'stated', places: [...places], quote };
 }
 
 /**
@@ -379,18 +446,20 @@ function placesConflict(
   listing: ListingFacts,
   vocab: PlaceVocabulary,
 ): FactConflict | null {
-  const place = listing.place;
+  const listed = listing.places;
   const withPlaces = described.filter(
     (o) => o.places.length > 0 || o.scope.places.length > 0,
   );
   const places = withPlaces.flatMap((o) =>
     o.places.length > 0 ? o.places : o.scope.places,
   );
-  if (place === null || places.length === 0) return null;
-  if (places.some((p) => overlaps(p, place, vocab))) return null;
+  if (listed.length === 0 || places.length === 0) return null;
+  // A job in several places contradicts its description only when no place overlaps.
+  if (listed.some((l) => places.some((p) => overlaps(p, l, vocab))))
+    return null;
   return {
     field: 'places',
-    listingValue: place,
+    listingValue: listed[0],
     descriptionValue: places,
     quote: withPlaces
       .map((o) => o.quote)
@@ -518,6 +587,7 @@ export function combineFacts(args: {
     ),
     salary: salary.fact,
     closed: listing.expiresAt !== null && listing.expiresAt <= now,
+    listingPlaces: listing.listingPlaces,
     companyLocation: description.companyLocation,
     postingLanguages: detectPostingLanguages(descriptionText ?? ''),
   };

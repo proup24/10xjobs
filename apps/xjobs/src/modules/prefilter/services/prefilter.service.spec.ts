@@ -32,6 +32,33 @@ describe('PrefilterService', () => {
     expect(repo.job('ma').processingStatus).toBe('pending');
   });
 
+  it('a job in several places is skipped only when no place is wanted, naming its first place', async () => {
+    const { repo, service } = setup();
+    repo.addJob({
+      id: 'de-ma',
+      workplaceType: 'onsite',
+      countryCode: 'DE',
+      places: [{ countryCode: 'DE' }, { countryCode: 'MA' }],
+    });
+    repo.addJob({
+      id: 'de-fr',
+      workplaceType: 'onsite',
+      countryCode: 'FR',
+      places: [{ countryCode: 'DE' }, { countryCode: 'FR' }],
+    });
+
+    expect(await service.skipPending()).toEqual({ checked: 2, skipped: 1 });
+    expect(repo.job('de-ma').processingStatus).toBe('pending');
+    expect(repo.job('de-fr')).toMatchObject({
+      processingStatus: 'skipped',
+      processingSkip: {
+        version: PREFILTER_VERSION,
+        tag: 'onsite',
+        country: 'DE',
+      },
+    });
+  });
+
   it('does not list pending jobs that pass the check, so a backlog of them cannot starve skippable jobs', async () => {
     const { repo, service } = setup();
     repo.addJob({ id: 'a-remote', workplaceType: 'remote', countryCode: 'FR' });

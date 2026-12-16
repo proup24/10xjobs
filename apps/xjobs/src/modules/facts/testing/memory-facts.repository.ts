@@ -36,8 +36,10 @@ export class MemoryFactsRepository extends FactsRepository {
   markStale(where: { countryCode: string }): Promise<number> {
     let n = 0;
     for (const [jobId, row] of this.rows) {
+      const listing = this.inputs.get(jobId)?.listing;
       const listed =
-        this.inputs.get(jobId)?.listing.countryCode === where.countryCode;
+        listing?.countryCode === where.countryCode ||
+        !!listing?.places?.some((e) => e.countryCode === where.countryCode);
       const named = row.facts.openings.some((o) =>
         o.places.some(
           (p) =>

@@ -999,7 +999,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       expect(listed[0]).toEqual({
         id: earlier,
         workplaceType: 'onsite',
-        countryCode: 'FR',
+        countryCodes: ['FR'],
         remoteAllowed: null,
         title: 'Backend Engineer',
         location: 'Berlin, Germany',
@@ -1022,6 +1022,29 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       });
       expect(await repo.listPendingInScope(10)).toEqual([]);
       expect(await repo.claim(id)).toBeNull();
+    });
+
+    it('reads every place of a listing, and markSkipped names its first', async () => {
+      const setPlaces = (id: string, codes: (string | null)[]) =>
+        db.execute(
+          db.raw
+            .sql`UPDATE normalized_jobs SET places = ${JSON.stringify(codes.map((countryCode, i) => ({ rawItemId: `r${i}`, countryCode })))}::jsonb WHERE id = ${id}::uuid`
+            .affectedCount()
+            .build(),
+        );
+      const several = await job({ ...onsiteFR, countryCode: null });
+      await setPlaces(several, [null, 'de', 'FR']);
+      const listed = await prefilter.listUncheckedPending(10);
+      expect(listed.map((j) => [j.id, j.countryCodes])).toEqual([
+        [several, ['DE', 'FR']],
+      ]);
+      expect(
+        (await prefilter.findUncheckedPending(several))?.countryCodes,
+      ).toEqual(['DE', 'FR']);
+      expect(await prefilter.markSkipped(several, reason)).toBe(false);
+      expect(
+        await prefilter.markSkipped(several, { ...reason, country: 'DE' }),
+      ).toBe(true);
     });
 
     it('markSkipped leaves a job that changed since it was listed', async () => {

@@ -1,9 +1,11 @@
+import type { PlaceEntry } from '../../ingest/normalize/merge';
 import {
   resolveListingPlace,
   type PlaceVocabulary,
   type ResolvedPlace,
 } from '../places/resolver';
 import type { FactSalary } from '../schema/facts';
+import { distinctPlaces } from './combine';
 import { cleanCurrency } from './currency';
 
 /** The `normalized_jobs` columns the listing facts read. */
@@ -24,11 +26,26 @@ export interface ListingRow {
   /** LinkedIn's contract text (`Full-time`, `Contract`), the keys of `LINKEDIN_CONTRACT_TYPES`. */
   contractType: string | null;
   expiresAt: Date | null;
+  /**
+   * Every source's place, first seen first; null on rows written before the list
+   * existed (the columns above are then the only place).
+   */
+  places: PlaceEntry[] | null;
+}
+
+/** One source's place, with the raw item it came from. */
+export interface ListingPlace {
+  rawItemId: string;
+  place: ResolvedPlace | null;
 }
 
 export interface ListingFacts {
   arrangement: string | null;
-  place: ResolvedPlace | null;
+  /** Every place the listing names that resolves, deduplicated by `samePlace`, in order. */
+  places: ResolvedPlace[];
+  /** One per entry of the row's `places`, in order; empty when the row has no list. */
+  listingPlaces: ListingPlace[];
+  /** The sources' distinct location texts joined by `; `, else the row's `location`. */
   locationText: string | null;
   salary: FactSalary | null;
   experienceLevel: string | null;
@@ -61,15 +78,38 @@ function listingSalary(row: ListingRow): FactSalary | null {
   };
 }
 
+/** The sources' distinct location texts, else the row's own. */
+function locationText(row: ListingRow): string | null {
+  const texts = [
+    ...new Set(
+      (row.places ?? [])
+        .map((e) => e.location)
+        .filter((t): t is string => !!t?.trim()),
+    ),
+  ];
+  return texts.length > 0 ? texts.join('; ') : row.location;
+}
+
 /** What a LinkedIn listing says, cleaned: the inputs `combineFacts` reads. */
 export function listingFacts(
   row: ListingRow,
   vocab: PlaceVocabulary,
 ): ListingFacts {
+  const listingPlaces = (row.places ?? []).map((e) => ({
+    rawItemId: e.rawItemId,
+    place: resolveListingPlace(e, vocab).place,
+  }));
+  const resolved =
+    listingPlaces.length > 0
+      ? listingPlaces.map((l) => l.place)
+      : [resolveListingPlace(row, vocab).place];
   return {
     arrangement: row.workplaceType,
-    place: resolveListingPlace(row, vocab).place,
-    locationText: row.location,
+    places: distinctPlaces(
+      resolved.filter((p): p is ResolvedPlace => p !== null),
+    ),
+    listingPlaces,
+    locationText: locationText(row),
     salary: listingSalary(row),
     experienceLevel: row.experienceLevel,
     contractText: row.contractType,
