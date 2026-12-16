@@ -83,27 +83,17 @@ async function pageOf(
   return (data ?? []) as PageRow[];
 }
 
-const time = (iso: string) => new Date(iso).getTime();
-
 /**
- * One page. With no window given it is the whole week, as the list was before the week tab: the
- * 24h page and the 7d (older) page, each cut at the same cursor, merged in list order and cut at
- * the limit, which is exactly the page of one list that held both.
+ * One page. A test that asserts an order passes its window, so the order is the database's. With
+ * no window the 24h page and the 7d (older) page are read at the same cursor and put side by side
+ * (never re-sorted here): a test that does this asserts which jobs come back, not their order.
  */
 async function page(user: TestUser, p: PageArgs): Promise<PageRow[]> {
   if (p.window) return pageOf(user, p, p.window);
-  const merged = [
+  return [
     ...(await pageOf(user, p, '24h')),
     ...(await pageOf(user, p, '7d')),
-  ].sort(
-    (a, b) =>
-      a.tier - b.tier ||
-      a.missing - b.missing ||
-      time(b.k1) - time(a.k1) ||
-      time(b.k2) - time(a.k2) ||
-      (a.jobId < b.jobId ? -1 : 1),
-  );
-  return merged.slice(0, p.limit ?? 100);
+  ].slice(0, p.limit ?? 100);
 }
 
 const ids = async (user: TestUser, p: PageArgs): Promise<string[]> =>
@@ -231,6 +221,7 @@ describe('match_list_page', () => {
     const all = await page(user, {
       scope: 'board',
       list: 'matches',
+      window: '24h',
       sort: 'top',
     });
     expect(all.map((r) => r.jobId)).toEqual([
@@ -250,6 +241,7 @@ describe('match_list_page', () => {
       const rows: PageRow[] = await page(user, {
         scope: 'board',
         list: 'matches',
+        window: '24h',
         sort: 'top',
         limit: 1,
         after,
@@ -303,6 +295,7 @@ describe('match_list_page', () => {
     const all = await page(user, {
       scope: 'board',
       list: 'matches',
+      window: '24h',
       sort: 'top',
     });
     expect(all.map((r) => r.jobId)).toEqual([
@@ -320,6 +313,7 @@ describe('match_list_page', () => {
       const rows: PageRow[] = await page(user, {
         scope: 'board',
         list: 'matches',
+        window: '24h',
         sort: 'top',
         limit: 1,
         after,
@@ -360,6 +354,7 @@ describe('match_list_page', () => {
     const [row] = await page(user, {
       scope: 'board',
       list: 'matches',
+      window: '7d',
       sort: 'top',
     });
     expect([row.tier, row.missing]).toEqual([1, 1]);
@@ -367,6 +362,7 @@ describe('match_list_page', () => {
     const [only3] = await page(user, {
       scope: 'board',
       list: 'matches',
+      window: '7d',
       profileId: p3,
       sort: 'top',
     });
@@ -385,6 +381,68 @@ describe('match_list_page', () => {
     );
   });
 
+  it('recent keeps the tier reason of a tier 2 or 3 job and gives a tier 1 job none; top keeps the tier 1 reason', async () => {
+    const { user, profileId } = await userWithProfile();
+    const { a, b, c, d } = await seedMixedTiers(user.id, profileId);
+    const reasons = async (sort: 'recent' | 'top') =>
+      Object.fromEntries(
+        (
+          await page(user, {
+            scope: 'board',
+            list: 'matches',
+            window: '24h',
+            sort,
+          })
+        ).map((r) => [r.jobId, r.tierReason]),
+      );
+    expect(await reasons('recent')).toEqual({
+      [a]: 'US only, the form may ask for work authorization',
+      [c]: 'region not stated',
+      [d]: null,
+      [b]: null,
+    });
+    expect((await reasons('top'))[b]).toBe('in your places');
+    expect((await reasons('top'))[c]).toBe('region not stated');
+  });
+
+  it('pages across the 24-hour line: each window holds exactly its own jobs in order, none in both, under both sorts', async () => {
+    const { user, profileId } = await userWithProfile();
+    // Young: 1, 3, 5 hours ago; older: 30, 50, 70 hours ago. All tier 1 so top and recent differ
+    // only in the labels, and the order inside each window is newest first either way.
+    const seed = async (hours: number) => {
+      const job = await seedDetailedJob({ postedAt: ago(hours * HOUR) });
+      await seedMatchOn(user.id, profileId, job, { locationTier: 1 });
+      return job.jobId;
+    };
+    const young = [await seed(1), await seed(3), await seed(5)];
+    const older = [await seed(30), await seed(50), await seed(70)];
+    const read = async (window: '24h' | '7d', sort: 'recent' | 'top') => {
+      const got: string[] = [];
+      let after: PageRow | null = null;
+      for (;;) {
+        const rows: PageRow[] = await page(user, {
+          scope: 'board',
+          list: 'matches',
+          window,
+          sort,
+          limit: 2,
+          after,
+        });
+        if (rows.length === 0) break;
+        got.push(...rows.map((r) => r.jobId));
+        after = rows[rows.length - 1];
+      }
+      return got;
+    };
+    for (const sort of ['recent', 'top'] as const) {
+      const inDay = await read('24h', sort);
+      const inWeek = await read('7d', sort);
+      expect(inDay).toEqual(young);
+      expect(inWeek).toEqual(older);
+      expect(inDay.filter((id) => inWeek.includes(id))).toEqual([]);
+    }
+  });
+
   it('recent paging over mixed tiers: pages of 2 follow the full order with no gap or repeat', async () => {
     const { user, profileId } = await userWithProfile();
     await seedMixedTiers(user.id, profileId);
@@ -395,6 +453,7 @@ describe('match_list_page', () => {
       const rows: PageRow[] = await page(user, {
         scope: 'board',
         list: 'matches',
+        window: '24h',
         limit: 2,
         after,
       });
@@ -413,6 +472,7 @@ describe('match_list_page', () => {
       await page(user, {
         scope: 'board',
         list: 'matches',
+        window: '24h',
         sort: 'oldest' as never,
       }),
     ).toEqual([]);
@@ -693,6 +753,7 @@ describe('match_list_page', () => {
     const first = await page(user, {
       scope: 'board',
       list: 'matches',
+      window: '7d',
       limit: 20,
     });
     expect(first).toHaveLength(20);
@@ -700,6 +761,7 @@ describe('match_list_page', () => {
     const second = await page(user, {
       scope: 'board',
       list: 'matches',
+      window: '7d',
       limit: 20,
       after: {
         tier: last.tier,
