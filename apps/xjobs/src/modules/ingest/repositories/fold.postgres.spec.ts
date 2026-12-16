@@ -604,6 +604,73 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
     ]);
   });
 
+  describe('a moved decision keeps the places its user saw', () => {
+    /** Canada (first seen first, so the survivor) and Kenya apart, then folded. */
+    async function foldKenyaIntoCanada(
+      before: (kenyaId: string, canadaId: string) => Promise<void>,
+    ) {
+      await save(copy('4500000002', CANADA, { language: 'Go' }), t1);
+      await save(copy('4500000001', KENYA), t2);
+      const kenya = await jobOf('4500000001');
+      const canada = await jobOf('4500000002');
+      await before(kenya.id, canada.id);
+      await save(copy('4500000002', CANADA), t3);
+      const [survivor] = await active();
+      expect(survivor!.id).toBe(canada.id);
+      return { kenya, canada };
+    }
+    const decisions = () => db.orm.public.JobDecision.all();
+
+    it('a location dismissal on Kenya keeps only Kenya after Canada folds in', async () => {
+      const userId = await user();
+      const { canada } = await foldKenyaIntoCanada(async (kenyaId) => {
+        await decide(userId, kenyaId, 'dismissed', 'location', t2);
+      });
+      expect(await decisions()).toEqual([
+        expect.objectContaining({
+          jobId: canada.id,
+          status: 'dismissed',
+          reason: 'location',
+          placeSources: [await itemId('4500000001')],
+        }),
+      ]);
+    });
+
+    it('a user who decided on both keeps both lists', async () => {
+      const userId = await user();
+      const { canada } = await foldKenyaIntoCanada(
+        async (kenyaId, canadaId) => {
+          await decide(userId, canadaId, 'applied', null, t1);
+          await decide(userId, kenyaId, 'dismissed', 'location', t2);
+        },
+      );
+      const [kept] = await decisions();
+      expect(kept).toMatchObject({ jobId: canada.id, status: 'applied' });
+      expect([...kept!.placeSources!].sort()).toEqual(
+        [await itemId('4500000001'), await itemId('4500000002')].sort(),
+      );
+    });
+
+    it('a decision from before the lists takes the source it moved with', async () => {
+      const userId = await user();
+      const { canada } = await foldKenyaIntoCanada(async (kenyaId) => {
+        await decide(userId, kenyaId, 'dismissed', 'location', t2);
+        await db.execute(
+          db.raw
+            .sql`UPDATE job_decisions SET "placeSources" = NULL WHERE "jobId" = ${kenyaId}::uuid`
+            .affectedCount()
+            .build(),
+        );
+      });
+      expect(await decisions()).toEqual([
+        expect.objectContaining({
+          jobId: canada.id,
+          placeSources: [await itemId('4500000001')],
+        }),
+      ]);
+    });
+  });
+
   describe('a prefilter-skipped survivor gaining a place', () => {
     const hours = (n: number) => new Date(Date.now() - n * 3_600_000);
     const skip = async (jobId: string) =>

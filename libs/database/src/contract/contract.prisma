@@ -1568,6 +1568,10 @@ model JobDecision {
   matchSnapshot Jsonb?
   // 'app' (the web app), 'webhook' (a signed callback from the user's receiver), 'email', or 'block' (written by the blocked-author trigger).
   source        String               @default("app")
+  // The job's source raw item ids when the decision was written (the places the user saw); set by the
+  // job_decisions_place_sources trigger on insert and on a status or reason change, carried as is when a
+  // merge moves the decision. Null for a decision from before it (compared by the sources' linkedAt).
+  placeSources  Uuid[]?
   +Timestamps
 
   @@check(expression: sql`source IN ('app','webhook','email','block')`, name: "job_decisions_source")

@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'55b801a1cac1bb7d13cf7f17e77f8608c36360b481748608b099a738c30ec75f'>;
+  StorageHashBase<'bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64'>;
 export type ExecutionHash =
   ExecutionHashBase<'4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658'>;
 export type ProfileHash =
@@ -935,6 +935,7 @@ export namespace Models {
     jobId: FieldOutputTypes['public']['JobDecision']['jobId'];
     matchSnapshot: FieldOutputTypes['public']['JobDecision']['matchSnapshot'];
     note: FieldOutputTypes['public']['JobDecision']['note'];
+    placeSources: FieldOutputTypes['public']['JobDecision']['placeSources'];
     reason: FieldOutputTypes['public']['JobDecision']['reason'];
     source: FieldOutputTypes['public']['JobDecision']['source'];
     status: FieldOutputTypes['public']['JobDecision']['status'];
@@ -3730,6 +3731,12 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                   readonly many: false;
+                };
+                readonly placeSources: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: { readonly elementNullable: false };
                 };
                 readonly reason: {
                   readonly dataType: 'pg/text';
@@ -10191,6 +10198,11 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly placeSources: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+                readonly many: { readonly elementNullable: false };
+              };
               readonly reason: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -10249,6 +10261,7 @@ type ContractBase = Omit<
                 readonly jobId: { readonly column: 'jobId' };
                 readonly matchSnapshot: { readonly column: 'matchSnapshot' };
                 readonly note: { readonly column: 'note' };
+                readonly placeSources: { readonly column: 'placeSources' };
                 readonly reason: { readonly column: 'reason' };
                 readonly source: { readonly column: 'source' };
                 readonly status: { readonly column: 'status' };

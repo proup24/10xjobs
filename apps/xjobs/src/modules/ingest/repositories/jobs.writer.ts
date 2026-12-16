@@ -399,24 +399,67 @@ async function renamed(
 }
 
 /**
+ * Turns the job_decisions_place_sources trigger's carry mode on or off for the
+ * rest of the transaction: on, a decision written keeps the "placeSources" it
+ * is written with (the places its user saw) instead of taking its new job's.
+ */
+async function carryPlaceSources(
+  tx: DatabaseTransaction,
+  on: boolean,
+): Promise<void> {
+  await tx.query(
+    tx.raw
+      .sql`SELECT set_config('xjobs.carry_place_sources', ${on ? 'on' : ''}::text, true) AS ok`
+      .returnsRow({ ok: 'pg/text@1' })
+      .build(),
+  );
+}
+
+/**
  * Moves every user's decision on a job that merged away to the job it merged
  * into (viewed marks move too, see moveViews). A user with a decision on both
  * keeps one: applied beats dismissed beats expired, otherwise the newer
  * decision wins, and on a tie the target's stays.
+ *
+ * A decision keeps the places its user saw ("placeSources"), never the target's
+ * current ones. A user with a decision on both saw both lists, so the kept one
+ * holds both. A decision from before the lists (null) saw `seenRawItemId`, the
+ * left job's last source; on the target, the sources linked before it.
  */
 async function moveDecisions(
   tx: DatabaseTransaction,
   fromJobId: string,
   toJobId: string,
+  seenRawItemId: string,
 ): Promise<void> {
+  await carryPlaceSources(tx, true);
+  // Only "placeSources" changes here, so the trigger (status, reason) does not fire.
+  await tx.execute(
+    tx.raw.sql`UPDATE public.job_decisions t
+      SET "placeSources" = ARRAY(
+        SELECT DISTINCT x FROM unnest(
+          COALESCE(t."placeSources", ARRAY(
+            SELECT s."rawItemId" FROM public.normalized_job_sources s
+            WHERE s."jobId" = t."jobId" AND s."linkedAt" <= t."decidedAt"))
+          || COALESCE(f."placeSources", ARRAY[${seenRawItemId}::uuid])) x
+        ORDER BY x)
+      FROM public.job_decisions f
+      WHERE f."jobId" = ${fromJobId}::uuid AND t."jobId" = ${toJobId}::uuid
+        AND t."userId" = f."userId"`
+      .affectedCount()
+      .build(),
+  );
   await tx.execute(
     tx.raw.sql`WITH moved AS (
         DELETE FROM public.job_decisions WHERE "jobId" = ${fromJobId}::uuid
-        RETURNING "userId", status, reason, note, "decidedAt", "matchSnapshot", source
+        RETURNING "userId", status, reason, note, "decidedAt", "matchSnapshot", source,
+          COALESCE("placeSources", ARRAY[${seenRawItemId}::uuid]) AS "placeSources"
       )
       INSERT INTO public.job_decisions
-        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source)
-      SELECT "userId", ${toJobId}::uuid, status, reason, note, "decidedAt", "matchSnapshot", source
+        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source,
+         "placeSources")
+      SELECT "userId", ${toJobId}::uuid, status, reason, note, "decidedAt", "matchSnapshot", source,
+        "placeSources"
       FROM moved
       ON CONFLICT ("userId", "jobId") DO UPDATE SET
         status = EXCLUDED.status,
@@ -434,6 +477,7 @@ async function moveDecisions(
       .affectedCount()
       .build(),
   );
+  await carryPlaceSources(tx, false);
 }
 
 /**
@@ -472,6 +516,8 @@ export async function copyDecisionsBack(
   tx: DatabaseTransaction,
   jobId: string,
 ): Promise<void> {
+  // The copies keep the places their user saw (moveDecisions).
+  await carryPlaceSources(tx, true);
   await tx.execute(
     tx.raw.sql`WITH RECURSIVE chain AS (
         SELECT j.id, j.status, j."mergedIntoId", 0 AS depth
@@ -484,13 +530,16 @@ export async function copyDecisionsBack(
         SELECT id FROM chain WHERE depth > 0 ORDER BY depth DESC LIMIT 1
       )
       INSERT INTO job_decisions
-        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source)
-      SELECT d."userId", ${jobId}::uuid, d.status, d.reason, d.note, d."decidedAt", d."matchSnapshot", d.source
+        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source,
+         "placeSources")
+      SELECT d."userId", ${jobId}::uuid, d.status, d.reason, d.note, d."decidedAt", d."matchSnapshot", d.source,
+        d."placeSources"
       FROM job_decisions d JOIN root ON d."jobId" = root.id
       ON CONFLICT DO NOTHING`
       .affectedCount()
       .build(),
   );
+  await carryPlaceSources(tx, false);
 }
 
 /**
@@ -608,7 +657,11 @@ export async function leaveJob(
   });
   // A merged post job's roles are read again from the job it merged into.
   if (old.kind === 'post') await archivePostRoleJobs(tx, [old.id]);
-  await moveDecisions(tx, old.id, input.toJobId);
+  const moved = found(
+    await orm.public.NormalizedJobSource.where({ id: input.link.id }).first(),
+    'moved source',
+  );
+  await moveDecisions(tx, old.id, input.toJobId, moved.rawItemId);
   await moveViews(tx, old.id, input.toJobId);
   const oldState = processingOf(old);
   return oldState.status === 'pending' ? oldState : null;

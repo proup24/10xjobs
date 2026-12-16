@@ -481,6 +481,14 @@ export class PrismaMatcherRepository extends MatcherRepository {
             .build(),
         );
         if (r.outcome !== 'qualified' || !stored) continue;
+        // A location dismissal steps aside for a fitting place its user never saw, before the
+        // email and webhook calls, so the job is back in Matches and may notify.
+        await tx.query(
+          tx.raw
+            .sql`SELECT drop_unseen_location_dismissal(${stored.id as string}::uuid) AS dropped`
+            .returnsRow({ dropped: BOOL })
+            .build(),
+        );
         // The email row first: lock order email lock -> email row -> webhook lock (migration
         // 20261130T0246_email_queue), so the webhook rule sees the pending email. Nothing else
         // may take a lock between these two calls.

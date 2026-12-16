@@ -1,0 +1,135 @@
+[
+  {
+    "id": "column.public.job_decisions.placeSources",
+    "label": "Add column \"placeSources\" to \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "placeSources",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"placeSources\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "placeSources"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"placeSources\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"placeSources\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" ADD COLUMN \"placeSources\" uuid[]"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"placeSources\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "placeSources"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"placeSources\" on \"job_decisions\""
+        }
+      },
+      {
+        "description": "verify column \"placeSources\" has type \"uuid[]\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "placeSources",
+          "uuid[]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.job_decisions.job_decisions_placeSources_elem_not_null_4b91a97c",
+    "label": "Add check constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_decisions_placeSources_elem_not_null_4b91a97c",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_placeSources_elem_not_null_4b91a97c",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" ADD CONSTRAINT \"job_decisions_placeSources_elem_not_null_4b91a97c\" CHECK (array_position(\"placeSources\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "job_decisions_placeSources_elem_not_null_4b91a97c",
+          "public",
+          "\"public\".\"job_decisions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.place_sources_dismissals",
+    "invariantId": "place-sources-dismissals",
+    "label": "job_decisions_place_sources trigger and drop_unseen_location_dismissal",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "job_decisions"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "job_decisions_place_sources and its trigger",
+        "sql": "CREATE OR REPLACE FUNCTION public.job_decisions_place_sources() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  -- A merge moving a decision carries the places its user saw.\n  IF current_setting('xjobs.carry_place_sources', true) = 'on' THEN\n    RETURN NEW;\n  END IF;\n  NEW.\"placeSources\" := ARRAY(\n    SELECT s.\"rawItemId\" FROM public.normalized_job_sources s\n     WHERE s.\"jobId\" = NEW.\"jobId\"\n     ORDER BY s.\"rawItemId\");\n  RETURN NEW;\nEND\n$$;\nREVOKE EXECUTE ON FUNCTION public.job_decisions_place_sources() FROM PUBLIC, anon, authenticated;\nDROP TRIGGER IF EXISTS job_decisions_place_sources ON public.job_decisions;\nCREATE TRIGGER job_decisions_place_sources BEFORE INSERT OR UPDATE OF status, reason ON public.job_decisions\n  FOR EACH ROW EXECUTE FUNCTION public.job_decisions_place_sources();"
+      },
+      {
+        "description": "drop_unseen_location_dismissal",
+        "sql": "CREATE OR REPLACE FUNCTION public.drop_unseen_location_dismissal(p_match uuid) RETURNS boolean\n  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = '' AS $$\nWITH m AS (\n  SELECT m.\"userId\", m.\"jobId\",\n         -- Null \"fitSources\": every place fits (or the job has one), so every current source.\n         COALESCE(m.\"fitSources\",\n                  ARRAY(SELECT s.\"rawItemId\" FROM public.normalized_job_sources s\n                         WHERE s.\"jobId\" = m.\"jobId\")) AS fit\n    FROM public.job_matches m\n   WHERE m.id = p_match AND m.outcome = 'qualified'\n),\ngone AS (\n  DELETE FROM public.job_decisions d\n   USING m\n   WHERE d.\"userId\" = m.\"userId\" AND d.\"jobId\" = m.\"jobId\"\n     AND d.status = 'dismissed' AND d.reason = 'location'\n     AND EXISTS (\n       SELECT 1 FROM unnest(m.fit) f(id)\n        WHERE CASE\n                WHEN d.\"placeSources\" IS NOT NULL THEN NOT (f.id = ANY (d.\"placeSources\"))\n                -- A decision from before the list: a source linked after it is unseen.\n                ELSE EXISTS (SELECT 1 FROM public.normalized_job_sources s\n                              WHERE s.\"jobId\" = m.\"jobId\" AND s.\"rawItemId\" = f.id\n                                AND s.\"linkedAt\" > d.\"decidedAt\")\n              END)\n  RETURNING d.id\n)\nSELECT EXISTS (SELECT 1 FROM gone)\n$$;\nREVOKE EXECUTE ON FUNCTION public.drop_unseen_location_dismissal(uuid) FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

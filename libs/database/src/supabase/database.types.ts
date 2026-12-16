@@ -1001,6 +1001,7 @@ export type Database = {
           jobId: string;
           matchSnapshot: Json | null;
           note: string | null;
+          placeSources: string[] | null;
           reason: string | null;
           source: string;
           status: string;
@@ -1015,6 +1016,7 @@ export type Database = {
           jobId: string;
           matchSnapshot?: Json | null;
           note?: string | null;
+          placeSources?: string[] | null;
           reason?: string | null;
           source?: string;
           status: string;
@@ -1028,6 +1030,7 @@ export type Database = {
           jobId?: string;
           matchSnapshot?: Json | null;
           note?: string | null;
+          placeSources?: string[] | null;
           reason?: string | null;
           source?: string;
           status?: string;
@@ -3090,6 +3093,10 @@ export type Database = {
       create_profile_from_setup: {
         Args: { p_profile: Json; p_skills: Json };
         Returns: string;
+      };
+      drop_unseen_location_dismissal: {
+        Args: { p_match: string };
+        Returns: boolean;
       };
       effective_posted_at: {
         Args: {
