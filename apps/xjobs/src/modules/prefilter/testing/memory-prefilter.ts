@@ -38,7 +38,7 @@ export interface MemoryPrefilterJob extends Omit<PrefilterJob, 'countryCodes'> {
     | 'archived'
     | 'skipped'
     | null;
-  processingReason: 'new' | 'reopened' | 'joined' | null;
+  processingReason: 'new' | 'reopened' | 'joined' | 'folded' | null;
   processingRequestedAt: Date | null;
   processingSkip: SkipReason | null;
   currentExtractionId: string | null;

@@ -19,7 +19,9 @@ import {
   type NormalizedRecord,
   type ProcessingState,
 } from '../normalize';
+import { foldBlockKey } from '../normalize/role-fold';
 import { upsertCompany } from './companies.writer';
+import { lockFoldClosure, settleFold } from './fold.writer';
 
 /** What linking one raw item to its job did. */
 export type LinkOutcome =
@@ -49,7 +51,7 @@ type JobPatch = Partial<Omit<NormalizedJobRow, 'id'>>;
 const min = (a: Date, b: Date) => (a < b ? a : b);
 const max = (a: Date, b: Date) => (a > b ? a : b);
 
-function processingOf(job: NormalizedJobRow): ProcessingState {
+export function processingOf(job: NormalizedJobRow): ProcessingState {
   return {
     status: job.processingStatus as ProcessingState['status'],
     reason: job.processingReason as ProcessingState['reason'],
@@ -57,7 +59,7 @@ function processingOf(job: NormalizedJobRow): ProcessingState {
   };
 }
 
-function processingColumns(state: ProcessingState): JobPatch {
+export function processingColumns(state: ProcessingState): JobPatch {
   return {
     processingStatus: state.status,
     processingReason: state.reason,
@@ -127,7 +129,7 @@ function found<T>(value: T | undefined | null, what: string): T {
 }
 
 /** The normalized row of a raw version at the current normalizer version. */
-async function normalizedVersion(
+export async function normalizedVersion(
   tx: DatabaseTransaction,
   input: { latestVersionId: string; channel: Channel; sourceKey: string },
 ) {
@@ -153,12 +155,14 @@ async function normalizedVersion(
           reason: result.invalid,
           record: null,
           jobKey: null,
+          foldBlockKey: null,
         }
       : {
           status: 'valid',
           reason: null,
           record: result.record as unknown as Json,
           jobKey: jobKey(input.channel, input.sourceKey, result.record),
+          foldBlockKey: foldBlockKey(result.record),
         }),
   });
 }
@@ -167,7 +171,10 @@ async function normalizedVersion(
  * Rewrites a job's fields and seen times from its current sources. Seen times
  * are those of its raw items, so they stay correct after moves and rebuilds.
  */
-async function remerge(tx: DatabaseTransaction, jobId: string): Promise<void> {
+export async function remerge(
+  tx: DatabaseTransaction,
+  jobId: string,
+): Promise<void> {
   const { orm } = tx;
   const links = await orm.public.NormalizedJobSource.where({ jobId }).all();
   if (links.length === 0) return;
@@ -461,7 +468,7 @@ async function moveViews(
  * merged). Where the user already decided on the revived job, that decision
  * stays.
  */
-async function copyDecisionsBack(
+export async function copyDecisionsBack(
   tx: DatabaseTransaction,
   jobId: string,
 ): Promise<void> {
@@ -492,7 +499,7 @@ async function copyDecisionsBack(
  * copyDecisionsBack. Where the user already viewed the revived job, that mark
  * stays.
  */
-async function copyViewsBack(
+export async function copyViewsBack(
   tx: DatabaseTransaction,
   jobId: string,
 ): Promise<void> {
@@ -523,7 +530,7 @@ async function copyViewsBack(
  * fallback key, the most recent version with a posting key wins. Derived from
  * stored versions only, so a rebuild gives the same answer.
  */
-async function effectiveKey(
+export async function effectiveKey(
   tx: DatabaseTransaction,
   item: {
     id: string;
@@ -557,17 +564,19 @@ async function effectiveKey(
 /**
  * Moves one source row from its job to `toJobId`, then settles the job it
  * left: re-merged when other sources remain, else merged into `toJobId` with
- * every user's decisions and views (a post job's role jobs are archived). Returns the left job's processing state
- * when it was `pending`, for the caller to carry over; the target is not
- * re-merged here.
+ * every user's decisions and views (a post job's role jobs are archived), and
+ * `mergeReason` recorded (null for a key merge, 'fold' for the role fold).
+ * Returns the left job's processing state when it was `pending`, for the
+ * caller to carry over; the target is not re-merged here.
  */
-async function leaveJob(
+export async function leaveJob(
   tx: DatabaseTransaction,
   input: {
     link: { id: string; jobId: string };
     toJobId: string;
     normalizedVersionId: string;
     linkedAt: Date;
+    mergeReason?: 'fold';
   },
 ): Promise<ProcessingState | null> {
   const { orm } = tx;
@@ -592,6 +601,7 @@ async function leaveJob(
   await orm.public.NormalizedJob.where({ id: old.id }).updateAll({
     status: 'merged',
     mergedIntoId: input.toJobId,
+    mergeReason: input.mergeReason ?? null,
     ...(old.processingStatus === 'pending'
       ? processingColumns({ status: null, reason: null, requestedAt: null })
       : {}),
@@ -729,10 +739,26 @@ export async function linkJob(
   const link = await orm.public.NormalizedJobSource.where({
     rawItemId: input.rawItemId,
   }).first();
+  // Lock order: the LinkedIn id, the raw item, the role-fold blocks (sorted),
+  // then job rows. The blocks are locked before any job row, from a plain read
+  // of what the link will touch; settleFold locks a block found only later.
+  const foldable = item.kind === 'job' && record.kind === 'job';
+  const folds = foldable
+    ? await lockFoldClosure(tx, {
+        blocks: [version.foldBlockKey],
+        jobs: await foldSeedJobs(tx, key, link?.jobId ?? null),
+      })
+    : null;
   let job =
     (await orm.public.NormalizedJob.where({ jobKey: key })
       .forNoKeyUpdate()
       .first()) ?? (link ? await renamed(tx, link.jobId, item, key) : null);
+  // A copy folded into another job links straight to the job it folded into;
+  // settleFold splits it back out when it no longer matches.
+  if (job?.status === 'merged' && job.mergeReason === 'fold') {
+    const root = await foldRoot(tx, job.id, true);
+    if (root) job = root;
+  }
   const created = !job;
   if (!job)
     job = await orm.public.NormalizedJob.create({
@@ -757,6 +783,7 @@ export async function linkJob(
     await orm.public.NormalizedJob.where({ id: job.id }).updateAll({
       status: 'active',
       mergedIntoId: null,
+      mergeReason: null,
     });
   }
   const before = job;
@@ -849,10 +876,74 @@ export async function linkJob(
     await orm.public.NormalizedJob.where({ id: job.id }).updateAll(
       processingColumns(next),
     );
+  if (folds) {
+    const settled = await settleFold(
+      tx,
+      input.rawItemId,
+      input.observedAt,
+      folds,
+    );
+    const final = await orm.public.NormalizedJob.where({
+      id: settled.jobId,
+    }).first();
+    const stays = settled.jobId === job.id;
+    return {
+      jobId: settled.jobId,
+      created: stays ? created : settled.created,
+      reopened: stays && changed && next.reason === 'reopened',
+      pending: final?.processingStatus === 'pending',
+    };
+  }
   return {
     jobId: job.id,
     created,
     reopened: changed && next.reason === 'reopened',
     pending: (changed ? next : current).status === 'pending',
   };
+}
+
+/**
+ * The active job at the end of `jobId`'s mergedIntoId chain (at most 10
+ * steps, as copyDecisionsBack), locked when `lock`; null when the chain ends
+ * on no active job.
+ */
+export async function foldRoot(
+  tx: DatabaseTransaction,
+  jobId: string,
+  lock: boolean,
+): Promise<NormalizedJobRow | null> {
+  let id: string | null = jobId;
+  for (let depth = 0; id && depth <= 10; depth++) {
+    const row: NormalizedJobRow | undefined | null =
+      await tx.orm.public.NormalizedJob.where({
+        id,
+      }).first();
+    if (!row) return null;
+    if (row.status === 'active')
+      return lock
+        ? ((await tx.orm.public.NormalizedJob.where({ id: row.id })
+            .forNoKeyUpdate()
+            .first()) ?? null)
+        : row;
+    id = row.mergedIntoId;
+  }
+  return null;
+}
+
+/** The jobs a link may touch, by plain reads: the item's job, the key's job and its fold root. */
+async function foldSeedJobs(
+  tx: DatabaseTransaction,
+  key: string,
+  linkedJobId: string | null,
+): Promise<string[]> {
+  const keyed = await tx.orm.public.NormalizedJob.where({
+    jobKey: key,
+  }).first();
+  const root =
+    keyed?.status === 'merged' && keyed.mergeReason === 'fold'
+      ? await foldRoot(tx, keyed.id, false)
+      : null;
+  return [linkedJobId, keyed?.id, root?.id].filter(
+    (id): id is string => typeof id === 'string',
+  );
 }

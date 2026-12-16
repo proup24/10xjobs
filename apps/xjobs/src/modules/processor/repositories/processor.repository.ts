@@ -25,7 +25,7 @@ export interface Claim {
   /** `processingAttempts` after the claim; also identifies the claim. */
   attempts: number;
   /** Why the job was queued; `joined` allows reusing a trial extraction. */
-  reason: 'new' | 'reopened' | 'joined' | null;
+  reason: 'new' | 'reopened' | 'joined' | 'folded' | null;
 }
 
 /** Two runs with the same key would produce the same extraction. */
