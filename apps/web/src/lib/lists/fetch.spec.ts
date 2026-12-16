@@ -222,6 +222,30 @@ describe('fetchListPage', () => {
     ]);
   });
 
+  it('under the recent sort (tier 9) a row with a reason keeps its label; a tier 1 row with a reason does not', async () => {
+    const reasons: Record<string, [number, string | null]> = {
+      A: [9, 'US only, the form may ask for work authorization'],
+      B: [1, 'in your places'],
+      C: [9, null],
+    };
+    const { supabase } = stub({
+      match_list_page: () =>
+        page(['A', 'B', 'C']).map((r) => ({
+          ...r,
+          tier: reasons[r.jobId][0],
+          tierReason: reasons[r.jobId][1],
+        })),
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) => matchRow({ jobId })),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    expect(r.jobs.map((j) => j.tierLabel ?? null)).toEqual([
+      'US only, the form may ask for work authorization',
+      null,
+      null,
+    ]);
+  });
+
   it('labels a post role on location tier 2 or 3 with its location reason, as the job path does', async () => {
     const reasons: Record<string, [number, string | null]> = {
       A: [3, 'US only, the form may ask for work authorization'],

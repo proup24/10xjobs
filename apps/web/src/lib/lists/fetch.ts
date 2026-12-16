@@ -123,11 +123,15 @@ export async function fetchListPage(
   };
 
   // The card's location label, from the page's keys (the list read has no checks): the
-  // reason of a job on location tier 2 or 3 only.
+  // reason of a job on location tier 2 or 3 only. Under the Recent sort every row has tier 9 and the
+  // database returns a reason only for the real tiers 2 and 3, so a 9 keeps its reason too (a 9
+  // from the Top sort or an old database has none).
   const labels = new Map(
     rows.map((r) => [
       r.jobId,
-      r.tier === 2 || r.tier === 3 ? (r.tierReason ?? null) : null,
+      r.tier === 2 || r.tier === 3 || r.tier === 9
+        ? (r.tierReason ?? null)
+        : null,
     ]),
   );
   const withLabel = (j: MatchedJob): MatchedJob => ({
