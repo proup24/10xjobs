@@ -835,7 +835,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
   const params: ListParams = {
     scope: 'board',
     list: 'matches',
-    window: '7d',
+    window: '24h',
     profile: 'all',
     source: 'all',
     sort: 'recent',
