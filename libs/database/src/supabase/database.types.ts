@@ -3465,6 +3465,7 @@ export type Database = {
           p_list: string;
           p_profile_id?: string;
           p_scope: string;
+          p_sort?: string;
           p_source?: string;
           p_window: string;
         };

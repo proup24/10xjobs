@@ -68,13 +68,31 @@ async function countRows(user: TestUser, scope: string): Promise<CountRow[]> {
   return (data ?? []) as CountRow[];
 }
 
-/** Pages a list to the end, ten at a time, and returns every job id. */
+/**
+ * Pages a list to the end, ten at a time, and returns every job id. The page's '7d' window is the
+ * jobs older than 24 hours; the count's '7d' is the whole week, so this reads both pages for it.
+ */
 async function pageAll(
   user: TestUser,
   scope: string,
   list: string,
   window: '24h' | '7d',
   source: string | null = null,
+): Promise<string[]> {
+  if (window === '7d')
+    return [
+      ...(await pageWindow(user, scope, list, '24h', source)),
+      ...(await pageWindow(user, scope, list, '7d', source)),
+    ];
+  return pageWindow(user, scope, list, window, source);
+}
+
+async function pageWindow(
+  user: TestUser,
+  scope: string,
+  list: string,
+  window: '24h' | '7d',
+  source: string | null,
 ): Promise<string[]> {
   const out: string[] = [];
   let after: PageRow | null = null;
