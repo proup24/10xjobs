@@ -207,6 +207,23 @@ describe('listingFacts of several places', () => {
     expect(facts.locationText).toBe('Paris, France; United States');
   });
 
+  it('caps the joined location text at five texts and counts the rest', () => {
+    const texts = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        entry({
+          rawItemId: `r${i}`,
+          countryCode: 'US',
+          location: `Place ${i}`,
+        }),
+      );
+    const text = (n: number) =>
+      listingFacts(row({ places: texts(n) }), vocab).locationText;
+    expect(text(5)).toBe('Place 0; Place 1; Place 2; Place 3; Place 4');
+    expect(text(7)).toBe(
+      'Place 0; Place 1; Place 2; Place 3; Place 4 (+2 more)',
+    );
+  });
+
   it('falls back to the row when places is null or empty', () => {
     for (const places of [null, []]) {
       const facts = listingFacts(

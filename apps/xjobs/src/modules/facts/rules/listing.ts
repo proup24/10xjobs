@@ -81,7 +81,10 @@ function listingSalary(row: ListingRow): FactSalary | null {
   };
 }
 
-/** The sources' distinct location texts, else the row's own. */
+/** A fold of many copies must not make the location quote huge. */
+const MAX_LOCATION_TEXTS = 5;
+
+/** The sources' distinct location texts (at most five, then `(+N more)`), else the row's own. */
 function locationText(row: ListingRow): string | null {
   const texts = [
     ...new Set(
@@ -90,7 +93,11 @@ function locationText(row: ListingRow): string | null {
         .filter((t): t is string => !!t?.trim()),
     ),
   ];
-  return texts.length > 0 ? texts.join('; ') : row.location;
+  if (texts.length === 0) return row.location;
+  const shown = texts.slice(0, MAX_LOCATION_TEXTS).join('; ');
+  return texts.length > MAX_LOCATION_TEXTS
+    ? `${shown} (+${texts.length - MAX_LOCATION_TEXTS} more)`
+    : shown;
 }
 
 /** What a LinkedIn listing says, cleaned: the inputs `combineFacts` reads. */
