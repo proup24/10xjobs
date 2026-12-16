@@ -314,8 +314,9 @@ function combineOpenings(
  * A job posted in several places (spec "Places the description names"): the description
  * was read from one copy, so an office or scope place it names that is one of the
  * listing's places (the same place, or a city or country overlapping one) stands for
- * every listing place. Regions and worldwide are never widened, and places that are no
- * listing place stay. The opening's quote gains the listing's when anything changed; a
+ * every listing place too: it is kept, followed by every listing place, deduplicated by
+ * `samePlace`, so a wider described place never narrows. Regions and worldwide are never
+ * widened, and places that are no listing place stay. The opening's quote gains the listing's when anything changed; a
  * scope that would take the worldwide place becomes `anywhere`.
  */
 function widenToListing(
@@ -332,7 +333,7 @@ function widenToListing(
     );
   const widen = (ps: Place[]): Place[] | null =>
     ps.some(isListed)
-      ? distinctPlaces(ps.flatMap((p) => (isListed(p) ? listed : [p])))
+      ? distinctPlaces(ps.flatMap((p) => (isListed(p) ? [p, ...listed] : [p])))
       : null;
   const places = widen(o.places);
   const scopePlaces = widen(o.scope.places);

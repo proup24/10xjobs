@@ -1551,7 +1551,7 @@ describe('combineFacts with several listing places', () => {
     expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
   });
 
-  it('a described office place that is a listing place becomes every listing place', () => {
+  it('a described office place that is a listing place keeps itself first, then every listing place', () => {
     const { facts } = combine(
       v5({
         arrangements: ['hybrid'],
@@ -1561,7 +1561,7 @@ describe('combineFacts with several listing places', () => {
       several({ arrangement: 'hybrid' }),
     );
     expect(facts.openings[0]).toMatchObject({
-      places: [kenya, canada],
+      places: [canada, kenya],
       placesSource: 'description',
       quote: 'office in Canada | Listing: Kenya; Canada',
     });
@@ -1622,7 +1622,7 @@ describe('combineFacts with several listing places', () => {
     cityId: 'c-toronto',
   };
 
-  it('a described country holding a listing city becomes every listing place', () => {
+  it('a described country holding a listing city keeps itself and gains every listing place', () => {
     const { facts } = combine(
       v5({
         quote: 'based in Kenya',
@@ -1632,11 +1632,11 @@ describe('combineFacts with several listing places', () => {
     );
     expect(facts.openings[0].scope).toMatchObject({
       kind: 'stated',
-      places: [nairobi, toronto],
+      places: [kenya, nairobi, toronto],
     });
   });
 
-  it('a described city inside a listing country becomes every listing place', () => {
+  it('a described city inside a listing country keeps itself and gains every listing place', () => {
     const { facts } = combine(
       v5({
         arrangements: ['hybrid'],
@@ -1645,7 +1645,11 @@ describe('combineFacts with several listing places', () => {
       }),
       several({ arrangement: 'hybrid' }),
     );
-    expect(facts.openings[0].places).toEqual([kenya, canada]);
+    expect(facts.openings[0].places).toEqual([
+      { ...nairobi, cityId: null },
+      kenya,
+      canada,
+    ]);
   });
 
   it('a described region is never widened', () => {
