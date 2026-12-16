@@ -199,13 +199,48 @@ describe('fitPlaces', () => {
     ).toBeNull();
   });
 
-  it('a listing place that resolved to nothing never fits', () => {
+  it('a listing place that resolved to nothing fits: it could be the wanted one', () => {
     const unresolved: ListingPlace[] = [
       { rawItemId: US_ID, place: { kind: 'country', code: 'US' } },
       { rawItemId: CA_ID, place: null },
     ];
+    // The US surely misses Canada; the unresolved place is kept.
     expect(
       fitPlaces(unresolved, entries, remoteProfile(['CA']), tierIdx, [
+        Arrangement.remote,
+      ])?.fitSources,
+    ).toEqual([CA_ID]);
+    // One fitting place and one unresolved: every place fits, the job's times apply.
+    expect(
+      fitPlaces(unresolved, entries, remoteProfile(['US']), tierIdx, [
+        Arrangement.remote,
+      ]),
+    ).toBeNull();
+  });
+
+  it("a place that may overlap (a city with no id) fits: with one sure place it's null", () => {
+    const maybe: ListingPlace[] = [
+      { rawItemId: US_ID, place: { kind: 'country', code: 'CA' } },
+      {
+        rawItemId: CA_ID,
+        place: {
+          kind: 'city',
+          name: 'Vancouver',
+          countryCode: 'CA',
+          cityId: null,
+        },
+      },
+    ];
+    expect(
+      fitPlaces(maybe, entries, remoteProfile(['CA']), tierIdx, [
+        Arrangement.remote,
+      ]),
+    ).toBeNull();
+  });
+
+  it('an entry with no listing place fits', () => {
+    expect(
+      fitPlaces(listingPlaces.slice(1), entries, remoteProfile(['CA']), tierIdx, [
         Arrangement.remote,
       ]),
     ).toBeNull();

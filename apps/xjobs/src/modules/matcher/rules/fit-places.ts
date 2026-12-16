@@ -77,12 +77,14 @@ function profilePlaces(
 }
 
 /**
- * The places of a job posted in several places that fit the profile: a listing place fits
- * when it surely overlaps ('yes') one of the profile's places for one of `arrangements`.
- * Null (the job's own times apply) when the job has fewer than two places, when its facts
- * name no listing places, when no listing place fits (the job matched through its hiring
- * scope, e.g. anywhere), or when every place fits (e.g. a profile wanting a place
- * worldwide): such a job behaves exactly as one with a single place.
+ * The places of a job posted in several places that fit the profile: an entry is left out
+ * only when its listing place resolves and surely misses ('no') every one of the profile's
+ * places for `arrangements`; an unresolved place, a 'maybe' overlap or an entry with no
+ * listing place fits. Null (the job's own times apply) when the job has fewer than two
+ * places, when its facts name no listing places, when the profile wants no place for those
+ * arrangements, when no entry fits (the job matched through its hiring scope, e.g.
+ * anywhere), or when every entry fits (e.g. a profile wanting a place worldwide): such a
+ * job behaves exactly as one with a single place.
  */
 export function fitPlaces(
   listingPlaces: ListingPlace[],
@@ -93,11 +95,14 @@ export function fitPlaces(
 ): PlaceTimes | null {
   if (entries.length < 2 || listingPlaces.length === 0) return null;
   const wanted = arrangements.flatMap((a) => profilePlaces(profile, a, idx));
-  const fitting = new Set<string>();
+  if (wanted.length === 0) return null;
+  // Only a place that surely misses every wanted place is left out: an unresolved place,
+  // or one that may overlap, could be the one the profile wants.
+  const missing = new Set<string>();
   for (const { rawItemId, place } of listingPlaces)
-    if (place && wanted.some((p) => overlaps(place, p, idx) === 'yes'))
-      fitting.add(rawItemId);
-  const fit = entries.filter((e) => fitting.has(e.rawItemId));
+    if (place && wanted.every((p) => overlaps(place, p, idx) === 'no'))
+      missing.add(rawItemId);
+  const fit = entries.filter((e) => !missing.has(e.rawItemId));
   if (fit.length === 0 || fit.length === entries.length) return null;
   const earliest = (times: number[]) => Math.min(...times);
   const open = fit.filter((e) => !e.closed);
