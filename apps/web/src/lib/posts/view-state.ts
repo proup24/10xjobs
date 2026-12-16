@@ -1,3 +1,4 @@
+import type { ListSort } from '@/lib/lists/keys';
 import type { Tab } from '@/lib/matches/group';
 import { defaultProfile, knownProfile } from '@/lib/matches/view-state';
 
@@ -9,6 +10,7 @@ export type PostsViewState = {
   tab: Tab;
   profile: string | 'all';
   job: string | null;
+  sort: ListSort;
 };
 
 type Defaults = Partial<PostsViewState>;
@@ -18,6 +20,7 @@ const baseDefaults: PostsViewState = {
   tab: '24h',
   profile: 'all',
   job: null,
+  sort: 'recent',
 };
 
 const LISTS: PostList[] = ['matches', 'held', 'review', 'disqualified', 'junk'];
@@ -28,12 +31,14 @@ export function readPostsViewState(
 ): PostsViewState {
   const d = { ...baseDefaults, ...defaults };
   const tab = params.get('tab');
+  const sort = params.get('sort');
   const list = LISTS.find((l) => l === params.get('list'));
   return {
     list: list ?? d.list,
     tab: tab === '24h' || tab === '7d' ? tab : d.tab,
     profile: params.get('profile') || d.profile,
     job: params.get('job') || null,
+    sort: sort === 'top' || sort === 'recent' ? sort : d.sort,
   };
 }
 
@@ -48,6 +53,7 @@ export function postsViewStateHref(
   if (state.tab !== d.tab) q.set('tab', state.tab);
   if (state.profile !== d.profile) q.set('profile', state.profile);
   if (state.job) q.set('job', state.job);
+  if (state.sort !== d.sort) q.set('sort', state.sort);
   const s = q.toString();
   return s ? `/posts?${s}` : '/posts';
 }

@@ -131,6 +131,7 @@ const DEFAULT_STATE: PostsViewState = {
   tab: '24h',
   profile: 'all',
   job: null,
+  sort: 'recent',
 };
 
 type EmailChecks = { checks: unknown; reviewedRule: string | null };

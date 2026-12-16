@@ -838,6 +838,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     window: '7d',
     profile: 'all',
     source: 'all',
+    sort: 'recent',
   };
   // Posted 2 h ago: every job of the list counts in 24h.
   const job = (jobId: string) =>

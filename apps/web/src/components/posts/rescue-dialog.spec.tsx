@@ -692,6 +692,7 @@ describe('a move between lists, on any loaded page', () => {
     window: '7d',
     profile: P1,
     source: 'all',
+    sort: 'recent',
   });
 
   /** The list as the page shows it, read through the real paged hook. */

@@ -239,6 +239,7 @@ const params = (over: Partial<ListParams> = {}): ListParams => ({
   window: '24h',
   profile: P1,
   source: 'all',
+  sort: 'recent',
   ...over,
 });
 
@@ -312,6 +313,7 @@ function renderView(
     tab: '24h',
     profile: P1,
     job: null,
+    sort: 'recent',
     ...initial,
   };
   window.history.replaceState(

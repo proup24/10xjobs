@@ -540,6 +540,7 @@ export function PostsView({
       window: s.tab,
       profile: s.profile,
       source: 'all',
+      sort: s.list === 'matches' ? s.sort : 'recent',
     }),
     profiles,
   });

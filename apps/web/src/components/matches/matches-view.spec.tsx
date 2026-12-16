@@ -143,6 +143,7 @@ const params = (over: Partial<ListParams> = {}): ListParams => ({
   window: '24h',
   profile: P1,
   source: 'all',
+  sort: 'recent',
   ...over,
 });
 
@@ -195,6 +196,7 @@ function renderView(
     profile: P1,
     source: 'all',
     job: null,
+    sort: 'recent',
     ...initial,
   };
   const basePath = opts.basePath ?? '/';

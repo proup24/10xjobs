@@ -159,6 +159,7 @@ describe('PostSection', () => {
       tab: '24h' as const,
       profile: 'all' as const,
       job: 'R1',
+      sort: 'recent' as const,
     };
     const { rerender } = render(
       <PostSection
@@ -213,7 +214,13 @@ describe('PostSection', () => {
           },
         })}
         now={new Date(NOW)}
-        state={{ list: 'held', tab: '24h', profile: 'all', job: 'R1' }}
+        state={{
+          list: 'held',
+          tab: '24h',
+          profile: 'all',
+          job: 'R1',
+          sort: 'recent',
+        }}
       />,
     );
     expect(
@@ -229,7 +236,13 @@ describe('PostSection', () => {
       <PostSection
         details={details({ emailPending: false, emailReason: 'not_sure' })}
         now={new Date(NOW)}
-        state={{ list: 'held', tab: '24h', profile: 'all', job: 'R1' }}
+        state={{
+          list: 'held',
+          tab: '24h',
+          profile: 'all',
+          job: 'R1',
+          sort: 'recent',
+        }}
       />,
     );
     expect(
@@ -244,7 +257,13 @@ describe('PostSection', () => {
         <PostSection
           details={details({ emailPending: false, emailReason: 'not_sure' })}
           now={new Date(NOW)}
-          state={{ list, tab: '24h', profile: 'all', job: 'R1' }}
+          state={{
+            list,
+            tab: '24h',
+            profile: 'all',
+            job: 'R1',
+            sort: 'recent',
+          }}
         />,
       );
       expect(screen.queryByText(/Unsure hiring post/)).toBeNull();
