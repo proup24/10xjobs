@@ -99,10 +99,10 @@ export function listingFacts(
     rawItemId: e.rawItemId,
     place: resolveListingPlace(e, vocab).place,
   }));
-  const resolved =
-    listingPlaces.length > 0
-      ? listingPlaces.map((l) => l.place)
-      : [resolveListingPlace(row, vocab).place];
+  // The row's own columns when no entry resolves, so a list is never worse than none.
+  const resolved = listingPlaces.some((l) => l.place !== null)
+    ? listingPlaces.map((l) => l.place)
+    : [resolveListingPlace(row, vocab).place];
   return {
     arrangement: row.workplaceType,
     places: distinctPlaces(

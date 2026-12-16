@@ -1609,6 +1609,67 @@ describe('combineFacts with several listing places', () => {
     expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
   });
 
+  const nairobi = {
+    kind: 'city' as const,
+    name: 'Nairobi',
+    countryCode: 'KE',
+    cityId: 'c-nairobi',
+  };
+  const toronto = {
+    kind: 'city' as const,
+    name: 'Toronto',
+    countryCode: 'CA',
+    cityId: 'c-toronto',
+  };
+
+  it('a described country holding a listing city becomes every listing place', () => {
+    const { facts } = combine(
+      v5({
+        quote: 'based in Kenya',
+        scope: { kind: 'stated', places: [kenya], quote: 'based in Kenya' },
+      }),
+      several({ arrangement: 'remote', places: [nairobi, toronto] }),
+    );
+    expect(facts.openings[0].scope).toMatchObject({
+      kind: 'stated',
+      places: [nairobi, toronto],
+    });
+  });
+
+  it('a described city inside a listing country becomes every listing place', () => {
+    const { facts } = combine(
+      v5({
+        arrangements: ['hybrid'],
+        places: [{ ...nairobi, cityId: null }],
+        quote: 'office in Nairobi',
+      }),
+      several({ arrangement: 'hybrid' }),
+    );
+    expect(facts.openings[0].places).toEqual([kenya, canada]);
+  });
+
+  it('a described region is never widened', () => {
+    const berlin = {
+      kind: 'city' as const,
+      name: 'Berlin',
+      countryCode: 'DE',
+      cityId: 'c-berlin',
+    };
+    const europe = { kind: 'region' as const, code: 'EU' };
+    const { facts, conflicts } = combine(
+      v5({
+        quote: 'remote in Europe',
+        scope: { kind: 'stated', places: [europe], quote: 'remote in Europe' },
+      }),
+      several({ arrangement: 'remote', places: [berlin, toronto] }),
+    );
+    expect(facts.openings[0]).toMatchObject({
+      scope: { kind: 'stated', places: [europe] },
+      quote: 'remote in Europe',
+    });
+    expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
+  });
+
   it('carries the listing places with their raw items', () => {
     const listingPlaces = [
       { rawItemId: 'r1', place: kenya },

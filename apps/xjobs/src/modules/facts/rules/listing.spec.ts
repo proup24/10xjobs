@@ -220,6 +220,18 @@ describe('listingFacts of several places', () => {
     expect(listingFacts(row(), vocab).places).toEqual([]);
   });
 
+  it('falls back to the row when no entry resolves', () => {
+    const facts = listingFacts(
+      row({
+        countryCode: 'MA',
+        places: [entry({ rawItemId: 'r1', countryCode: 'ZZ' })],
+      }),
+      vocab,
+    );
+    expect(facts.places).toEqual([{ kind: 'country', code: 'MA' }]);
+    expect(facts.listingPlaces).toEqual([{ rawItemId: 'r1', place: null }]);
+  });
+
   it('one entry gives the same facts as no places list', () => {
     const base = {
       workplaceType: 'remote' as const,

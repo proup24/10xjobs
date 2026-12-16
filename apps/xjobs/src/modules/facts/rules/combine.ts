@@ -235,6 +235,7 @@ function combineOpenings(
   described: FactOpening[],
   listing: ListingFacts,
   top: Fact<string> | null,
+  vocab: PlaceVocabulary,
 ): FactOpening[] {
   const silent = described.every(
     (o) =>
@@ -290,7 +291,7 @@ function combineOpenings(
       .join(' | ');
     if (isRemoteOnly(o)) {
       if (o.scope.kind !== 'unstated')
-        return places.length > 1 ? widenToListing(o, places, added) : o;
+        return places.length > 1 ? widenToListing(o, places, added, vocab) : o;
       return {
         ...o,
         scope: listingScope(places, added),
@@ -299,7 +300,7 @@ function combineOpenings(
       };
     }
     if (o.places.length > 0)
-      return places.length > 1 ? widenToListing(o, places, added) : o;
+      return places.length > 1 ? widenToListing(o, places, added, vocab) : o;
     return {
       ...o,
       places: [...places],
@@ -312,22 +313,26 @@ function combineOpenings(
 /**
  * A job posted in several places (spec "Places the description names"): the description
  * was read from one copy, so an office or scope place it names that is one of the
- * listing's places stands for every listing place. Places that are no listing place stay.
- * The opening's quote gains the listing's when anything changed; a scope that would take
- * the worldwide place becomes `anywhere`.
+ * listing's places (the same place, or a city or country overlapping one) stands for
+ * every listing place. Regions and worldwide are never widened, and places that are no
+ * listing place stay. The opening's quote gains the listing's when anything changed; a
+ * scope that would take the worldwide place becomes `anywhere`.
  */
 function widenToListing(
   o: FactOpening,
   listed: Place[],
   added: string,
+  vocab: PlaceVocabulary,
 ): FactOpening {
+  const isListed = (p: Place): boolean =>
+    listed.some(
+      (l) =>
+        samePlace(p, l) ||
+        ((p.kind === 'city' || p.kind === 'country') && overlaps(p, l, vocab)),
+    );
   const widen = (ps: Place[]): Place[] | null =>
-    ps.some((p) => listed.some((l) => samePlace(p, l)))
-      ? distinctPlaces(
-          ps.flatMap((p) =>
-            listed.some((l) => samePlace(p, l)) ? listed : [p],
-          ),
-        )
+    ps.some(isListed)
+      ? distinctPlaces(ps.flatMap((p) => (isListed(p) ? listed : [p])))
       : null;
   const places = widen(o.places);
   const scopePlaces = widen(o.scope.places);
@@ -584,6 +589,7 @@ export function combineFacts(args: {
       described,
       listing,
       statedArrangement(extraction),
+      vocab,
     ),
     salary: salary.fact,
     closed: listing.expiresAt !== null && listing.expiresAt <= now,

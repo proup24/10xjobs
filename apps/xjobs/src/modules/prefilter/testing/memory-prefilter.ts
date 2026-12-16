@@ -161,14 +161,20 @@ export class MemoryPrefilterRepository extends PrefilterRepository {
     return onSiteDemand(this.profiles, this.places);
   }
 
-  async markSkipped(jobId: string, reason: SkipReason): Promise<boolean> {
+  async markSkipped(
+    jobId: string,
+    reason: SkipReason,
+    countryCodes: string[],
+  ): Promise<boolean> {
     this.beforeMark?.(jobId);
     const job = this.jobs.get(jobId);
+    const codes = job ? listingCountryCodes(job.places, job.countryCode) : [];
     if (
       !job ||
       !this.unchecked(job) ||
       job.workplaceType !== reason.tag ||
-      listingCountryCodes(job.places, job.countryCode)[0] !== reason.country
+      codes[0] !== reason.country ||
+      JSON.stringify(codes) !== JSON.stringify(countryCodes)
     )
       return false;
     job.processingStatus = 'skipped';

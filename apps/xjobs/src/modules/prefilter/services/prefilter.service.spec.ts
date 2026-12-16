@@ -138,6 +138,25 @@ describe('PrefilterService', () => {
     });
   });
 
+  it('a job a fold gave a wanted place between list and mark is not skipped', async () => {
+    const { repo, service } = setup();
+    repo.addJob({
+      id: 'de-fr',
+      workplaceType: 'onsite',
+      countryCode: 'DE',
+      places: [{ countryCode: 'DE' }, { countryCode: 'FR' }],
+    });
+    repo.beforeMark = (jobId: string) => {
+      repo.job(jobId).places?.push({ countryCode: 'MA' });
+    };
+
+    expect(await service.skipPending()).toEqual({ checked: 1, skipped: 0 });
+    expect(repo.job('de-fr')).toMatchObject({
+      processingStatus: 'pending',
+      processingSkip: null,
+    });
+  });
+
   it('a job that left pending between list and mark is not skipped', async () => {
     const { repo, service } = setup();
     repo.addJob({ id: 'fr', ...onsiteFR });
