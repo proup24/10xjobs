@@ -2,6 +2,7 @@ import { emptyRecord, type NormalizedRecord } from '.';
 import {
   foldBlockKey,
   foldComponents,
+  foldFingerprint,
   MIN_FOLD_TEXT,
   ownPlaceWords,
   type FoldSource,
@@ -175,5 +176,105 @@ describe('foldComponents', () => {
       job({ location: 'Leeds', descriptionText: text('Leeds') }),
     );
     expect(foldComponents([a, b])).toEqual([['a', 'b']]);
+  });
+
+  it('folds a block where one source has no location', () => {
+    const a = src('a', job({ location: null, descriptionText: body('Kenya') }));
+    const b = src('b', job());
+    expect(foldComponents([a, b])).toEqual([['a', 'b']]);
+  });
+
+  it('does not blank a place word inside a longer word', () => {
+    const text = (w: string) => body('Austin') + ` We love the ${w} spirit.`;
+    const a = src(
+      'a',
+      job({ location: 'Austin', descriptionText: text('Austinite') }),
+    );
+    const b = src(
+      'b',
+      job({ location: 'Boston', descriptionText: text('Bostonite') }),
+    );
+    expect(foldComponents([a, b])).toEqual([['a'], ['b']]);
+  });
+
+  it('blanks the longest place word first', () => {
+    const words = ['New York', 'New York City'];
+    const record = job({
+      title: 'x',
+      descriptionText: 'Based in New York City office',
+    });
+    const other = job({ title: 'x', descriptionText: 'Based in Paris office' });
+    expect(foldFingerprint(record, words)).toBe(
+      foldFingerprint(other, ['Paris']),
+    );
+    expect(foldFingerprint(record, words)).not.toBe(
+      foldFingerprint(record, ['New York']),
+    );
+  });
+
+  it('escapes regex characters in place words', () => {
+    const a = src(
+      'a',
+      job({
+        location: 'St. Louis',
+        descriptionText: body('St. Louis'),
+      }),
+    );
+    const b = src(
+      'b',
+      job({
+        location: 'Berlin (Hybrid)',
+        descriptionText: body('Berlin (Hybrid)'),
+      }),
+    );
+    expect(() => foldComponents([a, b])).not.toThrow();
+    expect(foldComponents([a, b])).toEqual([['a', 'b']]);
+  });
+
+  it('drops the Onsite spelling from place words', () => {
+    expect(ownPlaceWords(job({ location: 'Onsite, Lyon' }))).toEqual(['Lyon']);
+  });
+
+  it('keeps roles apart when salary max or period differs', () => {
+    const base = salary(100);
+    const key = (s: object) =>
+      foldBlockKey(job({ salary: { ...base, ...s } as never }));
+    expect(key({})).not.toBe(key({ max: 300 }));
+    expect(key({})).not.toBe(key({ period: 'month' }));
+  });
+
+  it('blanks given words in foldFingerprint, ignoring case', () => {
+    const a = job({ title: 'Dev in LEEDS', descriptionText: 'Work in Leeds' });
+    const b = job({ title: 'Dev in paris', descriptionText: 'Work in PARIS' });
+    expect(foldFingerprint(a, ['leeds'])).not.toBe(
+      foldFingerprint(b, ['leeds']),
+    );
+    const c = job({ title: 'Dev in X', descriptionText: 'Work in X' });
+    expect(foldFingerprint(a, ['Leeds'])).toBe(foldFingerprint(c, ['x']));
+  });
+
+  it('does not collide a literal # with a blanked place', () => {
+    const a = job({ title: 'C#', descriptionText: 'Write C# in Leeds' });
+    const b = job({ title: 'C#', descriptionText: 'Write C# in #' });
+    expect(foldFingerprint(a, ['Leeds'])).not.toBe(
+      foldFingerprint(b, ['Leeds']),
+    );
+  });
+
+  it('accepts that 2-letter state words blank inside plain text (ON, IN)', () => {
+    const text = (w: string) => body('Toronto') + ` We focus ${w} quality.`;
+    const a = src(
+      'a',
+      job({ location: 'Toronto', state: 'ON', descriptionText: text('on') }),
+    );
+    const b = src(
+      'b',
+      job({ location: 'Indy', state: 'IN', descriptionText: text('in') }),
+    );
+    expect(foldComponents([a, b])).toEqual([['a', 'b']]);
+  });
+
+  it('does not fold a blank company name', () => {
+    expect(foldBlockKey(job({ companyName: '   ' }))).toBeNull();
   });
 });

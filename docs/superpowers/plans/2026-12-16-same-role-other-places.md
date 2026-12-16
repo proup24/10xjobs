@@ -251,6 +251,8 @@ Branch `feat/role-fold`, from `main` after PR 2 merged.
 1. Lock (advisory, `hashtextextended('fold:' || blockKey, 0)`) every block key involved, in sorted order.
 2. Gather the component's sources: the item's block's sources (current versions with that `foldBlockKey`, linked, on non-merged jobs or on fold-merged jobs), plus every source currently on the same jobs as those, transitively (cap 500 sources; past the cap, skip folding and log).
 3. `foldComponents` over them.
+   - Each source's `jobKey` passed to `foldComponents` must be the key of the job the source is linked to (`normalized_jobs."jobKey"`), not the version's own `jobKey`: `linkJob` joins by twin and effective keys, so sources already on one job can carry different version keys, and using those would split them.
+   - Past the 500-source cap, skip folding entirely; never fold a partial block.
 4. For each component: survivor = among active jobs holding its sources, the one with a current extraction, then earliest `firstSeenAt`, then lowest id; with none active, the own-key job of the component's earliest source (revived if `merged`, as `linkJob` does today). Move every other source of the component into the survivor with `leaveJob`; a job emptied this way gets `mergeReason = 'fold'`.
 5. A source on the survivor that is not in its component leaves for its own-key job (created, or revived with `copyDecisionsBack`/`copyViewsBack`); that job is `pending` with reason `new`.
 6. `remerge` each touched job. When the survivor's `places` changed and its `processingStatus` is `skipped`, set it `pending` with reason `folded`.

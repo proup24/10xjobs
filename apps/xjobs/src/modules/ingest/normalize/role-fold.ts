@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { NormalizedRecord } from './record';
 
-/** A listing the fold rule looks at: the source's own exact key and its record. */
+/** A listing the fold rule looks at: its linked job's key and its record. */
 export interface FoldSource {
   rawItemId: string;
-  /** The source's own exact key. */
+  /**
+   * The key of the job the source is linked to (linkJob's effective key), so
+   * sources already joined stay one component.
+   */
   jobKey: string;
   /** Kind 'job' only; other kinds are not foldable. */
   record: NormalizedRecord;
@@ -51,7 +54,11 @@ export function ownPlaceWords(record: NormalizedRecord): string[] {
   return words;
 }
 
-/** The longest words first, so "New York City" wins over "New York". */
+/**
+ * Blanks whole-word matches with a NUL, which never appears in text, so a
+ * literal '#' (C#, markdown) cannot collide. The longest words go first, so
+ * "New York City" wins over "New York".
+ */
 function blank(text: string, words: readonly string[]): string {
   const sorted = [...new Set(words.map((w) => fold(w)).filter(Boolean))].sort(
     (a, b) => b.length - a.length,
@@ -65,17 +72,17 @@ function blank(text: string, words: readonly string[]): string {
       `(?<![\\p{L}\\p{N}])(?:${alternatives})(?![\\p{L}\\p{N}])`,
       'giu',
     ),
-    '#',
+    '\u0000',
   );
 }
 
 /**
  * Listings with the same block key can be one role posted in several places.
- * Null when the record cannot fold: not a job, no company, or a description
+ * Null when the record cannot fold: not a job, no or a blank company, or a description
  * too short to compare.
  */
 export function foldBlockKey(record: NormalizedRecord): string | null {
-  if (record.kind !== 'job' || record.companyName === null) return null;
+  if (record.kind !== 'job' || fold(record.companyName) === '') return null;
   if (fold(record.descriptionText).length < MIN_FOLD_TEXT) return null;
   const salary = record.salary;
   return sha([
@@ -106,7 +113,8 @@ export function foldFingerprint(
 /**
  * Components: sources sharing a jobKey, or sharing a block and a fingerprint
  * (computed with the whole block's place words). Raw item ids, each sorted;
- * the list sorted by first id.
+ * the list sorted by first id. It assumes complete blocks: the block's place
+ * words come only from its input, so a partial block gives a different answer.
  */
 export function foldComponents(sources: readonly FoldSource[]): string[][] {
   const parent = sources.map((_, i) => i);
