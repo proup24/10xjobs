@@ -1123,3 +1123,45 @@ export async function unblockAuthor(
   if (error)
     throw new Error(`Could not unblock ${authorKey}: ${error.message}`);
 }
+
+/** A job's source raw item ids, oldest link first. */
+export async function jobSourceIds(jobId: string): Promise<string[]> {
+  const { data, error } = await admin()
+    .from('normalized_job_sources')
+    .select('rawItemId, linkedAt')
+    .eq('jobId', jobId)
+    .order('linkedAt');
+  if (error) throw new Error(`Could not read sources: ${error.message}`);
+  return (data ?? []).map((r) => r.rawItemId as string);
+}
+
+/** Moves one raw item's first (and last) sighting. */
+export async function setRawFirstSeen(
+  rawItemId: string,
+  at: string,
+): Promise<void> {
+  const { error } = await admin()
+    .from('raw_items')
+    .update({ firstSeenAt: at, lastSeenAt: at })
+    .eq('id', rawItemId);
+  if (error) throw new Error(`Could not set firstSeenAt: ${error.message}`);
+}
+
+/**
+ * The matcher's per-profile place times on a match (a folded job some but not all of whose
+ * places fit the profile): the fitting raw items and their earliest posted and first-seen times.
+ */
+export async function setPlaceTimes(
+  matchId: string,
+  times: {
+    fitSources: string[];
+    placePostedAt: string | null;
+    placeFirstSeenAt: string;
+  },
+): Promise<void> {
+  const { error } = await admin()
+    .from('job_matches')
+    .update(times)
+    .eq('id', matchId);
+  if (error) throw new Error(`Could not set place times: ${error.message}`);
+}

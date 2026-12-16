@@ -312,6 +312,9 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     review: null,
     locationTier: null,
     stackMissing: null,
+    fitSources: null,
+    placePostedAt: null,
+    placeFirstSeenAt: null,
     checks: [
       {
         rule: 'position',
@@ -538,8 +541,34 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         extractionId: j.extractionId,
         kind: 'job',
         post: null,
+        places: null,
       });
       expect(await repo.listMatchableJobs()).toContain(j.id);
+    });
+
+    it("reads the job's places list", async () => {
+      const j = await job();
+      const places = [
+        {
+          rawItemId: randomUUID(),
+          channel: Channel.LINKEDIN_JOB_BOARD,
+          location: 'Toronto, Canada',
+          city: 'Toronto',
+          state: null,
+          countryCode: 'CA',
+          regionCode: null,
+          geoId: null,
+          applyUrl: null,
+          postingUrl: 'https://www.linkedin.com/jobs/view/1',
+          closed: false,
+          postedAt: '2026-12-16T08:00:00.000Z',
+          firstSeenAt: '2026-12-16T09:00:00.000Z',
+        },
+      ];
+      await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+        places,
+      } as never);
+      expect((await repo.loadCandidate(j.id))?.places).toEqual(places);
     });
 
     it.each([
@@ -1075,6 +1104,51 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       ).rejects.toThrow();
     });
 
+    it("stores the fitting places' times and reads them back; a later decision clears them", async () => {
+      const p = await profile();
+      const j = await job();
+      const sources = [randomUUID(), randomUUID()];
+      const postedAt = new Date('2026-12-16T08:00:00.000Z');
+      const firstSeenAt = new Date('2026-12-16T09:00:00.000Z');
+      await repo.upsertMatches([
+        row(p, j, {
+          fitSources: sources,
+          placePostedAt: postedAt,
+          placeFirstSeenAt: firstSeenAt,
+        }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        fitSources: sources,
+        placePostedAt: postedAt,
+        placeFirstSeenAt: firstSeenAt,
+      });
+      expect((await repo.matchesForJob(j.id))[0]).toMatchObject({
+        fitSources: sources,
+        placePostedAt: postedAt,
+        placeFirstSeenAt: firstSeenAt,
+      });
+      // A rematch changes them; one with no posted time stores null.
+      await repo.upsertMatches([
+        row(p, j, {
+          fitSources: sources.slice(1),
+          placePostedAt: null,
+          placeFirstSeenAt: postedAt,
+        }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        fitSources: sources.slice(1),
+        placePostedAt: null,
+        placeFirstSeenAt: postedAt,
+      });
+      // A rejection (the job's own times) clears them.
+      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        fitSources: null,
+        placePostedAt: null,
+        placeFirstSeenAt: null,
+      });
+    });
+
     it('stores the missing technologies count and reads it back; null stays null', async () => {
       const p = await profile();
       const j = await job();
@@ -1442,6 +1516,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           ],
           postedAt,
         },
+        places: null,
       });
     });
 

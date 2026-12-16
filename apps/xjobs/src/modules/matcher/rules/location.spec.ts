@@ -2,6 +2,12 @@ import type {
   FactOpening as Opening,
   HiringScope,
 } from 'src/modules/facts/schema/facts';
+import type { PlaceVocabulary } from 'src/modules/facts/places/resolver';
+import { combineFacts } from 'src/modules/facts/rules/combine';
+import { listingFacts } from 'src/modules/facts/rules/listing';
+import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
+import { Channel } from 'src/common/enums';
+import type { PlaceEntry } from 'src/modules/ingest/normalize/merge';
 import { checkLocation } from './location';
 import {
   BENGALURU,
@@ -544,5 +550,101 @@ describe('checkLocation: unsure', () => {
         idx,
       ),
     ).toMatchObject({ outcome: 'pass', unsure: true, tier: 1 });
+  });
+});
+
+describe('checkLocation: one posting listed in a city and its country', () => {
+  const BERLIN = '00000000-0000-4000-8000-0000000000f1';
+  const MUNICH = '00000000-0000-4000-8000-0000000000f2';
+  const vocab: PlaceVocabulary = {
+    regions: new Set(),
+    countries: new Set(['DE']),
+    cities: new Map([
+      ['DE|berlin', BERLIN],
+      ['DE|munich', MUNICH],
+    ]),
+    countryNames: new Map(),
+    cityCountries: new Map(),
+    cityNames: new Map([
+      [BERLIN, 'Berlin'],
+      [MUNICH, 'Munich'],
+    ]),
+    regionCountries: new Map(),
+  };
+  const placeIdx = {
+    ...idx,
+    countryOfCity: new Map([
+      ...idx.countryOfCity,
+      [BERLIN, 'DE'],
+      [MUNICH, 'DE'],
+    ]),
+  };
+  const entry = (rawItemId: string, city: string | null): PlaceEntry => ({
+    rawItemId,
+    channel: Channel.LINKEDIN_JOB_BOARD,
+    location: null,
+    city,
+    state: null,
+    countryCode: 'DE',
+    regionCode: null,
+    geoId: null,
+    applyUrl: null,
+    postingUrl: `https://example.com/${rawItemId}`,
+    closed: false,
+    postedAt: null,
+    firstSeenAt: '2026-12-16T00:00:00.000Z',
+  });
+
+  it('a profile wanting onsite only in Munich is not qualified by the Germany source', () => {
+    const silent = {
+      ...fixtureDocument(),
+      arrangement: { ...fixtureDocument().arrangement, value: 'unstated' },
+      openings: [
+        {
+          arrangements: ['unstated'],
+          places: [],
+          scope: { kind: 'unstated' as const, places: [], quote: '' },
+          timezones: [],
+          quote: '',
+          confidence: 'sure' as const,
+          decidedBy: 'generator' as const,
+        },
+      ],
+    };
+    const { facts } = combineFacts({
+      extraction: silent,
+      listing: listingFacts(
+        {
+          workplaceType: 'onsite',
+          countryCode: 'DE',
+          regionCode: null,
+          city: 'Berlin',
+          geoId: null,
+          location: null,
+          salaryMin: null,
+          salaryMax: null,
+          salaryCurrency: null,
+          salaryPeriod: null,
+          salaryProvidedByEmployer: null,
+          experienceLevel: null,
+          contractType: null,
+          expiresAt: null,
+          places: [entry('r1', 'Berlin'), entry('r2', null)],
+        },
+        vocab,
+      ),
+      vocab,
+      now: new Date('2026-12-16T00:00:00Z'),
+      descriptionText: null,
+    });
+    expect(facts.openings.map((o) => o.places)).toEqual([
+      [{ kind: 'city', name: 'Berlin', countryCode: 'DE', cityId: BERLIN }],
+    ]);
+    const munich = owner((x) => {
+      x.locations = { hybrid: [], onsite: [{ kind: 'city', id: MUNICH }] };
+    });
+    expect(checkLocation(facts.openings, munich, placeIdx).outcome).toBe(
+      'fail',
+    );
   });
 });

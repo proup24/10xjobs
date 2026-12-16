@@ -151,10 +151,11 @@ const LABELS_TTL_MS = 10 * 60_000;
  */
 const inputColumns = (raw: Raw) =>
   raw.sql`m.id AS "matchId", m.checks, m.unverified, m."stackMissing", m."locationTier",
+  to_jsonb(m."fitSources") AS "fitSources",
   p.id AS "profileId", p.position,
   j.id AS "jobId", j.kind, j.title, COALESCE(j."companyName", c.name) AS "companyName",
   COALESCE(j."companyUrl", c.website, c."linkedinUrl") AS "companyUrl",
-  j."postingUrl", j."applyUrl", j."postedAt", j."firstSeenAt", j."descriptionText",
+  j."postingUrl", j."applyUrl", j."postedAt", j."firstSeenAt", j."descriptionText", j.places,
   f.facts,
   pj."postingUrl" AS "postUrl", pj."postSources"->'sources' AS "postSources",
   (SELECT r.value->'howToApply'
@@ -177,6 +178,7 @@ const INPUT_ROW = {
   unverified: BOOL,
   stackMissing: 'pg/int2@1',
   locationTier: 'pg/int2@1',
+  fitSources: JSONB,
   profileId: UUID,
   position: TEXT,
   jobId: UUID,
@@ -189,6 +191,7 @@ const INPUT_ROW = {
   postedAt: TIMESTAMPTZ,
   firstSeenAt: TIMESTAMPTZ,
   descriptionText: TEXT,
+  places: JSONB,
   facts: JSONB,
   postUrl: TEXT,
   postSources: JSONB,
@@ -230,6 +233,7 @@ function toInput(r: Row, trigger: WebhookTrigger, e?: EmailRow): PayloadInput {
             stackMissing:
               r.stackMissing === null ? null : Number(r.stackMissing),
             locationTier: toTier(r.locationTier),
+            fitSources: (r.fitSources as string[] | null) ?? null,
             trigger,
           },
     email:
@@ -254,6 +258,7 @@ function toInput(r: Row, trigger: WebhookTrigger, e?: EmailRow): PayloadInput {
       postedAt: (r.postedAt as Date | null) ?? null,
       firstSeenAt: r.firstSeenAt as Date,
       descriptionText: (r.descriptionText as string | null) ?? null,
+      places: r.places ?? null,
     },
     facts: r.facts ?? null,
     post:
@@ -475,7 +480,8 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
       // turned off, or off and on again after the job was first seen, sends nothing. A test
       // row has no job and always goes. An emailed delivery (hand or auto) is exempt: the
       // email already went out and the webhook reports that fact, like the emailed branch of
-      // email_settle_webhook.
+      // email_settle_webhook. For a folded job only the sightings of the places that fit the
+      // profile count (the match's fitSources, as webhook_enqueue_match reads them).
       let mayAct = true;
       if (
         webhook?.enabled &&
@@ -483,8 +489,9 @@ export class PrismaWebhooksRepository extends WebhooksRepository {
         row.trigger !== 'emailed'
       ) {
         const [check] = await tx.query(
-          raw.sql`SELECT public.profile_job_may_act(d."profileId", d."jobId") AS "mayAct"
-            FROM webhook_deliveries d WHERE d.id = ${deliveryId}::uuid`
+          raw.sql`SELECT public.profile_job_may_act(d."profileId", d."jobId", m."fitSources") AS "mayAct"
+            FROM webhook_deliveries d LEFT JOIN job_matches m ON m.id = d."matchId"
+            WHERE d.id = ${deliveryId}::uuid`
             .returnsRow({ mayAct: BOOL })
             .build(),
         );

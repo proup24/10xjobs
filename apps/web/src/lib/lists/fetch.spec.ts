@@ -180,6 +180,33 @@ describe('fetchListPage', () => {
     expect(r.jobs.map((j) => j.jobId)).toEqual(['A', 'B', 'C']);
   });
 
+  it("a job is timed by the page's posted key: its earliest fitting place's time when that differs", async () => {
+    const own = hoursAgo(21 * 24);
+    // The job's own effective posted time: its published date at 00:00 UTC.
+    const ownDay = `${own.slice(0, 10)}T00:00:00.000Z`;
+    const place = hoursAgo(1);
+    const { supabase } = stub({
+      match_list_page: () =>
+        page(['A', 'B']).map((r) => ({
+          ...r,
+          // A: a place posted an hour ago fits; B: no place times, the job's own time.
+          k1: r.jobId === 'A' ? place : ownDay,
+          k2: r.jobId === 'A' ? place : ownDay,
+        })),
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) =>
+          matchRow({ jobId, postedAt: null, publishedAt: own.slice(0, 10) }),
+        ),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    const [a, b] = r.jobs;
+    expect(a.postedAt.toISOString()).toBe(place);
+    expect(a.postedExact).toBe(true);
+    // B keeps the job's own (date-only) time, and is never "New".
+    expect(b.postedAt.toISOString()).toBe(ownDay);
+    expect(b.postedExact).toBe(false);
+  });
+
   it('the cursor passes k1 and k2 through as the strings the rpc returned', async () => {
     const after = {
       tier: 2,

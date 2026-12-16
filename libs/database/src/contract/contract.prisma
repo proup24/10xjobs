@@ -982,6 +982,8 @@ model NormalizedJob {
   fieldSources          Jsonb
   // Every post source's details ({ sources: PostDetail[] }); null on a job with no post source.
   postSources           Jsonb?
+  // Every counted source's place (PlaceEntry[], first seen first); null on a post and until the job is next remerged.
+  places                Jsonb?
   firstSeenAt           TimestamptzJsDate(3)
   lastSeenAt            TimestamptzJsDate(3)
   processingStatus      String?
@@ -1456,6 +1458,15 @@ model JobMatch {
   eligibilityVersion Int?
   // The location tier the decision recorded (1 to 4); null on rows decided before tiers.
   locationTier       SmallInt?
+  // A job posted in several places (normalized_jobs.places): the raw items of the places
+  // that fit this profile, and the earliest posted (open places first) and first-seen
+  // times among them. Set only on qualified and review rows; null when the job's own times
+  // apply (one place, no place or every place fits, or a row decided before them).
+  // placePostedAt may be null while placeFirstSeenAt is set: readers then fall back to the
+  // job's effective posted time (posted, else the published date, else first seen).
+  fitSources         Uuid[]?
+  placePostedAt      TimestamptzJsDate(3)?
+  placeFirstSeenAt   TimestamptzJsDate(3)?
   reviews            MatchReview[]
   webhookDeliveries  WebhookDelivery[]
   emailSends         EmailSend[]

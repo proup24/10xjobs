@@ -200,6 +200,7 @@ async function remerge(tx: DatabaseTransaction, jobId: string): Promise<void> {
       record: version.record as unknown as NormalizedRecord,
       lastSeenAt: raw.lastSeenAt,
       createdAt: raw.createdAt,
+      firstSeenAt: item.firstSeenAt,
     };
   });
   const merged = mergeSources(merge);
@@ -220,6 +221,7 @@ async function remerge(tx: DatabaseTransaction, jobId: string): Promise<void> {
     companyId,
     fieldSources: merged.fieldSources as unknown as Json,
     postSources: merged.postSources as unknown as Json | null,
+    places: merged.places as unknown as Json | null,
     firstSeenAt: counted.map((i) => i.firstSeenAt).reduce(min),
     lastSeenAt: counted.map((i) => i.lastSeenAt).reduce(max),
     normalizerVersion: NORMALIZER_VERSION,

@@ -8,7 +8,7 @@ A delivery is created for a profile and a job when all of these hold:
 
 - Your webhook is on.
 - The match becomes `qualified` for the first time for that profile and job, or you approve a review as qualified.
-- The job is new: it was first seen after the profile was published and after you turned the webhook on. Old jobs that only qualify after a profile edit or a rule change are not sent, and nothing is backfilled.
+- The job is new: it was first seen after the profile was published and after you turned the webhook on. For a role posted in several places, only the places that fit the profile count: a job first seen in the US weeks ago that is now also posted in Canada is new for a Canada-only profile. Old jobs that only qualify after a profile edit or a rule change are not sent, and nothing is backfilled.
 - That profile and job were not sent before. Re-decisions, rematches and a match that flips from qualified to rejected and back never send again. Merges count too: when two listings are merged into one job, the job is not sent again for a profile that already got any of them.
 
 A role named in a LinkedIn post (a social post on the Social posts page) is sent like a listing, with these extra rules:
@@ -73,6 +73,14 @@ There are two events:
     "applyUrl": "https://acme.example/jobs/1",
     "postedAt": "2026-11-15T08:00:00.000Z",
     "firstSeenAt": "2026-11-15T09:30:00.000Z",
+    "places": [
+      {
+        "location": "Germany",
+        "applyUrl": "https://acme.example/jobs/1",
+        "postingUrl": "https://www.linkedin.com/jobs/view/...",
+        "closed": false
+      }
+    ],
     "locations": [{ "arrangement": "remote", "places": ["Europe"] }],
     "seniority": "senior",
     "contractType": "full_time",
@@ -109,6 +117,7 @@ For a role found in a social post, `job.source` is `social_post` and `post` desc
 - `trigger` is `decision` (the engine qualified it), `review` (you approved it), `emailed` (the application email was sent; the event is `post.applied`) or `not_emailed` (the email did not go; the event is `match.qualified`).
 - `email` is `null` except for `post.applied`, where it is `{ "address": "<where it went>", "sentAt": "<ISO time>", "source": "auto" | "hand", "threadId": "<Gmail thread id>" | null }`. The address is the one written in the post.
 - `post.notEmailed` is `null` except for a `not_emailed` delivery, where it is `{ "reason": "<code>" }`: the code that stopped the email (the same codes the Social posts page shows; a held email gives its hold reason: `needs_answers`, `draft_failed`, `translation_failed`, `check_failed` or `wrong_language`), `may_have_been_sent` (the send failed but may have gone out: check your sent mail before applying), or `failed` (the send failed and did not go out). A listing has no `post`, so no `post.notEmailed`.
+- `job.places` lists every place the role is posted in, first seen first: each with its `location` (as the source wrote it, or `null`), `applyUrl`, `postingUrl` and whether it is `closed`. It is an empty list for a social post and for a listing not yet rebuilt with places. When only some of the places fit the profile, one of them is chosen: an open place before a closed one, then the earliest posted, then the earliest first seen. `job.postingUrl` is that place's, and `job.applyUrl` is that place's apply link, or the job's own when the place has none, so you apply through a place that fits you; otherwise both are the job's own. `job.postedAt` and `job.firstSeenAt` are always the job's own.
 - `job.source` is `job_board` for a listing and `social_post` for a role named in a LinkedIn post. `post` is `null` for a listing.
 - `post.author` is who wrote the post (for a share, the original's author), or `null` when unknown. `post.sharers` lists who shared it, oldest first, and is empty for a post seen only first-hand. `post.howToApply.kinds` holds what the post asks for (`email`, `external_link`, `linkedin_job`, `connect_dm_comment` or `unstated`); `email` is the stated contact address or `null`; `links` are the apply links it gives. `post.rescued` is always `false`: a rescued post is never sent.
 - A post role's facts (`locations`, `seniority`, ...) come from the post and are `null` when it does not state them, which is common.
@@ -117,6 +126,7 @@ For a role found in a social post, `job.source` is `social_post` and `post` desc
 - `description` is the listing text (for a social post, the post text the role was read from), cut at 20 000 characters.
 - The body is built once, at the first attempt, and every retry sends the same bytes.
 - `email` and `post.notEmailed` were added within version 1 (`email: null` and `post.notEmailed: null` in every other payload), and so were the `post.applied` event and the two triggers. A `post.applied` or `not_emailed` delivery is built from the email's outcome, so it is sent even when the match has since been decided differently.
+- `job.places` was added within version 1.
 - New fields can appear within version 1. A removed or renamed field bumps `version`.
 
 ## Verify the signature
