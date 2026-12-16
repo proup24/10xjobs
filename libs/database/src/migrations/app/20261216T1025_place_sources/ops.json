@@ -1,0 +1,109 @@
+[
+  {
+    "id": "column.public.job_decisions.placeSources",
+    "label": "Add column \"placeSources\" to \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "placeSources",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"placeSources\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "placeSources"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"placeSources\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"placeSources\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" ADD COLUMN \"placeSources\" uuid[]"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"placeSources\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "placeSources"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"placeSources\" on \"job_decisions\""
+        }
+      },
+      {
+        "description": "verify column \"placeSources\" has type \"uuid[]\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "placeSources",
+          "uuid[]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.job_decisions.job_decisions_placeSources_elem_not_null_4b91a97c",
+    "label": "Add check constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_decisions_placeSources_elem_not_null_4b91a97c",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_decisions_placeSources_elem_not_null_4b91a97c",
+          "public",
+          "\"public\".\"job_decisions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\"",
+        "sql": "ALTER TABLE \"public\".\"job_decisions\" ADD CONSTRAINT \"job_decisions_placeSources_elem_not_null_4b91a97c\" CHECK (array_position(\"placeSources\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"job_decisions_placeSources_elem_not_null_4b91a97c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "job_decisions_placeSources_elem_not_null_4b91a97c",
+          "public",
+          "\"public\".\"job_decisions\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

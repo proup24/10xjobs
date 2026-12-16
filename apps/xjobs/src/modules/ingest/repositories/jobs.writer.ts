@@ -19,7 +19,9 @@ import {
   type NormalizedRecord,
   type ProcessingState,
 } from '../normalize';
+import { foldBlockKey } from '../normalize/role-fold';
 import { upsertCompany } from './companies.writer';
+import { lockFoldClosure, settleFold, stillFolds } from './fold.writer';
 
 /** What linking one raw item to its job did. */
 export type LinkOutcome =
@@ -49,7 +51,7 @@ type JobPatch = Partial<Omit<NormalizedJobRow, 'id'>>;
 const min = (a: Date, b: Date) => (a < b ? a : b);
 const max = (a: Date, b: Date) => (a > b ? a : b);
 
-function processingOf(job: NormalizedJobRow): ProcessingState {
+export function processingOf(job: NormalizedJobRow): ProcessingState {
   return {
     status: job.processingStatus as ProcessingState['status'],
     reason: job.processingReason as ProcessingState['reason'],
@@ -57,7 +59,7 @@ function processingOf(job: NormalizedJobRow): ProcessingState {
   };
 }
 
-function processingColumns(state: ProcessingState): JobPatch {
+export function processingColumns(state: ProcessingState): JobPatch {
   return {
     processingStatus: state.status,
     processingReason: state.reason,
@@ -127,7 +129,7 @@ function found<T>(value: T | undefined | null, what: string): T {
 }
 
 /** The normalized row of a raw version at the current normalizer version. */
-async function normalizedVersion(
+export async function normalizedVersion(
   tx: DatabaseTransaction,
   input: { latestVersionId: string; channel: Channel; sourceKey: string },
 ) {
@@ -153,12 +155,14 @@ async function normalizedVersion(
           reason: result.invalid,
           record: null,
           jobKey: null,
+          foldBlockKey: null,
         }
       : {
           status: 'valid',
           reason: null,
           record: result.record as unknown as Json,
           jobKey: jobKey(input.channel, input.sourceKey, result.record),
+          foldBlockKey: foldBlockKey(result.record),
         }),
   });
 }
@@ -167,7 +171,10 @@ async function normalizedVersion(
  * Rewrites a job's fields and seen times from its current sources. Seen times
  * are those of its raw items, so they stay correct after moves and rebuilds.
  */
-async function remerge(tx: DatabaseTransaction, jobId: string): Promise<void> {
+export async function remerge(
+  tx: DatabaseTransaction,
+  jobId: string,
+): Promise<void> {
   const { orm } = tx;
   const links = await orm.public.NormalizedJobSource.where({ jobId }).all();
   if (links.length === 0) return;
@@ -391,25 +398,86 @@ async function renamed(
   return { ...old, jobKey: key };
 }
 
+/** Sets the job_decisions_place_sources trigger's carry mode for the rest of the transaction. */
+async function setCarry(tx: DatabaseTransaction, on: boolean): Promise<void> {
+  await tx.query(
+    tx.raw
+      .sql`SELECT set_config('xjobs.carry_place_sources', ${on ? 'on' : ''}::text, true) AS ok`
+      .returnsRow({ ok: 'pg/text@1' })
+      .build(),
+  );
+}
+
+/**
+ * Runs `fn` in the job_decisions_place_sources trigger's carry mode: a decision
+ * written keeps the "placeSources" it is written with (the places its user
+ * saw) instead of taking its new job's. Carry mode is off again after, even
+ * when `fn` throws.
+ */
+async function withCarry(
+  tx: DatabaseTransaction,
+  fn: () => Promise<void>,
+): Promise<void> {
+  await setCarry(tx, true);
+  let failed = false;
+  try {
+    await fn();
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    // After a failed statement the transaction is aborted (the setting ends with it), so
+    // the reset may fail too; it must not hide the first error.
+    if (failed) await setCarry(tx, false).catch(() => undefined);
+    else await setCarry(tx, false);
+  }
+}
+
 /**
  * Moves every user's decision on a job that merged away to the job it merged
  * into (viewed marks move too, see moveViews). A user with a decision on both
  * keeps one: applied beats dismissed beats expired, otherwise the newer
  * decision wins, and on a tie the target's stays.
+ *
+ * A decision keeps the places its user saw ("placeSources"), never the target's
+ * current ones. A user with a decision on both saw both lists, so the kept one
+ * holds both. A decision from before the lists (null) saw `seenRawItemId`, the
+ * left job's last source; on the target, the sources linked before it.
  */
 async function moveDecisions(
   tx: DatabaseTransaction,
   fromJobId: string,
   toJobId: string,
+  seenRawItemId: string,
 ): Promise<void> {
-  await tx.execute(
-    tx.raw.sql`WITH moved AS (
+  await withCarry(tx, async () => {
+    // Only "placeSources" changes here, so the trigger (status, reason) does not fire.
+    await tx.execute(
+      tx.raw.sql`UPDATE public.job_decisions t
+      SET "placeSources" = ARRAY(
+        SELECT DISTINCT x FROM unnest(
+          COALESCE(t."placeSources", ARRAY(
+            SELECT s."rawItemId" FROM public.normalized_job_sources s
+            WHERE s."jobId" = t."jobId" AND s."linkedAt" <= t."decidedAt"))
+          || COALESCE(f."placeSources", ARRAY[${seenRawItemId}::uuid])) x
+        ORDER BY x)
+      FROM public.job_decisions f
+      WHERE f."jobId" = ${fromJobId}::uuid AND t."jobId" = ${toJobId}::uuid
+        AND t."userId" = f."userId"`
+        .affectedCount()
+        .build(),
+    );
+    await tx.execute(
+      tx.raw.sql`WITH moved AS (
         DELETE FROM public.job_decisions WHERE "jobId" = ${fromJobId}::uuid
-        RETURNING "userId", status, reason, note, "decidedAt", "matchSnapshot", source
+        RETURNING "userId", status, reason, note, "decidedAt", "matchSnapshot", source,
+          COALESCE("placeSources", ARRAY[${seenRawItemId}::uuid]) AS "placeSources"
       )
       INSERT INTO public.job_decisions
-        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source)
-      SELECT "userId", ${toJobId}::uuid, status, reason, note, "decidedAt", "matchSnapshot", source
+        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source,
+         "placeSources")
+      SELECT "userId", ${toJobId}::uuid, status, reason, note, "decidedAt", "matchSnapshot", source,
+        "placeSources"
       FROM moved
       ON CONFLICT ("userId", "jobId") DO UPDATE SET
         status = EXCLUDED.status,
@@ -424,9 +492,10 @@ async function moveDecisions(
         OR ((CASE EXCLUDED.status WHEN 'applied' THEN 3 WHEN 'dismissed' THEN 2 ELSE 1 END)
           = (CASE job_decisions.status WHEN 'applied' THEN 3 WHEN 'dismissed' THEN 2 ELSE 1 END)
           AND EXCLUDED."decidedAt" > job_decisions."decidedAt")`
-      .affectedCount()
-      .build(),
-  );
+        .affectedCount()
+        .build(),
+    );
+  });
 }
 
 /**
@@ -461,12 +530,14 @@ async function moveViews(
  * merged). Where the user already decided on the revived job, that decision
  * stays.
  */
-async function copyDecisionsBack(
+export async function copyDecisionsBack(
   tx: DatabaseTransaction,
   jobId: string,
 ): Promise<void> {
-  await tx.execute(
-    tx.raw.sql`WITH RECURSIVE chain AS (
+  // The copies keep the places their user saw (moveDecisions).
+  await withCarry(tx, async () => {
+    await tx.execute(
+      tx.raw.sql`WITH RECURSIVE chain AS (
         SELECT j.id, j.status, j."mergedIntoId", 0 AS depth
         FROM normalized_jobs j WHERE j.id = ${jobId}::uuid
         UNION ALL
@@ -477,13 +548,16 @@ async function copyDecisionsBack(
         SELECT id FROM chain WHERE depth > 0 ORDER BY depth DESC LIMIT 1
       )
       INSERT INTO job_decisions
-        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source)
-      SELECT d."userId", ${jobId}::uuid, d.status, d.reason, d.note, d."decidedAt", d."matchSnapshot", d.source
+        ("userId", "jobId", status, reason, note, "decidedAt", "matchSnapshot", source,
+         "placeSources")
+      SELECT d."userId", ${jobId}::uuid, d.status, d.reason, d.note, d."decidedAt", d."matchSnapshot", d.source,
+        d."placeSources"
       FROM job_decisions d JOIN root ON d."jobId" = root.id
       ON CONFLICT DO NOTHING`
-      .affectedCount()
-      .build(),
-  );
+        .affectedCount()
+        .build(),
+    );
+  });
 }
 
 /**
@@ -492,7 +566,7 @@ async function copyDecisionsBack(
  * copyDecisionsBack. Where the user already viewed the revived job, that mark
  * stays.
  */
-async function copyViewsBack(
+export async function copyViewsBack(
   tx: DatabaseTransaction,
   jobId: string,
 ): Promise<void> {
@@ -523,7 +597,7 @@ async function copyViewsBack(
  * fallback key, the most recent version with a posting key wins. Derived from
  * stored versions only, so a rebuild gives the same answer.
  */
-async function effectiveKey(
+export async function effectiveKey(
   tx: DatabaseTransaction,
   item: {
     id: string;
@@ -557,17 +631,19 @@ async function effectiveKey(
 /**
  * Moves one source row from its job to `toJobId`, then settles the job it
  * left: re-merged when other sources remain, else merged into `toJobId` with
- * every user's decisions and views (a post job's role jobs are archived). Returns the left job's processing state
- * when it was `pending`, for the caller to carry over; the target is not
- * re-merged here.
+ * every user's decisions and views (a post job's role jobs are archived), and
+ * `mergeReason` recorded (null for a key merge, 'fold' for the role fold).
+ * Returns the left job's processing state when it was `pending`, for the
+ * caller to carry over; the target is not re-merged here.
  */
-async function leaveJob(
+export async function leaveJob(
   tx: DatabaseTransaction,
   input: {
     link: { id: string; jobId: string };
     toJobId: string;
     normalizedVersionId: string;
     linkedAt: Date;
+    mergeReason?: 'fold';
   },
 ): Promise<ProcessingState | null> {
   const { orm } = tx;
@@ -592,13 +668,18 @@ async function leaveJob(
   await orm.public.NormalizedJob.where({ id: old.id }).updateAll({
     status: 'merged',
     mergedIntoId: input.toJobId,
+    mergeReason: input.mergeReason ?? null,
     ...(old.processingStatus === 'pending'
       ? processingColumns({ status: null, reason: null, requestedAt: null })
       : {}),
   });
   // A merged post job's roles are read again from the job it merged into.
   if (old.kind === 'post') await archivePostRoleJobs(tx, [old.id]);
-  await moveDecisions(tx, old.id, input.toJobId);
+  const moved = found(
+    await orm.public.NormalizedJobSource.where({ id: input.link.id }).first(),
+    'moved source',
+  );
+  await moveDecisions(tx, old.id, input.toJobId, moved.rawItemId);
   await moveViews(tx, old.id, input.toJobId);
   const oldState = processingOf(old);
   return oldState.status === 'pending' ? oldState : null;
@@ -729,10 +810,36 @@ export async function linkJob(
   const link = await orm.public.NormalizedJobSource.where({
     rawItemId: input.rawItemId,
   }).first();
+  // Lock order: the LinkedIn id, the raw item, the role-fold blocks (sorted),
+  // then job rows. The blocks are locked before any job row, from a plain read
+  // of what the link will touch; settleFold locks a block found only later.
+  const foldable = item.kind === 'job' && record.kind === 'job';
+  const folds = foldable
+    ? await lockFoldClosure(tx, {
+        blocks: [version.foldBlockKey],
+        jobs: await foldSeedJobs(tx, key, link?.jobId ?? null),
+      })
+    : null;
   let job =
     (await orm.public.NormalizedJob.where({ jobKey: key })
       .forNoKeyUpdate()
       .first()) ?? (link ? await renamed(tx, link.jobId, item, key) : null);
+  // A copy folded into another job links straight to the job it folded into
+  // while it still folds there; a copy that no longer does revives its own job
+  // below, so its sighting never touches the root's processing state.
+  if (job?.status === 'merged' && job.mergeReason === 'fold') {
+    const root = await foldRoot(tx, job.id, true);
+    if (
+      root &&
+      (await stillFolds(tx, {
+        rawItemId: input.rawItemId,
+        record,
+        key,
+        rootId: root.id,
+      }))
+    )
+      job = root;
+  }
   const created = !job;
   if (!job)
     job = await orm.public.NormalizedJob.create({
@@ -749,15 +856,32 @@ export async function linkJob(
     });
   else if (job.status === 'merged') {
     // A job whose sources all left gets one back: it is a job again, with a
-    // copy of the decisions and views that moved away with it.
+    // copy of the decisions and views that moved away with it. A folded copy
+    // that no longer folds is sent to Process as new, as settleFold sends a
+    // job it revives.
     if (job.mergedIntoId) {
       await copyDecisionsBack(tx, job.id);
       await copyViewsBack(tx, job.id);
     }
+    const unfolded =
+      job.mergeReason === 'fold'
+        ? processingColumns({
+            status: 'pending',
+            reason: 'new',
+            requestedAt: input.observedAt,
+          })
+        : {};
     await orm.public.NormalizedJob.where({ id: job.id }).updateAll({
       status: 'active',
       mergedIntoId: null,
+      mergeReason: null,
+      ...unfolded,
     });
+    if (job.mergeReason === 'fold')
+      job = found(
+        await orm.public.NormalizedJob.where({ id: job.id }).first(),
+        'revived job',
+      );
   }
   const before = job;
   // harvestapi's first sighting of this posting: its item was never linked,
@@ -849,10 +973,74 @@ export async function linkJob(
     await orm.public.NormalizedJob.where({ id: job.id }).updateAll(
       processingColumns(next),
     );
+  if (folds) {
+    const settled = await settleFold(
+      tx,
+      input.rawItemId,
+      input.observedAt,
+      folds,
+    );
+    const final = await orm.public.NormalizedJob.where({
+      id: settled.jobId,
+    }).first();
+    const stays = settled.jobId === job.id;
+    return {
+      jobId: settled.jobId,
+      created: stays ? created : settled.created,
+      reopened: stays && changed && next.reason === 'reopened',
+      pending: final?.processingStatus === 'pending',
+    };
+  }
   return {
     jobId: job.id,
     created,
     reopened: changed && next.reason === 'reopened',
     pending: (changed ? next : current).status === 'pending',
   };
+}
+
+/**
+ * The active job at the end of `jobId`'s mergedIntoId chain (at most 10
+ * steps, as copyDecisionsBack), locked when `lock`; null when the chain ends
+ * on no active job.
+ */
+export async function foldRoot(
+  tx: DatabaseTransaction,
+  jobId: string,
+  lock: boolean,
+): Promise<NormalizedJobRow | null> {
+  let id: string | null = jobId;
+  for (let depth = 0; id && depth <= 10; depth++) {
+    const row: NormalizedJobRow | undefined | null =
+      await tx.orm.public.NormalizedJob.where({
+        id,
+      }).first();
+    if (!row) return null;
+    if (row.status === 'active')
+      return lock
+        ? ((await tx.orm.public.NormalizedJob.where({ id: row.id })
+            .forNoKeyUpdate()
+            .first()) ?? null)
+        : row;
+    id = row.mergedIntoId;
+  }
+  return null;
+}
+
+/** The jobs a link may touch, by plain reads: the item's job, the key's job and its fold root. */
+async function foldSeedJobs(
+  tx: DatabaseTransaction,
+  key: string,
+  linkedJobId: string | null,
+): Promise<string[]> {
+  const keyed = await tx.orm.public.NormalizedJob.where({
+    jobKey: key,
+  }).first();
+  const root =
+    keyed?.status === 'merged' && keyed.mergeReason === 'fold'
+      ? await foldRoot(tx, keyed.id, false)
+      : null;
+  return [linkedJobId, keyed?.id, root?.id].filter(
+    (id): id is string => typeof id === 'string',
+  );
 }

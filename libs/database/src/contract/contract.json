@@ -3421,6 +3421,16 @@
                   "kind": "scalar"
                 }
               },
+              "placeSources": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "reason": {
                 "nullable": true,
                 "type": {
@@ -3513,6 +3523,9 @@
                 },
                 "note": {
                   "column": "note"
+                },
+                "placeSources": {
+                  "column": "placeSources"
                 },
                 "reason": {
                   "column": "reason"
@@ -5350,6 +5363,13 @@
                   "kind": "scalar"
                 }
               },
+              "mergeReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "mergedIntoId": {
                 "nullable": true,
                 "type": {
@@ -5964,6 +5984,9 @@
                 "location": {
                   "column": "location"
                 },
+                "mergeReason": {
+                  "column": "mergeReason"
+                },
                 "mergedIntoId": {
                   "column": "mergedIntoId"
                 },
@@ -6196,6 +6219,13 @@
                   }
                 }
               },
+              "foldBlockKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -6268,6 +6298,9 @@
               "fields": {
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "foldBlockKey": {
+                  "column": "foldBlockKey"
                 },
                 "id": {
                   "column": "id"
@@ -13793,6 +13826,11 @@
                   "prefix": "job_decisions_note_length"
                 },
                 {
+                  "expression": "array_position(\"placeSources\", NULL) IS NULL",
+                  "name": "job_decisions_placeSources_elem_not_null_4b91a97c",
+                  "prefix": "job_decisions_placeSources_elem_not_null"
+                },
+                {
                   "expression": "reason IS NULL OR reason IN ('role','seniority','location','stack','salary','contract','languages','work_authorization','company','other','blocked_author')",
                   "name": "job_decisions_reason_4667154e",
                   "prefix": "job_decisions_reason"
@@ -13855,6 +13893,14 @@
                 "note": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": true
+                },
+                "placeSources": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "many": {
+                    "elementNullable": false
+                  },
                   "nullable": true
                 },
                 "reason": {
@@ -15606,6 +15652,11 @@
                   "prefix": "normalized_jobs_linkKeys_elem_not_null"
                 },
                 {
+                  "expression": "\"mergeReason\" IS NULL OR (\"mergeReason\" IN ('fold') AND status = 'merged')",
+                  "name": "normalized_jobs_merge_reason_e41a349f",
+                  "prefix": "normalized_jobs_merge_reason"
+                },
+                {
                   "expression": "(status = 'merged') = (\"mergedIntoId\" IS NOT NULL)",
                   "name": "normalized_jobs_merged_into_49ee8511",
                   "prefix": "normalized_jobs_merged_into"
@@ -15621,8 +15672,8 @@
                   "prefix": "normalized_jobs_processing_attempts"
                 },
                 {
-                  "expression": "\"processingReason\" IS NULL OR \"processingReason\" IN ('new', 'reopened', 'joined')",
-                  "name": "normalized_jobs_processing_reason_e7149f39",
+                  "expression": "\"processingReason\" IS NULL OR \"processingReason\" IN ('new', 'reopened', 'joined', 'folded')",
+                  "name": "normalized_jobs_processing_reason_4ee8fa71",
                   "prefix": "normalized_jobs_processing_reason"
                 },
                 {
@@ -15801,6 +15852,11 @@
                   "nullable": true
                 },
                 "location": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "mergeReason": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -16186,6 +16242,11 @@
                     "precision": 3
                   }
                 },
+                "foldBlockKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -16245,6 +16306,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "foldBlockKey"
+                  ],
+                  "name": "normalized_versions_fold_block_4bf10376",
+                  "prefix": "normalized_versions_fold_block",
+                  "unique": false,
+                  "where": "\"foldBlockKey\" IS NOT NULL"
+                },
                 {
                   "columns": [
                     "rawVersionId"
@@ -19719,7 +19789,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9"
+    "storageHash": "bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64"
   },
   "execution": {
     "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",

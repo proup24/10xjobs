@@ -375,6 +375,15 @@ describe('mergeSources places', () => {
     expect(merged.places).toBeNull();
   });
 
+  it('leaves a post source out of a listing job', () => {
+    const merged = mergeSources([
+      source('li-1', Channel.LINKEDIN_JOB_BOARD, {}),
+      source('post-1', Channel.LINKEDIN_POSTS, { kind: 'post' }),
+    ]);
+    expect(merged.record.kind).toBe('job');
+    expect(merged.places?.map((p) => p.rawItemId)).toEqual(['li-1']);
+  });
+
   it('leaves a trial source out next to a harvestapi one', () => {
     const merged = mergeSources([
       source('li-1', Channel.LINKEDIN_JOB_BOARD, {}),

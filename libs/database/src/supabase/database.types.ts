@@ -1001,6 +1001,7 @@ export type Database = {
           jobId: string;
           matchSnapshot: Json | null;
           note: string | null;
+          placeSources: string[] | null;
           reason: string | null;
           source: string;
           status: string;
@@ -1015,6 +1016,7 @@ export type Database = {
           jobId: string;
           matchSnapshot?: Json | null;
           note?: string | null;
+          placeSources?: string[] | null;
           reason?: string | null;
           source?: string;
           status: string;
@@ -1028,6 +1030,7 @@ export type Database = {
           jobId?: string;
           matchSnapshot?: Json | null;
           note?: string | null;
+          placeSources?: string[] | null;
           reason?: string | null;
           source?: string;
           status?: string;
@@ -1643,6 +1646,7 @@ export type Database = {
           listingState: string | null;
           location: string | null;
           mergedIntoId: string | null;
+          mergeReason: string | null;
           normalizerVersion: number;
           parentJobId: string | null;
           places: Json | null;
@@ -1707,6 +1711,7 @@ export type Database = {
           listingState?: string | null;
           location?: string | null;
           mergedIntoId?: string | null;
+          mergeReason?: string | null;
           normalizerVersion: number;
           parentJobId?: string | null;
           places?: Json | null;
@@ -1770,6 +1775,7 @@ export type Database = {
           listingState?: string | null;
           location?: string | null;
           mergedIntoId?: string | null;
+          mergeReason?: string | null;
           normalizerVersion?: number;
           parentJobId?: string | null;
           places?: Json | null;
@@ -1838,6 +1844,7 @@ export type Database = {
       normalized_versions: {
         Row: {
           createdAt: string;
+          foldBlockKey: string | null;
           id: string;
           jobKey: string | null;
           normalizerVersion: number;
@@ -1849,6 +1856,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           createdAt?: string;
+          foldBlockKey?: string | null;
           id: string;
           jobKey?: string | null;
           normalizerVersion: number;
@@ -1859,6 +1867,7 @@ export type Database = {
         };
         Update: {
           createdAt?: string;
+          foldBlockKey?: string | null;
           id?: string;
           jobKey?: string | null;
           normalizerVersion?: number;
@@ -3084,6 +3093,10 @@ export type Database = {
       create_profile_from_setup: {
         Args: { p_profile: Json; p_skills: Json };
         Returns: string;
+      };
+      drop_unseen_location_dismissal: {
+        Args: { p_match: string };
+        Returns: boolean;
       };
       effective_posted_at: {
         Args: {

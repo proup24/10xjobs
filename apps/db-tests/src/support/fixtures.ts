@@ -502,6 +502,42 @@ export const seedJobSource = (
     new Date().toISOString(),
   );
 
+/**
+ * A role-fold copy on `jobId`: a source whose own key names a job merged into `jobId` by the
+ * role fold (`mergeReason = 'fold'`), as a fold leaves a copy it moved. Returns its raw item id.
+ */
+export async function seedFoldCopy(jobId: string): Promise<string> {
+  const ownKey = `test:${randomUUID()}`;
+  await insertDetailedJob('merged', jobId, ownKey);
+  const { error } = await admin()
+    .from('normalized_jobs')
+    .update({ mergeReason: 'fold' })
+    .eq('jobKey', ownKey);
+  if (error) throw new Error(`Could not mark the fold: ${error.message}`);
+  return seedSourceChain(
+    jobId,
+    ownKey,
+    'LINKEDIN_JOB_BOARD',
+    new Date().toISOString(),
+  );
+}
+
+/** A second source of the same posting on `jobId` (its own key is the job's, as a key merge links it). */
+export async function seedSamePosting(jobId: string): Promise<string> {
+  const { data, error } = await admin()
+    .from('normalized_jobs')
+    .select('jobKey')
+    .eq('id', jobId)
+    .single();
+  if (error) throw new Error(`Could not read the job: ${error.message}`);
+  return seedSourceChain(
+    jobId,
+    data.jobKey as string,
+    'LINKEDIN_JOB_BOARD_BEBITY',
+    new Date().toISOString(),
+  );
+}
+
 export type Posting = {
   title: string;
   location?: string | null;

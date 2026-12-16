@@ -1002,7 +1002,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(13);
+    expect(facts.version).toBe(14);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',
@@ -1650,6 +1650,34 @@ describe('combineFacts with several listing places', () => {
       { ...nairobi, cityId: null },
       canada,
     ]);
+  });
+
+  it('a hybrid-or-remote opening with no office widens its scope places', () => {
+    const { facts } = combine(
+      v5({
+        arrangements: ['remote', 'hybrid'],
+        quote: 'based in Kenya',
+        scope: { kind: 'stated', places: [kenya], quote: 'based in Kenya' },
+      }),
+      several({ places: [nairobi, toronto] }),
+    );
+    expect(facts.openings[0].scope).toMatchObject({
+      kind: 'stated',
+      places: [kenya, nairobi, toronto],
+    });
+    expect(facts.openings[0].places).toEqual([nairobi, toronto]);
+  });
+
+  it('a hybrid-or-remote opening with one listing place keeps its scope', () => {
+    const { facts } = combine(
+      v5({
+        arrangements: ['remote', 'hybrid'],
+        quote: 'based in Kenya',
+        scope: { kind: 'stated', places: [kenya], quote: 'based in Kenya' },
+      }),
+      listing({ places: [nairobi], locationText: 'Nairobi' }),
+    );
+    expect(facts.openings[0].scope.places).toEqual([kenya]);
   });
 
   it('a described region is never widened', () => {

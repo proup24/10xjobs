@@ -329,8 +329,12 @@ function combineOpenings(
     }
     if (o.places.length > 0)
       return places.length > 1 ? widenToListing(o, places, added, vocab) : o;
+    // No office place from the description: the listing's places are the office, and a
+    // scope the description names (a hybrid-or-remote opening) widens like any other.
+    const widened =
+      places.length > 1 ? widenToListing(o, places, added, vocab) : o;
     return {
-      ...o,
+      ...widened,
       places: [...places],
       quote: added,
       placesSource: 'linkedin',

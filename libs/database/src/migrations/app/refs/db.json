@@ -1,5 +1,5 @@
 {
-  "hash": "14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9",
+  "hash": "bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -115,6 +115,8 @@
     "job-place-times-keys-latest",
     "job-place-times-switch-helpers",
     "job-place-times-webhook-enqueue",
+    "place-sources-seen-before",
+    "merged-link-keys",
     "list-sort-week-page"
   ]
 }

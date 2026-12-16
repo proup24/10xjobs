@@ -42,7 +42,7 @@ export interface MergedJob {
   fieldSources: Partial<Record<keyof NormalizedRecord, string>>;
   /** Every post source's details, originals first; null when no source is a post. */
   postSources: { sources: PostDetail[] } | null;
-  /** Every counted source's place, first seen first; null when the job is a post. */
+  /** Every counted listing source's place (posts left out), first seen first; null when the job is a post. */
   places: PlaceEntry[] | null;
 }
 
@@ -179,7 +179,8 @@ export function mergeSources(sources: MergeSource[]): MergedJob {
   }
   const places =
     record.kind === 'job'
-      ? [...ordered]
+      ? ordered
+          .filter((s) => s.record.kind === 'job')
           .sort(
             (a, b) =>
               a.firstSeenAt.getTime() - b.firstSeenAt.getTime() ||
