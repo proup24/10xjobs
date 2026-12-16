@@ -1459,9 +1459,11 @@ model JobMatch {
   // The location tier the decision recorded (1 to 4); null on rows decided before tiers.
   locationTier       SmallInt?
   // A job posted in several places (normalized_jobs.places): the raw items of the places
-  // that fit this profile, and the earliest posted and first-seen times among them. Set
-  // only on qualified and review rows; null when the job's own times apply (one place, no
-  // place fits, or a row decided before them).
+  // that fit this profile, and the earliest posted (open places first) and first-seen
+  // times among them. Set only on qualified and review rows; null when the job's own times
+  // apply (one place, no place or every place fits, or a row decided before them).
+  // placePostedAt may be null while placeFirstSeenAt is set: readers then fall back to the
+  // job's effective posted time (posted, else the published date, else first seen).
   fitSources         Uuid[]?
   placePostedAt      TimestamptzJsDate(3)?
   placeFirstSeenAt   TimestamptzJsDate(3)?

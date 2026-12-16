@@ -41,8 +41,11 @@ export interface StoredMatch extends Omit<Decision, 'locationTier'> {
   eligibilityVersion: number | null;
   /**
    * A job posted in several places: the raw items of the places that fit the profile, and
-   * the earliest posted and first-seen times among them (`fitPlaces`). Set only on
-   * qualified and review rows; null when the job's own times apply.
+   * the earliest posted (open places first) and first-seen times among them (`fitPlaces`).
+   * Set only on qualified and review rows; null when the job's own times apply.
+   * `placePostedAt` may be null while `placeFirstSeenAt` is set (no fitting place has a
+   * posted time): readers then fall back to the job's effective posted time (posted, else
+   * the published date, else first seen).
    */
   fitSources: string[] | null;
   placePostedAt: Date | null;

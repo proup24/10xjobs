@@ -345,9 +345,11 @@ describe('MatcherService', () => {
         placePostedAt: new Date('2026-11-12T10:00:00.000Z'),
         placeFirstSeenAt: new Date('2026-11-12T10:00:00.000Z'),
       });
+      // Every place fits a US and Canada profile: the job's own times apply.
       expect(rows.find((r) => r.profileId === 'profile-2')).toMatchObject({
-        fitSources: [US, CA],
-        placePostedAt: new Date('2026-11-01T10:00:00.000Z'),
+        fitSources: null,
+        placePostedAt: null,
+        placeFirstSeenAt: null,
       });
     });
 

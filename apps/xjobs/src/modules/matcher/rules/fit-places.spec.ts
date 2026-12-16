@@ -68,15 +68,56 @@ describe('fitPlaces', () => {
     });
   });
 
-  it('a US and Canada profile reads the earliest fitting place', () => {
+  it('a profile every place fits is null: the job behaves as today', () => {
     expect(
       fitPlaces(listingPlaces, entries, remoteProfile(['US', 'CA']), tierIdx, [
         Arrangement.remote,
       ]),
-    ).toEqual({
-      fitSources: [US_ID, CA_ID],
-      placePostedAt: new Date(NOW - 21 * DAY),
-      placeFirstSeenAt: new Date(NOW - 21 * DAY),
+    ).toBeNull();
+  });
+
+  describe('several fitting places', () => {
+    const CA2_ID = '00000000-0000-4000-8000-0000000000e3';
+    /** A second Canada place, posted and first seen a week ago. */
+    const ca2 = (closed: boolean) =>
+      entry(CA2_ID, {
+        countryCode: 'CA',
+        postedAt: iso(NOW - 7 * DAY),
+        firstSeenAt: iso(NOW - 7 * DAY),
+        closed,
+      });
+    const three: ListingPlace[] = [
+      ...listingPlaces,
+      { rawItemId: CA2_ID, place: { kind: 'country', code: 'CA' } },
+    ];
+    const run = (list: PlaceEntry[]) =>
+      fitPlaces(three, list, remoteProfile(['CA']), tierIdx, [
+        Arrangement.remote,
+      ]);
+
+    it('reads the earliest of the fitting places', () => {
+      expect(run([...entries, ca2(false)])).toEqual({
+        fitSources: [CA_ID, CA2_ID],
+        placePostedAt: new Date(NOW - 7 * DAY),
+        placeFirstSeenAt: new Date(NOW - 7 * DAY),
+      });
+    });
+
+    it('a closed place gives no posted time while one is open, but counts as seen', () => {
+      expect(run([...entries, ca2(true)])).toEqual({
+        fitSources: [CA_ID, CA2_ID],
+        placePostedAt: new Date(NOW - 2 * 3_600_000),
+        placeFirstSeenAt: new Date(NOW - 7 * DAY),
+      });
+    });
+
+    it('every fitting place closed reads them all', () => {
+      const closedCa = { ...entries[1], closed: true };
+      expect(run([entries[0], closedCa, ca2(true)])).toEqual({
+        fitSources: [CA_ID, CA2_ID],
+        placePostedAt: new Date(NOW - 7 * DAY),
+        placeFirstSeenAt: new Date(NOW - 7 * DAY),
+      });
     });
   });
 

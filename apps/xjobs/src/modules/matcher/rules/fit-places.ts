@@ -15,9 +15,12 @@ import type { Check, MatchProfile } from './types';
 export interface PlaceTimes {
   /** The fitting entries' raw item ids, in the job's order. */
   fitSources: string[];
-  /** The earliest posted time among them; null when none has one. */
+  /**
+   * The earliest posted time among the open ones (all of them when none is open), as the
+   * job's own posted time ignores closed sources; null when none has one.
+   */
   placePostedAt: Date | null;
-  /** The earliest first-seen time among them. */
+  /** The earliest first-seen time among all of them, open or closed: a sighting time. */
   placeFirstSeenAt: Date;
 }
 
@@ -77,8 +80,9 @@ function profilePlaces(
  * The places of a job posted in several places that fit the profile: a listing place fits
  * when it surely overlaps ('yes') one of the profile's places for one of `arrangements`.
  * Null (the job's own times apply) when the job has fewer than two places, when its facts
- * name no listing places, when the profile wants a place worldwide (every place fits), or
- * when no listing place fits (the job matched through its hiring scope, e.g. anywhere).
+ * name no listing places, when no listing place fits (the job matched through its hiring
+ * scope, e.g. anywhere), or when every place fits (e.g. a profile wanting a place
+ * worldwide): such a job behaves exactly as one with a single place.
  */
 export function fitPlaces(
   listingPlaces: ListingPlace[],
@@ -89,15 +93,15 @@ export function fitPlaces(
 ): PlaceTimes | null {
   if (entries.length < 2 || listingPlaces.length === 0) return null;
   const wanted = arrangements.flatMap((a) => profilePlaces(profile, a, idx));
-  if (wanted.some((p) => p.kind === 'worldwide')) return null;
   const fitting = new Set<string>();
   for (const { rawItemId, place } of listingPlaces)
     if (place && wanted.some((p) => overlaps(place, p, idx) === 'yes'))
       fitting.add(rawItemId);
   const fit = entries.filter((e) => fitting.has(e.rawItemId));
-  if (fit.length === 0) return null;
+  if (fit.length === 0 || fit.length === entries.length) return null;
   const earliest = (times: number[]) => Math.min(...times);
-  const posted = fit
+  const open = fit.filter((e) => !e.closed);
+  const posted = (open.length > 0 ? open : fit)
     .map((e) => e.postedAt)
     .filter((t): t is string => t !== null)
     .map((t) => Date.parse(t));
