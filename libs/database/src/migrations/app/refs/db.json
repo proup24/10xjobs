@@ -115,7 +115,7 @@
     "job-place-times-keys-latest",
     "job-place-times-switch-helpers",
     "job-place-times-webhook-enqueue",
-    "place-sources-seen-identity",
+    "place-sources-seen-before",
     "merged-link-keys"
   ]
 }

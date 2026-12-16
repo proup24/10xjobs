@@ -283,19 +283,34 @@ describe('drop_unseen_location_dismissal', () => {
     expect(await placeSourcesOf(a.id, job.jobId)).toEqual([kenya]);
   });
 
-  it('with no list, any source linked after the decision is unseen, a same-posting one too', async () => {
+  it('with no list, a same-posting source linked after the decision keeps it; a fold copy drops it', async () => {
     const id = await match(null);
     await dismiss('location');
     const twin = await seedSamePosting(job.jobId);
-    await withCatalog((c) =>
-      c.query(
+    await withCatalog(async (c) => {
+      await c.query(
         `UPDATE public.job_decisions SET "placeSources" = NULL, "decidedAt" = now() - interval '1 hour'
           WHERE "userId" = $1 AND "jobId" = $2`,
         [a.id, job.jobId],
-      ),
-    );
+      );
+      // Kenya was linked before the decision; the twin of its posting after it.
+      await c.query(
+        `UPDATE public.normalized_job_sources SET "linkedAt" = now() - interval '2 hours'
+          WHERE "rawItemId" = $1`,
+        [kenya],
+      );
+    });
     await setPlaceTimes(id, {
       fitSources: [twin],
+      placePostedAt: null,
+      placeFirstSeenAt: new Date().toISOString(),
+    });
+    expect(await drop(id)).toBe(false);
+    expect(await placeSourcesOf(a.id, job.jobId)).toBeNull();
+
+    const canada = await seedFoldCopy(job.jobId);
+    await setPlaceTimes(id, {
+      fitSources: [canada],
       placePostedAt: null,
       placeFirstSeenAt: new Date().toISOString(),
     });

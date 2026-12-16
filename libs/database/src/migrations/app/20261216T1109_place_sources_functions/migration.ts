@@ -12,7 +12,7 @@ import {
 } from '@prisma/orm-postgres/migration';
 
 // NOTE: this migration changes no contract (same start and end hash), so its invariant
-// (place-sources-seen-identity) in ../refs/db.json decides whether it runs. Advancing the `db` ref
+// (place-sources-seen-before) in ../refs/db.json decides whether it runs. Advancing the `db` ref
 // writes `invariants: []`; re-add every earlier invariant and this one.
 //
 // The column "placeSources" is added by 20261216T1025_place_sources.
@@ -36,7 +36,8 @@ import {
 //   so a second source of the same posting is seen and a fold survivor's own place, when the
 //   decision came from a folded copy, is not. With "placeSources" null (a decision from before
 //   this migration), a source is unseen when it was linked to the job
-//   (normalized_job_sources."linkedAt") after the decision's "decidedAt".
+//   (normalized_job_sources."linkedAt") after the decision's "decidedAt" and its identity
+//   differs from that of every source of the job linked at or before "decidedAt".
 //   On an update that leaves status and reason as they were, the trigger keeps the old list.
 //   Returns whether it deleted. Engine only (no grants); the matcher calls it for every qualified
 //   row before the email and webhook calls, in the same transaction.
@@ -93,6 +94,7 @@ ident AS (
     FROM m CROSS JOIN dec
     JOIN public.normalized_job_sources s
       ON s."rawItemId" = ANY (m.fit || COALESCE(dec."placeSources", '{}'::uuid[]))
+         OR s."jobId" = m."jobId"
     JOIN public.normalized_versions v ON v.id = s."normalizedVersionId"
     LEFT JOIN LATERAL (
       WITH RECURSIVE chain (id, keyMerged, next, depth) AS (
@@ -117,8 +119,13 @@ gone AS (
                 WHEN dec."placeSources" IS NOT NULL THEN NOT EXISTS (
                   SELECT 1 FROM ident pi
                    WHERE pi.raw = ANY (dec."placeSources") AND pi.who = fi.who)
-                -- A decision from before the list: a source linked after it is unseen.
+                -- A decision from before the list: a source linked after it is unseen,
+                -- unless a source of the job linked by then has the same identity.
                 ELSE fi."linkedAt" > dec."decidedAt"
+                     AND NOT EXISTS (
+                       SELECT 1 FROM ident ei
+                        WHERE ei."jobId" = m."jobId" AND ei."linkedAt" <= dec."decidedAt"
+                          AND ei.who = fi.who)
               END)
   RETURNING d.id
 )
@@ -134,7 +141,7 @@ export default class M extends Migration<Start, End> {
     return [
       rawSql({
         id: 'functions.place_sources_dismissals',
-        invariantId: 'place-sources-seen-identity',
+        invariantId: 'place-sources-seen-before',
         label:
           'job_decisions_place_sources trigger and drop_unseen_location_dismissal',
         operationClass: 'data',
