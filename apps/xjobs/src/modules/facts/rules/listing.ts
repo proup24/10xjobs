@@ -42,8 +42,8 @@ export interface ListingPlace {
 export interface ListingFacts {
   arrangement: string | null;
   /**
-   * Every place the listing names that resolves, the most specific only (no place that
-   * strictly contains another of them), deduplicated by `samePlace`, in order.
+   * Every place the listing names that resolves, the most specific only (no country
+   * holding a listed city), deduplicated by `samePlace`, in order.
    */
   places: ResolvedPlace[];
   /** One per entry of the row's `places`, in order; empty when the row has no list. */

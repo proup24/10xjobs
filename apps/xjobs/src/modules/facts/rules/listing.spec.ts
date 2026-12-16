@@ -320,7 +320,7 @@ describe('listingFacts of several places', () => {
       ]);
     });
 
-    it('a listed country drops the region holding it', () => {
+    it('a region is kept beside a listed country: it states the hiring area', () => {
       const facts = listingFacts(
         row({
           places: [
@@ -330,7 +330,10 @@ describe('listingFacts of several places', () => {
         }),
         deVocab,
       );
-      expect(facts.places).toEqual([{ kind: 'country', code: 'FR' }]);
+      expect(facts.places).toEqual([
+        { kind: 'region', code: 'EU' },
+        { kind: 'country', code: 'FR' },
+      ]);
     });
 
     it('places that do not hold each other are all kept', () => {

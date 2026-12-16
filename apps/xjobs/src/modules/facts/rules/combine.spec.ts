@@ -1722,6 +1722,35 @@ describe('combineFacts with several listing places', () => {
     });
   });
 
+  it('a remote listing in the EU and France keeps the EU in the scope', () => {
+    const eu = { kind: 'region' as const, code: 'EU' };
+    const france = { kind: 'country' as const, code: 'FR' };
+    const { facts } = combine(
+      silent(),
+      several({ arrangement: 'remote', places: [eu, france] }),
+    );
+    expect(facts.openings[0].scope).toMatchObject({
+      kind: 'stated',
+      places: [eu, france],
+    });
+  });
+
+  it('a described country with listing places EU and Canada gains the EU and Canada', () => {
+    const eu = { kind: 'region' as const, code: 'EU' };
+    const france = { kind: 'country' as const, code: 'FR' };
+    const { facts } = combine(
+      v5({
+        quote: 'based in France',
+        scope: { kind: 'stated', places: [france], quote: 'based in France' },
+      }),
+      several({ arrangement: 'remote', places: [eu, canada] }),
+    );
+    expect(facts.openings[0].scope).toMatchObject({
+      kind: 'stated',
+      places: [france, eu, canada],
+    });
+  });
+
   it('carries the listing places with their raw items', () => {
     const listingPlaces = [
       { rawItemId: 'r1', place: kenya },
