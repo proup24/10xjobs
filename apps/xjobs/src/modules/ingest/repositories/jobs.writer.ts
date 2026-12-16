@@ -21,7 +21,7 @@ import {
 } from '../normalize';
 import { foldBlockKey } from '../normalize/role-fold';
 import { upsertCompany } from './companies.writer';
-import { lockFoldClosure, settleFold } from './fold.writer';
+import { lockFoldClosure, settleFold, stillFolds } from './fold.writer';
 
 /** What linking one raw item to its job did. */
 export type LinkOutcome =
@@ -824,11 +824,21 @@ export async function linkJob(
     (await orm.public.NormalizedJob.where({ jobKey: key })
       .forNoKeyUpdate()
       .first()) ?? (link ? await renamed(tx, link.jobId, item, key) : null);
-  // A copy folded into another job links straight to the job it folded into;
-  // settleFold splits it back out when it no longer matches.
+  // A copy folded into another job links straight to the job it folded into
+  // while it still folds there; a copy that no longer does revives its own job
+  // below, so its sighting never touches the root's processing state.
   if (job?.status === 'merged' && job.mergeReason === 'fold') {
     const root = await foldRoot(tx, job.id, true);
-    if (root) job = root;
+    if (
+      root &&
+      (await stillFolds(tx, {
+        rawItemId: input.rawItemId,
+        record,
+        key,
+        rootId: root.id,
+      }))
+    )
+      job = root;
   }
   const created = !job;
   if (!job)
@@ -846,16 +856,32 @@ export async function linkJob(
     });
   else if (job.status === 'merged') {
     // A job whose sources all left gets one back: it is a job again, with a
-    // copy of the decisions and views that moved away with it.
+    // copy of the decisions and views that moved away with it. A folded copy
+    // that no longer folds is sent to Process as new, as settleFold sends a
+    // job it revives.
     if (job.mergedIntoId) {
       await copyDecisionsBack(tx, job.id);
       await copyViewsBack(tx, job.id);
     }
+    const unfolded =
+      job.mergeReason === 'fold'
+        ? processingColumns({
+            status: 'pending',
+            reason: 'new',
+            requestedAt: input.observedAt,
+          })
+        : {};
     await orm.public.NormalizedJob.where({ id: job.id }).updateAll({
       status: 'active',
       mergedIntoId: null,
       mergeReason: null,
+      ...unfolded,
     });
+    if (job.mergeReason === 'fold')
+      job = found(
+        await orm.public.NormalizedJob.where({ id: job.id }).first(),
+        'revived job',
+      );
   }
   const before = job;
   // harvestapi's first sighting of this posting: its item was never linked,

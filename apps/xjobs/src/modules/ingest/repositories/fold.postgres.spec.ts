@@ -5,7 +5,14 @@ import { createDatabaseClient, type DatabaseClient } from '@xjobs/database';
 import { RenormalizeService } from '../services/renormalize.service';
 import { contentHash, sourceKey } from '../utils';
 import harvestJobs from '../utils/fixtures/linkedin-job-harvest.json';
-import { refolds } from './fold.writer';
+import { Logger } from '@nestjs/common';
+import { vi } from 'vitest';
+import {
+  FoldLateLockDeadlock,
+  logFoldRetry,
+  refolds,
+  takesPending,
+} from './fold.writer';
 import {
   PrismaRawStorageRepository,
   type SaveItemInput,
@@ -126,6 +133,70 @@ describe('refolds', () => {
         at,
       ),
     ).toBe(false);
+  });
+});
+
+describe('takesPending', () => {
+  const survivor = (over: Record<string, unknown>) =>
+    ({
+      processingStatus: 'processed',
+      currentExtractionId: 'x',
+      ...over,
+    }) as never;
+
+  it('is true with no current extraction (failed, never processed) or when archived', () => {
+    expect(
+      takesPending(
+        survivor({ processingStatus: 'failed', currentExtractionId: null }),
+      ),
+    ).toBe(true);
+    expect(
+      takesPending(
+        survivor({ processingStatus: null, currentExtractionId: null }),
+      ),
+    ).toBe(true);
+    expect(takesPending(survivor({ processingStatus: 'archived' }))).toBe(true);
+  });
+
+  it('is false for a read job, a pending one and a prefilter-skipped one', () => {
+    expect(takesPending(survivor({}))).toBe(false);
+    expect(takesPending(survivor({ processingStatus: 'failed' }))).toBe(false);
+    expect(
+      takesPending(
+        survivor({ processingStatus: 'pending', currentExtractionId: null }),
+      ),
+    ).toBe(false);
+    expect(
+      takesPending(
+        survivor({ processingStatus: 'skipped', currentExtractionId: null }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('logFoldRetry', () => {
+  it('warns with the block key and the attempt for a late-lock deadlock only', () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      const deadlock = Object.assign(new Error('deadlock detected'), {
+        sqlState: '40P01',
+      });
+      logFoldRetry(
+        new Error('transaction failed', {
+          cause: new FoldLateLockDeadlock('block-1', 'item-1', deadlock),
+        }),
+        1,
+      );
+      logFoldRetry(deadlock, 0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toMatch(
+        /item-1.*block-1.*attempt 2/,
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
@@ -497,6 +568,50 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
     await save(copy('4500000002', CANADA, { language: 'Go' }), t4);
     expect(await active()).toHaveLength(2);
     expect(await jobOf('4500000002')).toMatchObject({
+      processingStatus: 'pending',
+      processingReason: 'new',
+    });
+  });
+
+  it("a copy that no longer folds never touches the survivor's processing", async () => {
+    await save(copy('4500000001', KENYA), t1);
+    await save(copy('4500000002', CANADA), t2);
+    const kenya = await jobOf('4500000001');
+    await processWith(kenya.id);
+
+    // Seen again a month later with other text: past reopenAfterMs for the
+    // survivor, but the copy splits out before any sighting reaches it.
+    const later = new Date(t1.getTime() + 30 * 24 * 3_600_000);
+    await save(copy('4500000002', CANADA, { language: 'Go' }), later);
+
+    expect(await byId(kenya.id)).toMatchObject({
+      status: 'active',
+      processingStatus: 'processed',
+      processingReason: null,
+    });
+    // The copy is its own job again, read anew (a month unseen: reopened).
+    expect(await jobOf('4500000002')).toMatchObject({
+      status: 'active',
+      processingStatus: 'pending',
+    });
+  });
+
+  it('a failed survivor gaining a pending copy goes back to pending', async () => {
+    await save(copy('4500000001', KENYA), t1);
+    const kenya = await jobOf('4500000001');
+    await db.orm.public.NormalizedJob.where({ id: kenya.id }).updateAll({
+      processingStatus: 'failed',
+      processingReason: null,
+      processingRequestedAt: null,
+    });
+
+    await save(copy('4500000002', CANADA), t2);
+
+    expect(await jobOf('4500000002')).toMatchObject({
+      status: 'merged',
+      mergedIntoId: kenya.id,
+    });
+    expect(await byId(kenya.id)).toMatchObject({
       processingStatus: 'pending',
       processingReason: 'new',
     });

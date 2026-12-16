@@ -10,6 +10,7 @@ import type { DatabaseTransaction } from '@xjobs/database';
 import { INGEST_WAITING_CHANNELS } from '../config';
 import type { BatchReport, BatchStatus } from '../types';
 import { type LinkJobInput, type LinkOutcome, linkJob } from './jobs.writer';
+import { logFoldRetry } from './fold.writer';
 
 export type { LinkOutcome };
 
@@ -78,11 +79,13 @@ type Json = RawItemVersionRow['payload'];
 
 /**
  * Runs `fn` in a transaction, re-running it from the start when it loses a
- * uniqueness race, serialization failure or deadlock.
+ * uniqueness race, serialization failure or deadlock. `onRetry` sees each
+ * error that is retried, with the attempt that failed (0 first).
  */
 export async function inRetriedTransaction<T>(
   database: Pick<DatabaseService, 'db'>,
   fn: (tx: DatabaseTransaction) => Promise<T>,
+  onRetry?: (error: unknown, attempt: number) => void,
 ): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -93,6 +96,7 @@ export async function inRetriedTransaction<T>(
         !isRetryableTransactionError(error)
       )
         throw error;
+      onRetry?.(error, attempt);
       await new Promise((resolve) =>
         setTimeout(resolve, RETRY_BASE_DELAY_MS * 2 ** attempt),
       );
@@ -128,7 +132,11 @@ export async function linkJobSafely(
   input: LinkJobInput,
 ): Promise<LinkOutcome> {
   try {
-    return await inRetriedTransaction(database, (tx) => linkJob(tx, input));
+    return await inRetriedTransaction(
+      database,
+      (tx) => linkJob(tx, input),
+      logFoldRetry,
+    );
   } catch (error) {
     if (isInfrastructureError(error)) throw error;
     const reason = error instanceof Error ? error.message : String(error);

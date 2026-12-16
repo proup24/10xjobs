@@ -6,6 +6,7 @@ import {
   isStrongJobKey,
   NORMALIZER_VERSION,
   type NormalizedRecord,
+  type ProcessingState,
 } from '../normalize';
 import { foldBlockKey, foldComponents } from '../normalize/role-fold';
 import {
@@ -58,20 +59,77 @@ function must<K, V>(map: Map<K, V>, key: K): V {
 const arrayLiteral = (values: Iterable<string>): string =>
   `{${[...values].join(',')}}`;
 
-/** Takes each fold block's advisory lock not yet held, in sorted order; returns whether any was new. */
+/**
+ * A deadlock on a fold block lock settleFold took late (after linkJob locked
+ * job rows). It keeps the database error as its cause, so the transaction is
+ * still retried; the retry logs the block (see logFoldRetry).
+ */
+export class FoldLateLockDeadlock extends Error {
+  constructor(
+    readonly blockKey: string,
+    readonly rawItemId: string,
+    cause: unknown,
+  ) {
+    super(`role fold: deadlock on the late lock of block ${blockKey}`, {
+      cause,
+    });
+    this.name = 'FoldLateLockDeadlock';
+  }
+}
+
+function isDeadlock(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 10 && current; depth++) {
+    if (typeof current !== 'object') return false;
+    if ((current as { sqlState?: unknown }).sqlState === '40P01') return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
+ * Logs a retried transaction that lost a late fold block lock to a deadlock,
+ * with the block key and the attempt that failed, so rollout contention shows.
+ */
+export function logFoldRetry(error: unknown, attempt: number): void {
+  let current: unknown = error;
+  for (let depth = 0; depth < 10 && current; depth++) {
+    if (current instanceof FoldLateLockDeadlock) {
+      logger.warn(
+        `item ${current.rawItemId}: deadlock on the late lock of fold block ${current.blockKey} (attempt ${attempt + 1}); retrying`,
+      );
+      return;
+    }
+    if (typeof current !== 'object') return;
+    current = (current as { cause?: unknown }).cause;
+  }
+}
+
+/**
+ * Takes each fold block's advisory lock not yet held, in sorted order; returns
+ * whether any was new. With `lateFor` (the item settleFold settles), a
+ * deadlock is rethrown as FoldLateLockDeadlock.
+ */
 async function lockBlocks(
   tx: DatabaseTransaction,
   keys: Iterable<string>,
   held: FoldLocks,
+  lateFor?: string,
 ): Promise<boolean> {
   const fresh = [...new Set(keys)].filter((k) => !held.has(k)).sort();
   for (const key of fresh) {
-    await tx.query(
-      tx.raw
-        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${'fold:' + key}::text, 0))::text AS locked`
-        .returnsRow({ locked: TEXT })
-        .build(),
-    );
+    try {
+      await tx.query(
+        tx.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtextextended(${'fold:' + key}::text, 0))::text AS locked`
+          .returnsRow({ locked: TEXT })
+          .build(),
+      );
+    } catch (error) {
+      if (lateFor !== undefined && isDeadlock(error))
+        throw new FoldLateLockDeadlock(key, lateFor, error);
+      throw error;
+    }
     held.add(key);
   }
   return fresh.length > 0;
@@ -305,6 +363,69 @@ export function refolds(
 }
 
 /**
+ * Whether a folded copy seen again still folds into `rootId`'s group: with its
+ * new version's `record` (under its own key `key`), its component in the
+ * closure of the record's block and the root holds a source on the root. A
+ * closure past FOLD_SOURCE_CAP folds nothing, so the copy stays where it is.
+ * Plain reads, under the block locks linkJob took for this closure.
+ */
+export async function stillFolds(
+  tx: DatabaseTransaction,
+  input: {
+    rawItemId: string;
+    record: NormalizedRecord;
+    key: string;
+    rootId: string;
+  },
+): Promise<boolean> {
+  const block = foldBlockKey(input.record);
+  const closure = await gather(tx, {
+    blocks: block ? [block] : [],
+    jobs: [input.rootId],
+  });
+  if (!closure) return true;
+  const rows = closure.rows.filter((r) => r.rawItemId !== input.rawItemId);
+  const jobIds = [...new Set(rows.map((r) => r.jobId))];
+  const jobs = new Map(
+    jobIds.length === 0
+      ? []
+      : (
+          await tx.orm.public.NormalizedJob.where((row) =>
+            row.id.in(jobIds),
+          ).all()
+        ).map((j) => [j.id, j]),
+  );
+  const own = await ownKeys(tx, rows, jobs);
+  const components = foldComponents([
+    ...rows
+      .filter((r) => r.record !== null)
+      .map((r) => ({
+        rawItemId: r.rawItemId,
+        jobKey: must(own, r.rawItemId),
+        record: r.record as NormalizedRecord,
+      })),
+    { rawItemId: input.rawItemId, jobKey: input.key, record: input.record },
+  ]);
+  const mine = components.find((ids) => ids.includes(input.rawItemId)) ?? [];
+  const onRoot = new Set(
+    rows.filter((r) => r.jobId === input.rootId).map((r) => r.rawItemId),
+  );
+  return mine.some((id) => onRoot.has(id));
+}
+
+/**
+ * Whether a fold survivor takes the `pending` state of a job emptied into it:
+ * not when it is already pending, nor when the prefilter skipped it (refolds
+ * decides that), nor when it has a current extraction and is not archived, so
+ * a fold never costs an extra Claude call for a job already read.
+ */
+export function takesPending(survivor: NormalizedJobRow): boolean {
+  const status = survivor.processingStatus;
+  if (status === 'pending' || status === 'skipped') return false;
+  return survivor.currentExtractionId === null || status === 'archived';
+}
+
+/**
  * Settles the role-fold component of a just-linked listing item (spec "Ingest:
  * folding"), under the fold block locks:
  *
@@ -353,7 +474,7 @@ export async function settleFold(
     jobs: [link.jobId],
   };
   let closure = await gather(tx, seeds);
-  while (closure && (await lockBlocks(tx, closure.blocks, held)))
+  while (closure && (await lockBlocks(tx, closure.blocks, held, rawItemId)))
     closure = await gather(tx, seeds);
   if (!closure) {
     logger.warn(
@@ -504,12 +625,13 @@ export async function settleFold(
 
   // 4. Moves, in raw item order.
   const gained = new Set<string>();
+  const carried = new Map<string, ProcessingState>();
   for (const row of [...rows].sort(byFirstSeen)) {
     const c = compOf.get(row.rawItemId);
     if (c === undefined) continue;
     const target = must(survivors, c);
     if (row.jobId === target) continue;
-    await leaveJob(tx, {
+    const state = await leaveJob(tx, {
       link: { id: row.linkId, jobId: row.jobId },
       toJobId: target,
       normalizedVersionId: row.normalizedVersionId,
@@ -517,6 +639,19 @@ export async function settleFold(
       mergeReason: 'fold',
     });
     gained.add(target);
+    if (state && !carried.has(target)) carried.set(target, state);
+  }
+  // A job emptied while `pending` hands its wait to its survivor when the
+  // survivor has no extraction to show for it (see takesPending).
+  for (const [id, state] of [...carried.entries()].sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
+    if (fresh.has(id)) continue;
+    const survivor = await orm.public.NormalizedJob.where({ id }).first();
+    if (survivor && takesPending(survivor))
+      await orm.public.NormalizedJob.where({ id }).updateAll(
+        processingColumns(state),
+      );
   }
 
   // 5. Re-merge and the prefilter's second look.
