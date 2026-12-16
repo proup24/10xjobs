@@ -53,7 +53,7 @@ function Action({
 /** Every "nothing to show" state of the matches and social posts pages. */
 export function MatchEmpty(
   props: EmptyKind & {
-    /** "Last 7 days" in place, instead of a navigation to `weekHref`. */
+    /** "1–7 days ago" in place, instead of a navigation to `weekHref`. */
     onWeek?: () => void;
     /** "Clear filters" in place, instead of a navigation to `clearHref`. */
     onClear?: () => void;
@@ -71,7 +71,7 @@ export function MatchEmpty(
       )}
       {'weekHref' in props && (
         <Action href={props.weekHref} onGo={props.onWeek}>
-          Last 7 days
+          1–7 days ago
         </Action>
       )}
       {props.kind === 'draft' && (
@@ -100,7 +100,7 @@ const TEXT: Record<EmptyKind['kind'], [string, string | null]> = {
     'Matches appear here as new jobs are collected.',
   ],
   'no-matches-7d': [
-    'No matches yet',
+    'No matches from 1–7 days ago',
     "New jobs are matched as they're collected.",
   ],
   'no-held-24h': [
@@ -108,7 +108,7 @@ const TEXT: Record<EmptyKind['kind'], [string, string | null]> = {
     'Posts that match you but were not emailed show here, with why.',
   ],
   'no-held-7d': [
-    'Nothing held',
+    'Nothing held from 1–7 days ago',
     'Posts that match you but were not emailed show here, with why.',
   ],
   'no-listing-search': [
@@ -120,7 +120,7 @@ const TEXT: Record<EmptyKind['kind'], [string, string | null]> = {
     "Jobs show here when a check failed on a fact the job wasn't clear about.",
   ],
   'no-review-7d': [
-    'Nothing to review',
+    'Nothing to review from 1–7 days ago',
     "Jobs show here when a check failed on a fact the job wasn't clear about.",
   ],
   'no-disqualified-24h': [
@@ -128,7 +128,7 @@ const TEXT: Record<EmptyKind['kind'], [string, string | null]> = {
     'Posts that failed a check show here, with the check that failed.',
   ],
   'no-disqualified-7d': [
-    'Nothing disqualified',
+    'Nothing disqualified from 1–7 days ago',
     'Posts that failed a check show here, with the check that failed.',
   ],
   'no-junk-24h': [
@@ -136,7 +136,7 @@ const TEXT: Record<EmptyKind['kind'], [string, string | null]> = {
     "Posts your searches found that aren't hiring show here, so you can check nothing valuable was thrown out.",
   ],
   'no-junk-7d': [
-    'No junk',
+    'No junk from 1–7 days ago',
     "Posts your searches found that aren't hiring show here, so you can check nothing valuable was thrown out.",
   ],
   filtered: ['No matches for this filter', null],

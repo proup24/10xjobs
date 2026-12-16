@@ -185,6 +185,8 @@ function renderView(
     basePath?: '/' | '/indeed';
     listingSearchesOff?: boolean;
     sources?: { value: string; label: string }[];
+    /** Counts seeded for the matches list, in place of those the rows give. */
+    matchesCounts?: { '24h': number; '7d': number };
     /** Leave these out of the cache. */
     unseeded?: ('list' | 'counts' | 'sources')[];
   } = {},
@@ -223,7 +225,10 @@ function renderView(
   if (!opts.unseeded?.includes('list'))
     seedList(p, state.tab === '24h' ? in24h(all) : all);
   if (!opts.unseeded?.includes('counts'))
-    qc.setQueryData(countsKey(p), countsOf(rows, review));
+    qc.setQueryData(countsKey(p), {
+      ...countsOf(rows, review),
+      ...(opts.matchesCounts && { matches: opts.matchesCounts }),
+    });
   if (!opts.unseeded?.includes('sources'))
     qc.setQueryData(sourcesKey(p), opts.sources ?? LINKEDIN);
   if (state.job) {
@@ -526,7 +531,9 @@ describe('MatchesView lists', () => {
 
   it('says there is nothing to review', () => {
     renderView({ list: 'review', tab: '7d' });
-    expect(screen.getByText('Nothing to review')).toBeTruthy();
+    expect(
+      screen.getByText('Nothing to review from 1–7 days ago'),
+    ).toBeTruthy();
   });
 
   it('records a decision, then closes the job', async () => {
@@ -580,13 +587,37 @@ describe('MatchesView', () => {
   it("shows the window's counts on the period tabs", () => {
     renderView();
     expect(screen.getByRole('tab', { name: 'Last 24 hours (2)' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Last 7 days (3)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '1–7 days ago (1)' })).toBeTruthy();
     expect(rowLinks()).toHaveLength(2);
+  });
+
+  it('shows the week less 24 hours on the older tab', () => {
+    renderView({}, { matchesCounts: { '24h': 3, '7d': 10 } });
+    expect(screen.getByRole('tab', { name: 'Last 24 hours (3)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '1–7 days ago (7)' })).toBeTruthy();
+    // The list count stays the whole week.
+    expect(listLabel()).toContain('Matches (10)');
+  });
+
+  it('sorts Matches Recent by default; Top keeps tab, profile, source and job', async () => {
+    renderView({ tab: '7d', source: 'LINKEDIN_JOB_BOARD', job: J1 });
+    const sort = screen.getByRole('combobox', { name: 'Sort' });
+    expect(sort.textContent).toContain('Recent');
+    fireEvent.click(sort);
+    const item = await screen.findByRole('option', { name: 'Top' });
+    fireEvent.pointerDown(item, { pointerType: 'mouse' });
+    fireEvent.click(item);
+    expect(url()).toBe(`/?tab=7d&source=LINKEDIN_JOB_BOARD&job=${J1}&sort=top`);
+  });
+
+  it('has no sort on the Review list', () => {
+    renderView({ list: 'review', tab: '7d' });
+    expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull();
   });
 
   it('switches tab through the URL', () => {
     renderView();
-    fireEvent.click(screen.getByRole('tab', { name: /Last 7 days/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /1–7 days ago/ }));
     expect(url()).toBe('/?tab=7d');
     expect(push).not.toHaveBeenCalled();
   });
@@ -691,13 +722,32 @@ describe('MatchesView empty states', () => {
         { list: 'review', tab: '7d' },
         { rows: [], listingSearchesOff: true },
       );
-      expect(screen.getByText('Nothing to review')).toBeTruthy();
+      expect(
+        screen.getByText('Nothing to review from 1–7 days ago'),
+      ).toBeTruthy();
+    });
+
+    it('the older tab with a source: the plain empty state when only the last 24 hours have jobs', async () => {
+      rpc.mockImplementation(
+        async (fn: string, args: { p_source?: unknown }) =>
+          fn === 'match_list_counts' && args.p_source === null
+            ? {
+                data: [{ list: 'matches', count24h: 2, count7d: 2 }],
+                error: null,
+              }
+            : { data: [], error: null },
+      );
+      renderView({ source: 'ASHBY', tab: '7d' }, { rows: [] });
+      expect(
+        await screen.findByText('No matches from 1–7 days ago'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull();
     });
 
     it('no 24h matches: offers the last 7 days, in place', () => {
       renderView({}, { rows: [OLD] });
       expect(screen.getByText('No matches in the last 24 hours')).toBeTruthy();
-      const week = screen.getByRole('link', { name: 'Last 7 days' });
+      const week = screen.getByRole('link', { name: '1–7 days ago' });
       expect(week.getAttribute('href')).toBe('/?tab=7d');
       fireEvent.click(week);
       expect(url()).toBe('/?tab=7d');
@@ -757,7 +807,7 @@ describe('MatchesView empty states', () => {
 
   it('says no matches yet on an empty 7 day tab', () => {
     renderView({ tab: '7d' }, { rows: [] });
-    expect(screen.getByText('No matches yet')).toBeTruthy();
+    expect(screen.getByText('No matches from 1–7 days ago')).toBeTruthy();
     expect(
       screen.getByText("New jobs are matched as they're collected."),
     ).toBeTruthy();
@@ -825,7 +875,7 @@ describe('MatchesView job decisions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Applied' }));
     await waitFor(() => expect(decideJobAction).toHaveBeenCalled());
     // The user moves to the last 7 days while the save runs; the decided job stays open.
-    fireEvent.click(screen.getByRole('tab', { name: /Last 7 days/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /1–7 days ago/ }));
     expect(url()).toBe(`/?tab=7d&job=${J1}`);
     await act(async () => save());
     // Mid job was next in the 24h list: it is not opened in the 7d one; the decided job closes.

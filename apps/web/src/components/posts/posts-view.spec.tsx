@@ -543,7 +543,7 @@ describe('PostsView on the query layer', () => {
       'Junk (–)',
     ]);
     expect(screen.getByRole('tab', { name: 'Last 24 hours (–)' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Last 7 days (–)' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: '1–7 days ago (–)' })).toBeTruthy();
     await act(async () =>
       counts.resolve({
         data: [{ list: 'matches', count24h: 2, count7d: 5 }],
@@ -1221,12 +1221,22 @@ describe('PostsView', () => {
   it('shows the Held empty states', () => {
     renderView({ list: 'held' });
     expect(screen.getByText('Nothing held in the last 24 hours')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Last 7 days' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '1–7 days ago' })).toBeTruthy();
+  });
+
+  it('has a sort select on Matches only', () => {
+    renderView({ list: 'matches' });
+    expect(
+      screen.getByRole('combobox', { name: 'Sort' }).textContent,
+    ).toContain('Recent');
+    cleanup();
+    renderView({ list: 'junk' });
+    expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull();
   });
 
   it('shows the Held week empty state', () => {
     renderView({ list: 'held', tab: '7d' });
-    expect(screen.getByText('Nothing held')).toBeTruthy();
+    expect(screen.getByText('Nothing held from 1–7 days ago')).toBeTruthy();
   });
 
   it('shows the Junk empty state for a quiet day', () => {
