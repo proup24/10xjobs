@@ -340,6 +340,59 @@ describe('each place with its own apply link', () => {
     ).toBeTruthy();
   });
 
+  it('names each Apply link by its place', () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({
+            rawItemId: 'a',
+            shown: true,
+            location: null,
+            applyUrl: 'https://a/1',
+          }),
+          posting({
+            rawItemId: 'b',
+            location: 'Canada',
+            applyUrl: 'https://a/2',
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    expect(
+      screen.getByRole('link', { name: 'Apply' }).getAttribute('href'),
+    ).toBe('https://a/1');
+    expect(
+      screen.getByRole('link', { name: 'Apply (Canada)' }).getAttribute('href'),
+    ).toBe('https://a/2');
+  });
+
+  it('marks a LinkedIn job closed only when every actor copy is', () => {
+    const url = 'https://www.linkedin.com/jobs/view/7';
+    const harvest = posting({ rawItemId: 'h', postingUrl: url, closed: true });
+    const cheap = posting({
+      rawItemId: 'c',
+      channel: 'LINKEDIN_JOB_BOARD_CHEAP',
+      postingUrl: url,
+      closed: false,
+    });
+    const other = posting({ rawItemId: 'a', shown: true });
+    render(<JobPostings postings={[other, harvest, cheap]} now={now} />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.queryByText('Closed')).toBeNull();
+    cleanup();
+    render(
+      <JobPostings
+        postings={[other, harvest, { ...cheap, closed: true }]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText('Closed')).toBeTruthy();
+  });
+
   it('marks a closed posting', () => {
     render(
       <JobPostings
@@ -381,7 +434,9 @@ describe('each place with its own apply link', () => {
     fireEvent.click(screen.getByRole('button'));
     const [, second] = screen.getAllByRole('listitem');
     expect(second.textContent).toContain('place differs');
-    expect(within(second).getByRole('link', { name: 'Apply' })).toBeTruthy();
+    expect(
+      within(second).getByRole('link', { name: 'Apply (Canada)' }),
+    ).toBeTruthy();
   });
 });
 
@@ -390,30 +445,29 @@ describe('the card and the postings toggle count places alike', () => {
     rawItemId: string,
     channel: string,
     location: string,
-    countryCode: string,
-    city: string,
+    codes: { countryCode: string; city: string } | null,
   ) => ({
     rawItemId,
     channel,
     location,
-    countryCode,
-    city,
+    ...codes,
     postingUrl: `https://example.com/${rawItemId}`,
     applyUrl: null,
     closed: false,
     postedAt: '2026-11-17T09:00:00Z',
     firstSeenAt: '2026-11-17T09:00:00Z',
   });
-  const gh = entry('gh', 'GREENHOUSE', 'Paris, France', 'FR', 'Paris');
+  // Greenhouse gives only the location text; harvestapi codes the place.
+  const gh = entry('gh', 'GREENHOUSE', 'Paris, France', null);
   // The same place worded differently: the database marks it "place differs".
-  const li = entry(
-    'li',
-    'LINKEDIN_JOB_BOARD',
-    'Paris, Île-de-France, France',
-    'FR',
-    'Paris',
-  );
-  const lyon = entry('ly', 'LINKEDIN_JOB_BOARD', 'Lyon, France', 'FR', 'Lyon');
+  const li = entry('li', 'LINKEDIN_JOB_BOARD', 'Paris, Île-de-France, France', {
+    countryCode: 'FR',
+    city: 'Paris',
+  });
+  const lyon = entry('ly', 'LINKEDIN_JOB_BOARD', 'Lyon, France', {
+    countryCode: 'FR',
+    city: 'Lyon',
+  });
   const postingOf = (e: ReturnType<typeof entry>, shown: boolean) =>
     posting({
       rawItemId: e.rawItemId,

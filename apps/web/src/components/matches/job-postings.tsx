@@ -106,6 +106,9 @@ export function JobPostings({
                       href={apply}
                       target="_blank"
                       rel="noopener noreferrer"
+                      aria-label={
+                        p.location ? `Apply (${p.location})` : undefined
+                      }
                     >
                       Apply
                     </TextLink>

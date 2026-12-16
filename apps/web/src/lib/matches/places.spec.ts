@@ -90,64 +90,72 @@ describe('placeLine', () => {
 });
 
 describe('one place seen through several sources', () => {
+  // Real shapes: Greenhouse and the cheap LinkedIn actor give only the location text;
+  // harvestapi codes the country and city.
   const gh = place('gh', 'Paris, France', {
     channel: 'GREENHOUSE',
-    countryCode: 'FR',
-    city: 'Paris',
     postingUrl: 'https://boards.greenhouse.io/acme/jobs/1',
   });
-  const li = place('li', 'Paris, Île-de-France, France', {
-    countryCode: 'fr',
-    city: ' paris ',
+  const cheap = place('ch', 'Paris, Île-de-France, France', {
+    channel: 'LINKEDIN_JOB_BOARD_CHEAP',
+    postingUrl: 'https://www.linkedin.com/jobs/view/9',
+  });
+  const harvest = (id: string, city: string, location: string) =>
+    place(id, location, { countryCode: 'FR', city });
+  const paris = harvest('hp', 'Paris', 'Paris, Île-de-France, France');
+  const lyon = harvest('hl', 'Lyon', 'Lyon, Auvergne-Rhône-Alpes, France');
+  const ids = (places: unknown[]) => jobPlaces(places).map((p) => p.rawItemIds);
+  const card = (places: ReturnType<typeof place>[]) =>
+    line([matchRow({ location: 'Paris, France', places, fitSources: null })]);
+
+  it('reads a Greenhouse posting with no codes and its coded harvestapi listing as one place', () => {
+    expect(ids([gh, paris])).toEqual([['gh', 'hp']]);
+    expect(card([gh, paris])).toBe('Paris, France');
   });
 
-  it('reads the plain location for a Greenhouse posting and its LinkedIn listing in one city', () => {
+  it("reads the cheap actor's uncoded copy and harvestapi's coded one as one place", () => {
+    expect(ids([cheap, paris])).toEqual([['ch', 'hp']]);
+  });
+
+  it('reads two uncoded sources with the same first and last parts as one place', () => {
+    expect(ids([gh, cheap])).toEqual([['gh', 'ch']]);
+  });
+
+  it('reads a Greenhouse Paris and a harvestapi Lyon as two places', () => {
+    expect(ids([gh, lyon])).toEqual([['gh'], ['hl']]);
+    expect(card([gh, lyon])).toBe('Paris, France +1 place');
+  });
+
+  it('joins sources transitively and fits a place through any of them', () => {
+    expect(ids([gh, lyon, cheap, paris])).toEqual([['gh', 'ch', 'hp'], ['hl']]);
     expect(
       line([
         matchRow({
-          location: 'Paris, France',
-          places: [gh, li],
-          fitSources: null,
-        }),
-      ]),
-    ).toBe('Paris, France');
-  });
-
-  it('reads "+1 place" for two cities', () => {
-    const berlin = place('be', 'Berlin, Germany', {
-      countryCode: 'DE',
-      city: 'Berlin',
-    });
-    expect(
-      line([
-        matchRow({
-          location: 'Paris, France',
-          places: [gh, li, berlin],
-          fitSources: null,
-        }),
-      ]),
-    ).toBe('Paris, France +1 place');
-  });
-
-  it('fits the place when any of its sources fits', () => {
-    const berlin = place('be', 'Berlin, Germany', {
-      countryCode: 'DE',
-      city: 'Berlin',
-      postedAt: '2026-11-01T09:00:00.000Z',
-    });
-    expect(
-      line([
-        matchRow({
-          location: 'Berlin, Germany',
-          places: [berlin, gh, li],
-          fitSources: ['li'],
+          location: 'Lyon, France',
+          places: [lyon, gh, paris],
+          fitSources: ['hp'],
         }),
       ]),
     ).toBe('Paris, France +1 place');
-    expect(jobPlaces([gh, li, berlin]).map((p) => p.rawItemIds)).toEqual([
-      ['gh', 'li'],
-      ['be'],
-    ]);
+  });
+
+  it('never joins by a shared apply link', () => {
+    const apply = 'https://boards.greenhouse.io/acme/jobs/1';
+    expect(
+      ids([
+        { ...gh, applyUrl: apply },
+        { ...lyon, applyUrl: apply },
+      ]),
+    ).toEqual([['gh'], ['hl']]);
+  });
+
+  it('reads Portland, OR and Portland, ME (uncoded) as one place: a known cosmetic limit', () => {
+    expect(
+      ids([
+        place('or', 'Portland, OR, United States'),
+        place('me', 'Portland, ME, United States'),
+      ]),
+    ).toEqual([['or', 'me']]);
   });
 });
 
