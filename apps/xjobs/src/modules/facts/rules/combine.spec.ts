@@ -1636,7 +1636,7 @@ describe('combineFacts with several listing places', () => {
     });
   });
 
-  it('a described city inside a listing country keeps itself and gains every listing place', () => {
+  it('a described city inside a listing country keeps itself and gains every listing place not wider than it', () => {
     const { facts } = combine(
       v5({
         arrangements: ['hybrid'],
@@ -1645,9 +1645,9 @@ describe('combineFacts with several listing places', () => {
       }),
       several({ arrangement: 'hybrid' }),
     );
+    // Kenya holds Nairobi, so it is not added beside it.
     expect(facts.openings[0].places).toEqual([
       { ...nairobi, cityId: null },
-      kenya,
       canada,
     ]);
   });
@@ -1672,6 +1672,54 @@ describe('combineFacts with several listing places', () => {
       quote: 'remote in Europe',
     });
     expect(conflicts.filter((c) => c.field === 'places')).toEqual([]);
+  });
+
+  describe('one posting named at different granularity', () => {
+    const berlin = {
+      kind: 'city' as const,
+      name: 'Berlin',
+      countryCode: 'DE',
+      cityId: 'c-berlin',
+    };
+    const germany = { kind: 'country' as const, code: 'DE' };
+    /** The description names Berlin; the test vocabulary has no Berlin id. */
+    const saidBerlin = { ...berlin, cityId: null };
+
+    it('an onsite listing in Berlin and Germany offers Berlin only', () => {
+      const { facts } = combine(
+        silent(),
+        several({ arrangement: 'onsite', places: [berlin, germany] }),
+      );
+      expect(facts.openings).toHaveLength(1);
+      expect(facts.openings[0].places).toEqual([berlin]);
+    });
+
+    it('a described Berlin with listing places Berlin and Germany adds nothing wider', () => {
+      const { facts } = combine(
+        v5({
+          arrangements: ['onsite'],
+          places: [saidBerlin],
+          quote: 'office in Berlin',
+        }),
+        several({ arrangement: 'onsite', places: [berlin, germany] }),
+      );
+      expect(facts.openings[0]).toMatchObject({
+        places: [saidBerlin],
+        quote: 'office in Berlin',
+      });
+    });
+
+    it('a described Berlin with listing places Germany and Canada gains Canada, not Germany', () => {
+      const { facts } = combine(
+        v5({
+          arrangements: ['onsite'],
+          places: [saidBerlin],
+          quote: 'office in Berlin',
+        }),
+        several({ arrangement: 'onsite', places: [germany, canada] }),
+      );
+      expect(facts.openings[0].places).toEqual([saidBerlin, canada]);
+    });
   });
 
   it('carries the listing places with their raw items', () => {

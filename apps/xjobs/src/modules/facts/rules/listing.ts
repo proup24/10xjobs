@@ -5,7 +5,7 @@ import {
   type ResolvedPlace,
 } from '../places/resolver';
 import type { FactSalary } from '../schema/facts';
-import { distinctPlaces } from './combine';
+import { distinctPlaces, mostSpecificPlaces } from './combine';
 import { cleanCurrency } from './currency';
 
 /** The `normalized_jobs` columns the listing facts read. */
@@ -41,7 +41,10 @@ export interface ListingPlace {
 
 export interface ListingFacts {
   arrangement: string | null;
-  /** Every place the listing names that resolves, deduplicated by `samePlace`, in order. */
+  /**
+   * Every place the listing names that resolves, the most specific only (no place that
+   * strictly contains another of them), deduplicated by `samePlace`, in order.
+   */
   places: ResolvedPlace[];
   /** One per entry of the row's `places`, in order; empty when the row has no list. */
   listingPlaces: ListingPlace[];
@@ -106,7 +109,10 @@ export function listingFacts(
   return {
     arrangement: row.workplaceType,
     places: distinctPlaces(
-      resolved.filter((p): p is ResolvedPlace => p !== null),
+      mostSpecificPlaces(
+        resolved.filter((p): p is ResolvedPlace => p !== null),
+        vocab,
+      ),
     ),
     listingPlaces,
     locationText: locationText(row),

@@ -177,6 +177,33 @@ function overlaps(a: Place, b: Place, vocab: PlaceVocabulary): boolean {
   return contains(a, b, vocab) || contains(b, a, vocab);
 }
 
+/** Whether `outer` contains `inner` and is wider than it (not the same place). */
+function strictlyContains(
+  outer: Place,
+  inner: Place,
+  vocab: PlaceVocabulary,
+): boolean {
+  return contains(outer, inner, vocab) && !contains(inner, outer, vocab);
+}
+
+/**
+ * The listing places with only the most specific kept: a place that strictly contains
+ * another of them (a country holding a listed city, a region holding a listed country) is
+ * dropped. The sources of one posting name the same place at different granularity, and
+ * the finer one is what the job offers. Worldwide is kept: it states an open hiring scope
+ * (a remote listing anywhere), not a coarser name for a listed place.
+ */
+export function mostSpecificPlaces<T extends Place>(
+  places: T[],
+  vocab: PlaceVocabulary,
+): T[] {
+  return places.filter(
+    (p) =>
+      p.kind === 'worldwide' ||
+      !places.some((q) => strictlyContains(p, q, vocab)),
+  );
+}
+
 /**
  * The same place: the same kind and the same region or country code, or for a city
  * the same city id, else (one has no id) the same country and folded name.
@@ -314,8 +341,8 @@ function combineOpenings(
  * A job posted in several places (spec "Places the description names"): the description
  * was read from one copy, so an office or scope place it names that is one of the
  * listing's places (the same place, or a city or country overlapping one) stands for
- * every listing place too: it is kept, followed by every listing place, deduplicated by
- * `samePlace`, so a wider described place never narrows. Regions and worldwide are never
+ * every listing place too: it is kept, followed by every listing place that is not wider
+ * than it, deduplicated by `samePlace`, so a wider described place never narrows. Regions and worldwide are never
  * widened, and places that are no listing place stay. The opening's quote gains the listing's when anything changed; a
  * scope that would take the worldwide place becomes `anywhere`.
  */
@@ -331,9 +358,16 @@ function widenToListing(
         samePlace(p, l) ||
         ((p.kind === 'city' || p.kind === 'country') && overlaps(p, l, vocab)),
     );
+  // A listing place wider than the described place it stands beside is never added.
   const widen = (ps: Place[]): Place[] | null =>
     ps.some(isListed)
-      ? distinctPlaces(ps.flatMap((p) => (isListed(p) ? [p, ...listed] : [p])))
+      ? distinctPlaces(
+          ps.flatMap((p) =>
+            isListed(p)
+              ? [p, ...listed.filter((l) => !strictlyContains(l, p, vocab))]
+              : [p],
+          ),
+        )
       : null;
   const places = widen(o.places);
   const scopePlaces = widen(o.scope.places);
@@ -566,7 +600,11 @@ export function combineFacts(args: {
   now: Date;
   descriptionText: string | null;
 }): { facts: JobFactsDocument; conflicts: FactConflict[] } {
-  const { extraction, listing, vocab, now, descriptionText } = args;
+  const { extraction, vocab, now, descriptionText } = args;
+  const listing: ListingFacts = {
+    ...args.listing,
+    places: mostSpecificPlaces(args.listing.places, vocab),
+  };
   const description = describe(extraction, vocab);
   const described = description.openings;
   const salary = combineSalary(extraction, listing);

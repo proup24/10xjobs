@@ -284,4 +284,69 @@ describe('listingFacts of several places', () => {
       listingFacts(none, vocab),
     );
   });
+
+  describe('one posting named at different granularity', () => {
+    const deVocab: PlaceVocabulary = {
+      ...vocab,
+      regions: new Set(['EU']),
+      countries: new Set(['DE', 'FR', 'KE', 'CA']),
+      cities: new Map([['DE|berlin', 'c-berlin']]),
+      cityNames: new Map([['c-berlin', 'Berlin']]),
+      regionCountries: new Map([['EU', new Set(['DE', 'FR'])]]),
+    };
+    const berlin = {
+      kind: 'city',
+      name: 'Berlin',
+      countryCode: 'DE',
+      cityId: 'c-berlin',
+    } as const;
+
+    it('keeps only the most specific place: a listed city drops its country', () => {
+      const facts = listingFacts(
+        row({
+          workplaceType: 'onsite',
+          places: [
+            entry({ rawItemId: 'r1', countryCode: 'DE', city: 'Berlin' }),
+            entry({ rawItemId: 'r2', countryCode: 'DE' }),
+          ],
+        }),
+        deVocab,
+      );
+      expect(facts.places).toEqual([berlin]);
+      // Each entry still carries its own place.
+      expect(facts.listingPlaces).toEqual([
+        { rawItemId: 'r1', place: berlin },
+        { rawItemId: 'r2', place: { kind: 'country', code: 'DE' } },
+      ]);
+    });
+
+    it('a listed country drops the region holding it', () => {
+      const facts = listingFacts(
+        row({
+          places: [
+            entry({ rawItemId: 'r1', regionCode: 'EU' }),
+            entry({ rawItemId: 'r2', countryCode: 'FR' }),
+          ],
+        }),
+        deVocab,
+      );
+      expect(facts.places).toEqual([{ kind: 'country', code: 'FR' }]);
+    });
+
+    it('places that do not hold each other are all kept', () => {
+      const facts = listingFacts(
+        row({
+          places: [
+            entry({ rawItemId: 'r1', countryCode: 'KE' }),
+            entry({ rawItemId: 'r2', countryCode: 'CA' }),
+          ],
+        }),
+        deVocab,
+      );
+      expect(facts.places).toEqual([
+        { kind: 'country', code: 'KE' },
+        { kind: 'country', code: 'CA' },
+      ]);
+    });
+  });
 });
