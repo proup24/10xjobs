@@ -8,9 +8,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { ListSort } from '@/lib/lists/keys';
 import type { Tab } from '@/lib/matches/group';
 
 type Option = { value: string; label: string };
+
+const SORTS: Option[] = [
+  { value: 'recent', label: 'Recent' },
+  { value: 'top', label: 'Top' },
+];
 
 function FilterSelect({
   label,
@@ -50,8 +56,8 @@ function FilterSelect({
 }
 
 /**
- * The profile, list and source selects (the list options carry their counts), then the two time
- * tabs with their counts.
+ * The profile, list, source and sort selects (the list options carry their counts), then the two
+ * time tabs with their counts.
  */
 export function MatchFilters({
   lists,
@@ -66,6 +72,8 @@ export function MatchFilters({
   tab,
   counts,
   onTab,
+  sort,
+  onSort,
 }: {
   /** A count is a number, or `–` while it loads. */
   lists: { value: string; label: string; count: number | string }[];
@@ -85,6 +93,9 @@ export function MatchFilters({
   tab: Tab;
   counts: Record<Tab, number | string>;
   onTab: (tab: Tab) => void;
+  /** Null hides the sort select (only the matches list has one). */
+  sort: ListSort | null;
+  onSort: (sort: ListSort) => void;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -118,6 +129,16 @@ export function MatchFilters({
             onChange={onSource}
           />
         )}
+        {sourceItems && sort && (
+          <FilterSelect
+            label="Sort"
+            items={SORTS}
+            value={sort}
+            onChange={(v) => {
+              if (v === 'recent' || v === 'top') onSort(v);
+            }}
+          />
+        )}
       </div>
       {sourceItems && (
         <Tabs
@@ -130,7 +151,7 @@ export function MatchFilters({
             <TabsTrigger value="24h">
               Last 24 hours ({counts['24h']})
             </TabsTrigger>
-            <TabsTrigger value="7d">Last 7 days ({counts['7d']})</TabsTrigger>
+            <TabsTrigger value="7d">1–7 days ago ({counts['7d']})</TabsTrigger>
           </TabsList>
         </Tabs>
       )}

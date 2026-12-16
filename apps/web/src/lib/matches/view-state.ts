@@ -1,4 +1,4 @@
-import type { ListParams } from '@/lib/lists/keys';
+import type { ListParams, ListSort } from '@/lib/lists/keys';
 import type { ProfileListItem } from '@/lib/preferences/profiles';
 import type { Tab } from './group';
 import { sourceOf } from './sources';
@@ -12,6 +12,7 @@ export type ViewState = {
   profile: string | 'all';
   source: string | 'all';
   job: string | null;
+  sort: ListSort;
 };
 
 type Defaults = Partial<ViewState>;
@@ -22,6 +23,7 @@ const baseDefaults: ViewState = {
   profile: 'all',
   source: 'all',
   job: null,
+  sort: 'recent',
 };
 
 export function readViewState(
@@ -31,12 +33,14 @@ export function readViewState(
   const d = { ...baseDefaults, ...defaults };
   const tab = params.get('tab');
   const list = params.get('list');
+  const sort = params.get('sort');
   return {
     list: list === 'matches' || list === 'review' ? list : d.list,
     tab: tab === '24h' || tab === '7d' ? tab : d.tab,
     profile: params.get('profile') || d.profile,
     source: params.get('source') || d.source,
     job: params.get('job') || null,
+    sort: sort === 'top' || sort === 'recent' ? sort : d.sort,
   };
 }
 
@@ -53,6 +57,7 @@ export function viewStateHref(
   if (state.profile !== d.profile) q.set('profile', state.profile);
   if (state.source !== 'all') q.set('source', state.source);
   if (state.job) q.set('job', state.job);
+  if (state.sort !== d.sort) q.set('sort', state.sort);
   const s = q.toString();
   return s ? `${basePath}?${s}` : basePath;
 }
@@ -109,4 +114,5 @@ export const matchesListParams = (
   window: s.tab,
   profile: s.profile,
   source: s.source === 'all' ? 'all' : sourceOf(s.source),
+  sort: s.list === 'matches' ? s.sort : 'recent',
 });

@@ -835,9 +835,10 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
   const params: ListParams = {
     scope: 'board',
     list: 'matches',
-    window: '7d',
+    window: '24h',
     profile: 'all',
     source: 'all',
+    sort: 'recent',
   };
   // Posted 2 h ago: every job of the list counts in 24h.
   const job = (jobId: string) =>

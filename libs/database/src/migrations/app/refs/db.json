@@ -114,6 +114,7 @@
     "stack-missing-nestjs-implies",
     "job-place-times-keys-latest",
     "job-place-times-switch-helpers",
-    "job-place-times-webhook-enqueue"
+    "job-place-times-webhook-enqueue",
+    "list-sort-week-page"
   ]
 }
