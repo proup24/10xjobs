@@ -2,10 +2,10 @@
   "from": "14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9",
   "to": "14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9",
   "providedInvariants": [
-    "job-place-times-keys",
+    "job-place-times-keys-latest",
     "job-place-times-switch-helpers",
     "job-place-times-webhook-enqueue"
   ],
   "createdAt": "2026-12-16T08:00:57.093Z",
-  "migrationHash": "031ee497413c1ea5a960d7276a211438612d2fd423b720645bb5271ef77aab53"
+  "migrationHash": "fc536d746e92e695dacc716c72e1e879e203b19e89b2750f33ccc8f1a83167ee"
 }

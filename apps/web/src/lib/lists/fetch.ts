@@ -134,8 +134,8 @@ export async function fetchListPage(
   });
 
   // A job posted in several places is timed, per profile, by its earliest place that fits
-  // (match_list_keys: k2 is the earliest over the listed rows of the match's placePostedAt, else
-  // the job's effective posted time). A k2 other than the job's own time is such a place's
+  // (match_list_keys: k2 is, over the listed rows, the match's placePostedAt, else the job's
+  // effective posted time; under All profiles the latest row's). A k2 other than the job's own time is such a place's
   // posted time, which is exact; so "New" and the card's age read it.
   const posted = new Map(rows.map((r) => [r.jobId, r.k2]));
   const placeTimed = (j: MatchedJob): MatchedJob => {

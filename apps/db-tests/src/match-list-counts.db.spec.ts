@@ -432,7 +432,7 @@ describe('match_list_counts and match_list_sources', () => {
     expect(s.error).toBeNull();
     expect(s.data).toEqual([{ source: 'LINKEDIN_JOB_BOARD' }]);
   });
-  it("a job's posted time is that of its earliest place that fits the profile", async () => {
+  it("a job's posted time is that of its earliest place that fits the profile; under All profiles the latest row's", async () => {
     // One role, a US place posted three weeks ago and a Canada place posted an hour ago.
     const { user, profileId: canadaOnly } = await userWithProfile();
     const usOnly = await seedProfile(user.id);
@@ -444,12 +444,8 @@ describe('match_list_counts and match_list_sources', () => {
       placePostedAt: ago(HOUR),
       placeFirstSeenAt: ago(HOUR),
     });
-    const usMatch = await seedMatchOn(user.id, usOnly, job);
-    await setPlaceTimes(usMatch, {
-      fitSources: [randomUUID()],
-      placePostedAt: ago(21 * DAY),
-      placeFirstSeenAt: ago(21 * DAY),
-    });
+    // Every place the US profile wants fits it: no place times, the job's own time.
+    await seedMatchOn(user.id, usOnly, job);
 
     expect((await counts(user, 'board', null, canadaOnly)).matches).toEqual({
       count24h: 1,
@@ -459,23 +455,37 @@ describe('match_list_counts and match_list_sources', () => {
       count24h: 0,
       count7d: 1,
     });
-    // All profiles: the earliest over the job's rows.
+    // All profiles: the latest over the job's rows, so a role fresh for any profile is fresh.
     expect((await counts(user, 'board')).matches).toEqual({
-      count24h: 0,
+      count24h: 1,
       count7d: 1,
     });
 
-    const { data, error } = await user.client.rpc('match_list_page', {
+    for (const profileId of [canadaOnly, null]) {
+      const { data, error } = await user.client.rpc('match_list_page', {
+        p_scope: 'board',
+        p_list: 'matches',
+        p_window: '24h',
+        p_profile_id: profileId,
+      });
+      expect(error).toBeNull();
+      const rows = (data ?? []) as PageRow[];
+      expect(rows.map((r) => r.jobId)).toEqual([job.jobId]);
+      expect(
+        Math.abs(new Date(rows[0].k1).getTime() - (Date.now() - HOUR)),
+      ).toBeLessThan(60_000);
+    }
+    // The US profile alone: the job's own time, three weeks ago.
+    const { data: us } = await user.client.rpc('match_list_page', {
       p_scope: 'board',
       p_list: 'matches',
-      p_window: '24h',
-      p_profile_id: canadaOnly,
+      p_window: '7d',
+      p_profile_id: usOnly,
     });
-    expect(error).toBeNull();
-    const rows = (data ?? []) as PageRow[];
-    expect(rows.map((r) => r.jobId)).toEqual([job.jobId]);
+    const usRows = (us ?? []) as PageRow[];
+    expect(usRows.map((r) => r.jobId)).toEqual([job.jobId]);
     expect(
-      Math.abs(new Date(rows[0].k1).getTime() - (Date.now() - HOUR)),
+      Math.abs(new Date(usRows[0].k1).getTime() - (Date.now() - 21 * DAY)),
     ).toBeLessThan(60_000);
   });
 

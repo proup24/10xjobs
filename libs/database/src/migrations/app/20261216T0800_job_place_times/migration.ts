@@ -21,9 +21,10 @@ import {
 // all null when the job has one place or every place fits, so those jobs behave as before).
 // Each function is its latest definition with only this added:
 // - match_list_keys (20261213T0048_stack_missing): a job's posted time (k1/k2, postedAt, the
-//   24-hour window of match_list_rows, the counts and the page) is the earliest over its listed
+//   24-hour window of match_list_rows, the counts and the page) is the latest over its listed
 //   match rows (with a profile filter, that profile's rows) of
-//   COALESCE(m."placePostedAt", effective_posted_at(job)). Every other list function reads it
+//   COALESCE(m."placePostedAt", effective_posted_at(job)): a role fresh for any of the user's
+//   profiles is fresh under All profiles. Every other list function reads it
 //   from here; the posts-only rescued rows keep their own time (post roles have no places).
 // - job_switch_first_seen (20261130T0918_channel_switch_gates) gains p_sources uuid[] DEFAULT
 //   NULL: when set, only those raw items count for the board and Indeed (a post role ignores
@@ -123,9 +124,9 @@ grouped AS (
   SELECT r."jobId",
          array_agg(DISTINCT r."profileId" ORDER BY r."profileId") FILTER (WHERE r.outcome = w.outcome) AS listed,
          max(r."decidedAt") FILTER (WHERE r.outcome = w.outcome) AS "decidedAt",
-         -- The earliest posted time over the job's listed rows; with a profile filter, over that
-         -- profile's rows only.
-         min(r.posted) FILTER (WHERE r.outcome = w.outcome
+         -- The latest posted time over the job's listed rows (a role fresh for any profile is
+         -- fresh under All profiles); with a profile filter, over that profile's rows only.
+         max(r.posted) FILTER (WHERE r.outcome = w.outcome
                                  AND (p_profile_id IS NULL OR r."profileId" = p_profile_id)) AS posted,
          -- The best (lowest) location tier over the job's qualified rows, and that row's reason;
          -- with a profile filter, over that profile's rows only.
@@ -250,7 +251,9 @@ $function$;
 REVOKE EXECUTE ON FUNCTION public.match_list_keys(text, text, uuid) FROM PUBLIC, anon, authenticated;`;
 
 const switchHelpers = String.raw`DROP FUNCTION IF EXISTS public.profile_job_may_act(uuid, uuid);
+DROP FUNCTION IF EXISTS public.profile_job_may_act(uuid, uuid, uuid[]);
 DROP FUNCTION IF EXISTS public.job_switch_first_seen(uuid, text);
+DROP FUNCTION IF EXISTS public.job_switch_first_seen(uuid, text, uuid[]);
 CREATE FUNCTION public.job_switch_first_seen(p_job uuid, p_switch text, p_sources uuid[] DEFAULT NULL::uuid[])
  RETURNS timestamptz
  LANGUAGE plpgsql
@@ -413,7 +416,7 @@ export default class M extends Migration<Start, End> {
   override get operations() {
     return [
       op(
-        'job-place-times-keys',
+        'job-place-times-keys-latest',
         'functions.match_list_keys_place_posted',
         "match_list_keys: a job's posted time from its listed rows' place times",
         matchListKeys,
