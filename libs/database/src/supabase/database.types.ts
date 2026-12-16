@@ -3357,8 +3357,11 @@ export type Database = {
       job_postings: {
         Args: { p_job_id: string };
         Returns: {
+          applyUrl: string;
           channel: string;
+          closed: boolean;
           descriptionDiffers: boolean;
+          fits: boolean;
           location: string;
           placeDiffers: boolean;
           postedAt: string;
@@ -3406,12 +3409,14 @@ export type Database = {
           extractionId: string;
           facts: Json;
           firstSeenAt: string;
+          fitSources: string[];
           jobId: string;
           kind: string;
           lastSeenAt: string;
           location: string;
           matchId: string;
           outcome: string;
+          places: Json;
           postedAt: string;
           posterName: string;
           posterProfileUrl: string;

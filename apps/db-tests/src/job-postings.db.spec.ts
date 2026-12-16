@@ -185,6 +185,85 @@ describe('job_postings', () => {
     expect(await postings(b, jobId)).toEqual([]);
   });
 
+  it("carries each posting's apply link and closed mark", async () => {
+    const { jobId, ids } = await matchedJob([
+      { ...ANGULAR_EN, applyUrl: 'https://jobs.example.com/apply/1' },
+      { ...ANGULAR_EN, location: 'Canada', countryCode: 'CA', closed: true },
+    ]);
+    const rows = await postings(a, jobId);
+    expect(rows.map((r) => [r.rawItemId, r.applyUrl, r.closed])).toEqual([
+      [ids[0], 'https://jobs.example.com/apply/1', false],
+      [ids[1], null, true],
+    ]);
+  });
+
+  it('marks every posting as fitting when the match has no place list', async () => {
+    const { jobId } = await matchedJob([
+      ANGULAR_EN,
+      { ...ANGULAR_EN, location: 'Canada', countryCode: 'CA' },
+    ]);
+    const rows = await postings(a, jobId);
+    expect(rows.map((r) => r.fits)).toEqual([true, true]);
+  });
+
+  it('lists the postings that fit first, each group in the order before', async () => {
+    const job = await seedDetailedJob({ channels: [] });
+    const ids = await seedPostings(job.jobId, [
+      { ...ANGULAR_EN, postedAt: '2026-11-12T09:00:00.000Z' },
+      {
+        ...ANGULAR_EN,
+        location: 'Canada',
+        countryCode: 'CA',
+        postedAt: '2026-11-11T09:00:00.000Z',
+      },
+      {
+        ...ANGULAR_EN,
+        location: 'Mexico',
+        countryCode: 'MX',
+        postedAt: '2026-11-09T09:00:00.000Z',
+      },
+      {
+        ...ANGULAR_EN,
+        location: 'Brazil',
+        countryCode: 'BR',
+        postedAt: '2026-11-10T09:00:00.000Z',
+      },
+    ]);
+    const matchId = await seedMatchOn(a.id, profileA, job);
+    const set = await admin()
+      .from('job_matches')
+      .update({ fitSources: [ids[1], ids[3]] })
+      .eq('id', matchId);
+    expect(set.error).toBeNull();
+    const rows = await postings(a, job.jobId);
+    expect(rows.map((r) => [r.rawItemId, r.fits, r.shown])).toEqual([
+      [ids[3], true, false],
+      [ids[1], true, false],
+      [ids[0], false, true],
+      [ids[2], false, false],
+    ]);
+    // Another user sees none of it.
+    expect(await postings(b, job.jobId)).toEqual([]);
+    // match_details carries the job's places and the match's fitting sources (the card).
+    const { data, error } = await a.client.rpc('match_details', {
+      p_job_id: job.jobId,
+    });
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    expect([...(data![0].fitSources ?? [])].sort()).toEqual(
+      [ids[1], ids[3]].sort(),
+    );
+    expect(data![0]).toHaveProperty('places');
+  });
+
+  it('does not count a rejected match as a fit', async () => {
+    const job = await seedDetailedJob({ channels: [] });
+    await seedPostings(job.jobId, [ANGULAR_EN]);
+    await seedMatchOn(a.id, profileA, job, { outcome: 'rejected' });
+    const rows = await postings(a, job.jobId);
+    expect(rows.map((r) => r.fits)).toEqual([false]);
+  });
+
   it('refuses anon', async () => {
     const { jobId } = await matchedJob([ANGULAR_EN]);
     const { data, error } = await anon().rpc('job_postings', {
