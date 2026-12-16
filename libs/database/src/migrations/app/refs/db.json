@@ -116,6 +116,7 @@
     "job-place-times-switch-helpers",
     "job-place-times-webhook-enqueue",
     "place-sources-seen-before",
-    "merged-link-keys"
+    "merged-link-keys",
+    "list-sort-week-page"
   ]
 }

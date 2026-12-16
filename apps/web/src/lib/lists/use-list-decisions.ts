@@ -18,6 +18,8 @@ import {
 import {
   countsKey,
   listKey,
+  SORTS,
+  WINDOWS,
   type ListName,
   type ListParams,
   type PageScope,
@@ -71,14 +73,15 @@ export function useListDecisions(
               decisionScopes(params.scope).includes(k[1] as PageScope) &&
               lists.includes(k[2] as ListName),
           })
-        : Promise.all([
-            qc.cancelQueries({
-              queryKey: listKey({ ...params, window: '24h' }),
-            }),
-            qc.cancelQueries({
-              queryKey: listKey({ ...params, window: '7d' }),
-            }),
-          ]),
+        : Promise.all(
+            SORTS.flatMap((sort) =>
+              WINDOWS.map((window) =>
+                qc.cancelQueries({
+                  queryKey: listKey({ ...params, window, sort }),
+                }),
+              ),
+            ),
+          ),
       everywhere
         ? qc.cancelQueries({
             predicate: ({ queryKey: k }) =>

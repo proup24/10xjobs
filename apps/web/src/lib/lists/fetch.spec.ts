@@ -52,6 +52,7 @@ const board: ListParams = {
   window: '24h',
   profile: 'all',
   source: 'all',
+  sort: 'recent',
 };
 const posts = (list: ListParams['list']): ListParams => ({
   ...board,
@@ -70,6 +71,19 @@ const page = (ids: string[]) =>
   }));
 
 describe('fetchListPage', () => {
+  it('sends p_sort only for top', async () => {
+    const run = async (sort: 'recent' | 'top') => {
+      const { supabase, calls } = stub({});
+      await fetchListPage(supabase, { ...board, sort }, null);
+      return calls.find((c) => c.fn === 'match_list_page')?.args as Record<
+        string,
+        unknown
+      >;
+    };
+    expect((await run('top')).p_sort).toBe('top');
+    expect('p_sort' in (await run('recent'))).toBe(false);
+  });
+
   it('first page asks for 20, later pages for 10', async () => {
     const { supabase, calls } = stub({});
     await fetchListPage(supabase, board, null);
@@ -231,6 +245,30 @@ describe('fetchListPage', () => {
       'US only, the form may ask for work authorization',
       null,
       'region not stated',
+      null,
+    ]);
+  });
+
+  it('under the recent sort (tier 9) a row with a reason keeps its label; a tier 1 row with a reason does not', async () => {
+    const reasons: Record<string, [number, string | null]> = {
+      A: [9, 'US only, the form may ask for work authorization'],
+      B: [1, 'in your places'],
+      C: [9, null],
+    };
+    const { supabase } = stub({
+      match_list_page: () =>
+        page(['A', 'B', 'C']).map((r) => ({
+          ...r,
+          tier: reasons[r.jobId][0],
+          tierReason: reasons[r.jobId][1],
+        })),
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) => matchRow({ jobId })),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    expect(r.jobs.map((j) => j.tierLabel ?? null)).toEqual([
+      'US only, the form may ask for work authorization',
+      null,
       null,
     ]);
   });

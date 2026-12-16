@@ -21,6 +21,7 @@ import {
   profileItems,
   profileLabels as labelsOf,
 } from '@/lib/lists/profile-items';
+import { tabText } from '@/lib/lists/tab-count';
 import { useBlockedAddress, useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListView } from '@/lib/lists/use-list-view';
 import { useNow } from '@/lib/lists/use-now';
@@ -42,6 +43,7 @@ import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
 import { pickFailedReason, reviewDestination } from '@/lib/posts/lists';
 import {
+  postsListParams,
   postsViewStateHref,
   readPostsView,
   type PostList,
@@ -534,13 +536,7 @@ export function PostsView({
   const view = useListView({
     read: (q) => readPostsView(q, profiles),
     href: (next: PostsViewState) => postsViewStateHref(next, defaults),
-    toParams: (s) => ({
-      scope: 'posts',
-      list: s.list,
-      window: s.tab,
-      profile: s.profile,
-      source: 'all',
-    }),
+    toParams: postsListParams,
     profiles,
   });
   const { state, params, href, go, counts, isDraft } = view;
@@ -593,10 +589,12 @@ export function PostsView({
             onSource={() => undefined}
             tab={state.tab}
             counts={{
-              '24h': countText(counts.data?.[state.list]['24h']),
-              '7d': countText(counts.data?.[state.list]['7d']),
+              '24h': tabText(counts.data?.[state.list], '24h'),
+              '7d': tabText(counts.data?.[state.list], '7d'),
             }}
             onTab={(tab) => go({ tab })}
+            sort={state.list === 'matches' ? state.sort : null}
+            onSort={(sort) => go({ sort })}
           />
         }
         list={

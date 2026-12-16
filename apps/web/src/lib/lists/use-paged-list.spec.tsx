@@ -25,6 +25,7 @@ const p: ListParams = {
   window: '7d',
   profile: 'all',
   source: 'all',
+  sort: 'recent',
 };
 
 const job = (jobId: string) => ({ jobId }) as never;

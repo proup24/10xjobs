@@ -7,6 +7,7 @@ const base: ListParams = {
   window: '24h',
   profile: 'all',
   source: 'all',
+  sort: 'recent',
 };
 
 describe('listKey', () => {
@@ -18,6 +19,7 @@ describe('listKey', () => {
       { ...base, window: '7d' },
       { ...base, profile: 'p1' },
       { ...base, source: 'INDEED' },
+      { ...base, sort: 'top' },
     ];
     for (const v of variants) seen.add(JSON.stringify(listKey(v)));
     expect(seen.size).toBe(variants.length + 1);

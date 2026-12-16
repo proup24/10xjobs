@@ -17,6 +17,7 @@ import {
   profileItems,
   profileLabels as labelsOf,
 } from '@/lib/lists/profile-items';
+import { tabCount, tabText } from '@/lib/lists/tab-count';
 import { useJobDetail } from '@/lib/lists/use-job-detail';
 import { useListView } from '@/lib/lists/use-list-view';
 import { useNow } from '@/lib/lists/use-now';
@@ -82,7 +83,7 @@ function FilteredEmpty(props: EmptyProps) {
     queryKey: countsKey(all),
     queryFn: () => fetchCounts(supabase, all),
   });
-  if (data[params.list][params.window] > 0)
+  if (tabCount(data[params.list], params.window) > 0)
     return (
       <MatchEmpty
         kind="filtered"
@@ -318,10 +319,12 @@ export function MatchesView({
             onSource={(source) => go({ source })}
             tab={state.tab}
             counts={{
-              '24h': countText(counts.data?.[state.list]['24h']),
-              '7d': countText(counts.data?.[state.list]['7d']),
+              '24h': tabText(counts.data?.[state.list], '24h'),
+              '7d': tabText(counts.data?.[state.list], '7d'),
             }}
             onTab={(tab) => go({ tab })}
+            sort={state.list === 'matches' ? state.sort : null}
+            onSort={(sort) => go({ sort })}
           />
         }
         list={
