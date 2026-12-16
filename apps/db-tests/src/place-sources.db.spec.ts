@@ -6,7 +6,9 @@ import {
   publishProfile,
   type SeededJob,
   seedDetailedJob,
+  seedFoldCopy,
   seedJobSource,
+  seedSamePosting,
   seedMatchOn,
   seedProfile,
   setPlaceTimes,
@@ -76,7 +78,7 @@ describe('job_decisions."placeSources"', () => {
     expect(await placeSourcesOf(a.id, job.jobId)).toEqual(sources);
   });
 
-  it('a status or reason change records them again; a note alone does not', async () => {
+  it('a status or reason change records them again; a note, even sent with them unchanged, does not', async () => {
     const kenya = (await jobSourceIds(job.jobId))[0];
     const insert = await a.client.from('job_decisions').insert({
       userId: a.id,
@@ -92,6 +94,14 @@ describe('job_decisions."placeSources"', () => {
       .update({ note: 'low pay' })
       .eq('jobId', job.jobId);
     expect(note.error).toBeNull();
+    expect(await placeSourcesOf(a.id, job.jobId)).toEqual([kenya]);
+
+    // The web app's update shape: status and reason sent unchanged with the note.
+    const same = await a.client
+      .from('job_decisions')
+      .update({ status: 'dismissed', reason: 'salary', note: 'too low' })
+      .eq('jobId', job.jobId);
+    expect(same.error).toBeNull();
     expect(await placeSourcesOf(a.id, job.jobId)).toEqual([kenya]);
 
     const reason = await a.client
@@ -166,10 +176,10 @@ describe('drop_unseen_location_dismissal', () => {
     return id;
   };
 
-  it('a qualified match through a place the user never saw drops the location dismissal', async () => {
+  it('a qualified match through a folded-in place the user never saw drops the location dismissal', async () => {
     const id = await match(null);
     await dismiss('location');
-    const canada = await seedJobSource(job.jobId);
+    const canada = await seedFoldCopy(job.jobId);
     await setPlaceTimes(id, {
       fitSources: [canada],
       placePostedAt: null,
@@ -179,10 +189,10 @@ describe('drop_unseen_location_dismissal', () => {
     expect(await placeSourcesOf(a.id, job.jobId)).toBeUndefined();
   });
 
-  it('every place fitting (no fitSources) counts every source, so an unseen one drops it', async () => {
+  it('every place fitting (no fitSources) counts every source, so an unseen fold copy drops it', async () => {
     const id = await match(null);
     await dismiss('location');
-    await seedJobSource(job.jobId);
+    await seedFoldCopy(job.jobId);
     expect(await drop(id)).toBe(true);
     expect(await placeSourcesOf(a.id, job.jobId)).toBeUndefined();
   });
@@ -190,7 +200,7 @@ describe('drop_unseen_location_dismissal', () => {
   it('a dismissal for another reason stays', async () => {
     const id = await match(null);
     await dismiss('salary');
-    const canada = await seedJobSource(job.jobId);
+    const canada = await seedFoldCopy(job.jobId);
     await setPlaceTimes(id, {
       fitSources: [canada],
       placePostedAt: null,
@@ -203,7 +213,7 @@ describe('drop_unseen_location_dismissal', () => {
   it('a fitting place the user saw keeps it', async () => {
     const id = await match(null);
     await dismiss('location');
-    await seedJobSource(job.jobId);
+    await seedFoldCopy(job.jobId);
     await setPlaceTimes(id, {
       fitSources: [kenya],
       placePostedAt: null,
@@ -216,7 +226,7 @@ describe('drop_unseen_location_dismissal', () => {
   it('a review match keeps it', async () => {
     const id = await match(null, 'review');
     await dismiss('location');
-    const canada = await seedJobSource(job.jobId);
+    const canada = await seedFoldCopy(job.jobId);
     await setPlaceTimes(id, {
       fitSources: [canada],
       placePostedAt: null,
@@ -229,7 +239,7 @@ describe('drop_unseen_location_dismissal', () => {
   it('a decision with no list compares by link time', async () => {
     const id = await match(null);
     await dismiss('location');
-    const canada = await seedJobSource(job.jobId);
+    const canada = await seedFoldCopy(job.jobId);
     await withCatalog(async (c) => {
       await c.query(
         `UPDATE public.job_decisions SET "placeSources" = NULL, "decidedAt" = now() - interval '1 hour'
@@ -257,6 +267,40 @@ describe('drop_unseen_location_dismissal', () => {
     });
     expect(await drop(id)).toBe(true);
     expect(await placeSourcesOf(a.id, job.jobId)).toBeUndefined();
+  });
+
+  it('a second source of the same posting (a key or twin merge) is never unseen', async () => {
+    const id = await match(null);
+    await dismiss('location');
+    const twin = await seedSamePosting(job.jobId);
+    expect(await drop(id)).toBe(false);
+    await setPlaceTimes(id, {
+      fitSources: [twin],
+      placePostedAt: null,
+      placeFirstSeenAt: new Date().toISOString(),
+    });
+    expect(await drop(id)).toBe(false);
+    expect(await placeSourcesOf(a.id, job.jobId)).toEqual([kenya]);
+  });
+
+  it('with no list, a same-posting source linked after the decision keeps it', async () => {
+    const id = await match(null);
+    await dismiss('location');
+    const twin = await seedSamePosting(job.jobId);
+    await withCatalog((c) =>
+      c.query(
+        `UPDATE public.job_decisions SET "placeSources" = NULL, "decidedAt" = now() - interval '1 hour'
+          WHERE "userId" = $1 AND "jobId" = $2`,
+        [a.id, job.jobId],
+      ),
+    );
+    await setPlaceTimes(id, {
+      fitSources: [twin],
+      placePostedAt: null,
+      placeFirstSeenAt: new Date().toISOString(),
+    });
+    expect(await drop(id)).toBe(false);
+    expect(await placeSourcesOf(a.id, job.jobId)).toBeNull();
   });
 
   it('only the engine runs it', async () => {

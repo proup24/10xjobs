@@ -1394,6 +1394,23 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const canada = (
         await db.orm.public.NormalizedJobSource.where({ jobId: j.id }).all()
       ).find((s) => s.rawItemId !== kenya!.rawItemId)!;
+      // Canada is a fold copy: its own key names a job the role fold merged into this one.
+      const version = await db.orm.public.NormalizedVersion.where({
+        id: canada.normalizedVersionId,
+      }).first();
+      await db.orm.public.NormalizedJob.create({
+        jobKey: version!.jobKey,
+        kind: 'job',
+        status: 'merged',
+        mergedIntoId: j.id,
+        mergeReason: 'fold',
+        postingUrl: `https://example.com/${randomUUID()}`,
+        closed: false,
+        fieldSources: {},
+        firstSeenAt: t0,
+        lastSeenAt: t0,
+        normalizerVersion: 1,
+      } as never);
       return { p, j, kenya: kenya!.rawItemId, canada: canada.rawItemId };
     }
     const decisionsOn = (jobId: string) =>
@@ -1417,6 +1434,18 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const { p, j } = await dismissedThenFolded('location');
       await repo.upsertMatches([row(p, j)]);
       expect(await decisionsOn(j.id)).toEqual([]);
+    });
+
+    it('a source joined by a key merge (not a fold copy) keeps it', async () => {
+      const { p, j, canada } = await dismissedThenFolded('location');
+      await db.execute(
+        db.raw.sql`UPDATE normalized_jobs SET "mergeReason" = NULL
+            WHERE "mergedIntoId" = ${j.id}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      await repo.upsertMatches([row(p, j, fitting([canada]))]);
+      expect(await decisionsOn(j.id)).toHaveLength(1);
     });
 
     it('a dismissal for another reason stays', async () => {

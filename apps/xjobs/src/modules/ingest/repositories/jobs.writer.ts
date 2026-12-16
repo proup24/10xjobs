@@ -398,21 +398,39 @@ async function renamed(
   return { ...old, jobKey: key };
 }
 
-/**
- * Turns the job_decisions_place_sources trigger's carry mode on or off for the
- * rest of the transaction: on, a decision written keeps the "placeSources" it
- * is written with (the places its user saw) instead of taking its new job's.
- */
-async function carryPlaceSources(
-  tx: DatabaseTransaction,
-  on: boolean,
-): Promise<void> {
+/** Sets the job_decisions_place_sources trigger's carry mode for the rest of the transaction. */
+async function setCarry(tx: DatabaseTransaction, on: boolean): Promise<void> {
   await tx.query(
     tx.raw
       .sql`SELECT set_config('xjobs.carry_place_sources', ${on ? 'on' : ''}::text, true) AS ok`
       .returnsRow({ ok: 'pg/text@1' })
       .build(),
   );
+}
+
+/**
+ * Runs `fn` in the job_decisions_place_sources trigger's carry mode: a decision
+ * written keeps the "placeSources" it is written with (the places its user
+ * saw) instead of taking its new job's. Carry mode is off again after, even
+ * when `fn` throws.
+ */
+async function withCarry(
+  tx: DatabaseTransaction,
+  fn: () => Promise<void>,
+): Promise<void> {
+  await setCarry(tx, true);
+  let failed = false;
+  try {
+    await fn();
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    // After a failed statement the transaction is aborted (the setting ends with it), so
+    // the reset may fail too; it must not hide the first error.
+    if (failed) await setCarry(tx, false).catch(() => undefined);
+    else await setCarry(tx, false);
+  }
 }
 
 /**
@@ -432,10 +450,10 @@ async function moveDecisions(
   toJobId: string,
   seenRawItemId: string,
 ): Promise<void> {
-  await carryPlaceSources(tx, true);
-  // Only "placeSources" changes here, so the trigger (status, reason) does not fire.
-  await tx.execute(
-    tx.raw.sql`UPDATE public.job_decisions t
+  await withCarry(tx, async () => {
+    // Only "placeSources" changes here, so the trigger (status, reason) does not fire.
+    await tx.execute(
+      tx.raw.sql`UPDATE public.job_decisions t
       SET "placeSources" = ARRAY(
         SELECT DISTINCT x FROM unnest(
           COALESCE(t."placeSources", ARRAY(
@@ -446,11 +464,11 @@ async function moveDecisions(
       FROM public.job_decisions f
       WHERE f."jobId" = ${fromJobId}::uuid AND t."jobId" = ${toJobId}::uuid
         AND t."userId" = f."userId"`
-      .affectedCount()
-      .build(),
-  );
-  await tx.execute(
-    tx.raw.sql`WITH moved AS (
+        .affectedCount()
+        .build(),
+    );
+    await tx.execute(
+      tx.raw.sql`WITH moved AS (
         DELETE FROM public.job_decisions WHERE "jobId" = ${fromJobId}::uuid
         RETURNING "userId", status, reason, note, "decidedAt", "matchSnapshot", source,
           COALESCE("placeSources", ARRAY[${seenRawItemId}::uuid]) AS "placeSources"
@@ -474,10 +492,10 @@ async function moveDecisions(
         OR ((CASE EXCLUDED.status WHEN 'applied' THEN 3 WHEN 'dismissed' THEN 2 ELSE 1 END)
           = (CASE job_decisions.status WHEN 'applied' THEN 3 WHEN 'dismissed' THEN 2 ELSE 1 END)
           AND EXCLUDED."decidedAt" > job_decisions."decidedAt")`
-      .affectedCount()
-      .build(),
-  );
-  await carryPlaceSources(tx, false);
+        .affectedCount()
+        .build(),
+    );
+  });
 }
 
 /**
@@ -517,9 +535,9 @@ export async function copyDecisionsBack(
   jobId: string,
 ): Promise<void> {
   // The copies keep the places their user saw (moveDecisions).
-  await carryPlaceSources(tx, true);
-  await tx.execute(
-    tx.raw.sql`WITH RECURSIVE chain AS (
+  await withCarry(tx, async () => {
+    await tx.execute(
+      tx.raw.sql`WITH RECURSIVE chain AS (
         SELECT j.id, j.status, j."mergedIntoId", 0 AS depth
         FROM normalized_jobs j WHERE j.id = ${jobId}::uuid
         UNION ALL
@@ -536,10 +554,10 @@ export async function copyDecisionsBack(
         d."placeSources"
       FROM job_decisions d JOIN root ON d."jobId" = root.id
       ON CONFLICT DO NOTHING`
-      .affectedCount()
-      .build(),
-  );
-  await carryPlaceSources(tx, false);
+        .affectedCount()
+        .build(),
+    );
+  });
 }
 
 /**

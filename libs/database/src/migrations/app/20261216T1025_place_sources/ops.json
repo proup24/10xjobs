@@ -105,31 +105,5 @@
         ]
       }
     ]
-  },
-  {
-    "id": "functions.place_sources_dismissals",
-    "invariantId": "place-sources-dismissals",
-    "label": "job_decisions_place_sources trigger and drop_unseen_location_dismissal",
-    "operationClass": "data",
-    "target": {
-      "id": "postgres",
-      "details": {
-        "schema": "public",
-        "objectType": "table",
-        "name": "job_decisions"
-      }
-    },
-    "precheck": [],
-    "execute": [
-      {
-        "description": "job_decisions_place_sources and its trigger",
-        "sql": "CREATE OR REPLACE FUNCTION public.job_decisions_place_sources() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  -- A merge moving a decision carries the places its user saw.\n  IF current_setting('xjobs.carry_place_sources', true) = 'on' THEN\n    RETURN NEW;\n  END IF;\n  NEW.\"placeSources\" := ARRAY(\n    SELECT s.\"rawItemId\" FROM public.normalized_job_sources s\n     WHERE s.\"jobId\" = NEW.\"jobId\"\n     ORDER BY s.\"rawItemId\");\n  RETURN NEW;\nEND\n$$;\nREVOKE EXECUTE ON FUNCTION public.job_decisions_place_sources() FROM PUBLIC, anon, authenticated;\nDROP TRIGGER IF EXISTS job_decisions_place_sources ON public.job_decisions;\nCREATE TRIGGER job_decisions_place_sources BEFORE INSERT OR UPDATE OF status, reason ON public.job_decisions\n  FOR EACH ROW EXECUTE FUNCTION public.job_decisions_place_sources();"
-      },
-      {
-        "description": "drop_unseen_location_dismissal",
-        "sql": "CREATE OR REPLACE FUNCTION public.drop_unseen_location_dismissal(p_match uuid) RETURNS boolean\n  LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = '' AS $$\nWITH m AS (\n  SELECT m.\"userId\", m.\"jobId\",\n         -- Null \"fitSources\": every place fits (or the job has one), so every current source.\n         COALESCE(m.\"fitSources\",\n                  ARRAY(SELECT s.\"rawItemId\" FROM public.normalized_job_sources s\n                         WHERE s.\"jobId\" = m.\"jobId\")) AS fit\n    FROM public.job_matches m\n   WHERE m.id = p_match AND m.outcome = 'qualified'\n),\ngone AS (\n  DELETE FROM public.job_decisions d\n   USING m\n   WHERE d.\"userId\" = m.\"userId\" AND d.\"jobId\" = m.\"jobId\"\n     AND d.status = 'dismissed' AND d.reason = 'location'\n     AND EXISTS (\n       SELECT 1 FROM unnest(m.fit) f(id)\n        WHERE CASE\n                WHEN d.\"placeSources\" IS NOT NULL THEN NOT (f.id = ANY (d.\"placeSources\"))\n                -- A decision from before the list: a source linked after it is unseen.\n                ELSE EXISTS (SELECT 1 FROM public.normalized_job_sources s\n                              WHERE s.\"jobId\" = m.\"jobId\" AND s.\"rawItemId\" = f.id\n                                AND s.\"linkedAt\" > d.\"decidedAt\")\n              END)\n  RETURNING d.id\n)\nSELECT EXISTS (SELECT 1 FROM gone)\n$$;\nREVOKE EXECUTE ON FUNCTION public.drop_unseen_location_dismissal(uuid) FROM PUBLIC, anon, authenticated;"
-      }
-    ],
-    "postcheck": []
   }
 ]
