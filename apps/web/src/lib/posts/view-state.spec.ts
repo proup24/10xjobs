@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { postsViewStateHref, readPostsViewState } from './view-state';
+import {
+  postsListParams,
+  postsViewStateHref,
+  readPostsViewState,
+  type PostsViewState,
+} from './view-state';
 
 describe('readPostsViewState', () => {
   it('parses the list and falls back to matches', () => {
@@ -82,5 +87,29 @@ describe('posts sort', () => {
     expect(readPostsViewState(new URLSearchParams(href.split('?')[1]))).toEqual(
       state,
     );
+  });
+});
+
+describe('postsListParams', () => {
+  const s: PostsViewState = {
+    list: 'review',
+    tab: '7d',
+    profile: 'p1',
+    job: null,
+    sort: 'top',
+  };
+  it('reads the sort only on the matches list', () => {
+    expect(postsListParams(s).sort).toBe('recent');
+    expect(postsListParams({ ...s, list: 'matches' }).sort).toBe('top');
+  });
+  it('builds the posts scope key from the state', () => {
+    expect(postsListParams(s)).toEqual({
+      scope: 'posts',
+      list: 'review',
+      window: '7d',
+      profile: 'p1',
+      source: 'all',
+      sort: 'recent',
+    });
   });
 });

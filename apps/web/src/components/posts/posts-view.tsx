@@ -42,6 +42,7 @@ import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
 import { pickFailedReason, reviewDestination } from '@/lib/posts/lists';
 import {
+  postsListParams,
   postsViewStateHref,
   readPostsView,
   type PostList,
@@ -534,14 +535,7 @@ export function PostsView({
   const view = useListView({
     read: (q) => readPostsView(q, profiles),
     href: (next: PostsViewState) => postsViewStateHref(next, defaults),
-    toParams: (s) => ({
-      scope: 'posts',
-      list: s.list,
-      window: s.tab,
-      profile: s.profile,
-      source: 'all',
-      sort: s.list === 'matches' ? s.sort : 'recent',
-    }),
+    toParams: postsListParams,
     profiles,
   });
   const { state, params, href, go, counts, isDraft } = view;

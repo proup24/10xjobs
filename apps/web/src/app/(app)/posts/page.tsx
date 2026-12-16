@@ -4,13 +4,13 @@ import { Suspense } from 'react';
 import { SearchesNotice } from '@/components/matches/searches-notice';
 import { PostsView } from '@/components/posts/posts-view';
 import { fetchJobDetail, selectedFor } from '@/lib/lists/job-detail';
-import { emailEnvKey, jobKey, type ListParams } from '@/lib/lists/keys';
+import { emailEnvKey, jobKey } from '@/lib/lists/keys';
 import { prefetchList } from '@/lib/lists/prefetch';
 import { toParams, type SearchParams } from '@/lib/lists/search-params';
 import { getServerQueryClient } from '@/lib/lists/query-client';
 import { decidedJobHref, decidedJobId } from '@/lib/matches/selected';
 import { loadEmailEnv } from '@/lib/posts/email-env';
-import { readPostsView } from '@/lib/posts/view-state';
+import { postsListParams, readPostsView } from '@/lib/posts/view-state';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { preferenceLists, preferenceProfiles } from '../preferences/data';
 
@@ -46,14 +46,7 @@ export default async function Page({
   const now = new Date();
   // A stale or foreign profile link shows the default profile, not an empty one.
   const state = readPostsView(toParams(await searchParams), profiles);
-  const params: ListParams = {
-    scope: 'posts',
-    list: state.list,
-    window: state.tab,
-    profile: state.profile,
-    source: 'all',
-    sort: 'recent',
-  };
+  const params = postsListParams(state);
   const isDraft =
     profiles.find((p) => p.id === state.profile)?.state === 'draft';
   const qc = getServerQueryClient();

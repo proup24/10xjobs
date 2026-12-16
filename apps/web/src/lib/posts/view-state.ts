@@ -1,4 +1,4 @@
-import type { ListSort } from '@/lib/lists/keys';
+import type { ListParams, ListSort } from '@/lib/lists/keys';
 import type { Tab } from '@/lib/matches/group';
 import { defaultProfile, knownProfile } from '@/lib/matches/view-state';
 
@@ -73,3 +73,13 @@ export function readPostsView(
   });
   return { ...read, profile: knownProfile(read.profile, profiles) };
 }
+
+/** The list a posts view reads; only the matches list has a sort. */
+export const postsListParams = (s: PostsViewState): ListParams => ({
+  scope: 'posts',
+  list: s.list,
+  window: s.tab,
+  profile: s.profile,
+  source: 'all',
+  sort: s.list === 'matches' ? s.sort : 'recent',
+});
