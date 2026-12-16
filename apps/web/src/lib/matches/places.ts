@@ -104,3 +104,12 @@ export function placeLine(job: MatchedJob): string | null {
   const tail = `+${more} ${more === 1 ? 'place' : 'places'}`;
   return location ? `${location} ${tail}` : tail;
 }
+
+/**
+ * Whether the job is posted in more than one place, by the same place grouping as the card
+ * (`jobPlaces`); null when the job has no places list, for the caller to judge otherwise.
+ */
+export function severalPlaces(places: unknown): boolean | null {
+  const list = jobPlaces(places);
+  return list.length === 0 ? null : list.length > 1;
+}

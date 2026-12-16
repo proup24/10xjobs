@@ -524,7 +524,7 @@ export function MatchDetail({
         )}
       </header>
 
-      <JobPostings postings={postings} now={now} />
+      <JobPostings postings={postings} places={first.places} now={now} />
 
       <PostLinks
         postingUrl={first.postingUrl}

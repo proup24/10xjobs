@@ -13,6 +13,7 @@ import {
 import { timeAgo } from '@/lib/matches/freshness';
 import { isHttpUrl } from '@/lib/setup/answers';
 import { groupPostings } from '@/lib/matches/posting-groups';
+import { severalPlaces } from '@/lib/matches/places';
 import type { JobPosting } from '@/lib/matches/postings';
 
 /**
@@ -49,9 +50,15 @@ function marks(p: JobPosting): string[] {
  */
 export function JobPostings({
   postings,
+  places,
   now,
 }: {
   postings: JobPosting[];
+  /**
+   * The job's places list (`normalized_jobs.places`, as match_details returns it): one place or
+   * several is judged as the card judges it. Without it, by the postings' place marks.
+   */
+  places?: unknown;
   now: Date;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +68,8 @@ export function JobPostings({
   const Chevron = open ? ChevronDown : ChevronRight;
   // One place (postings merged by their shared apply link) reads as before; a role posted in
   // several places lists each place with its own apply link.
-  const placesDiffer = groups.some((g) => g.placeDiffers);
+  const placesDiffer =
+    severalPlaces(places) ?? groups.some((g) => g.placeDiffers);
   return (
     <section className="flex flex-col gap-2">
       <Button

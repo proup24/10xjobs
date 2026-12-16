@@ -7,7 +7,10 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { JobPosting } from '@/lib/matches/postings';
+import { groupByJob } from '@/lib/matches/group';
 import { JobPostings, MergedBadge } from './job-postings';
+import { MatchRowLink } from './match-row';
+import { matchRow } from './test-fixtures';
 
 const now = new Date('2026-11-17T12:00:00Z');
 
@@ -379,5 +382,86 @@ describe('each place with its own apply link', () => {
     const [, second] = screen.getAllByRole('listitem');
     expect(second.textContent).toContain('place differs');
     expect(within(second).getByRole('link', { name: 'Apply' })).toBeTruthy();
+  });
+});
+
+describe('the card and the postings toggle count places alike', () => {
+  const entry = (
+    rawItemId: string,
+    channel: string,
+    location: string,
+    countryCode: string,
+    city: string,
+  ) => ({
+    rawItemId,
+    channel,
+    location,
+    countryCode,
+    city,
+    postingUrl: `https://example.com/${rawItemId}`,
+    applyUrl: null,
+    closed: false,
+    postedAt: '2026-11-17T09:00:00Z',
+    firstSeenAt: '2026-11-17T09:00:00Z',
+  });
+  const gh = entry('gh', 'GREENHOUSE', 'Paris, France', 'FR', 'Paris');
+  // The same place worded differently: the database marks it "place differs".
+  const li = entry(
+    'li',
+    'LINKEDIN_JOB_BOARD',
+    'Paris, Île-de-France, France',
+    'FR',
+    'Paris',
+  );
+  const lyon = entry('ly', 'LINKEDIN_JOB_BOARD', 'Lyon, France', 'FR', 'Lyon');
+  const postingOf = (e: ReturnType<typeof entry>, shown: boolean) =>
+    posting({
+      rawItemId: e.rawItemId,
+      channel: e.channel,
+      location: e.location,
+      postingUrl: e.postingUrl,
+      shown,
+      placeDiffers: !shown,
+    });
+
+  const renderBoth = (places: ReturnType<typeof entry>[]) => {
+    const [job] = groupByJob([
+      matchRow({ location: 'Paris, France', places, fitSources: null }),
+    ]);
+    render(
+      <>
+        <MatchRowLink
+          job={job}
+          href="/?job=J"
+          selected={false}
+          now={now}
+          showProfiles={false}
+          profileLabels={{}}
+        />
+        <JobPostings
+          postings={places.map((e, i) => postingOf(e, i === 0))}
+          places={job.rows[0].places}
+          now={now}
+        />
+      </>,
+    );
+  };
+
+  it('one place: no "+N" on the card, "share this apply link" in the toggle', () => {
+    renderBoth([gh, li]);
+    expect(screen.getByText('Acme · Paris, France · Remote')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: '2 postings share this apply link' }),
+    ).toBeTruthy();
+  });
+
+  it('Paris and Lyon: "+1 place" on the card, "of this job" in the toggle', () => {
+    renderBoth([gh, li, lyon]);
+    expect(
+      screen.getByText('Acme · Paris, France +1 place · Remote'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: '3 postings of this job' }),
+    ).toBeTruthy();
   });
 });
