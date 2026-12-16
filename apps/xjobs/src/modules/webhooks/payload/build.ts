@@ -217,8 +217,9 @@ function storedPlaces(v: unknown): StoredPlace[] {
 
 /**
  * The place a user's automation applies through: of the places that fit the profile
- * (`fitSources`), the earliest posted (no posted time last), then the earliest first seen.
- * Null when the match has no fitting sources or none of them is listed.
+ * (`fitSources`), an open one before a closed one, then the earliest posted (no posted
+ * time last), then the earliest first seen. Null when the match has no fitting sources
+ * or none of them is listed.
  */
 function fittingPlace(
   places: StoredPlace[],
@@ -231,6 +232,7 @@ function fittingPlace(
     .filter((p) => fit.has(p.rawItemId))
     .sort(
       (a, b) =>
+        Number(a.closed) - Number(b.closed) ||
         time(a.postedAt) - time(b.postedAt) ||
         time(a.firstSeenAt) - time(b.firstSeenAt),
     );
@@ -481,7 +483,7 @@ function build(
       title: job.title,
       company: { name: job.companyName, url: job.companyUrl },
       postingUrl: fitting ? fitting.postingUrl : job.postingUrl,
-      applyUrl: fitting ? fitting.applyUrl : job.applyUrl,
+      applyUrl: fitting?.applyUrl ?? job.applyUrl,
       postedAt: job.postedAt?.toISOString() ?? null,
       firstSeenAt: job.firstSeenAt.toISOString(),
       places: places.map(({ location, applyUrl, postingUrl, closed }) => ({

@@ -372,6 +372,35 @@ describe('places', () => {
     expect(canada.job.postedAt).toBe('2026-11-15T08:00:00.000Z');
   });
 
+  it('an open fitting place comes before an earlier posted closed one', () => {
+    // Toronto (r3) is closed though posted; Canada (r2) is open with no posted time.
+    const p = buildMatchPayload(withPlaces(['r3', 'r2']), labels, ctx);
+    expect(p.job.applyUrl).toBe('https://acme.test/apply/r2');
+    expect(p.job.postingUrl).toBe('https://www.linkedin.com/jobs/view/r2');
+    // Only closed places fit: the earliest posted of them.
+    const closed = buildMatchPayload(withPlaces(['r3']), labels, ctx);
+    expect(closed.job.applyUrl).toBe('https://acme.test/apply/r3');
+  });
+
+  it("a fitting place with no apply link falls back to the job's apply link", () => {
+    const base = withPlaces(['r2']);
+    const p = buildMatchPayload(
+      {
+        ...base,
+        job: {
+          ...base.job,
+          places: places.map((x) =>
+            x.rawItemId === 'r2' ? { ...x, applyUrl: null } : x,
+          ),
+        },
+      },
+      labels,
+      ctx,
+    );
+    expect(p.job.applyUrl).toBe('https://acme.test/apply/job');
+    expect(p.job.postingUrl).toBe('https://www.linkedin.com/jobs/view/r2');
+  });
+
   it('fitting sources not among the places keep the job links', () => {
     const p = buildMatchPayload(withPlaces(['gone']), labels, ctx);
     expect(p.job.applyUrl).toBe('https://acme.test/apply/job');
