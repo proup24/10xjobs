@@ -697,6 +697,9 @@ describe('ApplicationsView detail', () => {
       titleDiffers: !shown,
       placeDiffers: false,
       descriptionDiffers: false,
+      applyUrl: null,
+      closed: false,
+      fits: false,
     });
     renderView({
       initial: { job: A1 },

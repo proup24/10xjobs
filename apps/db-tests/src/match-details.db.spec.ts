@@ -66,6 +66,8 @@ const COLUMNS = [
   'reviewChoice',
   'extractionId',
   'decisionStatus',
+  'places',
+  'fitSources',
 ];
 
 type Row = Record<string, unknown> & { jobId: string };

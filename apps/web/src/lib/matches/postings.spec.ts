@@ -24,8 +24,33 @@ describe('loadPostings', () => {
     const f = fakeSupabase({
       rpc: () => ({ data: [{ rawItemId: 'r1' }], error: null }),
     });
-    expect(await loadPostings(f.supabase, JOB)).toEqual([{ rawItemId: 'r1' }]);
+    expect(await loadPostings(f.supabase, JOB)).toEqual([
+      { rawItemId: 'r1', applyUrl: null, closed: false, fits: false },
+    ]);
     expect(f.rpcs('job_postings')[0].args).toEqual({ p_job_id: JOB });
+  });
+
+  it('sorts the postings that fit first, each group in the order read', async () => {
+    const f = fakeSupabase({
+      rpc: () => ({
+        data: [
+          { rawItemId: 'us', fits: false },
+          { rawItemId: 'ca', fits: true, applyUrl: 'https://a/ca' },
+          { rawItemId: 'mx', fits: false, closed: true },
+          { rawItemId: 'br', fits: true },
+        ],
+        error: null,
+      }),
+    });
+    const rows = await loadPostings(f.supabase, JOB);
+    expect(rows.map((r) => [r.rawItemId, r.fits])).toEqual([
+      ['ca', true],
+      ['br', true],
+      ['us', false],
+      ['mx', false],
+    ]);
+    expect(rows[0].applyUrl).toBe('https://a/ca');
+    expect(rows[3].closed).toBe(true);
   });
 
   it('returns [] when the read fails', async () => {

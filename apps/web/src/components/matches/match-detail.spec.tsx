@@ -336,6 +336,12 @@ describe('MatchDetail', () => {
     expect(open.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  it('has no "Apply" for an apply URL that is not http(s); "Open post" stays', () => {
+    renderDetail([matchRow({ applyUrl: 'javascript:alert(1)' })]);
+    expect(screen.queryByRole('link', { name: 'Apply' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open post' })).toBeTruthy();
+  });
+
   it('has no "Apply" without an apply URL, and one with it', () => {
     renderDetail();
     expect(screen.queryByRole('link', { name: 'Apply' })).toBeNull();
@@ -370,6 +376,22 @@ describe('MatchDetail', () => {
     expect(text.indexOf('LinkedIn · harvestapi')).toBeLessThan(
       text.indexOf('LinkedIn · cheap_scraper'),
     );
+  });
+
+  it("reads the list row's time when given (a job timed by the place that fits)", () => {
+    render(
+      <MatchDetail
+        scope="board"
+        rows={[matchRow({ postedAt: hoursAgo(72) })]}
+        labels={labels}
+        profileLabels={PROFILE_LABELS}
+        now={new Date(NOW)}
+        userId="u1"
+        backHref="/"
+        listed={{ postedAt: new Date(hoursAgo(2)), postedExact: true }}
+      />,
+    );
+    expect(screen.getByText('posted ~2 hours ago on LinkedIn')).toBeTruthy();
   });
 
   it('words a date-only post by its date', () => {

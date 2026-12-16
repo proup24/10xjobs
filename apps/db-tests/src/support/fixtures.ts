@@ -545,6 +545,8 @@ export type Posting = {
   city?: string | null;
   descriptionText?: string | null;
   postedAt?: string | null;
+  applyUrl?: string | null;
+  closed?: boolean;
 };
 
 /**
@@ -573,6 +575,8 @@ export async function seedPostings(
       descriptionText: posting.descriptionText ?? null,
       postedAt: posting.postedAt ?? null,
       postingUrl: `https://www.linkedin.com/jobs/view/${Math.floor(Math.random() * 1e10)}`,
+      applyUrl: posting.applyUrl ?? null,
+      closed: posting.closed ?? false,
     };
     ids.push(
       await seedSourceChain(

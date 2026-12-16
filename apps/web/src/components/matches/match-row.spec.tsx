@@ -49,6 +49,33 @@ describe('MatchRowLink', () => {
     expect(link.getAttribute('aria-current')).toBeNull();
   });
 
+  it('shows the first fitting place and "+N places" for a job posted in several places', () => {
+    const at = (id: string, location: string, postedAt: string) => ({
+      rawItemId: id,
+      channel: 'LINKEDIN_JOB_BOARD',
+      location,
+      postingUrl: `https://www.linkedin.com/jobs/view/${id}`,
+      applyUrl: null,
+      closed: false,
+      postedAt,
+      firstSeenAt: postedAt,
+    });
+    const link = renderRow([
+      matchRow({
+        location: 'United States',
+        places: [
+          at('us', 'United States', hoursAgo(500)),
+          at('ca', 'Canada', hoursAgo(3)),
+          at('mx', 'Mexico', hoursAgo(200)),
+        ],
+        fitSources: ['ca'],
+      }),
+    ]);
+    expect(
+      within(link).getByText('Acme · Canada +2 places · Remote'),
+    ).toBeTruthy();
+  });
+
   it('shows the location tier label of a tier 3 match, and none without one', () => {
     const label = 'US only, the form may ask for work authorization';
     expect(

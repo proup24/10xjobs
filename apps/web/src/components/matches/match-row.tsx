@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { arrangementLine, unitLabel } from '@/lib/matches/facts';
 import { isNew, postedAge } from '@/lib/matches/freshness';
 import type { MatchedJob } from '@/lib/matches/group';
+import { placeLine } from '@/lib/matches/places';
 import { channelBadges } from '@/lib/matches/sources';
 import { inPlace } from '@/lib/lists/plain-click';
 import { cn } from '@/lib/utils';
@@ -53,7 +54,7 @@ export function MatchRowLink({
   techLabel?: (code: string) => string;
 }) {
   const first = job.rows[0];
-  const meta = [first.companyName, first.location, arrangementLine(first.facts)]
+  const meta = [first.companyName, placeLine(job), arrangementLine(first.facts)]
     .filter(Boolean)
     .join(' · ');
   return (

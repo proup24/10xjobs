@@ -18,7 +18,7 @@ import {
   profileLabels as labelsOf,
 } from '@/lib/lists/profile-items';
 import { tabCount, tabText } from '@/lib/lists/tab-count';
-import { useJobDetail } from '@/lib/lists/use-job-detail';
+import { useJobDetail, useListedJob } from '@/lib/lists/use-job-detail';
 import { useListView } from '@/lib/lists/use-list-view';
 import { useNow } from '@/lib/lists/use-now';
 import { usePagedList } from '@/lib/lists/use-paged-list';
@@ -178,6 +178,8 @@ function OpenJob({
     params.list,
     { userId, profiles },
   );
+  // The card's time for the job, so the detail's age matches it.
+  const listed = useListedJob(params, jobId);
   // In one profile, show that profile's reasons when it matched the job.
   const own = selected?.filter((r) => r.profileId === profile) ?? [];
   const detailRows = own.length ? own : (selected ?? []);
@@ -204,6 +206,7 @@ function OpenJob({
       onDecideJob={decided ? undefined : onDecideJob}
       onReport={reportMismatchAction}
       postings={postings}
+      listed={listed}
       actions={
         decided && selected ? <DecidedNotice rows={selected} /> : undefined
       }
