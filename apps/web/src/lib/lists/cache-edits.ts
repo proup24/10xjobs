@@ -12,6 +12,8 @@ import {
   countsKey,
   jobKey,
   listKey,
+  SORTS,
+  WINDOWS,
   type AppCursor,
   type Cursor,
   type DetailScope,
@@ -139,17 +141,20 @@ export function removeJob(
 ): () => void {
   const undos: (() => void)[] = [];
   let in24h = false;
-  for (const window of ['24h', '7d'] as const) {
-    const key = listKey({ ...p, window });
-    const data = qc.getQueryData<Pages>(key);
-    if (!data || !holds(data, jobId)) continue;
-    if (window === '24h') in24h = true;
-    for (const pg of data.pages) {
-      const t = windowTime(pg, p.list, jobId);
-      if (!Number.isNaN(t) && Date.now() - t <= DAY_MS) in24h = true;
+  // The 7d window holds only jobs older than 24 hours, so which cache holds the job says nothing
+  // about its age: the job's own window time does, and the counts drop once whatever caches hold it.
+  for (const sort of SORTS) {
+    for (const window of WINDOWS) {
+      const key = listKey({ ...p, window, sort });
+      const data = qc.getQueryData<Pages>(key);
+      if (!data || !holds(data, jobId)) continue;
+      for (const pg of data.pages) {
+        const t = windowTime(pg, p.list, jobId);
+        if (!Number.isNaN(t) && Date.now() - t <= DAY_MS) in24h = true;
+      }
+      const undo = takeOut(qc, key, LIST_FIELDS, jobId);
+      if (undo) undos.push(undo);
     }
-    const undo = takeOut(qc, key, LIST_FIELDS, jobId);
-    if (undo) undos.push(undo);
   }
 
   const cKey = countsKey(p);
@@ -234,7 +239,7 @@ export function dropJob(
       undos.push(
         removeJob(
           qc,
-          { scope: sc, list, window: '7d', profile, source },
+          { scope: sc, list, window: '7d', profile, source, sort: 'recent' },
           jobId,
         ),
       );

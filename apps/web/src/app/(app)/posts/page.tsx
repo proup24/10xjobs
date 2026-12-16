@@ -52,6 +52,7 @@ export default async function Page({
     window: state.tab,
     profile: state.profile,
     source: 'all',
+    sort: 'recent',
   };
   const isDraft =
     profiles.find((p) => p.id === state.profile)?.state === 'draft';

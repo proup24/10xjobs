@@ -77,6 +77,8 @@ export async function fetchListPage(
     p_scope: p.scope,
     p_list: p.list,
     p_window: p.window,
+    // The web deploys before the database migrates: only Top sends the argument.
+    ...(p.sort === 'top' ? { p_sort: 'top' } : {}),
     // NULL means all; the string 'all' would silently match nothing.
     p_profile_id: (p.profile === 'all' ? null : p.profile) as string,
     p_source: (p.source === 'all' ? null : p.source) as string,

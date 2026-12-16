@@ -44,6 +44,7 @@ const posts: ListParams = {
   window: '7d',
   profile: 'all',
   source: 'all',
+  sort: 'recent',
 };
 const board: ListParams = { ...posts, scope: 'board' };
 
@@ -145,16 +146,47 @@ describe('removeJob', () => {
     });
   });
 
-  it('on the 24h window the job counts in 24h whatever its date', () => {
+  it('on the 24h window a job within 24 hours lowers both counts', () => {
     const qc = new QueryClient();
     const p24: ListParams = { ...posts, window: '24h' };
     qc.setQueryData(listKey(p24), {
-      pages: [page({ items: [item('R', 200)] })],
+      pages: [page({ items: [item('R', 2)] })],
       pageParams: [null],
     });
     qc.setQueryData(countsKey(p24), counts({ '24h': 1, '7d': 1 }));
     removeJob(qc, p24, 'R');
     expect(countsOf(qc, p24)).toEqual({ '24h': 0, '7d': 0 });
+  });
+
+  it('a job older than 24 hours on the 7d window lowers only the 7d count', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(listKey(posts), {
+      pages: [page({ items: [item('O', 50)] })],
+      pageParams: [null],
+    });
+    qc.setQueryData(countsKey(posts), counts({ '24h': 3, '7d': 5 }));
+    removeJob(qc, posts, 'O');
+    expect(countsOf(qc)).toEqual({ '24h': 3, '7d': 4 });
+  });
+
+  it('removeJob takes the job out of both sorts and both windows, lowering counts once', () => {
+    const qc = new QueryClient();
+    const recent: ListParams = { ...posts, window: '24h' };
+    const top: ListParams = { ...recent, sort: 'top' };
+    for (const p of [recent, top])
+      qc.setQueryData(listKey(p), {
+        pages: [page({ items: [item('A', 2), item('B', 3)] })],
+        pageParams: [null],
+      });
+    qc.setQueryData(countsKey(posts), counts({ '24h': 3, '7d': 5 }));
+    const undo = removeJob(qc, recent, 'A');
+    expect(ids(qc, recent)).toEqual([['B']]);
+    expect(ids(qc, top)).toEqual([['B']]);
+    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 4 });
+    undo();
+    expect(ids(qc, recent)).toEqual([['A', 'B']]);
+    expect(ids(qc, top)).toEqual([['A', 'B']]);
+    expect(countsOf(qc)).toEqual({ '24h': 3, '7d': 5 });
   });
 
   it('Junk counts 24h by first seen', () => {
@@ -510,6 +542,28 @@ describe('dropJob', () => {
       qc.getQueryData<Counts>(countsKey({ ...posts, profile: 'p1' }))
         ?.disqualified,
     ).toEqual({ '24h': 1, '7d': 1 });
+  });
+
+  it('takes the job out of the top and recent entries of one list, lowering counts once', () => {
+    const qc = new QueryClient();
+    const recent: ListParams = { ...posts, window: '24h' };
+    const top: ListParams = { ...recent, sort: 'top' };
+    for (const p of [recent, top])
+      qc.setQueryData(listKey(p), pages(['A', 'X']));
+    qc.setQueryData(countsKey(posts), {
+      matches: { '24h': 2, '7d': 2 },
+      held: { '24h': 0, '7d': 0 },
+      review: { '24h': 0, '7d': 0 },
+      disqualified: { '24h': 0, '7d': 0 },
+      junk: { '24h': 0, '7d': 0 },
+    });
+    dropJob(qc, 'posts', 'X', ['matches']);
+    expect(ids(qc, recent)).toEqual(['A']);
+    expect(ids(qc, top)).toEqual(['A']);
+    expect(qc.getQueryData<Counts>(countsKey(posts))?.matches).toEqual({
+      '24h': 1,
+      '7d': 1,
+    });
   });
 
   it('its undo puts the job back in every list it left, with the counts', () => {
