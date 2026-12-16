@@ -1,0 +1,28 @@
+[
+  {
+    "id": "functions.merged_link_keys",
+    "invariantId": "merged-link-keys",
+    "label": "job_link_keys and job_link_group follow a merged listing",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "normalized_jobs"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "job_link_keys",
+        "sql": "CREATE OR REPLACE FUNCTION public.job_link_keys(p_job uuid)\n RETURNS text[]\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n  RETURN (SELECT CASE WHEN j.kind = 'post_role' THEN j.\"linkKeys\"\n  ELSE ARRAY(\n    SELECT j.\"jobKey\"\n    UNION\n    SELECT 'linkedin-job:' || substr(r.\"sourceKey\", 4)\n      FROM public.normalized_job_sources s\n      JOIN public.raw_items r ON r.id = s.\"rawItemId\"\n     WHERE s.\"jobId\" = j.id\n       AND r.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')\n       AND r.\"sourceKey\" LIKE 'id:%'\n    UNION\n    -- The key of every listing merged into this one, at most 10 steps down.\n    SELECT d.\"jobKey\"\n      FROM (WITH RECURSIVE down (id, depth) AS (\n              SELECT j.id, 0\n              UNION ALL\n              SELECT n.id, down.depth + 1\n                FROM down JOIN public.normalized_jobs n ON n.\"mergedIntoId\" = down.id\n               WHERE down.depth < 10)\n            SELECT down.id FROM down WHERE down.depth > 0) x\n      JOIN public.normalized_jobs d ON d.id = x.id\n     WHERE d.kind = 'job')\n  END\n  FROM public.normalized_jobs j\n WHERE j.id = p_job);\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.job_link_keys(uuid) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "job_link_group",
+        "sql": "CREATE OR REPLACE FUNCTION public.job_link_group(p_job uuid)\n RETURNS SETOF uuid\n LANGUAGE plpgsql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\nRETURN QUERY\nWITH RECURSIVE g(ids, keys, fresh, depth) AS (\n  SELECT ARRAY[p_job], k.keys, k.keys, 0\n    FROM (SELECT COALESCE(public.job_link_keys(p_job), '{}'::text[]) AS keys) k\n  UNION\n  SELECT g.ids || n.ids, g.keys || nk.keys, nk.keys, g.depth + 1\n    FROM g\n    CROSS JOIN LATERAL (SELECT ARRAY(\n      -- The root of each listing's merge chain (itself when it never merged), when that root\n      -- is an active listing.\n      SELECT rj.id\n        FROM (\n          -- A listing whose job key is one of the keys.\n          SELECT j.id FROM public.normalized_jobs j\n           WHERE j.\"jobKey\" = ANY (g.fresh) AND j.kind = 'job'\n          UNION\n          -- A listing with a LinkedIn job board source whose id is a linkedin-job:<id> key.\n          SELECT j.id\n            FROM public.raw_items r\n            JOIN public.normalized_job_sources s ON s.\"rawItemId\" = r.id\n            JOIN public.normalized_jobs j ON j.id = s.\"jobId\"\n           WHERE r.channel IN ('LINKEDIN_JOB_BOARD', 'LINKEDIN_JOB_BOARD_CHEAP', 'LINKEDIN_JOB_BOARD_BEBITY')\n             AND r.\"sourceKey\" = ANY (ARRAY(\n               SELECT 'id:' || substr(f.key, 14) FROM unnest(g.fresh) f(key)\n                WHERE f.key LIKE 'linkedin-job:%'))\n             AND j.kind = 'job') c\n        CROSS JOIN LATERAL (\n          WITH RECURSIVE chain (id, next, depth) AS (\n            SELECT n.id, n.\"mergedIntoId\", 0 FROM public.normalized_jobs n WHERE n.id = c.id\n            UNION ALL\n            SELECT n.id, n.\"mergedIntoId\", ch.depth + 1\n              FROM chain ch JOIN public.normalized_jobs n ON n.id = ch.next\n             WHERE ch.depth < 10)\n          SELECT chain.id FROM chain WHERE chain.next IS NULL) root\n        JOIN public.normalized_jobs rj ON rj.id = root.id\n       WHERE rj.kind = 'job' AND rj.status = 'active'\n      UNION\n      -- A role whose links resolve to one of the keys.\n      SELECT j.id FROM public.normalized_jobs j\n       WHERE j.\"linkKeys\" && g.fresh AND j.kind = 'post_role' AND j.status = 'active'\n      EXCEPT\n      SELECT unnest(g.ids)) AS ids OFFSET 0) n\n    CROSS JOIN LATERAL (SELECT ARRAY(\n      SELECT k.key FROM unnest(n.ids) i(id), unnest(public.job_link_keys(i.id)) k(key)\n      EXCEPT\n      SELECT unnest(g.keys)) AS keys OFFSET 0) nk\n   WHERE g.depth < 4 AND cardinality(n.ids) > 0\n)\nSELECT DISTINCT unnest(g.ids) FROM g;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.job_link_group(uuid) FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

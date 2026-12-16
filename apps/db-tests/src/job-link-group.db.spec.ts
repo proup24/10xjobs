@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { admin } from './support/admin.js';
 import {
   cleanupDetailedJobs,
   linkedinJobId,
@@ -29,6 +30,25 @@ const groupOf = (jobId: string): Promise<string[]> =>
   });
 
 const sorted = (...ids: string[]) => [...ids].sort();
+
+const mergedIntoOf = async (jobId: string): Promise<string> => {
+  const { data, error } = await admin()
+    .from('normalized_jobs')
+    .select('mergedIntoId')
+    .eq('id', jobId)
+    .single();
+  expect(error).toBeNull();
+  return data!.mergedIntoId as string;
+};
+
+/** Marks `jobId` folded into `survivorId`, as the role fold leaves a copy it merged. */
+const foldInto = async (jobId: string, survivorId: string) => {
+  const { error } = await admin()
+    .from('normalized_jobs')
+    .update({ status: 'merged', mergedIntoId: survivorId, mergeReason: 'fold' })
+    .eq('id', jobId);
+  expect(error).toBeNull();
+};
 
 describe('job_link_group', () => {
   it('a role linking linkedin-job:<id> finds the listing keyed url:… through its harvestapi source id:<id>', async () => {
@@ -81,7 +101,7 @@ describe('job_link_group', () => {
     expect(await groupOf(role.jobId)).toEqual([role.jobId]);
   });
 
-  it("a merged (status <> 'active') job is not in a group", async () => {
+  it('a merged listing counts through the job it merged into; a merged role never joins', async () => {
     const id = linkedinJobId();
     const ats = `ats:ashby/acme/${id}`;
     const merged = await seedKeyedListing({
@@ -89,12 +109,35 @@ describe('job_link_group', () => {
       linkedinId: id,
       status: 'merged',
     });
+    const into = await mergedIntoOf(merged.jobId);
     const mergedRole = await seedLinkedRole([ats], { status: 'merged' });
     const role = await seedLinkedRole([ats, `linkedin-job:${id}`]);
-    expect(await groupOf(role.jobId)).toEqual([role.jobId]);
+    expect(await groupOf(role.jobId)).toEqual(sorted(role.jobId, into));
+    // From the survivor: its keys hold the merged listing's key.
+    expect(await groupOf(into)).toEqual(sorted(role.jobId, into));
     // The job asked about is always in its own group.
     expect(await groupOf(merged.jobId)).toContain(merged.jobId);
     expect(await groupOf(mergedRole.jobId)).toContain(mergedRole.jobId);
+  });
+
+  it("a role linking a folded copy's apply URL finds the survivor, two folds deep", async () => {
+    const survivor = await seedKeyedListing({
+      jobKey: `url:https://careers.acme.example/${linkedinJobId()}`,
+    });
+    const middle = await seedKeyedListing({
+      jobKey: `url:https://careers.acme.example/${linkedinJobId()}`,
+    });
+    const copyKey = `url:https://careers.acme.example/${linkedinJobId()}`;
+    const copy = await seedKeyedListing({ jobKey: copyKey });
+    await foldInto(middle.jobId, survivor.jobId);
+    await foldInto(copy.jobId, middle.jobId);
+    const role = await seedLinkedRole([copyKey]);
+    expect(await groupOf(role.jobId)).toEqual(
+      sorted(role.jobId, survivor.jobId),
+    );
+    expect(await groupOf(survivor.jobId)).toEqual(
+      sorted(role.jobId, survivor.jobId),
+    );
   });
 });
 

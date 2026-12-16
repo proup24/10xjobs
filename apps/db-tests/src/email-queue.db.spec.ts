@@ -14,6 +14,7 @@ import {
 import {
   cleanupDetailedJobs,
   publishProfile,
+  seedKeyedListing,
   seedMatchOn,
   seedProfile,
   seedPost,
@@ -627,6 +628,41 @@ describe('email_claim', () => {
     });
     expect(r.claim).toEqual({ result: 'skipped', reason: 'group_decided' });
     expect(r.deliveries).toEqual([]);
+  });
+
+  it("skipped group_decided: an application on the survivor of the listing whose folded copy's apply URL the role links", async () => {
+    const e = await seedHooked();
+    const survivor = await seedKeyedListing({
+      jobKey: `url:https://careers.acme.example/${randomUUID()}`,
+    });
+    const copyKey = `url:https://careers.acme.example/${randomUUID()}`;
+    const copy = await seedKeyedListing({ jobKey: copyKey });
+    await sql(
+      `UPDATE public.normalized_jobs SET status = 'merged', "mergedIntoId" = $2, "mergeReason" = 'fold'
+        WHERE id = $1`,
+      [copy.jobId, survivor.jobId],
+    );
+    await sql(
+      `UPDATE public.normalized_jobs SET "linkKeys" = ARRAY[$2] WHERE id = $1`,
+      [e.role.jobId, copyKey],
+    );
+    const r = await withSendingOn(async (c) => {
+      const id = await enqueued(c, e.matchId);
+      // The user applied to the copy; the fold moved the decision to the survivor.
+      await c.query(
+        `INSERT INTO public.job_decisions ("userId", "jobId", status) VALUES ($1, $2, 'applied')`,
+        [e.user.id, survivor.jobId],
+      );
+      const status = (
+        await c.query<{ status: string | null }>(
+          `SELECT public.group_decision_status($1, $2) AS status`,
+          [e.user.id, e.role.jobId],
+        )
+      ).rows[0].status;
+      return { status, claim: await claim(c, id) };
+    });
+    expect(r.status).toBe('applied');
+    expect(r.claim).toEqual({ result: 'skipped', reason: 'group_decided' });
   });
 
   describe('no burst guard', () => {

@@ -115,6 +115,7 @@
     "job-place-times-keys-latest",
     "job-place-times-switch-helpers",
     "job-place-times-webhook-enqueue",
-    "place-sources-fold-copies"
+    "place-sources-fold-copies",
+    "merged-link-keys"
   ]
 }
