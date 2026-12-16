@@ -13,12 +13,13 @@ const body = (place: string, tech = 'Java') =>
 
 const job = (overrides: Partial<NormalizedRecord> = {}): NormalizedRecord =>
   emptyRecord({
-    kind: 'job',
     title: 'Senior Engineer',
     companyName: 'Acme',
     location: 'Kenya',
     descriptionText: body('Kenya'),
     ...overrides,
+    kind: overrides.kind ?? 'job',
+    postingUrl: overrides.postingUrl ?? 'https://example.com/jobs/1',
   });
 
 const src = (
