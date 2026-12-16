@@ -4,6 +4,7 @@ import type {
   QueryKey,
 } from '@tanstack/react-query';
 import type { AppStatus } from '@/lib/applications/view-state';
+import type { MatchedJob } from '@/lib/matches/group';
 import type { AppPage, DecisionRow, ListPage } from './fetch';
 import type { JobDetail } from './job-detail';
 import {
@@ -320,6 +321,22 @@ export function cachedBlockedAddress(
   return (qc.getQueryData<Pages>(listKey(p))?.pages ?? []).some((pg) =>
     pg.items.some((i) => i.jobId === jobId && i.blockedAddress === true),
   );
+}
+
+/**
+ * The job as the list's cached pages hold it (a board or Indeed list); undefined when it isn't
+ * there. Its `postedAt` is the list's time for the job (the fitting place's, `fetchListPage`).
+ */
+export function cachedListJob(
+  qc: QueryClient,
+  p: ListParams,
+  jobId: string,
+): MatchedJob | undefined {
+  for (const pg of qc.getQueryData<Pages>(listKey(p))?.pages ?? []) {
+    const job = pg.jobs.find((j) => j.jobId === jobId);
+    if (job) return job;
+  }
+  return undefined;
 }
 
 const APP_FIELDS = ['rows'] as const;

@@ -32,6 +32,10 @@ export function groupPostings(postings: JobPosting[]): PostingGroup[] {
     const shown = members.some((m) => m.shown);
     return {
       ...lead,
+      // The group fits when one copy does; a copy's apply link stands in for a lead with none.
+      fits: members.some((m) => m.fits),
+      applyUrl:
+        lead.applyUrl ?? members.find((m) => m.applyUrl)?.applyUrl ?? null,
       shown,
       titleDiffers: !shown && lead.titleDiffers,
       placeDiffers: !shown && lead.placeDiffers,

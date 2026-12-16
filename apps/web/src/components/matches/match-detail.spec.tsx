@@ -372,6 +372,22 @@ describe('MatchDetail', () => {
     );
   });
 
+  it("reads the list row's time when given (a job timed by the place that fits)", () => {
+    render(
+      <MatchDetail
+        scope="board"
+        rows={[matchRow({ postedAt: hoursAgo(72) })]}
+        labels={labels}
+        profileLabels={PROFILE_LABELS}
+        now={new Date(NOW)}
+        userId="u1"
+        backHref="/"
+        listed={{ postedAt: new Date(hoursAgo(2)), postedExact: true }}
+      />,
+    );
+    expect(screen.getByText('posted ~2 hours ago on LinkedIn')).toBeTruthy();
+  });
+
   it('words a date-only post by its date', () => {
     renderDetail([matchRow({ postedAt: null, publishedAt: '2026-11-09' })]);
     expect(screen.getByText('posted Nov 9 on LinkedIn')).toBeTruthy();

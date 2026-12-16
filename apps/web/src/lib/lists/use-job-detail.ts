@@ -7,7 +7,11 @@ import {
 } from '@tanstack/react-query';
 import type { EmailRecord } from '@/lib/applications/emails';
 import { useState, useSyncExternalStore } from 'react';
-import { publishedRows, type MatchRow } from '@/lib/matches/group';
+import {
+  publishedRows,
+  type MatchedJob,
+  type MatchRow,
+} from '@/lib/matches/group';
 import type { JobPosting } from '@/lib/matches/postings';
 import type { HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
@@ -20,7 +24,7 @@ import {
   selectedFor,
   type JobDetail,
 } from './job-detail';
-import { cachedBlockedAddress } from './cache-edits';
+import { cachedBlockedAddress, cachedListJob } from './cache-edits';
 import {
   jobKey,
   type DetailScope,
@@ -141,6 +145,24 @@ export function useAppDecision(
 export function useBlockedAddress(p: ListParams, jobId: string): boolean {
   const qc = useQueryClient();
   const read = () => cachedBlockedAddress(qc, p, jobId);
+  return useSyncExternalStore(
+    (onChange) => qc.getQueryCache().subscribe(onChange),
+    read,
+    read,
+  );
+}
+
+/**
+ * The job as the list's cached pages hold it, kept up to date with the cache; undefined while
+ * the list is not cached or doesn't hold it. The detail reads its time from it, so a job posted
+ * in several places shows the same age as its card (the fitting place's).
+ */
+export function useListedJob(
+  p: ListParams,
+  jobId: string,
+): MatchedJob | undefined {
+  const qc = useQueryClient();
+  const read = () => cachedListJob(qc, p, jobId);
   return useSyncExternalStore(
     (onChange) => qc.getQueryCache().subscribe(onChange),
     read,

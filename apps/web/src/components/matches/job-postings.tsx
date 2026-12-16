@@ -41,7 +41,11 @@ function marks(p: JobPosting): string[] {
   ].filter((m): m is string => m !== null);
 }
 
-/** The postings that share this job's apply link, collapsed until asked for. */
+/**
+ * Every posting of the job (each place it is posted in, and the postings merged into it), the
+ * ones that fit first, each with its own apply link (else its posting link); collapsed until
+ * asked for.
+ */
 export function JobPostings({
   postings,
   now,
@@ -64,7 +68,7 @@ export function JobPostings({
         onClick={() => setOpen((o) => !o)}
       >
         <Chevron aria-hidden />
-        {`${groups.length} postings share this apply link`}
+        {`${groups.length} postings of this job`}
       </Button>
       <ul id={listId} hidden={!open} className="flex flex-col gap-3">
         {open &&
@@ -80,15 +84,26 @@ export function JobPostings({
                 <span className="break-words">{p.title ?? 'Untitled'}</span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
                   {details.length > 0 && <span>{details.join(' · ')}</span>}
-                  {p.postingUrl && (
+                  {p.applyUrl ? (
                     <TextLink
-                      href={p.postingUrl}
+                      href={p.applyUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {postingLinkText(p.channel)}
+                      Apply
                     </TextLink>
+                  ) : (
+                    p.postingUrl && (
+                      <TextLink
+                        href={p.postingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {postingLinkText(p.channel)}
+                      </TextLink>
+                    )
                   )}
+                  {p.closed && <Badge variant="secondary">Closed</Badge>}
                   {channelBadges(p.channels).map((b) => (
                     <Badge key={b} variant="outline">
                       {b}

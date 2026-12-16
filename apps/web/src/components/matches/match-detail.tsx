@@ -388,6 +388,7 @@ export function MatchDetail({
   onDecideJob,
   onReport,
   postings = [],
+  listed,
   scope,
   onBack,
   sendHeld = false,
@@ -413,6 +414,11 @@ export function MatchDetail({
   onReport?: Report;
   /** The postings merged into the job; the section shows for two or more. */
   postings?: JobPosting[];
+  /**
+   * The job's time as its list row has it (a job posted in several places is timed by the place
+   * that fits); the job's own time without it.
+   */
+  listed?: { postedAt: Date; postedExact: boolean };
   /** The page the job is open on, whose query cache marks the job viewed (PostLinks). */
   scope: DetailScope;
   /** The back link closes the job in place instead of navigating. */
@@ -425,8 +431,15 @@ export function MatchDetail({
 }) {
   const [profileId, setProfileId] = useState(rows[0]?.profileId);
   // The caller chose which rows to show; a closed job it passes still shows.
-  const [job] = groupByJob(rows, { keepClosed: true });
-  if (!job) return null;
+  const [grouped] = groupByJob(rows, { keepClosed: true });
+  if (!grouped) return null;
+  const job = listed
+    ? {
+        ...grouped,
+        postedAt: listed.postedAt,
+        postedExact: listed.postedExact,
+      }
+    : grouped;
   const first = job.rows[0];
   const shown = job.rows.find((r) => r.profileId === profileId) ?? first;
   const facts = factLines(first);

@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { JobPosting } from '@/lib/matches/postings';
 import { JobPostings, MergedBadge } from './job-postings';
@@ -16,6 +22,9 @@ const posting = (over: Partial<JobPosting>): JobPosting => ({
   titleDiffers: false,
   placeDiffers: false,
   descriptionDiffers: false,
+  applyUrl: null,
+  closed: false,
+  fits: false,
   ...over,
 });
 
@@ -129,7 +138,7 @@ describe('one LinkedIn job seen by both actors', () => {
   it("shows one row with harvestapi's fields and a badge per actor, harvestapi first", () => {
     render(<JobPostings postings={[cheap, harvest, other]} now={now} />);
     fireEvent.click(
-      screen.getByRole('button', { name: '2 postings share this apply link' }),
+      screen.getByRole('button', { name: '2 postings of this job' }),
     );
     const [first, second] = screen.getAllByRole('listitem');
     expect(first.textContent).toContain('Backend Engineer');
@@ -165,7 +174,7 @@ describe('merged postings', () => {
   it('starts collapsed', () => {
     render(<JobPostings postings={two} now={now} />);
     const toggle = screen.getByRole('button', {
-      name: '2 postings share this apply link',
+      name: '2 postings of this job',
     });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('Backend Engineer')).toBeNull();
@@ -175,7 +184,7 @@ describe('merged postings', () => {
   it('lists each posting when opened', () => {
     render(<JobPostings postings={two} now={now} />);
     const toggle = screen.getByRole('button', {
-      name: '2 postings share this apply link',
+      name: '2 postings of this job',
     });
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -209,5 +218,89 @@ describe('merged postings', () => {
     expect(
       screen.getAllByRole('link', { name: 'View on LinkedIn' }),
     ).toHaveLength(1);
+  });
+});
+
+describe('each place with its own apply link', () => {
+  it("links each posting's apply link, else its posting link", () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({
+            rawItemId: 'a',
+            shown: true,
+            applyUrl: 'https://jobs.example.com/apply/us',
+            postingUrl: 'https://www.linkedin.com/jobs/view/1',
+          }),
+          posting({
+            rawItemId: 'b',
+            location: 'Canada',
+            applyUrl: null,
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: '2 postings of this job' }),
+    );
+    const [first, second] = screen.getAllByRole('listitem');
+    const apply = within(first).getByRole('link');
+    expect(apply.textContent).toBe('Apply');
+    expect(apply.getAttribute('href')).toBe(
+      'https://jobs.example.com/apply/us',
+    );
+    expect(apply.getAttribute('target')).toBe('_blank');
+    expect(apply.getAttribute('rel')).toBe('noopener noreferrer');
+    const view = within(second).getByRole('link');
+    expect(view.textContent).toBe('View on LinkedIn');
+    expect(view.getAttribute('href')).toBe(
+      'https://www.linkedin.com/jobs/view/2',
+    );
+  });
+
+  it('marks a closed posting', () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({ rawItemId: 'a', shown: true }),
+          posting({
+            rawItemId: 'b',
+            closed: true,
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(within(first).queryByText('Closed')).toBeNull();
+    expect(within(second).getByText('Closed')).toBeTruthy();
+  });
+
+  it('keeps the place differs mark and the merged badge', () => {
+    const list = [
+      posting({ rawItemId: 'a', shown: true, fits: true }),
+      posting({
+        rawItemId: 'b',
+        location: 'Canada',
+        placeDiffers: true,
+        applyUrl: 'https://jobs.example.com/apply/ca',
+        postingUrl: 'https://www.linkedin.com/jobs/view/2',
+      }),
+    ];
+    render(
+      <>
+        <MergedBadge postings={list} />
+        <JobPostings postings={list} now={now} />
+      </>,
+    );
+    expect(screen.getByText('Merged · 2 postings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button'));
+    const [, second] = screen.getAllByRole('listitem');
+    expect(second.textContent).toContain('place differs');
+    expect(within(second).getByRole('link', { name: 'Apply' })).toBeTruthy();
   });
 });
