@@ -1643,6 +1643,7 @@ export type Database = {
           listingState: string | null;
           location: string | null;
           mergedIntoId: string | null;
+          mergeReason: string | null;
           normalizerVersion: number;
           parentJobId: string | null;
           places: Json | null;
@@ -1707,6 +1708,7 @@ export type Database = {
           listingState?: string | null;
           location?: string | null;
           mergedIntoId?: string | null;
+          mergeReason?: string | null;
           normalizerVersion: number;
           parentJobId?: string | null;
           places?: Json | null;
@@ -1770,6 +1772,7 @@ export type Database = {
           listingState?: string | null;
           location?: string | null;
           mergedIntoId?: string | null;
+          mergeReason?: string | null;
           normalizerVersion?: number;
           parentJobId?: string | null;
           places?: Json | null;
@@ -1838,6 +1841,7 @@ export type Database = {
       normalized_versions: {
         Row: {
           createdAt: string;
+          foldBlockKey: string | null;
           id: string;
           jobKey: string | null;
           normalizerVersion: number;
@@ -1849,6 +1853,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           createdAt?: string;
+          foldBlockKey?: string | null;
           id: string;
           jobKey?: string | null;
           normalizerVersion: number;
@@ -1859,6 +1864,7 @@ export type Database = {
         };
         Update: {
           createdAt?: string;
+          foldBlockKey?: string | null;
           id?: string;
           jobKey?: string | null;
           normalizerVersion?: number;

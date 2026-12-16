@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9'>;
+  StorageHashBase<'55b801a1cac1bb7d13cf7f17e77f8608c36360b481748608b099a738c30ec75f'>;
 export type ExecutionHash =
   ExecutionHashBase<'4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658'>;
 export type ProfileHash =
@@ -1137,6 +1137,7 @@ export namespace Models {
     linkKeys: FieldOutputTypes['public']['NormalizedJob']['linkKeys'];
     listingState: FieldOutputTypes['public']['NormalizedJob']['listingState'];
     location: FieldOutputTypes['public']['NormalizedJob']['location'];
+    mergeReason: FieldOutputTypes['public']['NormalizedJob']['mergeReason'];
     mergedIntoId: FieldOutputTypes['public']['NormalizedJob']['mergedIntoId'];
     normalizerVersion: FieldOutputTypes['public']['NormalizedJob']['normalizerVersion'];
     parentJobId: FieldOutputTypes['public']['NormalizedJob']['parentJobId'];
@@ -1222,6 +1223,7 @@ export namespace Models {
   };
   export type public_NormalizedVersion = {
     createdAt: FieldOutputTypes['public']['NormalizedVersion']['createdAt'];
+    foldBlockKey: FieldOutputTypes['public']['NormalizedVersion']['foldBlockKey'];
     id: FieldOutputTypes['public']['NormalizedVersion']['id'];
     jobKey: FieldOutputTypes['public']['NormalizedVersion']['jobKey'];
     normalizerVersion: FieldOutputTypes['public']['NormalizedVersion']['normalizerVersion'];
@@ -5212,6 +5214,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly mergeReason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly mergedIntoId: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -5538,6 +5546,12 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly foldBlockKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -5586,6 +5600,13 @@ type ContractBase = Omit<
                 { readonly columns: readonly ['rawVersionId', 'normalizerVersion'] },
               ];
               indexes: readonly [
+                {
+                  readonly name: 'normalized_versions_fold_block_4bf10376';
+                  readonly prefix: 'normalized_versions_fold_block';
+                  readonly columns: readonly ['foldBlockKey'];
+                  readonly where: '"foldBlockKey" IS NOT NULL';
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'normalized_versions_rawVersionId_idx_db7572f8';
                   readonly prefix: 'normalized_versions_rawVersionId_idx';
@@ -11351,6 +11372,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly mergeReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly mergedIntoId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -11744,6 +11769,7 @@ type ContractBase = Omit<
                 readonly linkKeys: { readonly column: 'linkKeys' };
                 readonly listingState: { readonly column: 'listingState' };
                 readonly location: { readonly column: 'location' };
+                readonly mergeReason: { readonly column: 'mergeReason' };
                 readonly mergedIntoId: { readonly column: 'mergedIntoId' };
                 readonly normalizerVersion: { readonly column: 'normalizerVersion' };
                 readonly parentJobId: { readonly column: 'parentJobId' };
@@ -11868,6 +11894,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly foldBlockKey: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -11916,6 +11946,7 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'createdAt' };
+                readonly foldBlockKey: { readonly column: 'foldBlockKey' };
                 readonly id: { readonly column: 'id' };
                 readonly jobKey: { readonly column: 'jobKey' };
                 readonly normalizerVersion: { readonly column: 'normalizerVersion' };
