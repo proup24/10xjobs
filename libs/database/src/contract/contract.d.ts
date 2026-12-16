@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c308242543f05660cea57485425317f7d1033b3ce78c0d44e9d571fb10ec7f9a'>;
+  StorageHashBase<'14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9'>;
 export type ExecutionHash =
   ExecutionHashBase<'4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658'>;
 export type ProfileHash =
@@ -1039,11 +1039,14 @@ export namespace Models {
     eligibilityVersion: FieldOutputTypes['public']['JobMatch']['eligibilityVersion'];
     extractionId: FieldOutputTypes['public']['JobMatch']['extractionId'];
     factsHash: FieldOutputTypes['public']['JobMatch']['factsHash'];
+    fitSources: FieldOutputTypes['public']['JobMatch']['fitSources'];
     id: FieldOutputTypes['public']['JobMatch']['id'];
     jobId: FieldOutputTypes['public']['JobMatch']['jobId'];
     locationTier: FieldOutputTypes['public']['JobMatch']['locationTier'];
     matcherVersion: FieldOutputTypes['public']['JobMatch']['matcherVersion'];
     outcome: FieldOutputTypes['public']['JobMatch']['outcome'];
+    placeFirstSeenAt: FieldOutputTypes['public']['JobMatch']['placeFirstSeenAt'];
+    placePostedAt: FieldOutputTypes['public']['JobMatch']['placePostedAt'];
     profileId: FieldOutputTypes['public']['JobMatch']['profileId'];
     profileVersion: FieldOutputTypes['public']['JobMatch']['profileVersion'];
     reviewField: FieldOutputTypes['public']['JobMatch']['reviewField'];
@@ -1137,6 +1140,7 @@ export namespace Models {
     mergedIntoId: FieldOutputTypes['public']['NormalizedJob']['mergedIntoId'];
     normalizerVersion: FieldOutputTypes['public']['NormalizedJob']['normalizerVersion'];
     parentJobId: FieldOutputTypes['public']['NormalizedJob']['parentJobId'];
+    places: FieldOutputTypes['public']['NormalizedJob']['places'];
     postSources: FieldOutputTypes['public']['NormalizedJob']['postSources'];
     postedAt: FieldOutputTypes['public']['NormalizedJob']['postedAt'];
     posterName: FieldOutputTypes['public']['NormalizedJob']['posterName'];
@@ -4453,6 +4457,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly fitSources: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: { readonly elementNullable: false };
+                };
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
@@ -4481,6 +4491,20 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly placeFirstSeenAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly placePostedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
                 readonly profileId: {
@@ -5203,6 +5227,12 @@ type ContractBase = Omit<
                 readonly parentJobId: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly places: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -10746,6 +10776,11 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly fitSources: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+                readonly many: { readonly elementNullable: false };
+              };
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
@@ -10765,6 +10800,22 @@ type ContractBase = Omit<
               readonly outcome: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly placeFirstSeenAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly placePostedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
               };
               readonly profileId: {
                 readonly nullable: false;
@@ -10893,11 +10944,14 @@ type ContractBase = Omit<
                 readonly eligibilityVersion: { readonly column: 'eligibilityVersion' };
                 readonly extractionId: { readonly column: 'extractionId' };
                 readonly factsHash: { readonly column: 'factsHash' };
+                readonly fitSources: { readonly column: 'fitSources' };
                 readonly id: { readonly column: 'id' };
                 readonly jobId: { readonly column: 'jobId' };
                 readonly locationTier: { readonly column: 'locationTier' };
                 readonly matcherVersion: { readonly column: 'matcherVersion' };
                 readonly outcome: { readonly column: 'outcome' };
+                readonly placeFirstSeenAt: { readonly column: 'placeFirstSeenAt' };
+                readonly placePostedAt: { readonly column: 'placePostedAt' };
                 readonly profileId: { readonly column: 'profileId' };
                 readonly profileVersion: { readonly column: 'profileVersion' };
                 readonly reviewField: { readonly column: 'reviewField' };
@@ -11309,6 +11363,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly places: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly postSources: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
@@ -11689,6 +11747,7 @@ type ContractBase = Omit<
                 readonly mergedIntoId: { readonly column: 'mergedIntoId' };
                 readonly normalizerVersion: { readonly column: 'normalizerVersion' };
                 readonly parentJobId: { readonly column: 'parentJobId' };
+                readonly places: { readonly column: 'places' };
                 readonly postSources: { readonly column: 'postSources' };
                 readonly postedAt: { readonly column: 'postedAt' };
                 readonly posterName: { readonly column: 'posterName' };

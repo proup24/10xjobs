@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { PlaceVocabularyRepository } from 'src/modules/facts/places/place-vocabulary.repository';
 import type { PlaceVocabulary } from 'src/modules/facts/places/resolver';
 import type { ListingRow } from 'src/modules/facts/rules/listing';
 import { FactsService } from 'src/modules/facts/services/facts.service';
 import { MemoryFactsRepository } from 'src/modules/facts/testing/memory-facts.repository';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
+import { Channel } from 'src/common/enums';
+import type { PlaceEntry } from 'src/modules/ingest/normalize/merge';
 import { MATCHER_VERSION } from '../config/matcher.config';
-import { exampleProfile } from '../rules/fixtures.testing';
+import { exampleProfile, tierIdx } from '../rules/fixtures.testing';
 import { MemoryMatcherRepository } from '../testing/memory-matcher.repository';
 import { MatcherService } from './matcher.service';
 
@@ -41,6 +43,7 @@ const listing = (p: Partial<ListingRow> = {}): ListingRow => ({
   experienceLevel: null,
   contractType: null,
   expiresAt: null,
+  places: null,
   ...p,
 });
 
@@ -54,6 +57,7 @@ function setup(
     schemaVersion?: number;
     listing?: ListingRow;
     extraction?: unknown;
+    places?: PlaceEntry[];
   } = {},
 ) {
   const repo = new MemoryMatcherRepository();
@@ -62,6 +66,7 @@ function setup(
     extractionId: 'ext-1',
     kind: 'job',
     post: null,
+    places: over.places ?? null,
   });
   factsRepo.inputs.set('job-1', {
     extractionId: 'ext-1',
@@ -85,6 +90,7 @@ function setup(
       authors: [{ key: 'profile:jane-doe', name: 'Jane Doe' }],
       postedAt: new Date(START - 2 * DAY),
     },
+    places: null,
   });
   factsRepo.inputs.set('role-1', {
     extractionId: 'ext-r',
@@ -252,6 +258,116 @@ describe('MatcherService', () => {
       qualified: stored.filter((r) => r.outcome === 'qualified').length,
       deliveryIds: [],
       emailIds: [],
+    });
+  });
+
+  describe('a job posted in several places', () => {
+    const US = '00000000-0000-4000-8000-0000000000e1';
+    const CA = '00000000-0000-4000-8000-0000000000e2';
+    const entry = (
+      rawItemId: string,
+      countryCode: string,
+      postedAt: string,
+    ): PlaceEntry => ({
+      rawItemId,
+      channel: Channel.LINKEDIN_JOB_BOARD,
+      location: null,
+      city: null,
+      state: null,
+      countryCode,
+      regionCode: null,
+      geoId: null,
+      applyUrl: null,
+      postingUrl: `https://www.linkedin.com/jobs/view/${countryCode}`,
+      closed: false,
+      postedAt,
+      firstSeenAt: postedAt,
+    });
+    const places = [
+      entry(US, 'US', '2026-11-01T10:00:00.000Z'),
+      entry(CA, 'CA', '2026-11-12T10:00:00.000Z'),
+    ];
+    /** A remote opening with no scope: the listing's places become its scope. */
+    const extraction = () => {
+      const doc = fixtureDocument();
+      doc.openings[0].scope = { kind: 'unstated', places: [], quote: '' };
+      doc.openings[0].timezones = [];
+      return doc;
+    };
+
+    // The listing's places resolve only to approved countries.
+    afterEach(() => vocab.countries.clear());
+
+    function placesSetup() {
+      vocab.countries.add('US');
+      vocab.countries.add('CA');
+      const s = setup({
+        extraction: extraction(),
+        listing: listing({ places }),
+        places,
+      });
+      s.repo.context = { ...s.repo.context, places: tierIdx };
+      const base = {
+        ...exampleProfile(),
+        position: 'backend',
+        acceptsOtherPostingLanguages: true,
+      };
+      s.repo.profiles = [
+        {
+          ...base,
+          workPlaces: ['CA'],
+          skills: [
+            { technology: 'nodejs', isMain: true },
+            { technology: 'sql', isMain: false },
+          ],
+        },
+        {
+          ...base,
+          id: 'profile-2',
+          userId: 'user-2',
+          workPlaces: ['US', 'CA'],
+          skills: [
+            { technology: 'nodejs', isMain: true },
+            { technology: 'sql', isMain: false },
+          ],
+        },
+      ];
+      return s;
+    }
+
+    it("stores, per profile, the fitting places' times on a qualified row", async () => {
+      const { repo, service } = placesSetup();
+      await service.matchJob('job-1');
+      const rows = await repo.matchesForJob('job-1');
+      expect(rows.map((r) => r.outcome)).toEqual(['qualified', 'qualified']);
+      expect(rows.find((r) => r.profileId === 'profile-1')).toMatchObject({
+        fitSources: [CA],
+        placePostedAt: new Date('2026-11-12T10:00:00.000Z'),
+        placeFirstSeenAt: new Date('2026-11-12T10:00:00.000Z'),
+      });
+      // Every place fits a US and Canada profile: the job's own times apply.
+      expect(rows.find((r) => r.profileId === 'profile-2')).toMatchObject({
+        fitSources: null,
+        placePostedAt: null,
+        placeFirstSeenAt: null,
+      });
+    });
+
+    it('a rejected row stores none', async () => {
+      const { repo, service } = placesSetup();
+      repo.profiles = repo.profiles.map((p) => ({
+        ...p,
+        position: 'data_scientist',
+      }));
+      await service.matchJob('job-1');
+      const rows = await repo.matchesForJob('job-1');
+      expect(rows.map((r) => r.outcome)).toEqual(['rejected', 'rejected']);
+      for (const r of rows)
+        expect(r).toMatchObject({
+          fitSources: null,
+          placePostedAt: null,
+          placeFirstSeenAt: null,
+        });
     });
   });
 

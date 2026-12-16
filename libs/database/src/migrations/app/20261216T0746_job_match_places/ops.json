@@ -1,0 +1,229 @@
+[
+  {
+    "id": "column.public.job_matches.fitSources",
+    "label": "Add column \"fitSources\" to \"job_matches\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "fitSources",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"fitSources\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "fitSources"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"fitSources\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"fitSources\"",
+        "sql": "ALTER TABLE \"public\".\"job_matches\" ADD COLUMN \"fitSources\" uuid[]"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"fitSources\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "fitSources"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"fitSources\" on \"job_matches\""
+        }
+      },
+      {
+        "description": "verify column \"fitSources\" has type \"uuid[]\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "fitSources",
+          "uuid[]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.job_matches.placeFirstSeenAt",
+    "label": "Add column \"placeFirstSeenAt\" to \"job_matches\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "placeFirstSeenAt",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"placeFirstSeenAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "placeFirstSeenAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"placeFirstSeenAt\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"placeFirstSeenAt\"",
+        "sql": "ALTER TABLE \"public\".\"job_matches\" ADD COLUMN \"placeFirstSeenAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"placeFirstSeenAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "placeFirstSeenAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"placeFirstSeenAt\" on \"job_matches\""
+        }
+      },
+      {
+        "description": "verify column \"placeFirstSeenAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "placeFirstSeenAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.job_matches.placePostedAt",
+    "label": "Add column \"placePostedAt\" to \"job_matches\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "placePostedAt",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"placePostedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "placePostedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"placePostedAt\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"placePostedAt\"",
+        "sql": "ALTER TABLE \"public\".\"job_matches\" ADD COLUMN \"placePostedAt\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"placePostedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "placePostedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"placePostedAt\" on \"job_matches\""
+        }
+      },
+      {
+        "description": "verify column \"placePostedAt\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "placePostedAt",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.job_matches.job_matches_fitSources_elem_not_null_47121b62",
+    "label": "Add check constraint \"job_matches_fitSources_elem_not_null_47121b62\" on \"job_matches\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "job_matches_fitSources_elem_not_null_47121b62",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"job_matches_fitSources_elem_not_null_47121b62\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "job_matches_fitSources_elem_not_null_47121b62",
+          "public",
+          "\"public\".\"job_matches\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"job_matches_fitSources_elem_not_null_47121b62\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"job_matches_fitSources_elem_not_null_47121b62\"",
+        "sql": "ALTER TABLE \"public\".\"job_matches\" ADD CONSTRAINT \"job_matches_fitSources_elem_not_null_47121b62\" CHECK (array_position(\"fitSources\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"job_matches_fitSources_elem_not_null_47121b62\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "job_matches_fitSources_elem_not_null_47121b62",
+          "public",
+          "\"public\".\"job_matches\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

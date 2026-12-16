@@ -128,6 +128,19 @@ export const jobFactsDocumentSchema = z
     openings: z.array(factOpeningSchema).min(1),
     salary: sourcedFactSchema(factSalarySchema),
     closed: z.boolean(),
+    /**
+     * One per entry of the job's `places` list, in order, with the place it resolved to:
+     * which source each place came from. Empty when the job has no list (one place, read
+     * from its columns); facts stored before the list existed read as empty.
+     */
+    listingPlaces: z
+      .array(
+        z.strictObject({
+          rawItemId: z.string(),
+          place: placeSchema.nullable(),
+        }),
+      )
+      .default([]),
     /** Display only: places that describe the company, never the job's location. */
     companyLocation: z.strictObject({
       places: z.array(placeSchema),

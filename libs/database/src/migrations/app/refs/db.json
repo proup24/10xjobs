@@ -1,5 +1,5 @@
 {
-  "hash": "c308242543f05660cea57485425317f7d1033b3ce78c0d44e9d571fb10ec7f9a",
+  "hash": "14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -111,6 +111,9 @@
     "stack-missing-page",
     "stack-missing-send-fit",
     "stack-missing-details",
-    "stack-missing-nestjs-implies"
+    "stack-missing-nestjs-implies",
+    "job-place-times-keys-latest",
+    "job-place-times-switch-helpers",
+    "job-place-times-webhook-enqueue"
   ]
 }

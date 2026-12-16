@@ -147,6 +147,7 @@ const EMPTY_LISTING: ListingRow = {
   experienceLevel: null,
   contractType: null,
   expiresAt: null,
+  places: null,
 };
 
 /** The facts of the fixture extraction with an empty listing, with `edit` applied. */

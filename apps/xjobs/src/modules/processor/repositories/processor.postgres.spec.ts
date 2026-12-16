@@ -999,7 +999,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       expect(listed[0]).toEqual({
         id: earlier,
         workplaceType: 'onsite',
-        countryCode: 'FR',
+        countryCodes: ['FR'],
         remoteAllowed: null,
         title: 'Backend Engineer',
         location: 'Berlin, Germany',
@@ -1014,7 +1014,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
 
     it('markSkipped records the reason and leaves the claim queue', async () => {
       const id = await job(onsiteFR);
-      expect(await prefilter.markSkipped(id, reason)).toBe(true);
+      expect(await prefilter.markSkipped(id, reason, ['FR'])).toBe(true);
       expect(await jobRow(id)).toMatchObject({
         processingStatus: 'skipped',
         processingSkip: reason,
@@ -1022,6 +1022,34 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       });
       expect(await repo.listPendingInScope(10)).toEqual([]);
       expect(await repo.claim(id)).toBeNull();
+    });
+
+    it('reads every place of a listing, and markSkipped names its first', async () => {
+      const setPlaces = (id: string, codes: (string | null)[]) =>
+        db.execute(
+          db.raw
+            .sql`UPDATE normalized_jobs SET places = ${JSON.stringify(codes.map((countryCode, i) => ({ rawItemId: `r${i}`, countryCode })))}::jsonb WHERE id = ${id}::uuid`
+            .affectedCount()
+            .build(),
+        );
+      const several = await job({ ...onsiteFR, countryCode: null });
+      await setPlaces(several, [null, 'de', 'FR']);
+      const listed = await prefilter.listUncheckedPending(10);
+      expect(listed.map((j) => [j.id, j.countryCodes])).toEqual([
+        [several, ['DE', 'FR']],
+      ]);
+      expect(
+        (await prefilter.findUncheckedPending(several))?.countryCodes,
+      ).toEqual(['DE', 'FR']);
+      const de = { ...reason, country: 'DE' };
+      // A fold appended a place since the job was listed: the codes differ.
+      await setPlaces(several, [null, 'de', 'FR', 'MA']);
+      expect(await prefilter.markSkipped(several, de, ['DE', 'FR'])).toBe(
+        false,
+      );
+      await setPlaces(several, [null, 'de', 'FR']);
+      expect(await prefilter.markSkipped(several, reason, ['FR'])).toBe(false);
+      expect(await prefilter.markSkipped(several, de, ['DE', 'FR'])).toBe(true);
     });
 
     it('markSkipped leaves a job that changed since it was listed', async () => {
@@ -1036,7 +1064,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       const retagged = await job({ ...onsiteFR, workplaceType: 'remote' });
 
       for (const id of [extracted, claimed, joined, retagged])
-        expect(await prefilter.markSkipped(id, reason)).toBe(false);
+        expect(await prefilter.markSkipped(id, reason, ['FR'])).toBe(false);
       expect((await jobRow(extracted)).processingStatus).toBe('pending');
       expect((await jobRow(claimed)).processingStatus).toBe('processing');
       expect((await jobRow(joined)).processingStatus).toBe('pending');
@@ -1176,7 +1204,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       const since = new Date(t0.getTime() - minutes(60));
       const listing = await job(onsiteFR);
       const post = await job({ ...onsiteFR, kind: 'post' });
-      expect(await prefilter.markSkipped(listing, reason)).toBe(true);
+      expect(await prefilter.markSkipped(listing, reason, ['FR'])).toBe(true);
       await db.orm.public.NormalizedJob.where({ id: post }).updateAll({
         processingStatus: 'skipped',
       });
@@ -1202,7 +1230,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
         expiresAt: new Date(Date.now() - minutes(1)),
       });
       for (const id of [recent, old, closed, expired])
-        expect(await prefilter.markSkipped(id, reason)).toBe(true);
+        expect(await prefilter.markSkipped(id, reason, ['FR'])).toBe(true);
 
       expect(await prefilter.reopenSkipped({ firstSeenSince: since })).toBe(1);
       expect(await jobRow(recent)).toMatchObject({
@@ -1217,7 +1245,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
 
     it('markPending leaves skipped jobs to allInScope, but sends one by id', async () => {
       const id = await job(onsiteFR);
-      await prefilter.markSkipped(id, reason);
+      await prefilter.markSkipped(id, reason, ['FR']);
       expect(await repo.markPending({ allInScope: true })).toEqual({
         marked: 0,
         skippedArchived: 0,
@@ -1238,7 +1266,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
     it('processingCounts counts skipped listings apart', async () => {
       const id = await job(onsiteFR);
       await job(onsiteFR);
-      await prefilter.markSkipped(id, reason);
+      await prefilter.markSkipped(id, reason, ['FR']);
       const counts = await repo.processingCounts();
       expect(counts.listings).toMatchObject({ pending: 1, skipped: 1 });
       expect(counts.posts.skipped).toBe(0);
@@ -1258,7 +1286,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       });
       // The extraction and the status land in one statement: the skip that
       // would have followed is refused, so no skipped row holds an extraction.
-      expect(await prefilter.markSkipped(id, reason)).toBe(false);
+      expect(await prefilter.markSkipped(id, reason, ['FR'])).toBe(false);
       expect(await prefilter.listUncheckedPending(10)).toEqual([]);
       expect((await jobRow(id)).processingStatus).toBe('pending');
     });
@@ -1267,7 +1295,7 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       const id = await job(onsiteFR);
       const claim = (await repo.claim(id))!;
       await repo.releaseStale(new Date(Date.now() + minutes(1)));
-      expect(await prefilter.markSkipped(id, reason)).toBe(true);
+      expect(await prefilter.markSkipped(id, reason, ['FR'])).toBe(true);
       const extractionId = await repo.saveExtraction(extraction(id));
       expect(
         await repo.finish(claim, { status: 'processed', extractionId }),

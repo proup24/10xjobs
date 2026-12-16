@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database';
 import type { JobFactsDocument } from '../schema/facts';
 import type { FactConflict } from '../rules/combine';
+import type { PlaceEntry } from '../../ingest/normalize/merge';
 import type { ListingRow } from '../rules/listing';
 
 export interface FactsInputs {
@@ -45,8 +46,8 @@ export abstract class FactsRepository {
   /** Upserts the facts row (always setting `builtAt`) and replaces the job's conflicts in one transaction. */
   abstract save(row: SavedFacts): Promise<void>;
   /**
-   * Marks stale (`builtAt = '-infinity'`) the facts of jobs listed in a country, or whose
-   * openings name it (a country place, or a city place in it); returns how many.
+   * Marks stale (`builtAt = '-infinity'`) the facts of jobs listed in a country (their
+   * country column or any entry of their `places`), or whose openings name it (a country place, or a city place in it); returns how many.
    */
   abstract markStale(where: { countryCode: string }): Promise<number>;
 }
@@ -78,7 +79,7 @@ export class PrismaFactsRepository extends FactsRepository {
           j."workplaceType", j."countryCode", j."regionCode", j.city, j."geoId",
           j.location, j."salaryMin", j."salaryMax", j."salaryCurrency",
           j."salaryPeriod", j."salaryProvidedByEmployer", j."experienceLevel",
-          j."contractType", j."expiresAt", j."updatedAt", j."descriptionText"
+          j."contractType", j."expiresAt", j."updatedAt", j."descriptionText", j.places
         FROM normalized_jobs j JOIN job_extractions e ON e.id = j."currentExtractionId"
         WHERE j.id = ${jobId}::uuid`
         .returnsRow({
@@ -102,6 +103,7 @@ export class PrismaFactsRepository extends FactsRepository {
           expiresAt: TIMESTAMP,
           updatedAt: TIMESTAMP,
           descriptionText: TEXT,
+          places: JSONB,
         })
         .build(),
     );
@@ -133,6 +135,7 @@ export class PrismaFactsRepository extends FactsRepository {
           | null,
         experienceLevel: row.experienceLevel as string | null,
         contractType: row.contractType as string | null,
+        places: Array.isArray(row.places) ? (row.places as PlaceEntry[]) : null,
         expiresAt: row.expiresAt as Date | null,
       },
     };
@@ -197,6 +200,9 @@ export class PrismaFactsRepository extends FactsRepository {
         FROM normalized_jobs j
         WHERE j.id = f."jobId"
           AND (j."countryCode" = ${where.countryCode}::text
+            OR (jsonb_typeof(j.places) = 'array' AND EXISTS (
+              SELECT 1 FROM jsonb_array_elements(j.places) e
+              WHERE e->>'countryCode' = ${where.countryCode}::text))
             -- Every place the vocabulary resolved: office places, hiring scope places (facts
             -- built before scopes have none) and the company's places.
             OR EXISTS (

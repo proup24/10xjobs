@@ -1315,11 +1315,14 @@ export type Database = {
           eligibilityVersion: number | null;
           extractionId: string;
           factsHash: string | null;
+          fitSources: string[] | null;
           id: string;
           jobId: string;
           locationTier: number | null;
           matcherVersion: number;
           outcome: string;
+          placeFirstSeenAt: string | null;
+          placePostedAt: string | null;
           profileId: string;
           profileVersion: number | null;
           reviewField: string | null;
@@ -1337,11 +1340,14 @@ export type Database = {
           eligibilityVersion?: number | null;
           extractionId: string;
           factsHash?: string | null;
+          fitSources?: string[] | null;
           id: string;
           jobId: string;
           locationTier?: number | null;
           matcherVersion: number;
           outcome: string;
+          placeFirstSeenAt?: string | null;
+          placePostedAt?: string | null;
           profileId: string;
           profileVersion?: number | null;
           reviewField?: string | null;
@@ -1358,11 +1364,14 @@ export type Database = {
           eligibilityVersion?: number | null;
           extractionId?: string;
           factsHash?: string | null;
+          fitSources?: string[] | null;
           id?: string;
           jobId?: string;
           locationTier?: number | null;
           matcherVersion?: number;
           outcome?: string;
+          placeFirstSeenAt?: string | null;
+          placePostedAt?: string | null;
           profileId?: string;
           profileVersion?: number | null;
           reviewField?: string | null;
@@ -1636,6 +1645,7 @@ export type Database = {
           mergedIntoId: string | null;
           normalizerVersion: number;
           parentJobId: string | null;
+          places: Json | null;
           postedAt: string | null;
           posterName: string | null;
           posterProfileUrl: string | null;
@@ -1699,6 +1709,7 @@ export type Database = {
           mergedIntoId?: string | null;
           normalizerVersion: number;
           parentJobId?: string | null;
+          places?: Json | null;
           postedAt?: string | null;
           posterName?: string | null;
           posterProfileUrl?: string | null;
@@ -1761,6 +1772,7 @@ export type Database = {
           mergedIntoId?: string | null;
           normalizerVersion?: number;
           parentJobId?: string | null;
+          places?: Json | null;
           postedAt?: string | null;
           posterName?: string | null;
           posterProfileUrl?: string | null;
@@ -3345,7 +3357,7 @@ export type Database = {
         }[];
       };
       job_switch_first_seen: {
-        Args: { p_job: string; p_switch: string };
+        Args: { p_job: string; p_sources?: string[]; p_switch: string };
         Returns: string;
       };
       link_group_all_blocked: {
@@ -3624,7 +3636,7 @@ export type Database = {
         Returns: string;
       };
       profile_job_may_act: {
-        Args: { p_job: string; p_profile: string };
+        Args: { p_job: string; p_profile: string; p_sources?: string[] };
         Returns: boolean;
       };
       profile_sees_job: {
