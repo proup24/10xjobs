@@ -1458,6 +1458,13 @@ model JobMatch {
   eligibilityVersion Int?
   // The location tier the decision recorded (1 to 4); null on rows decided before tiers.
   locationTier       SmallInt?
+  // A job posted in several places (normalized_jobs.places): the raw items of the places
+  // that fit this profile, and the earliest posted and first-seen times among them. Set
+  // only on qualified and review rows; null when the job's own times apply (one place, no
+  // place fits, or a row decided before them).
+  fitSources         Uuid[]?
+  placePostedAt      TimestamptzJsDate(3)?
+  placeFirstSeenAt   TimestamptzJsDate(3)?
   reviews            MatchReview[]
   webhookDeliveries  WebhookDelivery[]
   emailSends         EmailSend[]

@@ -17,6 +17,9 @@ const row = (jobId: string): StoredMatch =>
     locationTier: null,
     stackMissing: null,
     checks: [],
+    fitSources: null,
+    placePostedAt: null,
+    placeFirstSeenAt: null,
   }) as StoredMatch;
 
 describe('MemoryMatcherRepository.deleteInactive', () => {
