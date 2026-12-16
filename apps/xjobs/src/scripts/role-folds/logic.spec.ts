@@ -27,7 +27,7 @@ const src = (id: string, record: NormalizedRecord): FoldSource => ({
 });
 
 const metaOf = (...ids: string[]): Map<string, FoldMeta> =>
-  new Map(ids.map((id) => [id, { jobId: `job-${id}`, location: null }]));
+  new Map(ids.map((id) => [id, { jobId: `job-${id}` }]));
 
 describe('foldReport', () => {
   it('folds one role posted in two places', () => {
@@ -42,6 +42,17 @@ describe('foldReport', () => {
     expect(report.stillSplit).toEqual([]);
   });
 
+  it('names the block fields that differ in splitBy', () => {
+    const report = foldReport(
+      [
+        src('a', { ...job('Kenya'), workplaceType: 'remote' }),
+        src('b', { ...job('Kenya'), workplaceType: 'hybrid' }),
+      ],
+      metaOf('a', 'b'),
+    );
+    expect(report.stillSplit[0].splitBy).toBe('workplaceType');
+  });
+
   it('lists same-title roles that still differ, with the differing words', () => {
     const report = foldReport(
       [src('a', job('Kenya', 'Java')), src('b', job('Kenya', 'Go'))],
@@ -54,6 +65,7 @@ describe('foldReport', () => {
       title: 'Senior Engineer',
       variants: 2,
     });
+    expect(report.stillSplit[0].splitBy).toBe('text');
     expect(report.stillSplit[0].diffSample).toContain('A:Java');
     expect(report.stillSplit[0].diffSample).toContain('B:Go');
   });

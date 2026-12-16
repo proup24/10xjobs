@@ -44,7 +44,7 @@ async function main(): Promise<void> {
     const { raw } = db;
     const rows = await db.query(
       raw.sql`SELECT s."rawItemId"::text AS "rawItemId", j.id::text AS "jobId",
-          v."jobKey" AS "jobKey", v.record AS record
+          j."jobKey" AS "jobKey", v.record AS record
         FROM normalized_jobs j
         JOIN normalized_job_sources s ON s."jobId" = j.id
         JOIN normalized_versions v ON v.id = s."normalizedVersionId"
@@ -74,10 +74,7 @@ async function main(): Promise<void> {
         jobKey: String(row.jobKey),
         record: parsed.data,
       });
-      meta.set(rawItemId, {
-        jobId: String(row.jobId),
-        location: parsed.data.location,
-      });
+      meta.set(rawItemId, { jobId: String(row.jobId) });
     }
     const report = foldReport(sources, meta);
     console.log(`Role folds: jobs first seen in the last ${days} days`);
@@ -86,7 +83,9 @@ async function main(): Promise<void> {
     );
     console.log('\nLargest groups');
     console.table(report.largest);
-    console.log('\nSame company and title, still split');
+    console.log(
+      `\nSame company and title, still split: ${report.stillSplit.length} (first 50)`,
+    );
     console.table(report.stillSplit.slice(0, 50));
   } finally {
     await db.close();

@@ -3,10 +3,10 @@ import {
   foldComponents,
   type FoldSource,
 } from 'src/modules/ingest/normalize/role-fold';
+import type { NormalizedRecord } from 'src/modules/ingest/normalize';
 
 export interface FoldMeta {
   jobId: string;
-  location: string | null;
 }
 
 export interface FoldReport {
@@ -28,6 +28,8 @@ export interface FoldReport {
     company: string;
     title: string;
     variants: number;
+    /** Block fields that differ between the first two variants, else `text`. */
+    splitBy: string;
     diffSample: string;
   }[];
 }
@@ -48,6 +50,31 @@ function diffSample(a: string | null, b: string | null): string {
   for (const w of wa) if (!wb.has(w)) out.push(`A:${w}`);
   for (const w of wb) if (!wa.has(w)) out.push(`B:${w}`);
   return out.slice(0, DIFF_WORDS).join(' ');
+}
+
+const SPLIT_FIELDS: [string, (r: NormalizedRecord) => unknown][] = [
+  ['company', (r) => fold(r.companyName)],
+  [
+    'salary',
+    (r) => [
+      r.salary?.min ?? null,
+      r.salary?.max ?? null,
+      r.salary?.currency ?? null,
+      r.salary?.period ?? null,
+    ],
+  ],
+  ['workplaceType', (r) => r.workplaceType],
+  ['employmentType', (r) => fold(r.employmentType)],
+  ['contractType', (r) => fold(r.contractType)],
+  ['experienceLevel', (r) => fold(r.experienceLevel)],
+  ['title', (r) => fold(r.title)],
+];
+
+function splitBy(a: NormalizedRecord, b: NormalizedRecord): string {
+  const differing = SPLIT_FIELDS.filter(
+    ([, get]) => JSON.stringify(get(a)) !== JSON.stringify(get(b)),
+  ).map(([name]) => name);
+  return differing.length > 0 ? differing.join(', ') : 'text';
 }
 
 /** What the fold rule would merge among `sources`, and what it leaves split. */
@@ -97,6 +124,7 @@ export function foldReport(
       company: first.record.companyName ?? '',
       title: first.record.title ?? '',
       variants: variants.size,
+      splitBy: splitBy(first.record, second.record),
       diffSample: diffSample(
         first.record.descriptionText,
         second.record.descriptionText,
