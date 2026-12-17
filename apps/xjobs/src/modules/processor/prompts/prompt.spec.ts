@@ -101,13 +101,13 @@ describe('postSystemPrompt', () => {
   const text = postSystemPrompt();
 
   it('pins the prompt hashes (update them with every prompt edit)', () => {
-    // The listing prompt measured on 2026-12-17: 0 of 30 broken answers.
+    // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '7ebf9f5d0aa9fe8fefd3638db7aa26d6f38174a9b11c9d4dbedf65b0e0c3c6cb',
+      '63544c9ac5abccce4815634f943d3c2b74201c4d9514c1aff695bc60548331d1',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'afd3aed2724d4c9d226d558762aee2ec294e50580aa820804985963917d8a847',
+      'c58073d44ff4672eb5bc2f27e9824d5ea6d35198713a10596bfb03e612e1b97e',
     );
   });
 
@@ -206,6 +206,113 @@ describe('hiring scope (schema v5)', () => {
     },
   );
 
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a place preference as a clue, never as stated',
+    (_, text) => {
+      expect(text).toContain('preferably US-based');
+      expect(text).toMatch(/preferred[^\n]*hinted/);
+      expect(text).toContain('US location is preferred but not mandatory');
+      expect(text).toContain('EU is a priority');
+      expect(text).toContain(
+        'A place the posting only prefers is never `"stated"`, even in a location line',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads C2C or W2 and pay across one country as clues',
+    (_, text) => {
+      expect(text).toContain('("C2C or W2", "W2 / C2C") -> US');
+      expect(text).toContain(
+        '("base pay range that applies consistently across Spain") -> that country',
+      );
+      expect(text).not.toContain('is neither a stated scope nor a hint');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads one preference for several places as one clue',
+    (_, text) => {
+      expect(text).toContain(
+        '"US or Canada preferred" -> `"hinted"` [country US, country CA]',
+      );
+      expect(text).toContain(
+        'Apart from a preference, clues naming two different countries set none',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a preference that welcomes people from elsewhere as anywhere',
+    (_, text) => {
+      const line = (start: string) =>
+        text.split('\n').find((l) => l.startsWith(start));
+      expect(line('- `"anywhere"`:')).toContain(
+        '"candidates elsewhere are welcome"',
+      );
+      const preference = line('- A place that is only preferred');
+      expect(preference).toContain(
+        'the preference sets nothing and the scope is `"anywhere"`',
+      );
+      expect(preference).toContain('"Not mandatory" alone welcomes nobody');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never lets welcoming words undo a stated place',
+    (_, text) => {
+      const anywhere = text
+        .split('\n')
+        .find((l) => l.startsWith('- `"anywhere"`:'));
+      expect(anywhere).toContain(
+        'only when the posting states no place; they never undo a stated one: "Remote (US)" with "all candidates are welcome" -> `scope stated [country US]`',
+      );
+      expect(text).toContain(
+        'A stated place or an `"anywhere"` scope always wins over a clue',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never takes a country from the currency of a pay range',
+    (_, text) =>
+      expect(text).toMatch(
+        /- Pay or a pay range stated across[^\n]*a currency is not a named country: "PLN 20K - 25K" sets no place/,
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never makes a preferred place the office',
+    (_, text) =>
+      expect(text).toContain(
+        '"Hybrid, London preferred" -> `{ ["hybrid"], [], scope unstated }`',
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt sets no place from a clue that names two countries',
+    (_, text) =>
+      expect(text).toContain(
+        '"401(k) or RRSP programs with Company Match" names the US and Canada',
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a city next to Remote as stated',
+    (_, text) =>
+      expect(text).toMatch(
+        /- `"stated"`:[^\n]*"Remote - Bengaluru", "Chicago \(remote\)"/,
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never sets a hinted scope without its words',
+    (_, text) =>
+      expect(text).toContain(
+        'A clue always carries its words in `scope.quote`',
+      ),
+  );
+
   it('teaches the listing hints in the shared prompt', () => {
     for (const clue of ['401(k)', 'LPA', 'IR35', 'in person'])
       expect(SYSTEM_PROMPT).toContain(clue);
@@ -215,7 +322,7 @@ describe('hiring scope (schema v5)', () => {
     expect(SYSTEM_PROMPT).toContain('and so does "CTC" on its own');
     expect(SYSTEM_PROMPT).toContain('Nor is a salary in dollars');
     expect(SYSTEM_PROMPT).toContain(
-      'A single pay range for one country, such as a US pay-transparency range, is neither a stated scope nor a hint.',
+      'a pay-transparency line that names no country',
     );
     expect(SYSTEM_PROMPT).toContain(
       'Any other currency, US dollars and euros included, sets no place',

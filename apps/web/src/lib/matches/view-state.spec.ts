@@ -8,13 +8,12 @@ import {
   type ViewState,
 } from './view-state';
 
-const defaults = { tab: '24h', profile: 'all' } as const;
+const defaults = { profile: 'all' } as const;
 
 describe('readViewState', () => {
   it('falls back to the defaults', () => {
     expect(readViewState(new URLSearchParams(), defaults)).toEqual({
       list: 'matches',
-      tab: '24h',
       profile: 'all',
       source: 'all',
       job: null,
@@ -24,16 +23,13 @@ describe('readViewState', () => {
   it('round-trips through viewStateHref', () => {
     const state: ViewState = {
       list: 'review',
-      tab: '7d',
       profile: 'p1',
       source: 'ASHBY',
       job: 'j1',
       sort: 'top',
     };
     const href = viewStateHref(state, defaults);
-    expect(href).toBe(
-      '/?list=review&tab=7d&profile=p1&source=ASHBY&job=j1&sort=top',
-    );
+    expect(href).toBe('/?list=review&profile=p1&source=ASHBY&job=j1&sort=top');
     expect(
       readViewState(new URLSearchParams(href.split('?')[1]), defaults),
     ).toEqual(state);
@@ -41,7 +37,6 @@ describe('readViewState', () => {
   it('builds the href on a base path', () => {
     const base = {
       list: 'matches',
-      tab: '24h',
       profile: 'all',
       source: 'all',
       sort: 'recent',
@@ -58,7 +53,6 @@ describe('readViewState', () => {
       viewStateHref(
         {
           list: 'matches',
-          tab: '24h',
           profile: 'all',
           source: 'all',
           job: null,
@@ -77,10 +71,14 @@ describe('readViewState', () => {
       'matches',
     );
   });
-  it('ignores a bad tab', () => {
-    expect(readViewState(new URLSearchParams('tab=x'), defaults).tab).toBe(
-      '24h',
-    );
+  it('ignores a stale tab and keeps the rest', () => {
+    const read = readViewState(new URLSearchParams('tab=7d&job=j1'), defaults);
+    expect(read.job).toBe('j1');
+    expect(read).not.toHaveProperty('tab');
+  });
+  it('never writes a tab', () => {
+    const read = readViewState(new URLSearchParams('tab=7d&job=j1'), defaults);
+    expect(viewStateHref(read, defaults)).toBe('/?job=j1');
   });
 });
 
@@ -94,7 +92,6 @@ describe('sort', () => {
   it('writes sort only when it is top', () => {
     const base: ViewState = {
       list: 'matches',
-      tab: '24h',
       profile: 'all',
       source: 'all',
       job: null,
@@ -108,7 +105,6 @@ describe('sort', () => {
   it('keeps the matches list sort and resets it on the others', () => {
     const s: ViewState = {
       list: 'review',
-      tab: '24h',
       profile: 'all',
       source: 'all',
       job: null,

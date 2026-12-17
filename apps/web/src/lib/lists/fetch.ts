@@ -76,7 +76,8 @@ export async function fetchListPage(
   const page = await supabase.rpc('match_list_page', {
     p_scope: p.scope,
     p_list: p.list,
-    p_window: p.window,
+    // One list of the week. Until the migration, the database reads '7d' as older than 24 hours.
+    p_window: '7d',
     // The web deploys before the database migrates: only Top sends the argument.
     ...(p.sort === 'top' ? { p_sort: 'top' } : {}),
     // NULL means all; the string 'all' would silently match nothing.
@@ -251,34 +252,33 @@ export async function fetchListPage(
   };
 }
 
-/** The 7-day count and 24h count of every list of the scope; a list it lacks is zero. */
+/** The 7-day count of every list of the scope; a list it lacks is zero. */
 export async function fetchCounts(
   supabase: Client,
-  p: Omit<ListParams, 'list' | 'window'>,
-): Promise<Record<ListName, { '24h': number; '7d': number }>> {
+  p: Omit<ListParams, 'list'>,
+): Promise<Record<ListName, number>> {
   const r = await supabase.rpc('match_list_counts', {
     p_scope: p.scope,
     p_profile_id: (p.profile === 'all' ? null : p.profile) as string,
     p_source: (p.source === 'all' ? null : p.source) as string,
   });
   if (r.error) throw loadError('list counts read', r.error);
-  const out: Record<ListName, { '24h': number; '7d': number }> = {
-    matches: { '24h': 0, '7d': 0 },
-    held: { '24h': 0, '7d': 0 },
-    review: { '24h': 0, '7d': 0 },
-    disqualified: { '24h': 0, '7d': 0 },
-    junk: { '24h': 0, '7d': 0 },
+  const out: Record<ListName, number> = {
+    matches: 0,
+    held: 0,
+    review: 0,
+    disqualified: 0,
+    junk: 0,
   };
   for (const c of r.data ?? [])
-    if (c.list in out)
-      out[c.list as ListName] = { '24h': c.count24h, '7d': c.count7d };
+    if (c.list in out) out[c.list as ListName] = c.count7d;
   return out;
 }
 
 /** The channels present in a list, labelled, in label order. */
 export async function fetchSources(
   supabase: Client,
-  p: Omit<ListParams, 'window' | 'source'>,
+  p: Omit<ListParams, 'source'>,
 ): Promise<{ value: string; label: string }[]> {
   const r = await supabase.rpc('match_list_sources', {
     p_scope: p.scope,

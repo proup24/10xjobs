@@ -16,16 +16,24 @@ describe('readPostsViewState', () => {
     );
   });
 
-  it('parses tab, profile and job', () => {
+  it('parses profile and job, and ignores a stale tab', () => {
     expect(
       readPostsViewState(new URLSearchParams('tab=7d&profile=p1&job=j1')),
     ).toEqual({
       list: 'matches',
-      tab: '7d',
       profile: 'p1',
       job: 'j1',
       sort: 'recent',
     });
+  });
+});
+
+describe('a stale tab', () => {
+  it('keeps the list and never writes the tab back', () => {
+    const read = readPostsViewState(new URLSearchParams('tab=24h&list=held'));
+    expect(read.list).toBe('held');
+    expect(read).not.toHaveProperty('tab');
+    expect(postsViewStateHref(read)).toBe('/posts?list=held');
   });
 });
 
@@ -40,7 +48,6 @@ describe('held list', () => {
 describe('postsViewStateHref', () => {
   const base = {
     list: 'matches',
-    tab: '24h',
     profile: 'all',
     job: null,
     sort: 'recent',
@@ -50,16 +57,15 @@ describe('postsViewStateHref', () => {
     expect(postsViewStateHref({ ...base, list: 'disqualified' })).toBe(
       '/posts?list=disqualified',
     );
-    expect(
-      postsViewStateHref({ ...base, tab: '7d', profile: 'p', job: 'j' }),
-    ).toBe('/posts?tab=7d&profile=p&job=j');
+    expect(postsViewStateHref({ ...base, profile: 'p', job: 'j' })).toBe(
+      '/posts?profile=p&job=j',
+    );
   });
 });
 
 describe('posts sort', () => {
   const base = {
     list: 'matches',
-    tab: '24h',
     profile: 'all',
     job: null,
     sort: 'recent',
@@ -77,13 +83,12 @@ describe('posts sort', () => {
     expect(postsViewStateHref(base)).toBe('/posts');
     const state = {
       ...base,
-      tab: '7d',
       profile: 'p',
       job: 'j',
       sort: 'top',
     } as const;
     const href = postsViewStateHref(state);
-    expect(href).toBe('/posts?tab=7d&profile=p&job=j&sort=top');
+    expect(href).toBe('/posts?profile=p&job=j&sort=top');
     expect(readPostsViewState(new URLSearchParams(href.split('?')[1]))).toEqual(
       state,
     );
@@ -93,7 +98,6 @@ describe('posts sort', () => {
 describe('postsListParams', () => {
   const s: PostsViewState = {
     list: 'review',
-    tab: '7d',
     profile: 'p1',
     job: null,
     sort: 'top',
@@ -106,7 +110,6 @@ describe('postsListParams', () => {
     expect(postsListParams(s)).toEqual({
       scope: 'posts',
       list: 'review',
-      window: '7d',
       profile: 'p1',
       source: 'all',
       sort: 'recent',

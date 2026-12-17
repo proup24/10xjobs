@@ -156,7 +156,6 @@ describe('PostSection', () => {
     });
     const state = {
       list: 'matches' as const,
-      tab: '24h' as const,
       profile: 'all' as const,
       job: 'R1',
       sort: 'recent' as const,
@@ -216,7 +215,6 @@ describe('PostSection', () => {
         now={new Date(NOW)}
         state={{
           list: 'held',
-          tab: '24h',
           profile: 'all',
           job: 'R1',
           sort: 'recent',
@@ -238,7 +236,6 @@ describe('PostSection', () => {
         now={new Date(NOW)}
         state={{
           list: 'held',
-          tab: '24h',
           profile: 'all',
           job: 'R1',
           sort: 'recent',
@@ -259,7 +256,6 @@ describe('PostSection', () => {
           now={new Date(NOW)}
           state={{
             list,
-            tab: '24h',
             profile: 'all',
             job: 'R1',
             sort: 'recent',

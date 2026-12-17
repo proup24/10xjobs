@@ -35,13 +35,12 @@ import {
 import { usePagedList } from './use-paged-list';
 
 type Pages = InfiniteData<ListPage, Cursor | null>;
-type Counts = Record<ListName, { '24h': number; '7d': number }>;
+type Counts = Record<ListName, number>;
 
 const HOUR = 3600_000;
 const posts: ListParams = {
   scope: 'posts',
   list: 'matches',
-  window: '7d',
   profile: 'all',
   source: 'all',
   sort: 'recent',
@@ -78,15 +77,15 @@ const cursor = (jobId: string): Cursor => ({
   k2: 'b',
   jobId,
 });
-const counts = (matches: { '24h': number; '7d': number }): Counts => ({
+const counts = (matches: number): Counts => ({
   matches,
-  held: { '24h': 7, '7d': 8 },
-  review: { '24h': 1, '7d': 2 },
-  disqualified: { '24h': 3, '7d': 4 },
-  junk: { '24h': 5, '7d': 6 },
+  held: 8,
+  review: 2,
+  disqualified: 4,
+  junk: 6,
 });
 
-/** Two posts pages: A (2 h), B (30 h) | C (3 h), D (50 h); counts 24h 2, 7d 4. */
+/** Two posts pages: A (2 h), B (30 h) | C (3 h), D (50 h); matches count 4. */
 function seeded() {
   const qc = new QueryClient();
   const pages: Pages = {
@@ -97,7 +96,7 @@ function seeded() {
     pageParams: [null, cursor('B')],
   };
   qc.setQueryData(listKey(posts), pages);
-  qc.setQueryData(countsKey(posts), counts({ '24h': 2, '7d': 4 }));
+  qc.setQueryData(countsKey(posts), counts(4));
   return { qc, pages };
 }
 const ids = (qc: QueryClient, p = posts) =>
@@ -133,129 +132,58 @@ describe('removeJob', () => {
 
   it('removeJob lowers the counts by one', () => {
     const { qc } = seeded();
-    // The 7d page holds only jobs older than 24 hours: only the 7d count lowers, whatever the time.
     removeJob(qc, posts, 'C');
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 3 });
+    expect(countsOf(qc)).toEqual(3);
     removeJob(qc, posts, 'D');
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 2 });
+    expect(countsOf(qc)).toEqual(2);
     // Other lists' counts stay.
-    expect(qc.getQueryData<Counts>(countsKey(posts))?.review).toEqual({
-      '24h': 1,
-      '7d': 2,
-    });
+    expect(qc.getQueryData<Counts>(countsKey(posts))?.review).toEqual(2);
   });
 
-  it('on the 24h window a job within 24 hours lowers both counts', () => {
+  it('removeJob takes the job out of both sorts, lowering the count once', () => {
     const qc = new QueryClient();
-    const p24: ListParams = { ...posts, window: '24h' };
-    qc.setQueryData(listKey(p24), {
-      pages: [page({ items: [item('R', 2)] })],
-      pageParams: [null],
-    });
-    qc.setQueryData(countsKey(p24), counts({ '24h': 1, '7d': 1 }));
-    removeJob(qc, p24, 'R');
-    expect(countsOf(qc, p24)).toEqual({ '24h': 0, '7d': 0 });
-  });
-
-  it('on the 24h window the job counts in 24h whatever its date', () => {
-    const qc = new QueryClient();
-    const p24: ListParams = { ...posts, window: '24h', sort: 'top' };
-    qc.setQueryData(listKey(p24), {
-      pages: [page({ items: [item('R', 200)] })],
-      pageParams: [null],
-    });
-    qc.setQueryData(countsKey(p24), counts({ '24h': 1, '7d': 1 }));
-    removeJob(qc, p24, 'R');
-    expect(countsOf(qc, p24)).toEqual({ '24h': 0, '7d': 0 });
-  });
-
-  it('a job held only in a 7d page does not lower 24h, even with a time inside 24 hours', () => {
-    const qc = new QueryClient();
-    qc.setQueryData(listKey(posts), {
-      pages: [page({ items: [item('S', 2)] })],
-      pageParams: [null],
-    });
-    qc.setQueryData(countsKey(posts), counts({ '24h': 3, '7d': 5 }));
-    removeJob(qc, posts, 'S');
-    expect(countsOf(qc)).toEqual({ '24h': 3, '7d': 4 });
-  });
-
-  it('a job older than 24 hours on the 7d window lowers only the 7d count', () => {
-    const qc = new QueryClient();
-    qc.setQueryData(listKey(posts), {
-      pages: [page({ items: [item('O', 50)] })],
-      pageParams: [null],
-    });
-    qc.setQueryData(countsKey(posts), counts({ '24h': 3, '7d': 5 }));
-    removeJob(qc, posts, 'O');
-    expect(countsOf(qc)).toEqual({ '24h': 3, '7d': 4 });
-  });
-
-  it('removeJob takes the job out of both sorts and both windows, lowering counts once', () => {
-    const qc = new QueryClient();
-    const recent: ListParams = { ...posts, window: '24h' };
+    const recent: ListParams = { ...posts };
     const top: ListParams = { ...recent, sort: 'top' };
     for (const p of [recent, top])
       qc.setQueryData(listKey(p), {
         pages: [page({ items: [item('A', 2), item('B', 3)] })],
         pageParams: [null],
       });
-    qc.setQueryData(countsKey(posts), counts({ '24h': 3, '7d': 5 }));
+    qc.setQueryData(countsKey(posts), counts(5));
     const undo = removeJob(qc, recent, 'A');
     expect(ids(qc, recent)).toEqual([['B']]);
     expect(ids(qc, top)).toEqual([['B']]);
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 4 });
+    expect(countsOf(qc)).toEqual(4);
     undo();
     expect(ids(qc, recent)).toEqual([['A', 'B']]);
     expect(ids(qc, top)).toEqual([['A', 'B']]);
-    expect(countsOf(qc)).toEqual({ '24h': 3, '7d': 5 });
+    expect(countsOf(qc)).toEqual(5);
   });
 
-  it('Junk counts 24h by first seen', () => {
-    const qc = new QueryClient();
-    const junk: ListParams = { ...posts, list: 'junk', window: '24h' };
-    const it = { ...item('J', 2), postedAt: new Date(Date.now() - 90 * HOUR) };
-    qc.setQueryData(listKey(junk), {
-      pages: [page({ items: [it] })],
-      pageParams: [null],
-    });
-    qc.setQueryData(countsKey(junk), {
-      ...counts({ '24h': 0, '7d': 0 }),
-      junk: { '24h': 1, '7d': 1 },
-    });
-    removeJob(qc, junk, 'J');
-    expect(qc.getQueryData<Counts>(countsKey(junk))?.junk).toEqual({
-      '24h': 0,
-      '7d': 0,
-    });
-  });
-
-  it('also takes the job out of the same list in the other window', () => {
+  it('leaves a 0 count at 0', () => {
     const { qc } = seeded();
-    const p24: ListParams = { ...posts, window: '24h' };
-    qc.setQueryData(listKey(p24), {
-      pages: [page({ items: [item('A', 2), item('C', 3)] })],
-      pageParams: [null],
-    });
-    removeJob(qc, posts, 'C');
-    expect(ids(qc, p24)).toEqual([['A']]);
+    qc.setQueryData(countsKey(posts), counts(0));
+    const undo = removeJob(qc, posts, 'C');
+    expect(countsOf(qc)).toBe(0);
+    undo();
+    expect(countsOf(qc)).toBe(0);
   });
 
   it('changes nothing when the job is not in the cached list', () => {
     const { qc, pages } = seeded();
     removeJob(qc, posts, 'Z');
     expect(qc.getQueryData(listKey(posts))).toBe(pages);
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 4 });
+    expect(countsOf(qc)).toEqual(4);
   });
 
   it('the undo restores pages and counts', () => {
     const { qc, pages } = seeded();
-    const p24: ListParams = { ...posts, window: '24h' };
-    const pages24 = {
+    const top: ListParams = { ...posts, sort: 'top' };
+    const pagesTop = {
       pages: [page({ items: [item('C', 3)] })],
       pageParams: [null],
     };
-    qc.setQueryData(listKey(p24), pages24);
+    qc.setQueryData(listKey(top), pagesTop);
     const before = qc.getQueryState(listKey(posts))?.dataUpdatedAt;
     const undo = removeJob(qc, posts, 'C');
     undo();
@@ -264,8 +192,8 @@ describe('removeJob', () => {
       ['A', 'B'],
       ['C', 'D'],
     ]);
-    expect(qc.getQueryData(listKey(p24))).toEqual(pages24);
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 4 });
+    expect(qc.getQueryData(listKey(top))).toEqual(pagesTop);
+    expect(countsOf(qc)).toEqual(4);
     // The restored list is not made fresher than it was.
     expect(qc.getQueryState(listKey(posts))?.dataUpdatedAt).toBe(before);
   });
@@ -275,15 +203,15 @@ describe('removeJob', () => {
     const undoC = removeJob(qc, posts, 'C');
     removeJob(qc, posts, 'D');
     expect(ids(qc)).toEqual([['A', 'B'], []]);
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 2 });
+    expect(countsOf(qc)).toEqual(2);
     undoC();
     expect(ids(qc)).toEqual([['A', 'B'], ['C']]);
-    // C counted in 7d only; D's removal stays counted.
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 3 });
+    // D's removal stays counted.
+    expect(countsOf(qc)).toEqual(3);
     // A second call does nothing.
     undoC();
     expect(ids(qc)).toEqual([['A', 'B'], ['C']]);
-    expect(countsOf(qc)).toEqual({ '24h': 2, '7d': 3 });
+    expect(countsOf(qc)).toEqual(3);
   });
 
   it('the undo keeps what changed since: a fresh page one and fresh counts stay', () => {
@@ -293,13 +221,13 @@ describe('removeJob', () => {
     qc.setQueryData<Pages>(listKey(posts), (d) =>
       d ? { ...d, pages: [fresh, ...d.pages.slice(1)] } : d,
     );
-    qc.setQueryData(countsKey(posts), counts({ '24h': 7, '7d': 9 }));
+    qc.setQueryData(countsKey(posts), counts(9));
     undoC();
     expect(ids(qc)).toEqual([
       ['N', 'A'],
       ['C', 'D'],
     ]);
-    expect(countsOf(qc)).toEqual({ '24h': 7, '7d': 10 });
+    expect(countsOf(qc)).toEqual(10);
   });
 
   it('the undo puts the job at the end of a shorter page, skips a page that is gone, and never doubles it', () => {
@@ -334,7 +262,7 @@ describe('setViewed', () => {
       pages: [page({ items: [item('A', 1)] }), page({ items: [item('B', 1)] })],
       pageParams: [null, cursor('A')],
     });
-    const review: ListParams = { ...posts, list: 'review', window: '24h' };
+    const review: ListParams = { ...posts, list: 'review' };
     qc.setQueryData(listKey(review), {
       pages: [page({ items: [item('B', 1)] })],
       pageParams: [null],
@@ -430,13 +358,13 @@ describe('invalidateAfterDecision', () => {
   it('invalidates the scope lists, counts and job, and the Applications keys, in one call', async () => {
     const qc = new QueryClient();
     const keys = [
-      ['list', 'posts', 'matches', '7d', 'all', 'all'],
-      ['list', 'posts', 'junk', '24h', 'p1', 'all'],
+      ['list', 'posts', 'matches', 'all', 'all'],
+      ['list', 'posts', 'junk', 'p1', 'all'],
       ['counts', 'posts', 'all', 'all'],
       ['job', 'posts', 'J1'],
       ['apps', 'applied'],
       ['appCounts'],
-      ['list', 'board', 'matches', '7d', 'all', 'all'],
+      ['list', 'board', 'matches', 'all', 'all'],
       ['counts', 'board', 'all', 'all'],
       ['job', 'posts', 'J2'],
       ['sources', 'posts', 'matches', 'all'],
@@ -465,12 +393,12 @@ describe('invalidateAfterDecision', () => {
     const qc = new QueryClient();
     qc.setQueryData(['job', 'posts', 'J1'], 1);
     qc.setQueryData(['job', 'posts', 'J2'], 1);
-    qc.setQueryData(['list', 'posts', 'matches', '7d', 'all', 'all'], 1);
+    qc.setQueryData(['list', 'posts', 'matches', 'all', 'all'], 1);
     await invalidateAfterDecision(qc, 'posts', 'J1', { left: true });
     expect(qc.getQueryState(['job', 'posts', 'J1'])).toBeUndefined();
     expect(qc.getQueryState(['job', 'posts', 'J2'])?.isInvalidated).toBe(false);
     expect(
-      qc.getQueryState(['list', 'posts', 'matches', '7d', 'all', 'all'])
+      qc.getQueryState(['list', 'posts', 'matches', 'all', 'all'])
         ?.isInvalidated,
     ).toBe(true);
   });
@@ -530,12 +458,12 @@ describe('dropJob', () => {
       .getQueryData<Pages>(listKey(p))
       ?.pages.flatMap((pg) => pg.items.map((i) => i.jobId));
 
-  it('takes the job out of every cached window and profile of the lists named, with their counts, and leaves the others', () => {
+  it('takes the job out of every cached sort and profile of the lists named, with their counts, and leaves the others', () => {
     const qc = new QueryClient();
     const disq = { ...posts, list: 'disqualified' as const };
     const keys: ListParams[] = [
-      { ...disq, window: '24h' },
-      { ...disq, window: '7d' },
+      { ...disq },
+      { ...disq, sort: 'top' },
       { ...disq, profile: 'p1' },
       { ...posts, list: 'junk' },
       { ...posts, list: 'held' },
@@ -544,11 +472,11 @@ describe('dropJob', () => {
     ];
     for (const p of keys) qc.setQueryData(listKey(p), pages(['A', 'X']));
     const counts = {
-      matches: { '24h': 2, '7d': 2 },
-      held: { '24h': 2, '7d': 2 },
-      review: { '24h': 2, '7d': 2 },
-      disqualified: { '24h': 2, '7d': 2 },
-      junk: { '24h': 2, '7d': 2 },
+      matches: 2,
+      held: 2,
+      review: 2,
+      disqualified: 2,
+      junk: 2,
     };
     qc.setQueryData(countsKey(posts), counts);
     qc.setQueryData(countsKey({ ...posts, profile: 'p1' }), counts);
@@ -557,35 +485,32 @@ describe('dropJob', () => {
     expect(ids(qc, keys[5])).toEqual(['A', 'X']);
     expect(ids(qc, keys[6])).toEqual(['A', 'X']);
     const all = qc.getQueryData<Counts>(countsKey(posts));
-    expect(all?.disqualified).toEqual({ '24h': 1, '7d': 1 });
-    expect(all?.junk).toEqual({ '24h': 2, '7d': 1 });
-    expect(all?.matches).toEqual({ '24h': 2, '7d': 2 });
+    expect(all?.disqualified).toEqual(1);
+    expect(all?.junk).toEqual(1);
+    expect(all?.matches).toEqual(2);
     expect(
       qc.getQueryData<Counts>(countsKey({ ...posts, profile: 'p1' }))
         ?.disqualified,
-    ).toEqual({ '24h': 2, '7d': 1 });
+    ).toEqual(1);
   });
 
   it('takes the job out of the top and recent entries of one list, lowering counts once', () => {
     const qc = new QueryClient();
-    const recent: ListParams = { ...posts, window: '24h' };
+    const recent: ListParams = { ...posts };
     const top: ListParams = { ...recent, sort: 'top' };
     for (const p of [recent, top])
       qc.setQueryData(listKey(p), pages(['A', 'X']));
     qc.setQueryData(countsKey(posts), {
-      matches: { '24h': 2, '7d': 2 },
-      held: { '24h': 0, '7d': 0 },
-      review: { '24h': 0, '7d': 0 },
-      disqualified: { '24h': 0, '7d': 0 },
-      junk: { '24h': 0, '7d': 0 },
+      matches: 2,
+      held: 0,
+      review: 0,
+      disqualified: 0,
+      junk: 0,
     });
     dropJob(qc, 'posts', 'X', ['matches']);
     expect(ids(qc, recent)).toEqual(['A']);
     expect(ids(qc, top)).toEqual(['A']);
-    expect(qc.getQueryData<Counts>(countsKey(posts))?.matches).toEqual({
-      '24h': 1,
-      '7d': 1,
-    });
+    expect(qc.getQueryData<Counts>(countsKey(posts))?.matches).toEqual(1);
   });
 
   it('its undo puts the job back in every list it left, with the counts', () => {
@@ -593,15 +518,15 @@ describe('dropJob', () => {
     const keys: ListParams[] = [
       { ...posts, list: 'matches' },
       { ...posts, list: 'review', profile: 'p1' },
-      { ...posts, list: 'matches', window: '24h', profile: 'p1' },
+      { ...posts, list: 'matches', profile: 'p1' },
     ];
     for (const p of keys) qc.setQueryData(listKey(p), pages(['A', 'X']));
     const counts = {
-      matches: { '24h': 2, '7d': 2 },
-      held: { '24h': 2, '7d': 2 },
-      review: { '24h': 2, '7d': 2 },
-      disqualified: { '24h': 0, '7d': 0 },
-      junk: { '24h': 0, '7d': 0 },
+      matches: 2,
+      held: 2,
+      review: 2,
+      disqualified: 0,
+      junk: 0,
     };
     qc.setQueryData(countsKey(posts), counts);
     qc.setQueryData(countsKey({ ...posts, profile: 'p1' }), counts);

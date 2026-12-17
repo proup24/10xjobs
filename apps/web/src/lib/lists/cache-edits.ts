@@ -14,7 +14,6 @@ import {
   jobKey,
   listKey,
   SORTS,
-  WINDOWS,
   type AppCursor,
   type Cursor,
   type DetailScope,
@@ -25,7 +24,7 @@ import {
 
 type Pages = InfiniteData<ListPage, Cursor | null>;
 type AppPages = InfiniteData<AppPage, AppCursor | null>;
-type Counts = Record<ListName, { '24h': number; '7d': number }>;
+type Counts = Record<ListName, number>;
 type AppCounts = Record<AppStatus, number>;
 
 /** Writes cached data and keeps its time, so an edit never makes a read look fresher. */
@@ -119,10 +118,9 @@ function takeOut<F extends string>(
 const LIST_FIELDS = ['items', 'jobs'] as const;
 
 /**
- * Takes the job out of every cached page of the list (both windows of it) and lowers the list's
- * 7d count, and its 24h count when the job counts there, by one (`takeOut`: page cursors stay).
- * The returned undo puts back only this job where it was and raises the counts by what was
- * lowered.
+ * Takes the job out of every cached page of the list (both sorts of it) and lowers the list's
+ * count by one, never below zero (`takeOut`: page cursors stay). The returned undo puts back only
+ * this job where it was and raises the count by what was lowered.
  */
 export function removeJob(
   qc: QueryClient,
@@ -130,36 +128,19 @@ export function removeJob(
   jobId: string,
 ): () => void {
   const undos: (() => void)[] = [];
-  // The cached counts were read with the cached pages, so a 24h page holding the job means the
-  // 24h count includes it, whatever its age is now; the 7d pages hold only jobs older than 24
-  // hours, so holding it there only (neither sort's 24h page has it) means it does not count there.
-  let in24h = false;
   for (const sort of SORTS) {
-    for (const window of WINDOWS) {
-      const key = listKey({ ...p, window, sort });
-      const data = qc.getQueryData<Pages>(key);
-      if (!data || !holds(data, jobId)) continue;
-      if (window === '24h') in24h = true;
-      const undo = takeOut(qc, key, LIST_FIELDS, jobId);
-      if (undo) undos.push(undo);
-    }
+    const key = listKey({ ...p, sort });
+    const data = qc.getQueryData<Pages>(key);
+    if (!data || !holds(data, jobId)) continue;
+    const undo = takeOut(qc, key, LIST_FIELDS, jobId);
+    if (undo) undos.push(undo);
   }
   const cKey = countsKey(p);
   const counts = qc.getQueryData<Counts>(cKey);
-  let lowered = { '24h': 0, '7d': 0 };
-  if (undos.length > 0 && counts) {
-    const c = counts[p.list];
-    lowered = {
-      '24h': in24h && c['24h'] > 0 ? 1 : 0,
-      '7d': c['7d'] > 0 ? 1 : 0,
-    };
-    write(qc, cKey, {
-      ...counts,
-      [p.list]: {
-        '24h': c['24h'] - lowered['24h'],
-        '7d': c['7d'] - lowered['7d'],
-      },
-    });
+  let lowered = 0;
+  if (undos.length > 0 && counts && counts[p.list] > 0) {
+    lowered = 1;
+    write(qc, cKey, { ...counts, [p.list]: counts[p.list] - 1 });
   }
 
   let undone = false;
@@ -168,16 +149,8 @@ export function removeJob(
     undone = true;
     for (const undo of undos) undo();
     const now = qc.getQueryData<Counts>(cKey);
-    if (now && (lowered['24h'] || lowered['7d'])) {
-      const c = now[p.list];
-      write(qc, cKey, {
-        ...now,
-        [p.list]: {
-          '24h': c['24h'] + lowered['24h'],
-          '7d': c['7d'] + lowered['7d'],
-        },
-      });
-    }
+    if (now && lowered)
+      write(qc, cKey, { ...now, [p.list]: now[p.list] + lowered });
   };
 }
 
@@ -199,7 +172,7 @@ const reach = (scope: DetailScope): DetailScope[] =>
 
 /**
  * Takes the job out of every cached list of the scope (and, for a listing scope, the other
- * listing scope) named in `lists`, whatever its window,
+ * listing scope) named in `lists`, whatever its sort,
  * profile or source, with their counts (`removeJob` per list, profile and source). For a move
  * between lists (a rescue leaves Junk or Disqualified, an undo leaves Matches) and for a job
  * decision, which is per job, so every profile's list loses it: the following invalidation
@@ -216,7 +189,7 @@ export function dropJob(
   const undos: (() => void)[] = [];
   for (const sc of decisionScopes(scope)) {
     for (const q of qc.getQueryCache().findAll({ queryKey: ['list', sc] })) {
-      const [, , list, , profile, source] = q.queryKey as ReturnType<
+      const [, , list, profile, source] = q.queryKey as ReturnType<
         typeof listKey
       >;
       if (!lists.includes(list)) continue;
@@ -226,7 +199,7 @@ export function dropJob(
       undos.push(
         removeJob(
           qc,
-          { scope: sc, list, window: '7d', profile, source, sort: 'recent' },
+          { scope: sc, list, profile, source, sort: 'recent' },
           jobId,
         ),
       );
