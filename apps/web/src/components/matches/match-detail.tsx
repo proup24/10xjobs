@@ -23,6 +23,7 @@ import {
   conflictLines,
   factLines,
   factQuotes,
+  scopeQuotes,
   stackLines,
   type ConflictField,
   type FactLine,
@@ -448,6 +449,7 @@ export function MatchDetail({
   const techLabels = new Map(labels.techs.map((t) => [t.value, t.label]));
   const stack = stackLines(shown.checks, (c) => techLabels.get(c) ?? c);
   const lines = checkLines(shown.checks, labels);
+  const scopeWords = scopeQuotes(shown.facts);
   // Each profile has its own blocker; the one shown marks its own line.
   // Only a row that could be emailed can hold the email (a review or rejected row never does).
   const held =
@@ -653,6 +655,15 @@ export function MatchDetail({
                     ? sendFitText(held, (c) => techLabels.get(c) ?? c)
                     : l.text}
                 </span>
+                {l.rule === 'location' &&
+                  scopeWords.map((q) => (
+                    <span
+                      key={q}
+                      className="mt-1 block border-l-2 border-border pl-3 break-words whitespace-pre-line text-muted-foreground"
+                    >
+                      {`“${q}”`}
+                    </span>
+                  ))}
               </span>
             </li>
           ))}

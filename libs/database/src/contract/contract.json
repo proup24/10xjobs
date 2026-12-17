@@ -4453,6 +4453,13 @@
                   "kind": "scalar"
                 }
               },
+              "locationRank": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              },
               "locationTier": {
                 "nullable": true,
                 "type": {
@@ -4695,6 +4702,9 @@
                 },
                 "jobId": {
                   "column": "jobId"
+                },
+                "locationRank": {
+                  "column": "locationRank"
                 },
                 "locationTier": {
                   "column": "locationTier"
@@ -14802,6 +14812,11 @@
                   "prefix": "job_matches_fitSources_elem_not_null"
                 },
                 {
+                  "expression": "\"locationRank\" IS NULL OR \"locationRank\" BETWEEN 1 AND 2",
+                  "name": "job_matches_location_rank_ff0a8bc6",
+                  "prefix": "job_matches_location_rank"
+                },
+                {
                   "expression": "\"locationTier\" IS NULL OR \"locationTier\" BETWEEN 1 AND 4",
                   "name": "job_matches_location_tier_d84b8c76",
                   "prefix": "job_matches_location_tier"
@@ -14885,6 +14900,11 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "locationRank": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": true
                 },
                 "locationTier": {
                   "codecId": "pg/int2@1",
@@ -19789,7 +19809,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64"
+    "storageHash": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5"
   },
   "execution": {
     "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",

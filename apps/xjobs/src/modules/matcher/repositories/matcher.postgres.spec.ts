@@ -311,6 +311,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     unverified: false,
     review: null,
     locationTier: null,
+    locationRank: null,
     stackMissing: null,
     fitSources: null,
     placePostedAt: null,
@@ -1101,6 +1102,29 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(await matchRow(p.id, j.id)).toMatchObject({ locationTier: 2 });
       await expect(
         repo.upsertMatches([row(p, j, { locationTier: 5 as unknown as 1 })]),
+      ).rejects.toThrow();
+    });
+
+    it('stores the location rank of a decision and reads it back; null stays null; a later decision updates it', async () => {
+      const p = await profile();
+      const j = await job();
+      const other = await profile();
+      await repo.upsertMatches([
+        row(p, j, { locationTier: 2, locationRank: 1 }),
+        row(other, j, { locationTier: 2, locationRank: null }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationRank: 1 });
+      expect(await matchRow(other.id, j.id)).toMatchObject({
+        locationRank: null,
+      });
+      const stored = await repo.matchesForJob(j.id);
+      expect(stored.map((m) => m.locationRank).sort()).toEqual([1, null]);
+      await repo.upsertMatches([
+        row(p, j, { locationTier: 2, locationRank: 2 }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationRank: 2 });
+      await expect(
+        repo.upsertMatches([row(p, j, { locationRank: 3 as unknown as 1 })]),
       ).rejects.toThrow();
     });
 

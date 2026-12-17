@@ -461,29 +461,29 @@ describe('sendFitText', () => {
       sendFitText({ code: 'location_unconfirmed', why: 'other' }, label),
     ).toBe(`${H} the location isn't confirmed for you`);
   });
-  it('a tier-3 hold reuses the location reason', () => {
+  it('a tier-3 hold says the clue', () => {
     expect(
       sendFitText(
         {
           code: 'location_unconfirmed',
-          why: 'also_ok',
-          reason: 'US only, the form may ask for work authorization',
+          why: 'likely_elsewhere',
+          reason: 'Likely United States',
         },
         label,
       ),
-    ).toBe(`${H} US only, the form may ask for work authorization`);
+    ).toBe(`${H} Likely United States`);
   });
-  it('an unrecognised region names it', () => {
+  it('an unclear region says it was unclear', () => {
     expect(
       sendFitText(
         {
           code: 'location_unconfirmed',
           why: 'unrecognised',
-          reason: 'region not recognised: XX, YY',
+          reason: 'Region unclear',
         },
         label,
       ),
-    ).toBe(`${H} the region it hires in (XX, YY) wasn't recognised`);
+    ).toBe(`${H} the region it hires in wasn't clear`);
   });
 });
 

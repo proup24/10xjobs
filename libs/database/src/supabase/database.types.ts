@@ -1321,6 +1321,7 @@ export type Database = {
           fitSources: string[] | null;
           id: string;
           jobId: string;
+          locationRank: number | null;
           locationTier: number | null;
           matcherVersion: number;
           outcome: string;
@@ -1346,6 +1347,7 @@ export type Database = {
           fitSources?: string[] | null;
           id: string;
           jobId: string;
+          locationRank?: number | null;
           locationTier?: number | null;
           matcherVersion: number;
           outcome: string;
@@ -1370,6 +1372,7 @@ export type Database = {
           fitSources?: string[] | null;
           id?: string;
           jobId?: string;
+          locationRank?: number | null;
           locationTier?: number | null;
           matcherVersion?: number;
           outcome?: string;

@@ -4,13 +4,20 @@ import {
   type LocationArrangement,
 } from 'src/modules/queries';
 import type { Place as ProfilePlace } from 'src/modules/users/types/place.types';
-import { overlaps, type Overlap, type PlaceIndex } from './places';
-import { remoteTier, scopePlaceText } from './tier';
+import {
+  countriesOf,
+  intersects,
+  overlaps,
+  type Overlap,
+  type PlaceIndex,
+} from './places';
+import { namesText, remoteTier, scopePlaceText } from './tier';
 import {
   bestOutcome,
   restsOn,
   type Check,
   type CheckOutcome,
+  type LocationRank,
   type LocationTier,
   type MatchProfile,
 } from './types';
@@ -59,12 +66,7 @@ function checkArrangement(
           failedOn: 'timezones',
         };
     }
-    const r = remoteTier(
-      opening.scope,
-      profile.workPlaces,
-      profile.remoteAlsoOk,
-      idx,
-    );
+    const r = remoteTier(opening.scope, profile.workPlaces, idx);
     return {
       arrangement,
       ...r,
@@ -77,7 +79,7 @@ function checkArrangement(
       arrangement,
       outcome: 'unknown',
       tier: 2,
-      label: `${arrangement} location not stated`,
+      label: 'Office not stated',
       failedOn: null,
     };
   const found = new Set<Overlap>();
@@ -97,7 +99,7 @@ function checkArrangement(
       arrangement,
       outcome: 'unknown',
       tier: 2,
-      label: `${arrangement} in ${where} may fit your ${arrangement} places`,
+      label: `May fit: ${namesText(opening.places, idx)}`,
       failedOn: null,
     };
   return {
@@ -248,20 +250,53 @@ function checkOpening(
 }
 
 /**
- * Whether any opening's arrangement, place, scope and time zone fit the user, and the
- * tier it lands in: the lowest tier among the openings that reach the job's outcome.
+ * Rank 1 within tier 2 when some opening has a remote result at tier 2 and either that
+ * opening (unstated scope) is listed in, or the company is located in, a country the
+ * profile is OK with too; else 2.
+ */
+function rankOf(
+  per: (OpeningResult & { opening: Opening })[],
+  companyPlaces: Opening['places'],
+  profile: MatchProfile,
+  idx: PlaceIndex,
+): LocationRank {
+  const alsoOk = new Set<string>();
+  for (const place of profile.remoteAlsoOk)
+    for (const c of countriesOf(place, idx) ?? []) alsoOk.add(c);
+  const inAlsoOk = (places: Opening['places']) =>
+    places.some((p) => {
+      const countries = countriesOf(p, idx);
+      return countries !== null && intersects(countries, alsoOk);
+    });
+  const remoteTier2 = per.filter((p) =>
+    p.results.some((r) => r.arrangement === 'remote' && r.tier === 2),
+  );
+  if (remoteTier2.length === 0) return 2;
+  const listed = remoteTier2.some(
+    (p) =>
+      p.opening.scope.kind === 'unstated' && inAlsoOk(p.opening.listedPlaces),
+  );
+  return listed || inAlsoOk(companyPlaces) ? 1 : 2;
+}
+
+/**
+ * Whether any opening's arrangement, place, scope and time zone fit the user, the tier
+ * it lands in (the lowest tier among the openings that reach the job's outcome) and,
+ * within tier 2, its rank.
  */
 export function checkLocation(
   openings: Opening[],
+  companyPlaces: Opening['places'],
   profile: MatchProfile,
   idx: PlaceIndex,
-): Check & { tier: LocationTier } {
+): Check & { tier: LocationTier; rank: LocationRank } {
   const per = openings.map((opening) => ({
     opening,
     ...checkOpening(opening, profile, idx),
   }));
   const outcome = bestOutcome(per.map((p) => p.outcome));
   const tier = tierOf(per, outcome);
+  const rank = tier === 2 ? rankOf(per, companyPlaces, profile, idx) : 2;
   // A failure is unsure when any opening's failure is: that opening might fit.
   // A pass is unsure when every passing opening's pass is.
   const unsure =
@@ -298,6 +333,7 @@ export function checkLocation(
     rule: 'location',
     outcome,
     tier,
+    rank,
     jobValue,
     profileValue,
     reason: reasonOf(per, outcome, tier, profile, idx),
