@@ -83,17 +83,9 @@ async function pageOf(
   return (data ?? []) as PageRow[];
 }
 
-/**
- * One page. A test that asserts an order passes its window, so the order is the database's. With
- * no window the 24h page and the 7d (older) page are read at the same cursor and put side by side
- * (never re-sorted here): a test that does this asserts which jobs come back, not their order.
- */
+/** One page; with no window, the whole week ('7d'), as the web reads it. */
 async function page(user: TestUser, p: PageArgs): Promise<PageRow[]> {
-  if (p.window) return pageOf(user, p, p.window);
-  return [
-    ...(await pageOf(user, p, '24h')),
-    ...(await pageOf(user, p, '7d')),
-  ].slice(0, p.limit ?? 100);
+  return pageOf(user, p, p.window ?? '7d');
 }
 
 const ids = async (user: TestUser, p: PageArgs): Promise<string[]> =>
@@ -440,7 +432,7 @@ describe('match_list_page', () => {
     expect((await reasons('top'))[c]).toBe('region not stated');
   });
 
-  it('pages across the 24-hour line: each window holds exactly its own jobs in order, none in both, under both sorts', async () => {
+  it('pages across the 24-hour line: the week holds every job in order, none twice, under both sorts; 24h only the young', async () => {
     const { user, profileId } = await userWithProfile();
     // Young: 1, 3, 5 hours ago; older: 30, 50, 70 hours ago. All tier 1 so top and recent differ
     // only in the labels, and the order inside each window is newest first either way.
@@ -470,12 +462,46 @@ describe('match_list_page', () => {
       return got;
     };
     for (const sort of ['recent', 'top'] as const) {
-      const inDay = await read('24h', sort);
-      const inWeek = await read('7d', sort);
-      expect(inDay).toEqual(young);
-      expect(inWeek).toEqual(older);
-      expect(inDay.filter((id) => inWeek.includes(id))).toEqual([]);
+      expect(await read('24h', sort)).toEqual(young);
+      expect(await read('7d', sort)).toEqual([...young, ...older]);
     }
+  });
+
+  it('the week under top pages in tier order across the 24-hour line, each job once', async () => {
+    const { user, profileId } = await userWithProfile();
+    const oldTier1 = await seedDetailedJob({ postedAt: ago(3 * DAY) });
+    await seedMatchOn(user.id, profileId, oldTier1, { locationTier: 1 });
+    const youngTier2 = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
+    await seedMatchOn(user.id, profileId, youngTier2, { locationTier: 2 });
+    const got: string[] = [];
+    let after: PageRow | null = null;
+    for (;;) {
+      const rows: PageRow[] = await page(user, {
+        scope: 'board',
+        list: 'matches',
+        window: '7d',
+        sort: 'top',
+        limit: 1,
+        after,
+      });
+      if (rows.length === 0) break;
+      got.push(...rows.map((r) => r.jobId));
+      after = rows[rows.length - 1];
+    }
+    expect(got).toEqual([oldTier1.jobId, youngTier2.jobId]);
+  });
+
+  it('an unknown window returns no rows', async () => {
+    const { user, profileId } = await userWithProfile();
+    const job = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
+    await seedMatchOn(user.id, profileId, job);
+    expect(
+      await page(user, {
+        scope: 'board',
+        list: 'matches',
+        window: 'bogus' as never,
+      }),
+    ).toEqual([]);
   });
 
   it('recent paging over mixed tiers: pages of 2 follow the full order with no gap or repeat', async () => {
@@ -650,7 +676,7 @@ describe('match_list_page', () => {
     ).toEqual([seenNow.jobId]);
   });
 
-  it('posts junk 7d window leaves out junk first seen within 24 hours', async () => {
+  it('posts junk 7d window holds junk first seen within 24 hours and before', async () => {
     const { user, profileId } = await userWithProfile();
     await enablePostSearch(profileId);
     const q = await seedPostQuery(profileId);
@@ -663,8 +689,8 @@ describe('match_list_page', () => {
     await seedPostRawItem(seenEarlier.jobId, [q]);
 
     expect(
-      await ids(user, { scope: 'posts', list: 'junk', window: '7d' }),
-    ).toEqual([seenEarlier.jobId]);
+      sorted(await ids(user, { scope: 'posts', list: 'junk', window: '7d' })),
+    ).toEqual(sorted([seenNow.jobId, seenEarlier.jobId]));
   });
 
   it('posts Review leaves out a review row the user rejected; it is on Disqualified', async () => {
@@ -706,7 +732,7 @@ describe('match_list_page', () => {
     ]);
   });
 
-  it('24h window keeps jobs posted within 24 hours; 7d keeps only the older ones', async () => {
+  it('24h window keeps jobs posted within 24 hours; 7d keeps them and the older ones, newest first', async () => {
     const { user, profileId } = await userWithProfile();
     // postedAt two hours ago.
     const recent = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
@@ -726,9 +752,13 @@ describe('match_list_page', () => {
         await ids(user, { scope: 'board', list: 'matches', window: '24h' }),
       ),
     ).toEqual(sorted([recent.jobId, today.jobId]));
-    expect(
-      await ids(user, { scope: 'board', list: 'matches', window: '7d' }),
-    ).toEqual([old.jobId]);
+    const week = await ids(user, {
+      scope: 'board',
+      list: 'matches',
+      window: '7d',
+    });
+    expect(sorted(week.slice(0, 2))).toEqual(sorted([recent.jobId, today.jobId]));
+    expect(week.slice(2)).toEqual([old.jobId]);
   });
 
   it('source LINKEDIN_JOB_BOARD includes a LINKEDIN_JOB_BOARD_CHEAP job', async () => {

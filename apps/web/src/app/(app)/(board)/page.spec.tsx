@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { makeQueryClient } from '@/lib/lists/query-client';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Page from './page';
 
@@ -120,7 +120,11 @@ describe('Matches page', () => {
         posts: { paused: false, lastActiveAt: null, gmail: 'none' },
       },
     });
-    await renderPage();
+    // The notice is an async server component: its read settles inside act, so React retries it.
+    await act(async () => {
+      await renderPage();
+      await new Promise((r) => setTimeout(r, 0));
+    });
     expect(
       await screen.findByRole('button', { name: 'Resume job board searches' }),
     ).toBeTruthy();
@@ -273,7 +277,7 @@ describe('Matches page listing sources', () => {
   it('does not say it when a published profile has the board on', async () => {
     await renderPage();
     expect(
-      await screen.findByText('No matches in the last 24 hours'),
+      await screen.findByText('No matches in the last 7 days'),
     ).toBeTruthy();
     expect(screen.queryByText(/No job board search is on/)).toBeNull();
   });
