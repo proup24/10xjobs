@@ -57,7 +57,7 @@ Work authorization is unchanged: only stated requirements decide.
 **Facts** (`facts/rules/combine.ts`; `FACTS_VERSION` 14 → 15):
 
 - `combineOpenings`: a remote-only opening with an `unstated` scope keeps it `unstated`. The listing's places are no longer put into its scope. The same for the listing opening built when the description is silent (`silent && listed && !stated`): a remote arrangement gets an `unstated` scope.
-- The listing places stay recorded for ranking in the job-level `listingPlaces` that facts already carries (`{ rawItemId, place }[]`, from the same-role work); no new opening field is added, and a remote opening's `scopeSource` stays `description` _(my call, after the builder check)_.
+- The listing places of a remote opening stay recorded for ranking in a new opening field `listedPlaces: Place[]` (default `[]`; set only where the listing place used to become the scope), and its `scopeSource` stays `description` _(my call; the job-level `listingPlaces` from the same-role work can't serve, because it is empty for a job with one place)_.
 - Hybrid and onsite openings keep taking the listing places as their office (`places`), as today (decision 3).
 - The fold widening (`widenToListing`) stays for scopes the text states: a "based in Kenya" read from one copy of a folded job still widens to every listed place, because the text limits who can apply and each copy names its own place.
 - **A clue without a quote is dropped:** a `hinted` scope whose `quote` is empty becomes `unstated` in facts. Dev had a hinted US scope with an empty quote copied from "Remote, United States" (`01a27929-11ee-73ea-8e92-937006cc5683`).
@@ -76,7 +76,7 @@ Work authorization is unchanged: only stated requirements decide.
 - Unsure handling is unchanged: an unsure stated scope that would reject goes to review.
 - Hybrid and onsite results keep their tiers; their labels become "Office not stated" (no office place) and "May fit: X" (maybe overlap). The pass and fail reasons for them may stay long, as they are only shown in the match detail.
 - **Short labels and full names.** A tier 2 or 3 result's reason is its card label, so these are short. Place names are written in full ("Ireland", "United States", "Latin America") from the place vocabulary, not codes _(my call)_. The match detail shows the same short text plus the scope's quote (where it already shows the location check). Rejection reasons keep the long form.
-- **Ranking within tier 2** _(owner, decision 5)_: a tier 2 remote result whose opening's `listingPlaces` or the job's `companyLocation` shares a country with an "OK too" place sorts before other tier 2 rows. Under "All profiles", a job takes the rank of the profile row that gave it its tier _(my call)_. How it is stored is the builder's (see Left to the builder); it must be sortable by the list SQL and must not change the `locationTier` numbers or the send fit. It shows only under the Top sort (decision 9).
+- **Ranking within tier 2** _(owner, decision 5)_: a tier 2 remote result whose opening's `listedPlaces` or the job's `companyLocation` shares a country with an "OK too" place sorts before other tier 2 rows. Under "All profiles", a job takes the rank of the profile row that gave it its tier _(my call)_. How it is stored is the builder's (see Left to the builder); it must be sortable by the list SQL and must not change the `locationTier` numbers or the send fit. It shows only under the Top sort (decision 9).
 
 **Lists, web, webhooks:**
 
