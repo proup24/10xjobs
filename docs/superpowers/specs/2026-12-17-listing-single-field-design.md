@@ -1,7 +1,7 @@
 # Listing answers under one `facts` field
 
 Date: 2026-12-17
-Status: approved by the owner (2026-12-17)
+Status: approved by the owner (2026-12-17); the revision at the end waits for approval
 
 ## Intent
 
@@ -83,3 +83,49 @@ If the facts get worse, revert the PR; no data needs repair.
 - How the listing sentence is swapped without changing `SYSTEM_PROMPT` (for example, both texts built from one template).
 - Names of the new schema and its place in the module.
 - The README lines that describe the listing output.
+
+## Revision: wording for main technologies (2026-12-17)
+
+Status: waiting for the owner's approval
+
+### Why
+
+The wrapper alone fails the golden eval. Two runs each of `main` (8519e47f) and the branch (30a0d048), 96 listings per run, pinned CLI 2.1.314:
+
+| Both runs together               | `main`          | Wrapper         |
+| -------------------------------- | --------------- | --------------- |
+| `mainStack`, bar 0.90            | 0.921 (352/382) | 0.885 (338/382) |
+| Technologies wrongly called main | 16              | 14              |
+| `openingPlaces`, bar 0.95        | 0.938           | 0.953           |
+| `arrangement`, bar 0.97          | 0.927           | 0.938           |
+| Calls with a rejected answer     | 35 of 192       | 6 of 192        |
+| Average output tokens per call   | 1,811           | 1,365           |
+| Cost per job                     | $0.026          | $0.020          |
+
+Four listings lose the same main technologies in both wrapper runs and in neither `main` run. Each names several languages or frameworks without saying which the role is mostly written in. The technology is still extracted, but not as `main`. The matcher rejects a job when none of its main technologies is one of the user's, so a lost `main` can reject a good job.
+
+### Change
+
+The listing prompt gets this text at the end of the first paragraph of `kind: "main"`:
+
+> When the posting asks for several languages or frameworks and does not say which the role is mostly written in, each one it asks for is `main`, in a plain skills list too, unless the rules above leave it out: "Skills: Go, Vue, Redis and Kotlin" -> `main` for Go, Vue and Kotlin; Redis is `must`. Close relatives each count: "Java, Kotlin and Spring" -> three `main` requirements.
+
+- The examples use none of the technologies of the four listings, so the eval tests the rule and not the examples.
+- It is added the way the `facts` sentence is: in the listing prompt only, failing at load unless its anchor occurs exactly once. `SYSTEM_PROMPT`, the post prompt and the email key stay the same.
+- This replaces "The rest of the listing prompt is unchanged" in Design.
+
+### Test
+
+Two golden runs of the branch, about $4 in total. `main` is not run again. The rule is fixed before the runs, on both together:
+
+- `mainStack` at least 0.90 (344 of 382);
+- technologies wrongly called main: at most 20 (`main` had 16). The bar does not count them, so wording that calls everything main would pass it;
+- calls with a rejected answer: at most 5% (the wrapper had 3%).
+
+The report also gives `mainStack` without the four listings, to show whether the rule helps beyond them.
+
+This is one attempt. If it fails, the wording is not tuned further against the same listings; the owner chooses between merging the wrapper as it is and dropping it.
+
+### Rollout
+
+The goal for rejected listing calls becomes under 5% instead of under 2%, because the wrapper makes broken JSON rare and does not remove it. The target for average output tokens per listing call becomes under 1,550.
