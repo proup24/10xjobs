@@ -102,7 +102,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      '1102f5766a028bd88877c4319c2d54b5fc4dda9eebcefd34f9ece50f1327583a',
+      'f610b0fca061ba887751da8264a3c00fed7a813ac4171fdf7db53b62a11c3da1',
     );
   });
 
@@ -195,6 +195,54 @@ describe('hiring scope (schema v5)', () => {
     },
   );
 
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a place preference as a clue, never as stated',
+    (_, text) => {
+      expect(text).toContain('preferably US-based');
+      expect(text).toMatch(/preferred[^\n]*hinted/);
+      expect(text).toContain('US location is preferred but not mandatory');
+      expect(text).toContain('EU is a priority');
+      expect(text).toContain(
+        'A place the posting only prefers is never `"stated"`, even in a location line',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads C2C or W2 and pay across one country as clues',
+    (_, text) => {
+      expect(text).toContain('("C2C or W2", "W2 / C2C") -> US');
+      expect(text).toContain(
+        '("base pay range that applies consistently across Spain") -> that country',
+      );
+      expect(text).not.toContain('is neither a stated scope nor a hint');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt sets no place from a clue that names two countries',
+    (_, text) =>
+      expect(text).toContain(
+        '"401(k) or RRSP programs with Company Match" names the US and Canada',
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a city next to Remote as stated',
+    (_, text) =>
+      expect(text).toMatch(
+        /- `"stated"`:[^\n]*"Remote - Bengaluru", "Chicago \(remote\)"/,
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never sets a hinted scope without its words',
+    (_, text) =>
+      expect(text).toContain(
+        'A clue always carries its words in `scope.quote`',
+      ),
+  );
+
   it('teaches the listing hints in the shared prompt', () => {
     for (const clue of ['401(k)', 'LPA', 'IR35', 'in person'])
       expect(SYSTEM_PROMPT).toContain(clue);
@@ -204,7 +252,7 @@ describe('hiring scope (schema v5)', () => {
     expect(SYSTEM_PROMPT).toContain('and so does "CTC" on its own');
     expect(SYSTEM_PROMPT).toContain('Nor is a salary in dollars');
     expect(SYSTEM_PROMPT).toContain(
-      'A single pay range for one country, such as a US pay-transparency range, is neither a stated scope nor a hint.',
+      'a pay-transparency line that names no country',
     );
     expect(SYSTEM_PROMPT).toContain(
       'Any other currency, US dollars and euros included, sets no place',

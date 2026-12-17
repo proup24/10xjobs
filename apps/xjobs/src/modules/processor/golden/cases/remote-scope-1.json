@@ -1,0 +1,107 @@
+{
+  "id": "01a27f7b-7e82-76d2-919e-6b5a7468efce",
+  "input": {
+    "title": "AI Builder/- Sr.Full stack Developer",
+    "description": "AI Builder/- Sr.Full stack Developer\n\nRemote\n\nC2C or W2\n\nWe are looking for a hands-on developer who can independently build AI-powered applications from scratch, handle both frontend and backend development, contribute to solution architecture and effectively leverage AI coding tools to accelerate development.\n\n\nMust have skills\n\n\nFrontend :- React JS\n\nBackend:- Python\n\nCloud :- AWS preferred or Any cloud is fine\n\nAI skills :- RAG, LLMs & Experience with APIs and integrations.\n\n\nKey Focus: We are looking for someone who can BUILD AI solutions, not just someone with theoretical AI knowledge. Python, React, RAG, LLM integration and hands-on usage of Cursor/Claude should be the primary screening criteria. Please prioritize this requirement and start building the pipeline. Focus on profile quality and relevant hands-on experience"
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote"],
+        "places": [],
+        "scope": {
+          "kind": "hinted",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
+      }
+    ],
+    "yearsRequired": null,
+    "requirements": [
+      {
+        "text": "React JS",
+        "code": "react",
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "Python",
+        "code": "python",
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "AWS",
+        "code": "aws",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "RAG",
+        "code": "rag",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "LLMs",
+        "code": "llm",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "Cursor",
+        "code": null,
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "Claude",
+        "code": "claude",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      }
+    ],
+    "groups": [
+      {
+        "id": "g1",
+        "min": 1
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "contract",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    },
+    "requirements": {
+      "value": null,
+      "reviewed": false
+    }
+  }
+}

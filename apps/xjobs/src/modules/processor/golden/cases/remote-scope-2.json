@@ -1,0 +1,102 @@
+{
+  "id": "01a27f7d-d4a3-75da-9366-9994c4ce9112",
+  "input": {
+    "title": "Founding Engineer",
+    "description": "FOUNDING ENGINEER | AI AGENTS\n\n\nLocation: Remote, preferably US-based\n\nCompensation: Modest base salary + equity\n\nEmployment: Full-time\n\n\nWe're building a startup exploring how AI agents discover opportunities, communicate and establish commercial relationships with each other.\n\n\nWe're looking for an ambitious, hands-on engineer passionate about agent-to-agent interactions and the emerging agentic economy.\n\n\nRequirements:\n\n\n * 3+ years of software development experience.\n * Hands-on experience building AI agents.\n * Experience with Python or TypeScript, APIs and LLMs.\n * Familiarity with MCP, A2A and agentic workflows.\n * Entrepreneurial mindset and ability to prototype independently.\n * Passion for experimentation and emerging AI technologies.\n\nAn opportunity to become our first technical employee, shape the product from day one, own technical development and grow into a technology leadership role.\n\n\nThis position offers a modest initial salary complemented by an equity stake in the company.\n\n\nUS location is preferred but not mandatory for this position."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote"],
+        "places": [],
+        "scope": {
+          "kind": "hinted",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
+      }
+    ],
+    "yearsRequired": {
+      "min": 3,
+      "max": null
+    },
+    "requirements": [
+      {
+        "text": "Python",
+        "code": "python",
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "TypeScript",
+        "code": "typescript",
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "AI agents",
+        "code": "agents",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "LLMs",
+        "code": "llm",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "MCP",
+        "code": "mcp",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "A2A",
+        "code": null,
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      }
+    ],
+    "groups": [
+      {
+        "id": "g1",
+        "min": 1
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    },
+    "requirements": {
+      "value": null,
+      "reviewed": false
+    }
+  }
+}
