@@ -690,6 +690,10 @@ describe('checkLocation: short labels and the tier-2 rank', () => {
         idx,
       ).rank,
     ).toBe(1));
+  it('a hybrid opening with no office does not take rank 1 from the company place', () =>
+    expect(
+      checkLocation([hybrid({ places: [] })], [region('EUROPE')], owner(), idx),
+    ).toMatchObject({ tier: 2, rank: 2 }));
   it('a stated scope never gets rank 1 from the company place', () =>
     expect(
       checkLocation(

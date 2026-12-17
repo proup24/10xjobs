@@ -250,9 +250,9 @@ function checkOpening(
 }
 
 /**
- * Rank 1 within tier 2 when an opening whose own remote result is tier 2, with an
- * unstated scope, is listed in,
- * or the company is located in, a country the profile is OK with too; else 2.
+ * Rank 1 within tier 2 when some opening has a remote result at tier 2 and either that
+ * opening (unstated scope) is listed in, or the company is located in, a country the
+ * profile is OK with too; else 2.
  */
 function rankOf(
   per: (OpeningResult & { opening: Opening })[],
@@ -268,11 +268,13 @@ function rankOf(
       const countries = countriesOf(p, idx);
       return countries !== null && intersects(countries, alsoOk);
     });
-  const listed = per.some(
+  const remoteTier2 = per.filter((p) =>
+    p.results.some((r) => r.arrangement === 'remote' && r.tier === 2),
+  );
+  if (remoteTier2.length === 0) return 2;
+  const listed = remoteTier2.some(
     (p) =>
-      p.results.some((r) => r.arrangement === 'remote' && r.tier === 2) &&
-      p.opening.scope.kind === 'unstated' &&
-      inAlsoOk(p.opening.listedPlaces),
+      p.opening.scope.kind === 'unstated' && inAlsoOk(p.opening.listedPlaces),
   );
   return listed || inAlsoOk(companyPlaces) ? 1 : 2;
 }
