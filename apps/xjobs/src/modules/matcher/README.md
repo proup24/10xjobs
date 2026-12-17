@@ -63,12 +63,12 @@ Years fallback: `fail` when `yearsRequired.min` is more than the profile's years
 2. Hybrid and onsite read only their own place lists: the opening's `places` against the profile's list for that arrangement (a job city without a `cityId` is compared by country and gives at best `unknown`); no places is `unknown`. A pass is tier 1, a fail tier 4. The "OK too" places never apply to them.
 3. Remote: time zones first (if the opening lists some and none overlaps the profile's `[timezoneMin, timezoneMax]`, `fail`, tier 4), then the opening's hiring scope (`rules/tier.ts`):
 
-| Scope                                                                             | Outcome   | Tier | Label                                                                             |
-| --------------------------------------------------------------------------------- | --------- | ---- | --------------------------------------------------------------------------------- |
-| `anywhere`, or a stated or hinted scope place sharing a country with a work place | `pass`    | 1    | `open anywhere`, `hires in EMEA, which includes where you live (MA)`              |
-| `unstated` (the listing field and company location never make a scope)            | `pass`    | 2    | `Region not stated`                                                               |
-| a scope place the index cannot place, and no place that fits                      | `unknown` | 2    | `Region unclear`                                                                  |
-| a `hinted` scope (a clue) outside the work places                                 | `pass`    | 3    | `Likely United States` (the hinted places, in full names)                         |
+| Scope                                                                             | Outcome   | Tier | Label                                                                                                    |
+| --------------------------------------------------------------------------------- | --------- | ---- | -------------------------------------------------------------------------------------------------------- |
+| `anywhere`, or a stated or hinted scope place sharing a country with a work place | `pass`    | 1    | `open anywhere`, `hires in EMEA, which includes where you live (MA)`                                     |
+| `unstated` (the listing field and company location never make a scope)            | `pass`    | 2    | `Region not stated`                                                                                      |
+| a scope place the index cannot place, and no place that fits                      | `unknown` | 2    | `Region unclear`                                                                                         |
+| a `hinted` scope (a clue) outside the work places                                 | `pass`    | 3    | `Likely United States` (the hinted places, in full names)                                                |
 | a `stated` scope outside the work places                                          | `fail`    | 4    | `hires only in Norway, United Kingdom, Ireland, United States or Canada; not where you live or can work` |
 
 Hybrid and onsite results keep their tiers; with no office place the label is `Office not stated`, and a maybe overlap is `May fit: X`. A remote listing place is never a scope: it is kept as the opening's `listedPlaces`, and a hinted scope with no quote is dropped to `unstated` in facts. Tier 3 now means only a clue says where; clue-only roles are never emailed automatically but can be sent by hand.
