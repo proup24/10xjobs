@@ -16,7 +16,12 @@ import {
   MemoryVocabRepository,
   sequence,
 } from '../testing/fakes';
-import { DESCRIPTION, generatorOutput, mf } from '../testing/generator-output';
+import {
+  DESCRIPTION,
+  generatorOutput,
+  listingAnswer,
+  mf,
+} from '../testing/generator-output';
 import { createHash } from 'node:crypto';
 import { postPromptHash, postSystemPrompt } from '../prompts/prompt';
 import { postDetail } from '../rules/post-input.testing';
@@ -47,9 +52,9 @@ const config: ProcessorConfig = {
   generationTries: 3,
 };
 
-/** A valid generator output for `DESCRIPTION`. */
+/** A valid listing answer for `DESCRIPTION`. */
 const opusOutput = (_req: unknown, patch: Record<string, unknown> = {}) =>
-  generatorOutput(patch);
+  listingAnswer(patch);
 
 describe('ProcessorService', () => {
   let repo: MemoryProcessorRepository;
@@ -211,7 +216,7 @@ describe('ProcessorService', () => {
     expect(extraction.calls[0].req.retryErrors).toBeUndefined();
     const retryErrors = extraction.calls[1].req.retryErrors ?? [];
     expect(retryErrors.length).toBeGreaterThan(0);
-    expect(retryErrors.join('\n')).toContain('seniority.value');
+    expect(retryErrors.join('\n')).toContain('facts.seniority.value');
     expect(repo.attempts.map((a) => [a.step, a.outcome])).toEqual([
       ['generation', 'invalid'],
       ['generation_retry', 'ok'],
@@ -251,7 +256,7 @@ describe('ProcessorService', () => {
     await expect(service().process('job-1')).resolves.toBe('failed');
     expect(extraction.calls).toHaveLength(3);
     expect(job().processingStatus).toBe('failed');
-    expect(job().processingError).toContain('seniority.value');
+    expect(job().processingError).toContain('facts.seniority.value');
     expect(repo.extractions).toHaveLength(0);
     expect(repo.attempts.map((a) => [a.step, a.outcome])).toEqual([
       ['generation', 'invalid'],
@@ -345,7 +350,7 @@ describe('ProcessorService', () => {
     addJob();
     await expect(service().process('job-1')).resolves.toBe('processed');
     expect(extraction.calls[1].req.retryErrors?.join('\n')).toContain(
-      'openings.0.scope.places.0.countryCode',
+      'facts.openings.0.scope.places.0.countryCode',
     );
     expect(repo.attempts.map((a) => [a.step, a.outcome])).toEqual([
       ['generation', 'invalid'],

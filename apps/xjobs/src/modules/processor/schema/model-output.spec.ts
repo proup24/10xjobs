@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { seedOptions } from '../rules/options.testing';
 import { generatorOutput } from '../testing/generator-output';
-import { buildModelOutput } from './model-output';
+import {
+  buildModelOutput,
+  flattenForStrict,
+  listingAnswerSchema,
+} from './model-output';
 
 const OPTIONS = seedOptions();
 
@@ -47,5 +52,31 @@ describe('buildModelOutput hiring scope', () => {
     };
     worldwide.openings[0].scope.places = [{ kind: 'worldwide' }];
     expect(schema.safeParse(worldwide).success).toBe(false);
+  });
+});
+
+describe('listingAnswerSchema', () => {
+  const schema = listingAnswerSchema(OPTIONS);
+
+  it('sends one top-level field, facts, holding the whole document', () => {
+    const json = flattenForStrict(z.toJSONSchema(schema)) as {
+      properties: Record<string, { properties: object }>;
+      required: string[];
+      additionalProperties: boolean;
+    };
+    expect(Object.keys(json.properties)).toEqual(['facts']);
+    expect(json.required).toEqual(['facts']);
+    expect(json.additionalProperties).toBe(false);
+    expect(Object.keys(json.properties.facts.properties)).toEqual(
+      Object.keys(buildModelOutput(OPTIONS).shape),
+    );
+  });
+
+  it('rejects a bare document and a field beside facts', () => {
+    expect(schema.safeParse({ facts: generatorOutput() }).success).toBe(true);
+    expect(schema.safeParse(generatorOutput()).success).toBe(false);
+    expect(
+      schema.safeParse({ facts: generatorOutput(), junkFlags: [] }).success,
+    ).toBe(false);
   });
 });

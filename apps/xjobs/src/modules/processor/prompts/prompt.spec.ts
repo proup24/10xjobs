@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seedOptions } from '../rules/options.testing';
 import { modelOutputSchema } from '../schema';
 import {
@@ -100,10 +100,21 @@ describe('systemPrompt field paths', () => {
 describe('postSystemPrompt', () => {
   const text = postSystemPrompt();
 
-  it('pins the listing prompt hash (update it with every prompt edit)', () => {
+  it('pins the prompt hashes (update them with every prompt edit)', () => {
+    // The listing prompt measured on 2026-12-17: 0 of 30 broken answers.
     expect(promptHash()).toBe(
-      '1102f5766a028bd88877c4319c2d54b5fc4dda9eebcefd34f9ece50f1327583a',
+      '7ebf9f5d0aa9fe8fefd3638db7aa26d6f38174a9b11c9d4dbedf65b0e0c3c6cb',
     );
+    // A new post hash turns automatic email off until a post eval passes.
+    expect(postPromptHash()).toBe(
+      'afd3aed2724d4c9d226d558762aee2ec294e50580aa820804985963917d8a847',
+    );
+  });
+
+  it('only the listing prompt asks for the facts wrapper', () => {
+    expect(systemPrompt()).toContain('The answer is `{ "facts": { … } }`');
+    expect(systemPrompt()).not.toContain('The top-level keys are');
+    expect(postSystemPrompt()).not.toContain('"facts"');
   });
 
   it('is the post head followed by the listing prompt', () => {
@@ -306,5 +317,23 @@ describe('post place inference', () => {
   it('maps stated US statuses to a US work permit', () => {
     for (const s of ['Work Authorization: OPT', 'USC/GC/H1B', 'Non-H1B'])
       expect(SYSTEM_PROMPT).toContain(s);
+  });
+});
+
+describe('the listing prompt swap', () => {
+  afterEach(() => {
+    vi.doUnmock('./system.prompt');
+    vi.resetModules();
+  });
+
+  const KEYS = 'The top-level keys are `position`, `openings`.';
+
+  it.each([
+    ['reworded', 'The keys are `position`, `openings`.'],
+    ['repeated', `${KEYS}\n${KEYS}`],
+  ])('fails at load when the keys sentence is %s', async (_, text) => {
+    vi.resetModules();
+    vi.doMock('./system.prompt', () => ({ SYSTEM_PROMPT: text }));
+    await expect(import('./prompt.js')).rejects.toThrow(/exactly once/);
   });
 });

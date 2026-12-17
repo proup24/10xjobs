@@ -73,3 +73,8 @@ export function generatorOutput(patch: Record<string, unknown> = {}) {
     ...patch,
   };
 }
+
+/** A listing's answer as the model gives it: the document under `facts`. */
+export function listingAnswer(patch: Record<string, unknown> = {}) {
+  return { facts: generatorOutput(patch) };
+}
