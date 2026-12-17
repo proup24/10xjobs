@@ -71,8 +71,8 @@ async function countRows(user: TestUser, scope: string): Promise<CountRow[]> {
 }
 
 /**
- * Pages a list to the end, ten at a time, and returns every job id. The page's '7d' window is the
- * jobs older than 24 hours; the count's '7d' is the whole week, so this reads both pages for it.
+ * Pages a list to the end, ten at a time, and returns every job id. The page's window means what
+ * the count's does: '24h' the last 24 hours, '7d' the whole week.
  */
 async function pageAll(
   user: TestUser,
@@ -81,12 +81,10 @@ async function pageAll(
   window: '24h' | '7d',
   source: string | null = null,
 ): Promise<string[]> {
-  if (window === '7d')
-    return [
-      ...(await pageWindow(user, scope, list, '24h', source)),
-      ...(await pageWindow(user, scope, list, '7d', source)),
-    ];
-  return pageWindow(user, scope, list, window, source);
+  const ids = await pageWindow(user, scope, list, window, source);
+  // Paging never returns a job twice.
+  expect(new Set(ids).size).toBe(ids.length);
+  return ids;
 }
 
 async function pageWindow(
