@@ -102,7 +102,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      '5cb863885409e80e8e115cf0e82e2c804aa4ca63ed1ebf8e0c0f046a2a3fb969',
+      '508171e522b6d891cf8fa7ab50f9f0549acfa9d2b658ebf97c4ad3debfb4d002',
     );
   });
 
@@ -229,6 +229,30 @@ describe('hiring scope (schema v5)', () => {
         'Apart from a preference, clues naming two different countries set none',
       );
     },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a preference that welcomes people from elsewhere as anywhere',
+    (_, text) => {
+      const line = (start: string) =>
+        text.split('\n').find((l) => l.startsWith(start));
+      expect(line('- `"anywhere"`:')).toContain(
+        '"candidates elsewhere are welcome"',
+      );
+      const preference = line('- A place that is only preferred');
+      expect(preference).toContain(
+        'the preference sets nothing and the scope is `"anywhere"`',
+      );
+      expect(preference).toContain('"Not mandatory" alone welcomes nobody');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never takes a country from the currency of a pay range',
+    (_, text) =>
+      expect(text).toMatch(
+        /- Pay or a pay range stated across[^\n]*a currency is not a named country: "PLN 20K - 25K" sets no place/,
+      ),
   );
 
   it.each(Object.entries(prompts))(
