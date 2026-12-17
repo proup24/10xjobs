@@ -647,6 +647,46 @@ describe('MatchDetail', () => {
     expect(within(why).getByText('The listing says France')).toBeTruthy();
   });
 
+  describe('the location check shows the remote scope quote', () => {
+    const withScope = (kind: string, quote: string) =>
+      matchRow({
+        checks: [
+          {
+            rule: 'location',
+            outcome: 'pass',
+            reason: 'Likely United States',
+            detail: { tier: 3, openings: [] },
+          },
+        ],
+        facts: {
+          ...facts,
+          openings: [
+            {
+              ...facts.openings[0],
+              scope: { kind, places: [], quote },
+            },
+          ],
+        },
+      });
+
+    it('quotes a hinted scope under the location line', () => {
+      renderDetail([withScope('hinted', 'Offers a 401(k) plan')]);
+      const loc = screen.getByText('Location').closest('li') as HTMLElement;
+      expect(within(loc).getByText('Likely United States')).toBeTruthy();
+      expect(within(loc).getByText('“Offers a 401(k) plan”')).toBeTruthy();
+    });
+
+    it('quotes a stated scope', () => {
+      renderDetail([withScope('stated', 'Remote (US only)')]);
+      expect(screen.getByText('“Remote (US only)”')).toBeTruthy();
+    });
+
+    it('shows no quote for a scope open anywhere', () => {
+      renderDetail([withScope('anywhere', 'work from anywhere')]);
+      expect(screen.queryByText('“work from anywhere”')).toBeNull();
+    });
+  });
+
   it('shows no decision buttons on a qualified row', () => {
     renderDetail([matchRow()], vi.fn());
     expect(

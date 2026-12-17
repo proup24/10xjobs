@@ -86,7 +86,8 @@ export async function fetchListPage(
     // Only a cursor from a tiered page sends the tier: the first page then also reads a
     // database still on the function without p_after_tier (the web deploys first).
     ...(typeof after?.tier === 'number' ? { p_after_tier: after.tier } : {}),
-    // The list orders by (tier, missing): the page after a row needs both.
+    // The list orders by (tier, missing), where missing is the location rank (3 decided before
+    // ranks, 99 no order): the page after a row needs both.
     ...(typeof after?.tier === 'number' && typeof after.missing === 'number'
       ? { p_after_missing: after.missing }
       : {}),

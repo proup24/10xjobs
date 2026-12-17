@@ -1,5 +1,5 @@
 {
-  "hash": "bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64",
+  "hash": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -119,6 +119,7 @@
     "merged-link-keys",
     "list-sort-week-page",
     "job-postings-places",
+    "location-rank-list-keys",
     "one-week-list-page"
   ]
 }

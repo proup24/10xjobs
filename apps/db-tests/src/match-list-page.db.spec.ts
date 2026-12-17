@@ -137,7 +137,7 @@ async function seedMixedTiers(userId: string, profileId: string) {
   const a = await seedDetailedJob({ postedAt: ago(1 * HOUR) });
   await seedMatchOn(userId, profileId, a, {
     locationTier: 3,
-    checks: location(3, 'US only, the form may ask for work authorization'),
+    checks: location(3, 'Likely United States'),
   });
   const b = await seedDetailedJob({ postedAt: ago(5 * HOUR) });
   await seedMatchOn(userId, profileId, b, {
@@ -195,7 +195,7 @@ describe('match_list_page', () => {
     const a = await seedDetailedJob({ postedAt: ago(1 * HOUR) });
     await seedMatchOn(user.id, profileId, a, {
       locationTier: 3,
-      checks: location(3, 'US only, the form may ask for work authorization'),
+      checks: location(3, 'Likely United States'),
     });
     const b = await seedDetailedJob({ postedAt: ago(5 * HOUR) });
     await seedMatchOn(user.id, profileId, b, {
@@ -223,9 +223,7 @@ describe('match_list_page', () => {
       d.jobId,
     ]);
     expect(all.map((r) => r.tier)).toEqual([1, 2, 3, 9]);
-    expect(all[2].tierReason).toBe(
-      'US only, the form may ask for work authorization',
-    );
+    expect(all[2].tierReason).toBe('Likely United States');
 
     const paged: string[] = [];
     let after: PageRow | null = null;
@@ -256,33 +254,25 @@ describe('match_list_page', () => {
     ).toEqual([9]);
   });
 
-  it('matches at one tier sort by fewest missing technologies (none known last), then newest; paging follows', async () => {
+  it('Top orders tier 2 rows by location rank, then date, ignoring the stack count', async () => {
     const { user, profileId } = await userWithProfile();
-    // All tier 1. A misses 2 and is newest, B misses 0 and is oldest, C has no count (null),
-    // D misses 2 like A but is older: the tie on tier and missing falls back to date.
+    // A rank 2 newest, B rank 1 oldest with stackMissing 5, C rank null (decided before ranks).
     const a = await seedDetailedJob({ postedAt: ago(1 * HOUR) });
     await seedMatchOn(user.id, profileId, a, {
-      locationTier: 1,
-      stackMissing: 2,
+      locationTier: 2,
+      locationRank: 2,
     });
     const b = await seedDetailedJob({ postedAt: ago(5 * HOUR) });
     await seedMatchOn(user.id, profileId, b, {
-      locationTier: 1,
-      stackMissing: 0,
+      locationTier: 2,
+      locationRank: 1,
+      stackMissing: 5,
     });
     const c = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
-    await seedMatchOn(user.id, profileId, c, { locationTier: 1 });
-    const d = await seedDetailedJob({ postedAt: ago(3 * HOUR) });
-    await seedMatchOn(user.id, profileId, d, {
-      locationTier: 1,
-      stackMissing: 2,
-    });
-    // A tier-2 job with nothing missing still comes after every tier-1 job.
-    const e = await seedDetailedJob({ postedAt: ago(4 * HOUR) });
-    await seedMatchOn(user.id, profileId, e, {
-      locationTier: 2,
-      stackMissing: 0,
-    });
+    await seedMatchOn(user.id, profileId, c, { locationTier: 2 });
+    // A tier-1 job with no rank still comes before every tier-2 job.
+    const d = await seedDetailedJob({ postedAt: ago(6 * HOUR) });
+    await seedMatchOn(user.id, profileId, d, { locationTier: 1 });
 
     const all = await page(user, {
       scope: 'board',
@@ -291,38 +281,20 @@ describe('match_list_page', () => {
       sort: 'top',
     });
     expect(all.map((r) => r.jobId)).toEqual([
+      d.jobId,
       b.jobId,
       a.jobId,
-      d.jobId,
       c.jobId,
-      e.jobId,
     ]);
-    expect(all.map((r) => r.missing)).toEqual([0, 2, 2, 99, 0]);
+    expect(all.map((r) => r.missing)).toEqual([3, 1, 2, 3]);
 
-    const paged: string[] = [];
-    let after: PageRow | null = null;
-    for (;;) {
-      const rows: PageRow[] = await page(user, {
-        scope: 'board',
-        list: 'matches',
-        window: '24h',
-        sort: 'top',
-        limit: 1,
-        after,
-      });
-      if (rows.length === 0) break;
-      paged.push(rows[0].jobId);
-      after = rows[0];
-    }
-    expect(paged).toEqual(all.map((r) => r.jobId));
-
-    // Only Matches sorts by missing: Review has none.
+    // Only Matches sorts by rank: Review has none.
     const review = await seedDetailedJob();
     await seedMatchOn(user.id, profileId, review, {
       outcome: 'review',
       review: SENIORITY,
-      locationTier: 1,
-      stackMissing: 0,
+      locationTier: 2,
+      locationRank: 1,
     });
     expect(
       (await page(user, { scope: 'board', list: 'review' })).map(
@@ -331,17 +303,17 @@ describe('match_list_page', () => {
     ).toEqual([99]);
   });
 
-  it("a job's missing count is its best row's at the chosen tier", async () => {
+  it('under All profiles a job takes the rank of its best row (Review Focus 4)', async () => {
     const { user, profileId: p1 } = await userWithProfile();
     const p2 = await seedProfile(user.id);
     await publishProfile(p2);
     const p3 = await seedProfile(user.id);
     await publishProfile(p3);
-    // p1 is tier 1 missing 3, p2 tier 1 missing 1, p3 tier 2 missing 0: tier 1, missing 1.
+    // p1 tier 2 rank 2, p2 tier 2 rank 1, p3 tier 3 rank 1: tier 2, rank 1.
     const job = await seedDetailedJob();
-    await seedMatchOn(user.id, p1, job, { locationTier: 1, stackMissing: 3 });
-    await seedMatchOn(user.id, p2, job, { locationTier: 1, stackMissing: 1 });
-    await seedMatchOn(user.id, p3, job, { locationTier: 2, stackMissing: 0 });
+    await seedMatchOn(user.id, p1, job, { locationTier: 2, locationRank: 2 });
+    await seedMatchOn(user.id, p2, job, { locationTier: 2, locationRank: 1 });
+    await seedMatchOn(user.id, p3, job, { locationTier: 3, locationRank: 1 });
 
     const [row] = await page(user, {
       scope: 'board',
@@ -349,16 +321,81 @@ describe('match_list_page', () => {
       window: '7d',
       sort: 'top',
     });
-    expect([row.tier, row.missing]).toEqual([1, 1]);
+    expect([row.tier, row.missing]).toEqual([2, 1]);
     // With a profile filter, over that profile's rows only.
-    const [only3] = await page(user, {
+    const [only1] = await page(user, {
       scope: 'board',
       list: 'matches',
       window: '7d',
-      profileId: p3,
+      profileId: p1,
       sort: 'top',
     });
-    expect([only3.tier, only3.missing]).toEqual([2, 0]);
+    expect([only1.tier, only1.missing]).toEqual([2, 2]);
+  });
+
+  it('paging across a rank-null row neither skips nor repeats (Review Focus 5)', async () => {
+    const { user, profileId } = await userWithProfile();
+    const specs: [number, number | null][] = [
+      [1, 2],
+      [2, null],
+      [3, 1],
+      [4, 2],
+      [5, 1],
+    ];
+    for (const [hours, rank] of specs) {
+      const j = await seedDetailedJob({ postedAt: ago(hours * HOUR) });
+      await seedMatchOn(user.id, profileId, j, {
+        locationTier: 2,
+        locationRank: rank,
+      });
+    }
+    const all = await page(user, {
+      scope: 'board',
+      list: 'matches',
+      window: '24h',
+      sort: 'top',
+    });
+    expect(all.map((r) => r.missing)).toEqual([1, 1, 2, 2, 3]);
+    const paged: string[] = [];
+    let after: PageRow | null = null;
+    for (;;) {
+      const rows: PageRow[] = await page(user, {
+        scope: 'board',
+        list: 'matches',
+        window: '24h',
+        sort: 'top',
+        limit: 2,
+        after,
+      });
+      if (rows.length === 0) break;
+      paged.push(...rows.map((r) => r.jobId));
+      after = rows[rows.length - 1];
+    }
+    expect(paged).toEqual(all.map((r) => r.jobId));
+  });
+
+  it('Recent stays date only', async () => {
+    const { user, profileId } = await userWithProfile();
+    const a = await seedDetailedJob({ postedAt: ago(1 * HOUR) });
+    await seedMatchOn(user.id, profileId, a, {
+      locationTier: 2,
+      locationRank: 2,
+    });
+    const b = await seedDetailedJob({ postedAt: ago(5 * HOUR) });
+    await seedMatchOn(user.id, profileId, b, {
+      locationTier: 2,
+      locationRank: 1,
+    });
+    const c = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
+    await seedMatchOn(user.id, profileId, c, { locationTier: 2 });
+    const rows = await page(user, {
+      scope: 'board',
+      list: 'matches',
+      window: '24h',
+      sort: 'recent',
+    });
+    expect(rows.map((r) => r.jobId)).toEqual([a.jobId, c.jobId, b.jobId]);
+    expect(rows.map((r) => r.missing)).toEqual([99, 99, 99]);
   });
 
   it('matches under recent sort newest first whatever the tier; every row has tier 9 and missing 99', async () => {
@@ -368,9 +405,7 @@ describe('match_list_page', () => {
     expect(all.map((r) => r.jobId)).toEqual([a, c, d, b]);
     expect(all.map((r) => r.tier)).toEqual([9, 9, 9, 9]);
     expect(all.map((r) => r.missing)).toEqual([99, 99, 99, 99]);
-    expect(all[0].tierReason).toBe(
-      'US only, the form may ask for work authorization',
-    );
+    expect(all[0].tierReason).toBe('Likely United States');
   });
 
   it('recent keeps the tier reason of a tier 2 or 3 job and gives a tier 1 job none; top keeps the tier 1 reason', async () => {
@@ -388,7 +423,7 @@ describe('match_list_page', () => {
         ).map((r) => [r.jobId, r.tierReason]),
       );
     expect(await reasons('recent')).toEqual({
-      [a]: 'US only, the form may ask for work authorization',
+      [a]: 'Likely United States',
       [c]: 'region not stated',
       [d]: null,
       [b]: null,

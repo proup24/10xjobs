@@ -3,12 +3,16 @@
 
 /**
  * Why the location holds the email (display only; SQL returns just the code):
- * - `also_ok`: a tier-3 pass, hiring only in an "OK too" place; `reason` is the check's reason.
- * - `unrecognised`: a hiring region the matcher could not place; `reason` is the check's reason.
+ * - `likely_elsewhere`: a tier-3 pass, where only a clue says where; `reason` is the check's reason.
+ * - `unrecognised`: a hiring region the matcher could not read (reason `Region unclear`).
  * - `no_place`: no opening names an office place or a hiring region.
  * - `other`: anything else (an office place that may fit, a failure, a row with no tier).
  */
-export type LocationWhy = 'also_ok' | 'unrecognised' | 'no_place' | 'other';
+export type LocationWhy =
+  | 'likely_elsewhere'
+  | 'unrecognised'
+  | 'no_place'
+  | 'other';
 
 export type SendFit =
   | { code: 'location_unconfirmed'; why: LocationWhy; reason?: string }
@@ -77,7 +81,7 @@ const noPlace = (detail: unknown): boolean => {
   );
 };
 
-const UNRECOGNISED = 'region not recognised';
+const UNRECOGNISED = 'Region unclear';
 
 const locationWhy = (
   location: Json | undefined,
@@ -86,7 +90,7 @@ const locationWhy = (
   const reason =
     typeof location?.['reason'] === 'string' ? location['reason'] : null;
   if (location?.['outcome'] === 'pass' && tier === 3 && reason)
-    return { why: 'also_ok', reason };
+    return { why: 'likely_elsewhere', reason };
   if (location?.['outcome'] === 'unknown' && reason?.startsWith(UNRECOGNISED))
     return { why: 'unrecognised', reason };
   return { why: noPlace(location?.['detail']) ? 'no_place' : 'other' };

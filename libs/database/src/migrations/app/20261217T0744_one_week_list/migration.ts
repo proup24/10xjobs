@@ -2,9 +2,9 @@
 import type {
   Contract as End,
   Contract as Start,
-} from '../../snapshots/bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64/contract';
-import endContract from '../../snapshots/bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64/contract.json' with { type: 'json' };
-import startContract from '../../snapshots/bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64/contract.json' with { type: 'json' };
+} from '../../snapshots/b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5/contract';
+import endContract from '../../snapshots/b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5/contract.json' with { type: 'json' };
+import startContract from '../../snapshots/b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5/contract.json' with { type: 'json' };
 import {
   Migration,
   MigrationCLI,

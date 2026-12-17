@@ -59,6 +59,12 @@ export type HiringScope = z.infer<typeof hiringScopeSchema>;
 const factOpeningSchema = openingSchema.omit({ decidedBy: true }).extend({
   places: z.array(placeSchema),
   scope: hiringScopeSchema,
+  /**
+   * The listing's places on a remote-only opening whose description left the scope
+   * `unstated`: where the listing says the job is, never a hiring limit. Empty
+   * everywhere else; facts stored before it read as empty.
+   */
+  listedPlaces: z.array(placeSchema).default([]),
   arrangementSource: factSourceSchema,
   placesSource: factSourceSchema,
   scopeSource: factSourceSchema,

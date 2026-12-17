@@ -138,11 +138,8 @@ describe('combineFacts', () => {
       {
         arrangements: ['remote'],
         places: [],
-        scope: {
-          kind: 'stated',
-          places: [{ kind: 'country', code: 'US' }],
-          quote: expect.stringContaining('Listing'),
-        },
+        listedPlaces: [{ kind: 'country', code: 'US' }],
+        scope: { kind: 'unstated', places: [], quote: '' },
         timezones: [],
         arrangementSource: 'linkedin',
         placesSource: 'linkedin',
@@ -196,15 +193,12 @@ describe('combineFacts', () => {
       {
         arrangements: ['remote'],
         places: [],
-        scope: {
-          kind: 'stated',
-          places: [{ kind: 'country', code: 'US' }],
-          quote: expect.stringContaining('remote-first'),
-        },
+        listedPlaces: [{ kind: 'country', code: 'US' }],
+        scope: { kind: 'unstated', places: [], quote: '' },
         timezones: [],
         arrangementSource: 'description',
         placesSource: 'description',
-        scopeSource: 'linkedin',
+        scopeSource: 'description',
         confidence: 'unsure',
         quote: expect.stringContaining('remote-first'),
       },
@@ -333,6 +327,7 @@ describe('combineFacts', () => {
       {
         arrangements: ['onsite'],
         places: [{ kind: 'country', code: 'EG' }],
+        listedPlaces: [],
         scope: { kind: 'unstated', places: [], quote: '' },
         timezones: [tz],
         quote: 'Listing: Cairo, Egypt',
@@ -377,12 +372,10 @@ describe('combineFacts', () => {
       {
         arrangements: ['remote'],
         places: [],
-        scope: {
-          kind: 'stated',
-          places: [{ kind: 'country', code: 'US' }],
-        },
-        scopeSource: 'linkedin',
-        quote: 'also welcomes remote candidacy | Listing: New York, NY',
+        scope: { kind: 'unstated', places: [] },
+        listedPlaces: [{ kind: 'country', code: 'US' }],
+        scopeSource: 'description',
+        quote: 'also welcomes remote candidacy',
       },
     ]);
   });
@@ -446,8 +439,9 @@ describe('combineFacts', () => {
     expect(facts.openings).toMatchObject([
       {
         places: [],
-        scope: { kind: 'stated', places: [{ kind: 'country', code: 'DK' }] },
-        scopeSource: 'linkedin',
+        scope: { kind: 'unstated', places: [] },
+        listedPlaces: [{ kind: 'country', code: 'DK' }],
+        scopeSource: 'description',
       },
       {
         places: [{ name: 'Paris' }],
@@ -499,6 +493,7 @@ describe('combineFacts', () => {
       {
         arrangements: ['remote'],
         places: [{ ...paris, cityId: 'c-paris' }],
+        listedPlaces: [],
         scope: {
           kind: 'stated',
           places: [{ ...paris, cityId: 'c-paris' }],
@@ -624,6 +619,7 @@ describe('combineFacts', () => {
         {
           arrangements: ['hybrid'],
           places: [],
+          listedPlaces: [],
           scope: { kind: 'unstated', places: [], quote: '' },
           timezones: [],
           quote: '',
@@ -664,6 +660,7 @@ describe('combineFacts', () => {
         {
           arrangements: ['onsite'],
           places: [{ kind: 'country', code: 'US' }],
+          listedPlaces: [],
           scope: { kind: 'unstated', places: [], quote: '' },
           timezones: [],
           quote: expect.stringContaining('Listing: United States'),
@@ -1002,7 +999,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(14);
+    expect(facts.version).toBe(15);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',
@@ -1085,7 +1082,7 @@ describe('combineFacts', () => {
     expect(jobFactsDocumentSchema.safeParse(bad).success).toBe(false);
   });
 
-  it('scope: a remote-only opening with an unstated scope takes the listing place as stated, from linkedin', () => {
+  it('a remote opening with no scope keeps it unstated and records the listing place', () => {
     const { facts } = combine(
       doc({
         arrangementValue: 'remote',
@@ -1100,31 +1097,33 @@ describe('combineFacts', () => {
     expect(facts.openings).toMatchObject([
       {
         places: [],
-        scope: { kind: 'stated', places: [{ kind: 'country', code: 'US' }] },
-        scopeSource: 'linkedin',
+        scope: { kind: 'unstated', places: [], quote: '' },
+        listedPlaces: [{ kind: 'country', code: 'US' }],
+        scopeSource: 'description',
       },
     ]);
   });
 
-  it('scope: a silent description with a remote listing builds one opening with the listing place as stated scope', () => {
+  it('a silent description with a remote listing in India gives an unstated scope', () => {
     const { facts } = combine(
       doc({ arrangementValue: 'unstated', openings: [opening()] }),
       listing({
         arrangement: 'remote',
-        place: { kind: 'country', code: 'US' },
-        locationText: 'United States',
+        place: { kind: 'country', code: 'IN' },
+        locationText: 'India',
       }),
     );
     expect(facts.openings).toHaveLength(1);
     expect(facts.openings[0]).toMatchObject({
       arrangements: ['remote'],
       places: [],
-      scope: { kind: 'stated', places: [{ kind: 'country', code: 'US' }] },
+      scope: { kind: 'unstated', places: [], quote: '' },
+      listedPlaces: [{ kind: 'country', code: 'IN' }],
       scopeSource: 'linkedin',
     });
   });
 
-  it('scope: a worldwide listing place is scope anywhere, on the silent and the non-silent branch', () => {
+  it('scope: a worldwide listing place is a listed place, never a scope, on the silent and the non-silent branch', () => {
     const worldwide = { kind: 'worldwide' as const };
     const silent = combine(
       doc({ arrangementValue: 'unstated', openings: [opening()] }),
@@ -1132,7 +1131,8 @@ describe('combineFacts', () => {
     ).facts;
     expect(silent.openings[0]).toMatchObject({
       places: [],
-      scope: { kind: 'anywhere', places: [] },
+      scope: { kind: 'unstated', places: [] },
+      listedPlaces: [worldwide],
       scopeSource: 'linkedin',
     });
     const nonSilent = combine(
@@ -1144,8 +1144,9 @@ describe('combineFacts', () => {
     ).facts;
     expect(nonSilent.openings[0]).toMatchObject({
       places: [],
-      scope: { kind: 'anywhere', places: [] },
-      scopeSource: 'linkedin',
+      scope: { kind: 'unstated', places: [] },
+      listedPlaces: [worldwide],
+      scopeSource: 'description',
     });
     expect(jobFactsDocumentSchema.parse(silent)).toEqual(silent);
     expect(jobFactsDocumentSchema.parse(nonSilent)).toEqual(nonSilent);
@@ -1161,6 +1162,7 @@ describe('combineFacts', () => {
               arrangements: ['remote'],
               places: [{ kind: 'country', code: 'IN' }],
               placeStrictness,
+              quote: 'remote in India',
             }),
           ],
         }),
@@ -1323,6 +1325,7 @@ describe('combineFacts of a version 5 extraction', () => {
       {
         arrangements: ['remote'],
         places: [],
+        listedPlaces: [],
         scope: {
           ...scope,
           places: [{ ...scope.places[0], cityId: 'c-paris' }],
@@ -1376,14 +1379,102 @@ describe('combineFacts of a version 5 extraction', () => {
     });
   });
 
-  it('a remote-only unstated scope still takes the listing place', () => {
+  it('a remote-only unstated scope records the listing place and stays unstated', () => {
     const { facts } = combine(
       v5doc([v5opening()]),
       listing({ place: { kind: 'country', code: 'US' } }),
     );
     expect(facts.openings[0]).toMatchObject({
-      scope: { kind: 'stated', places: [{ kind: 'country', code: 'US' }] },
-      scopeSource: 'linkedin',
+      scope: { kind: 'unstated', places: [], quote: '' },
+      listedPlaces: [{ kind: 'country', code: 'US' }],
+      scopeSource: 'description',
+    });
+  });
+
+  it('a hybrid listing place is still the office', () => {
+    const { facts } = combine(
+      v5doc([v5opening({ arrangements: ['hybrid'], quote: 'Hybrid' })]),
+      listing({
+        place: {
+          kind: 'city',
+          name: 'London',
+          countryCode: 'GB',
+          cityId: 'c-london',
+        },
+      }),
+    );
+    expect(facts.openings[0].places).toEqual([
+      expect.objectContaining({ kind: 'city', name: 'London' }),
+    ]);
+    expect(facts.openings[0].listedPlaces).toEqual([]);
+  });
+
+  it('a stated scope is untouched and widens on a folded job', () => {
+    const { facts } = combine(
+      v5doc([
+        v5opening({
+          quote: 'based in Kenya',
+          scope: {
+            kind: 'stated',
+            places: [{ kind: 'country', code: 'KE' }],
+            quote: 'based in Kenya',
+          },
+        }),
+      ]),
+      listing({
+        places: [
+          { kind: 'country', code: 'KE' },
+          { kind: 'country', code: 'CA' },
+        ],
+      }),
+    );
+    expect(facts.openings[0].scope).toMatchObject({
+      kind: 'stated',
+      places: [{ code: 'KE' }, { code: 'CA' }],
+    });
+    expect(facts.openings[0].listedPlaces).toEqual([]);
+  });
+
+  it.each(['', '   '])(
+    'a hinted scope with quote %j becomes unstated',
+    (quote) => {
+      const { facts } = combine(
+        v5doc([
+          v5opening({
+            scope: {
+              kind: 'hinted',
+              places: [{ kind: 'country', code: 'FR' }],
+              quote,
+            },
+          }),
+        ]),
+        listing(),
+      );
+      expect(facts.openings[0].scope).toEqual({
+        kind: 'unstated',
+        places: [],
+        quote: '',
+      });
+      expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
+    },
+  );
+
+  it('a hinted scope with a quote is kept', () => {
+    const { facts } = combine(
+      v5doc([
+        v5opening({
+          scope: {
+            kind: 'hinted',
+            places: [{ kind: 'country', code: 'FR' }],
+            quote: '401(k) match',
+          },
+        }),
+      ]),
+      listing(),
+    );
+    expect(facts.openings[0].scope).toMatchObject({
+      kind: 'hinted',
+      quote: '401(k) match',
     });
   });
 
@@ -1478,18 +1569,19 @@ describe('combineFacts with several listing places', () => {
     });
   });
 
-  it('a silent description with a remote listing states every place as scope', () => {
+  it('a silent description with a remote listing lists every place, scope unstated', () => {
     const { facts } = combine(silent(), several({ arrangement: 'remote' }));
     expect(facts.openings[0]).toMatchObject({
       arrangements: ['remote'],
       places: [],
-      scope: { kind: 'stated', places: [kenya, canada] },
+      scope: { kind: 'unstated', places: [] },
+      listedPlaces: [kenya, canada],
       scopeSource: 'linkedin',
     });
     expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
   });
 
-  it('one worldwide listing place makes the remote scope anywhere', () => {
+  it('a worldwide listing place is listed, not an anywhere scope', () => {
     const { facts } = combine(
       silent(),
       several({
@@ -1498,13 +1590,17 @@ describe('combineFacts with several listing places', () => {
       }),
     );
     expect(facts.openings[0].scope).toMatchObject({
-      kind: 'anywhere',
+      kind: 'unstated',
       places: [],
     });
+    expect(facts.openings[0].listedPlaces).toEqual([
+      kenya,
+      { kind: 'worldwide' },
+    ]);
     expect(jobFactsDocumentSchema.parse(facts)).toEqual(facts);
   });
 
-  it('a remote-only opening with no scope takes every place', () => {
+  it('a remote-only opening with no scope lists every place', () => {
     const { facts } = combine(
       doc({
         arrangementValue: 'remote',
@@ -1513,8 +1609,9 @@ describe('combineFacts with several listing places', () => {
       several({ arrangement: 'remote' }),
     );
     expect(facts.openings[0]).toMatchObject({
-      scope: { kind: 'stated', places: [kenya, canada] },
-      scopeSource: 'linkedin',
+      scope: { kind: 'unstated', places: [] },
+      listedPlaces: [kenya, canada],
+      scopeSource: 'description',
     });
   });
 
@@ -1750,17 +1847,15 @@ describe('combineFacts with several listing places', () => {
     });
   });
 
-  it('a remote listing in the EU and France keeps the EU in the scope', () => {
+  it('a remote listing in the EU and France lists both', () => {
     const eu = { kind: 'region' as const, code: 'EU' };
     const france = { kind: 'country' as const, code: 'FR' };
     const { facts } = combine(
       silent(),
       several({ arrangement: 'remote', places: [eu, france] }),
     );
-    expect(facts.openings[0].scope).toMatchObject({
-      kind: 'stated',
-      places: [eu, france],
-    });
+    expect(facts.openings[0].scope.kind).toBe('unstated');
+    expect(facts.openings[0].listedPlaces).toEqual([eu, france]);
   });
 
   it('a described country with listing places EU and Canada gains the EU and Canada', () => {

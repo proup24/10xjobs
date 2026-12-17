@@ -9,6 +9,9 @@ export type CheckOutcome = 'pass' | 'fail' | 'unknown';
  * "OK too" place, 4 rejected on location.
  */
 export type LocationTier = 1 | 2 | 3 | 4;
+
+/** Within tier 2: 1 when a place the user is OK with too (the listing's or the company's) comes with it, else 2. */
+export type LocationRank = 1 | 2;
 export type RuleName =
   | 'position'
   | 'seniority'

@@ -55,7 +55,7 @@ function placeName(v: unknown): string | null {
 
 /**
  * Who an opening hires remotely, worded: "Anywhere" for a scope open anywhere, the scope's
- * places when stated, "probably …" when only hinted; null when unstated or absent.
+ * places when stated, "Likely …" when only hinted; null when unstated or absent.
  */
 function scopeText(scope: Obj | null): string | null {
   if (!scope) return null;
@@ -63,7 +63,7 @@ function scopeText(scope: Obj | null): string | null {
   const names = unique(arr(scope.places).map(placeName));
   if (names.length === 0) return null;
   if (scope.kind === 'stated') return names.join(', ');
-  if (scope.kind === 'hinted') return `probably ${names.join(', ')}`;
+  if (scope.kind === 'hinted') return `Likely ${names.join(', ')}`;
   return null;
 }
 
@@ -352,4 +352,16 @@ export function factQuotes(facts: unknown, field: string): string[] {
         ? arr(fact?.requirements)
         : [];
   return unique(parts.map((p) => str(obj(p)?.quote)));
+}
+
+/** The description's words for a hiring scope the matcher stated or hinted, once each. */
+export function scopeQuotes(facts: unknown): string[] {
+  return unique(
+    arr(obj(facts)?.openings).map((o) => {
+      const scope = obj(obj(o)?.scope);
+      return scope?.kind === 'stated' || scope?.kind === 'hinted'
+        ? str(scope.quote)
+        : null;
+    }),
+  );
 }

@@ -11,6 +11,7 @@ import { checkStack, type TechInfo } from './stack';
 import {
   restsOn,
   type Check,
+  type LocationRank,
   type LocationTier,
   type MatchJob,
   type MatchProfile,
@@ -38,6 +39,8 @@ export interface Decision {
   stackMissing: number | null;
   /** The location check's tier, whatever the outcome. */
   locationTier: LocationTier;
+  /** Within tier 2, 1 for an OK-too market; 2 in every other tier. */
+  locationRank: LocationRank;
   /**
    * Ten checks for a listing, thirteen for a post role, in the order position, seniority,
    * location, stack, salary, currency, contractType, languages, postingLanguage,
@@ -82,8 +85,13 @@ export function decide(
       reason: `the posting names no technology we can compare with your stack (${stack.check.reason})`,
     };
   }
-  const { tier: locationTier, ...location } = checkLocation(
+  const {
+    tier: locationTier,
+    rank: locationRank,
+    ...location
+  } = checkLocation(
     doc.openings,
+    doc.companyLocation.places,
     profile,
     ctx.places,
   );
@@ -125,6 +133,7 @@ export function decide(
         : null,
     stackMissing: stack.missing,
     locationTier,
+    locationRank,
     checks,
   };
 }
