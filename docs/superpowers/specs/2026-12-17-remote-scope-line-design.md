@@ -29,6 +29,7 @@ Do not reopen these.
 6. **Labels are short and self-explanatory.** The card's location line already shows the listing's place, so labels don't repeat it, and the "the form may ask for work authorization" tail goes. Labels: none on tier 1; "Region not stated"; "Region unclear"; "Office not stated"; "May fit: X"; "Likely X".
 7. **Golden set:** Codebase, Founding Engineer, Sanity and Qualio become golden listing cases.
 8. **Approach A** (below): code first, then a smaller prompt change.
+9. **Top sort = tier, then OK-too first within tier 2, then date.** The missing-stack count no longer orders Top. Recent stays date only.
 
 ## Approaches considered
 
@@ -47,7 +48,7 @@ Do not reopen these.
 | 3    | A hinted scope (a clue) outside the work places, whether or not it is in "OK too" _(my call: one tier for every clue)_                                                                                  | pass           | Likely X                                                            |
 | 4    | A stated scope outside the work places; office outside the user's places; time zones outside the profile's range                                                                                        | fail           | none (rejected)                                                     |
 
-Tier 3 changes meaning: it was "stated or hinted in an OK-too place", it becomes "only a clue says where". Send fit is unchanged in code (tiers 1–2 with `pass`), so clue-only roles are still never emailed automatically and can be sent by hand _(my call)_. The webhook payload's `locationTier` doc comment and the webhooks README say the new meanings.
+Tier 3 changes meaning: it was "stated or hinted in an OK-too place", it becomes "only a clue says where". Send fit is unchanged in code (tiers 1–2 with `pass`), so clue-only roles are still never emailed automatically and can be sent by hand _(my call)_. `libs/database/src/matches/send-fit.ts` and `email-reason.ts` read the reason text: the `region not recognised` prefix becomes `Region unclear` (no region name after it any more), and the `also_ok` hold reason and its web copy are renamed for a clue (for example `likely_elsewhere`, "Likely US, not sent automatically") _(my call)_. The webhook payload's `locationTier` doc comment and the webhooks README say the new meanings.
 
 Work authorization is unchanged: only stated requirements decide.
 
@@ -56,7 +57,7 @@ Work authorization is unchanged: only stated requirements decide.
 **Facts** (`facts/rules/combine.ts`; `FACTS_VERSION` 14 → 15):
 
 - `combineOpenings`: a remote-only opening with an `unstated` scope keeps it `unstated`. The listing's places are no longer put into its scope. The same for the listing opening built when the description is silent (`silent && listed && !stated`): a remote arrangement gets an `unstated` scope.
-- The listing places of a remote opening are still recorded, so tier 2 can rank by them: a new field on the facts opening, for example `listingPlaces: Place[]` (empty when there is none or the opening is not remote), with `scopeSource` left `description` _(my call: a separate field, so no one can mistake it for a scope)_.
+- The listing places stay recorded for ranking in the job-level `listingPlaces` that facts already carries (`{ rawItemId, place }[]`, from the same-role work); no new opening field is added, and a remote opening's `scopeSource` stays `description` _(my call, after the builder check)_.
 - Hybrid and onsite openings keep taking the listing places as their office (`places`), as today (decision 3).
 - The fold widening (`widenToListing`) stays for scopes the text states: a "based in Kenya" read from one copy of a folded job still widens to every listed place, because the text limits who can apply and each copy names its own place.
 - **A clue without a quote is dropped:** a `hinted` scope whose `quote` is empty becomes `unstated` in facts. Dev had a hinted US scope with an empty quote copied from "Remote, United States" (`01a27929-11ee-73ea-8e92-937006cc5683`).
@@ -75,11 +76,11 @@ Work authorization is unchanged: only stated requirements decide.
 - Unsure handling is unchanged: an unsure stated scope that would reject goes to review.
 - Hybrid and onsite results keep their tiers; their labels become "Office not stated" (no office place) and "May fit: X" (maybe overlap). The pass and fail reasons for them may stay long, as they are only shown in the match detail.
 - **Short labels and full names.** A tier 2 or 3 result's reason is its card label, so these are short. Place names are written in full ("Ireland", "United States", "Latin America") from the place vocabulary, not codes _(my call)_. The match detail shows the same short text plus the scope's quote (where it already shows the location check). Rejection reasons keep the long form.
-- **Ranking within tier 2** _(owner, decision 5)_: a tier 2 remote result whose opening's `listingPlaces` or the job's `companyLocation` shares a country with an "OK too" place sorts before other tier 2 rows. How it is stored is the builder's (see Left to the builder); it must be sortable by the list SQL and must not change the `locationTier` numbers or the send fit.
+- **Ranking within tier 2** _(owner, decision 5)_: a tier 2 remote result whose opening's `listingPlaces` or the job's `companyLocation` shares a country with an "OK too" place sorts before other tier 2 rows. Under "All profiles", a job takes the rank of the profile row that gave it its tier _(my call)_. How it is stored is the builder's (see Left to the builder); it must be sortable by the list SQL and must not change the `locationTier` numbers or the send fit. It shows only under the Top sort (decision 9).
 
 **Lists, web, webhooks:**
 
-- The list functions keep ordering by `locationTier`, then the tier-2 rank above, then date.
+- **Sorts** _(owner)_: the **Top** sort orders by `locationTier`, then the tier-2 rank above (OK-too first), then date, newest first. Top **stops ordering by the missing-stack count**; `stackMissing` is still stored and shown, only the order drops it. The **Recent** sort (the default) is unchanged: date only, no tier or rank. The list SQL (`match_list_page` and its siblings, latest in `20261216T0904_list_sort_week`) and its keyset cursor change with it (the rank replaces the missing count in the Top cursor), with the same web-deploys-first care the earlier cursor arguments got.
 - The web card label logic (`apps/web/src/lib/lists/fetch.ts`) still labels tiers 2 and 3 from the reason; only the text changes. Specs that assert the old text change with it.
 - Webhooks: `locationTier` keeps its field; its documented meaning for 3 changes as above.
 
@@ -127,11 +128,15 @@ User lives in MA, no other authorization; "OK too" = [EMEA, EUROPE, EEA, EU, UK,
 After PR 1's sweep:
 
 1. The four cases above sit where the table says on the owner's two profiles.
-2. Tier shares for the owner's profiles, against the 7-day numbers in Why: the ~650 stated tier-3 rows are now rejected, the ~440 listing-field ones are tier 2, the ~110 clue ones tier 3.
+2. Tier shares for the owner's profiles, against the 7-day numbers in Why: the ~650 stated tier-3 rows are now rejected, the ~440 listing-field ones are tier 2, the ~110 clue ones tier 3, plus clue rows rejected today ("Remote, 12-18 LPA") that now qualify at tier 3, so tier 3 comes out higher than 110.
 3. Sample 20 newly rejected stated rows and check by eye that each text really limits who can apply (the misreads to watch: preferences and company descriptions read as `stated`; those are PR 2's to fix).
 4. Labels on Matches at 360px: short, full names, no "form may ask".
 
 After PR 2: the golden bars held, new jobs with "preferred" show "Likely X", and the owner re-keys sending.
+
+## Calls made after the builder check
+
+- **A stated city passes at country level** _(my call)_: "Chicago (remote)" is a limit, and it passes for a user who lives or can work anywhere in the US, because the profile knows countries, not cities, of residence. City-level residence is new profile data and out of scope. It changes nothing for the owner (MA).
 
 ## Non-goals
 
@@ -143,6 +148,5 @@ After PR 2: the golden bars held, new jobs with "preferred" show "Likely X", and
 ## Left to the builder
 
 - How the tier-2 rank is stored (a column on `job_matches` such as `locationRank`, or a tier-2 sub-order in `checks` read by the list SQL), as long as the list SQL can sort by it and `locationTier` keeps its numbers.
-- The name of the facts field for a remote opening's listing places.
 - How full place names are read (the place vocabulary has country and region names).
 - Exact web copy for the match detail, within `apps/web/DESIGN.md`.
