@@ -369,16 +369,12 @@ export function sendFitText(
   const head = 'Not emailed automatically:';
   if (fit.code === 'location_unconfirmed') {
     switch (fit.why) {
-      case 'also_ok':
+      case 'likely_elsewhere':
         return fit.reason
           ? `${head} ${fit.reason}`
           : `${head} the location isn't confirmed for you`;
-      case 'unrecognised': {
-        const region = fit.reason?.split(':').slice(1).join(':').trim();
-        return region
-          ? `${head} the region it hires in (${region}) wasn't recognised`
-          : `${head} the region it hires in wasn't recognised`;
-      }
+      case 'unrecognised':
+        return `${head} the region it hires in wasn't clear`;
       case 'no_place':
         return `${head} the post doesn't say where the job is`;
       default:

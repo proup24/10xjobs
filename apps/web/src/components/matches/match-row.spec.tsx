@@ -77,7 +77,7 @@ describe('MatchRowLink', () => {
   });
 
   it('shows the location tier label of a tier 3 match, and none without one', () => {
-    const label = 'US only, the form may ask for work authorization';
+    const label = 'Likely United States';
     expect(
       within(renderRow([matchRow()], { tierLabel: label })).getByText(label),
     ).toBeTruthy();

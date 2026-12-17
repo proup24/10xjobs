@@ -106,10 +106,10 @@ describe('sendFit', () => {
   it('a tier-3 pass names the location reason, not a missing place', () =>
     expect(sendFit([tier3Check, stackCheck('pass', [])], null)).toEqual({
       code: 'location_unconfirmed',
-      why: 'also_ok',
+      why: 'likely_elsewhere',
       reason: TIER3_REASON,
     }));
-  it('a region not recognised says so', () =>
+  it('Region unclear is held as unrecognised', () =>
     expect(sendFit([unrecognisedCheck], null)).toEqual({
       code: 'location_unconfirmed',
       why: 'unrecognised',

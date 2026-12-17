@@ -85,8 +85,7 @@ export function MatchRowLink({
           </Badge>
         ))}
         {job.tierLabel && (
-          // The label can be long ("probably US only (401(k) match), the form may ask for work
-          // authorization"): let it wrap on a narrow screen instead of clipping.
+          // The label can be long ("Likely United States, Canada and 3 other places"): let it wrap on a narrow screen instead of clipping.
           <Badge
             variant="warning"
             className="h-auto max-w-full whitespace-normal py-0.5"

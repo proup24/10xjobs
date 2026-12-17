@@ -225,9 +225,9 @@ describe('fetchListPage', () => {
 
   it('labels a job on location tier 2 or 3 with its location reason, none on tier 1 or without a tier', async () => {
     const reasons: Record<string, [number, string | null]> = {
-      A: [3, 'US only, the form may ask for work authorization'],
+      A: [3, 'Likely United States'],
       B: [1, 'in your places'],
-      C: [2, 'region not stated'],
+      C: [2, 'Region not stated'],
       D: [9, null],
     };
     const { supabase } = stub({
@@ -242,16 +242,16 @@ describe('fetchListPage', () => {
     });
     const r = await fetchListPage(supabase, board, null);
     expect(r.jobs.map((j) => j.tierLabel ?? null)).toEqual([
-      'US only, the form may ask for work authorization',
+      'Likely United States',
       null,
-      'region not stated',
+      'Region not stated',
       null,
     ]);
   });
 
   it('under the recent sort (tier 9) a row with a reason keeps its label; a tier 1 row with a reason does not', async () => {
     const reasons: Record<string, [number, string | null]> = {
-      A: [9, 'US only, the form may ask for work authorization'],
+      A: [9, 'Likely United States'],
       B: [1, 'in your places'],
       C: [9, null],
     };
@@ -267,7 +267,7 @@ describe('fetchListPage', () => {
     });
     const r = await fetchListPage(supabase, board, null);
     expect(r.jobs.map((j) => j.tierLabel ?? null)).toEqual([
-      'US only, the form may ask for work authorization',
+      'Likely United States',
       null,
       null,
     ]);
@@ -275,9 +275,9 @@ describe('fetchListPage', () => {
 
   it('labels a post role on location tier 2 or 3 with its location reason, as the job path does', async () => {
     const reasons: Record<string, [number, string | null]> = {
-      A: [3, 'US only, the form may ask for work authorization'],
+      A: [3, 'Likely United States'],
       B: [1, 'open anywhere'],
-      C: [2, 'region not stated'],
+      C: [2, 'Region not stated'],
     };
     const { supabase } = stub({
       match_list_page: () =>
@@ -293,9 +293,9 @@ describe('fetchListPage', () => {
     });
     const r = await fetchListPage(supabase, posts('matches'), null);
     expect(r.items.map((i) => i.job?.tierLabel ?? null)).toEqual([
-      'US only, the form may ask for work authorization',
+      'Likely United States',
       null,
-      'region not stated',
+      'Region not stated',
     ]);
   });
 

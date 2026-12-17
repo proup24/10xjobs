@@ -80,7 +80,7 @@ describe('PostRow', () => {
   });
 
   it('shows the location tier label of a tier 3 role, as the job card does, and none without one', () => {
-    const label = 'US only, the form may ask for work authorization';
+    const label = 'Likely United States';
     expect(within(renderRow(label)).getByText(label)).toBeTruthy();
     cleanup();
     expect(within(renderRow(null)).queryByText(label)).toBeNull();
