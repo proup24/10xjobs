@@ -521,14 +521,14 @@ describe('decide', () => {
     expect(location).toMatchObject({
       outcome: 'fail',
       reason:
-        'job location (remote, hiring in GB) hires only in GB; not where you live or can work, and not in your OK-too places',
+        'job location (remote, hiring in GB) hires only in GB; not where you live or can work',
       detail: { tier: 4 },
     });
     // The tier is the decision's, not a field of the stored check.
     expect(location).not.toHaveProperty('tier');
   });
 
-  it('qualifies the same job at tier 3 when GB is in an OK-too region', () => {
+  it('rejects the same job at tier 4 even when GB is in an OK-too region', () => {
     const p = exampleProfile();
     p.workPlaces = ['MA'];
     p.remoteAlsoOk = [{ kind: 'region', code: 'UK' }];
@@ -544,8 +544,8 @@ describe('decide', () => {
         },
       },
     );
-    expect(d.outcome).toBe('qualified');
-    expect(d.locationTier).toBe(3);
+    expect(d.outcome).toBe('rejected');
+    expect(d.locationTier).toBe(4);
   });
 
   it('a remote job open anywhere is tier 1', () => {

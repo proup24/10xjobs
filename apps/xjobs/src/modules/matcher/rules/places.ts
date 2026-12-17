@@ -10,6 +10,8 @@ export interface PlaceIndex {
   countries: Set<string>;
   /** city id -> its name (cities), for reasons; a city missing here is named by its country. */
   nameOfCity?: Map<string, string>;
+  /** country and region code -> its vocabulary label (countries, regions), for reasons; a code missing here is shown as the code. */
+  labelOf?: Map<string, string>;
 }
 
 export type Overlap = 'yes' | 'maybe' | 'no';

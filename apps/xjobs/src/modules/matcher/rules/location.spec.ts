@@ -77,7 +77,7 @@ describe('checkLocation: tiers', () => {
     expect(c).toMatchObject({
       outcome: 'pass',
       tier: 2,
-      reason: 'region not stated',
+      reason: 'Region not stated',
     });
     expect(detailTier(c)).toBe(2);
   });
@@ -184,14 +184,11 @@ describe('checkLocation: tiers', () => {
       idx,
     );
     expect(c).toMatchObject({ outcome: 'fail', tier: 4, unsure: false });
-    expect(c.reason).toContain(
-      'not where you live or can work, and not in your OK-too places',
-    );
     expect(c.reason).toBe(
-      'job location (remote, hiring in IN (Bengaluru)) hires only in IN (Bengaluru); not where you live or can work, and not in your OK-too places',
+      'job location (remote, hiring in IN (Bengaluru)) hires only in Bengaluru; not where you live or can work',
     );
   });
-  it('a stated scope in an OK-too place is tier 3, labelled', () => {
+  it('a stated scope in an OK-too place is still a tier-4 failure', () => {
     expect(
       checkLocation(
         [opening({ scope: scope('stated', [country('US')]) })],
@@ -199,9 +196,10 @@ describe('checkLocation: tiers', () => {
         idx,
       ),
     ).toMatchObject({
-      outcome: 'pass',
-      tier: 3,
-      reason: 'US only, the form may ask for work authorization',
+      outcome: 'fail',
+      tier: 4,
+      reason:
+        'job location (remote, hiring in US) hires only in United States; not where you live or can work',
     });
   });
   it('the tier is the lowest among the openings that reach the outcome', () => {
@@ -213,7 +211,7 @@ describe('checkLocation: tiers', () => {
     expect(c).toMatchObject({
       outcome: 'pass',
       tier: 2,
-      reason: 'region not stated',
+      reason: 'Region not stated',
     });
   });
   it('an unknown region is unknown, tier 2, never a failure', () => {
@@ -226,7 +224,7 @@ describe('checkLocation: tiers', () => {
     ).toMatchObject({
       outcome: 'unknown',
       tier: 2,
-      reason: 'region not recognised: XX',
+      reason: 'Region unclear',
     });
   });
   it('a LinkedIn scope is sure, whatever the opening confidence', () => {
@@ -256,9 +254,7 @@ describe('checkLocation: tiers', () => {
         owner(),
         idx,
       ).reason,
-    ).toBe(
-      'probably US only (401(k) match), the form may ask for work authorization',
-    );
+    ).toBe('Likely United States');
   });
   it('an opening with no arrangement and an anywhere scope reaches remote, tier 1', () => {
     // A v4 {["unstated"], [London; worldwide], mention} opening, translated.
@@ -315,7 +311,7 @@ describe('checkLocation: tiers', () => {
   });
   it('stores the scope and tier per opening in the detail', () => {
     const c = checkLocation(
-      [opening({ scope: scope('stated', [country('US')]) })],
+      [opening({ scope: scope('hinted', [country('US')], '401(k)') })],
       owner(),
       idx,
     );
@@ -325,7 +321,7 @@ describe('checkLocation: tiers', () => {
         {
           arrangements: ['remote'],
           places: [],
-          scope: scope('stated', [country('US')]),
+          scope: scope('hinted', [country('US')], '401(k)'),
           timezones: [],
           decidedBy: 'remote',
           outcome: 'pass',
@@ -442,7 +438,7 @@ describe('checkLocation: unsure', () => {
       ),
     ).toMatchObject({ outcome: 'fail', unsure: false });
   });
-  it('the same opening in Berlin stays unsure: remote from Berlin is in an OK-too place', () => {
+  it('the same opening in Berlin is sure: remote from Berlin no longer fits through an OK-too place', () => {
     expect(
       checkLocation(
         [
@@ -455,7 +451,7 @@ describe('checkLocation: unsure', () => {
         owner(),
         idx,
       ),
-    ).toMatchObject({ outcome: 'fail', unsure: true });
+    ).toMatchObject({ outcome: 'fail', unsure: false });
   });
   it('an unsure description arrangement ruling out remote is unsure when remote might fit', () => {
     expect(

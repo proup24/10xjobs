@@ -59,12 +59,7 @@ function checkArrangement(
           failedOn: 'timezones',
         };
     }
-    const r = remoteTier(
-      opening.scope,
-      profile.workPlaces,
-      profile.remoteAlsoOk,
-      idx,
-    );
+    const r = remoteTier(opening.scope, profile.workPlaces, idx);
     return {
       arrangement,
       ...r,

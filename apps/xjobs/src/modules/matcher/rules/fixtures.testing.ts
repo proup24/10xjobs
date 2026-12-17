@@ -35,6 +35,16 @@ export const tierIdx: PlaceIndex = {
     [CASABLANCA, 'Casablanca'],
     [PARIS, 'Paris'],
   ]),
+  labelOf: new Map([
+    ['US', 'United States'],
+    ['IE', 'Ireland'],
+    ['IN', 'India'],
+    ['GB', 'United Kingdom'],
+    ['NO', 'Norway'],
+    ['CA', 'Canada'],
+    ['EMEA', 'EMEA'],
+    ['LATAM', 'Latin America'],
+  ]),
 };
 
 /** The owner's migrated "OK too" places. */
