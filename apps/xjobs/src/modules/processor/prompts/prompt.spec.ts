@@ -102,7 +102,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      '508171e522b6d891cf8fa7ab50f9f0549acfa9d2b658ebf97c4ad3debfb4d002',
+      '36a8bea34fe57d37d3434998dbc45440043544cb4d0e207d9c84dce89d9ff645',
     );
   });
 
@@ -244,6 +244,21 @@ describe('hiring scope (schema v5)', () => {
         'the preference sets nothing and the scope is `"anywhere"`',
       );
       expect(preference).toContain('"Not mandatory" alone welcomes nobody');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never lets welcoming words undo a stated place',
+    (_, text) => {
+      const anywhere = text
+        .split('\n')
+        .find((l) => l.startsWith('- `"anywhere"`:'));
+      expect(anywhere).toContain(
+        'only when the posting states no place; they never undo a stated one: "Remote (US)" with "all candidates are welcome" -> `scope stated [country US]`',
+      );
+      expect(text).toContain(
+        'A stated place or an `"anywhere"` scope always wins over a clue',
+      );
     },
   );
 
