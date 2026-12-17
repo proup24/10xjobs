@@ -49,7 +49,6 @@ function stub(
 const board: ListParams = {
   scope: 'board',
   list: 'matches',
-  window: '24h',
   profile: 'all',
   source: 'all',
   sort: 'recent',
@@ -71,6 +70,19 @@ const page = (ids: string[]) =>
   }));
 
 describe('fetchListPage', () => {
+  it('always sends the week window, on a first page and a cursor page', async () => {
+    const { supabase, calls } = stub({});
+    await fetchListPage(supabase, board, null);
+    await fetchListPage(supabase, board, {
+      tier: 9,
+      k1: 'a',
+      k2: 'b',
+      jobId: 'c',
+    });
+    const pages = calls.filter((c) => c.fn === 'match_list_page');
+    expect(pages.map((c) => c.args.p_window)).toEqual(['7d', '7d']);
+  });
+
   it('sends p_sort only for top', async () => {
     const run = async (sort: 'recent' | 'top') => {
       const { supabase, calls } = stub({});
@@ -437,19 +449,29 @@ describe('fetchCounts and fetchSources', () => {
       match_list_counts: () => [{ list: 'matches', count24h: 2, count7d: 5 }],
     });
     const c = await fetchCounts(supabase, board);
-    expect(c.matches).toEqual({ '24h': 2, '7d': 5 });
-    expect(c.junk).toEqual({ '24h': 0, '7d': 0 });
-    expect(c.held).toEqual({ '24h': 0, '7d': 0 });
+    expect(c.matches).toBe(5);
+    expect(c.junk).toBe(0);
+    expect(c.held).toBe(0);
+  });
+
+  it('counts are the week counts', async () => {
+    const { supabase } = stub({
+      match_list_counts: () => [{ list: 'matches', count24h: 3, count7d: 9 }],
+    });
+    expect(await fetchCounts(supabase, board)).toEqual({
+      matches: 9,
+      held: 0,
+      review: 0,
+      disqualified: 0,
+      junk: 0,
+    });
   });
 
   it('counts the held list', async () => {
     const { supabase } = stub({
       match_list_counts: () => [{ list: 'held', count24h: 3, count7d: 108 }],
     });
-    expect((await fetchCounts(supabase, board)).held).toEqual({
-      '24h': 3,
-      '7d': 108,
-    });
+    expect((await fetchCounts(supabase, board)).held).toBe(108);
   });
 
   it('sources are labelled and sorted by label', async () => {

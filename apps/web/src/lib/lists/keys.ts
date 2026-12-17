@@ -9,13 +9,11 @@ export type PageScope = 'board' | 'indeed' | 'posts';
 export type DetailScope = PageScope | 'applications';
 export type ListSort = 'recent' | 'top';
 export const SORTS: readonly ListSort[] = ['recent', 'top'];
-export const WINDOWS = ['24h', '7d'] as const;
 export type ListName = 'matches' | 'held' | 'review' | 'disqualified' | 'junk';
 
 export type ListParams = {
   scope: PageScope;
   list: ListName;
-  window: '24h' | '7d';
   profile: string | 'all';
   source: string | 'all';
   sort: ListSort;
@@ -38,12 +36,12 @@ export type Cursor = {
 };
 
 export const listKey = (p: ListParams) =>
-  ['list', p.scope, p.list, p.window, p.profile, p.source, p.sort] as const;
+  ['list', p.scope, p.list, p.profile, p.source, p.sort] as const;
 
-export const countsKey = (p: Omit<ListParams, 'list' | 'window' | 'sort'>) =>
+export const countsKey = (p: Omit<ListParams, 'list' | 'sort'>) =>
   ['counts', p.scope, p.profile, p.source] as const;
 
-export const sourcesKey = (p: Omit<ListParams, 'window' | 'source' | 'sort'>) =>
+export const sourcesKey = (p: Omit<ListParams, 'source' | 'sort'>) =>
   ['sources', p.scope, p.list, p.profile] as const;
 
 export const jobKey = (scope: DetailScope, jobId: string) =>

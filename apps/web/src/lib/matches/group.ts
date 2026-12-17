@@ -26,8 +26,6 @@ export type MatchedJob = {
   tierLabel?: string | null;
 };
 
-export type Tab = '24h' | '7d';
-
 /**
  * Only the rows of published profiles. A draft profile is not live, so its leftover rows
  * (from before it went back to draft) never show, in "All profiles" or in any count.

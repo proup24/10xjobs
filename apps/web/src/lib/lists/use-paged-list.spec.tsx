@@ -22,7 +22,6 @@ import { usePagedList } from './use-paged-list';
 const p: ListParams = {
   scope: 'board',
   list: 'matches',
-  window: '7d',
   profile: 'all',
   source: 'all',
   sort: 'recent',

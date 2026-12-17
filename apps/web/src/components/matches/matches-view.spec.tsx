@@ -130,17 +130,9 @@ const REVIEW: MatchRow[] = [
   }),
 ];
 
-const DAY_MS = 24 * 3600_000;
-const in24h = (rows: MatchRow[]) =>
-  rows.filter(
-    (r) =>
-      new Date(NOW).getTime() - new Date(r.postedAt ?? 0).getTime() <= DAY_MS,
-  );
-
 const params = (over: Partial<ListParams> = {}): ListParams => ({
   scope: 'board',
   list: 'matches',
-  window: '24h',
   profile: P1,
   source: 'all',
   sort: 'recent',
@@ -163,13 +155,13 @@ function seedList(p: ListParams, rows: MatchRow[]) {
   });
 }
 
-type Counts = Record<ListName, { '24h': number; '7d': number }>;
+type Counts = Record<ListName, number>;
 const countsOf = (rows: MatchRow[], review: MatchRow[]): Counts => ({
-  matches: { '24h': in24h(rows).length, '7d': rows.length },
-  held: { '24h': 0, '7d': 0 },
-  review: { '24h': in24h(review).length, '7d': review.length },
-  disqualified: { '24h': 0, '7d': 0 },
-  junk: { '24h': 0, '7d': 0 },
+  matches: rows.length,
+  held: 0,
+  review: review.length,
+  disqualified: 0,
+  junk: 0,
 });
 
 const LINKEDIN = [{ value: 'LINKEDIN_JOB_BOARD', label: 'LinkedIn' }];
@@ -186,7 +178,7 @@ function renderView(
     listingSearchesOff?: boolean;
     sources?: { value: string; label: string }[];
     /** Counts seeded for the matches list, in place of those the rows give. */
-    matchesCounts?: { '24h': number; '7d': number };
+    matchesCounts?: number;
     /** Leave these out of the cache. */
     unseeded?: ('list' | 'counts' | 'sources')[];
   } = {},
@@ -194,7 +186,6 @@ function renderView(
   const profiles = opts.profiles ?? ONE;
   const state: ViewState = {
     list: 'matches',
-    tab: '24h',
     profile: P1,
     source: 'all',
     job: null,
@@ -205,7 +196,7 @@ function renderView(
   window.history.replaceState(
     null,
     '',
-    viewStateHref(state, { tab: '24h', profile: P1 }, basePath),
+    viewStateHref(state, { profile: P1 }, basePath),
   );
   const scope = basePath === '/indeed' ? 'indeed' : 'board';
   const rows = opts.rows ?? ROWS;
@@ -217,13 +208,12 @@ function renderView(
   const p = params({
     scope,
     list: state.list,
-    window: state.tab,
     profile: state.profile,
     source,
+    sort: state.list === 'matches' ? state.sort : 'recent',
   });
   const all = state.list === 'review' ? review : rows;
-  if (!opts.unseeded?.includes('list'))
-    seedList(p, state.tab === '24h' ? in24h(all) : all);
+  if (!opts.unseeded?.includes('list')) seedList(p, all);
   if (!opts.unseeded?.includes('counts'))
     qc.setQueryData(countsKey(p), {
       ...countsOf(rows, review),
@@ -324,7 +314,7 @@ describe('MatchesView on the query layer', () => {
         expect.objectContaining({
           p_scope: 'board',
           p_list: 'matches',
-          p_window: '24h',
+          p_window: '7d',
           p_source: 'ASHBY',
         }),
       ),
@@ -349,7 +339,6 @@ describe('MatchesView on the query layer', () => {
     );
     renderView({}, { unseeded: ['counts'] });
     expect(listLabel()).toContain('Matches (–)');
-    expect(screen.getByRole('tab', { name: 'Last 24 hours (–)' })).toBeTruthy();
     expect(await options('List')).toEqual(['Matches (–)', 'Review (–)']);
   });
 
@@ -370,7 +359,7 @@ describe('MatchesView on the query layer', () => {
     });
     expect(
       rowLinks().map((l) => within(l).getByRole('heading').textContent),
-    ).toEqual(['Mid job']);
+    ).toEqual(['Mid job', 'Old job']);
     expect(listLabel()).toContain('Matches (2)');
     expect(refresh).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
@@ -385,7 +374,7 @@ describe('MatchesView on the query layer', () => {
     await waitFor(() =>
       expect(
         rowLinks().map((l) => within(l).getByRole('heading').textContent),
-      ).toEqual(['Fresh job', 'Mid job']),
+      ).toEqual(['Fresh job', 'Mid job', 'Old job']),
     );
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -411,7 +400,7 @@ describe('MatchesView counts', () => {
         return { data: null, error: { code: 'XX000', message: 'boom' } };
       if (fn === 'match_list_counts')
         return {
-          data: [{ list: 'matches', count24h: 2, count7d: 3 }],
+          data: [{ list: 'matches', count24h: 0, count7d: 2 }],
           error: null,
         };
       if (fn === 'match_list_page' && fail)
@@ -432,7 +421,7 @@ describe('MatchesView counts', () => {
     expect(listLabel()).toContain('Matches (–)');
     recover();
     fireEvent.click(retry);
-    await waitFor(() => expect(listLabel()).toContain('Matches (3)'));
+    await waitFor(() => expect(listLabel()).toContain('Matches (2)'));
     err.mockRestore();
   });
 
@@ -447,11 +436,11 @@ describe('MatchesView counts', () => {
       focusManager.setFocused(false);
       focusManager.setFocused(true);
     });
-    await waitFor(() => expect(listLabel()).toContain('Matches (3)'));
+    await waitFor(() => expect(listLabel()).toContain('Matches (2)'));
     focusManager.setFocused(undefined);
   });
 
-  it('a draft profile shows no count tabs and reads no counts', () => {
+  it('a draft profile shows no counts and reads none', () => {
     renderView(
       {},
       {
@@ -530,9 +519,9 @@ describe('MatchesView lists', () => {
   });
 
   it('says there is nothing to review', () => {
-    renderView({ list: 'review', tab: '7d' });
+    renderView({ list: 'review' });
     expect(
-      screen.getByText('Nothing to review from 1–7 days ago'),
+      screen.getByText('Nothing to review from the last 7 days'),
     ).toBeTruthy();
   });
 
@@ -561,19 +550,19 @@ describe('MatchesView lists', () => {
 
 describe('MatchesView', () => {
   it('lists rows in the order the server pages them', () => {
-    renderView({ tab: '7d' });
+    renderView();
     expect(
       rowLinks().map((l) => within(l).getByRole('heading').textContent),
     ).toEqual(['Fresh job', 'Mid job', 'Old job']);
   });
 
-  it('links a row to its job, keeping tab, profile and source', () => {
+  it('links a row to its job, keeping profile and source', () => {
     renderView(
-      { tab: '7d', profile: P2, source: 'LINKEDIN_JOB_BOARD' },
+      { profile: P2, source: 'LINKEDIN_JOB_BOARD' },
       { profiles: TWO, rows: ROWS.map((r) => ({ ...r, profileId: P2 })) },
     );
     expect(rowLinks()[0].getAttribute('href')).toBe(
-      `/?tab=7d&profile=${P2}&source=LINKEDIN_JOB_BOARD&job=${J1}`,
+      `/?profile=${P2}&source=LINKEDIN_JOB_BOARD&job=${J1}`,
     );
   });
 
@@ -584,42 +573,29 @@ describe('MatchesView', () => {
     expect(fresh.getAttribute('aria-current')).toBeNull();
   });
 
-  it("shows the window's counts on the period tabs", () => {
-    renderView();
-    expect(screen.getByRole('tab', { name: 'Last 24 hours (2)' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: '1–7 days ago (1)' })).toBeTruthy();
-    expect(rowLinks()).toHaveLength(2);
+  it('shows one list of the week with no time tabs, and the week count', () => {
+    renderView({}, { matchesCounts: 9 });
+    expect(screen.queryByRole('tablist', { name: 'Posted' })).toBeNull();
+    expect(screen.queryByRole('tab')).toBeNull();
+    // Jobs from under and over 24 hours, in one list.
+    expect(rowLinks()).toHaveLength(3);
+    expect(listLabel()).toContain('Matches (9)');
   });
 
-  it('shows the week less 24 hours on the older tab', () => {
-    renderView({}, { matchesCounts: { '24h': 3, '7d': 10 } });
-    expect(screen.getByRole('tab', { name: 'Last 24 hours (3)' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: '1–7 days ago (7)' })).toBeTruthy();
-    // The list count stays the whole week.
-    expect(listLabel()).toContain('Matches (10)');
-  });
-
-  it('sorts Matches Recent by default; Top keeps tab, profile, source and job', async () => {
-    renderView({ tab: '7d', source: 'LINKEDIN_JOB_BOARD', job: J1 });
+  it('sorts Matches Recent by default; Top keeps profile, source and job', async () => {
+    renderView({ source: 'LINKEDIN_JOB_BOARD', job: J1 });
     const sort = screen.getByRole('combobox', { name: 'Sort' });
     expect(sort.textContent).toContain('Recent');
     fireEvent.click(sort);
     const item = await screen.findByRole('option', { name: 'Top' });
     fireEvent.pointerDown(item, { pointerType: 'mouse' });
     fireEvent.click(item);
-    expect(url()).toBe(`/?tab=7d&source=LINKEDIN_JOB_BOARD&job=${J1}&sort=top`);
+    expect(url()).toBe(`/?source=LINKEDIN_JOB_BOARD&job=${J1}&sort=top`);
   });
 
   it('has no sort on the Review list', () => {
-    renderView({ list: 'review', tab: '7d' });
+    renderView({ list: 'review' });
     expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull();
-  });
-
-  it('switches tab through the URL', () => {
-    renderView();
-    fireEvent.click(screen.getByRole('tab', { name: /1–7 days ago/ }));
-    expect(url()).toBe('/?tab=7d');
-    expect(push).not.toHaveBeenCalled();
   });
 
   it('lists only LinkedIn as a source for LinkedIn-only data', async () => {
@@ -685,12 +661,12 @@ describe('MatchesView empty states', () => {
   });
 
   describe('the empty states still pick the right kind', () => {
-    it('filtered: the source has nothing, all sources have jobs in the window', async () => {
+    it('filtered: the source has nothing, all sources have jobs in the week', async () => {
       rpc.mockImplementation(
         async (fn: string, args: { p_source?: unknown }) =>
           fn === 'match_list_counts' && args.p_source === null
             ? {
-                data: [{ list: 'matches', count24h: 2, count7d: 3 }],
+                data: [{ list: 'matches', count24h: 0, count7d: 2 }],
                 error: null,
               }
             : { data: [], error: null },
@@ -706,10 +682,10 @@ describe('MatchesView empty states', () => {
       ).toBe('/');
     });
 
-    it('a source with nothing anywhere in the window: the plain empty state', async () => {
+    it('a source with nothing anywhere in the week: the plain empty state', async () => {
       renderView({ source: 'ASHBY' }, { rows: [] });
       expect(
-        await screen.findByText('No matches in the last 24 hours'),
+        await screen.findByText('No matches in the last 7 days'),
       ).toBeTruthy();
       expect(screen.queryByText('No matches for this filter')).toBeNull();
     });
@@ -718,40 +694,10 @@ describe('MatchesView empty states', () => {
       renderView({}, { rows: [], listingSearchesOff: true });
       expect(screen.getByText('No job board search is on')).toBeTruthy();
       cleanup();
-      renderView(
-        { list: 'review', tab: '7d' },
-        { rows: [], listingSearchesOff: true },
-      );
+      renderView({ list: 'review' }, { rows: [], listingSearchesOff: true });
       expect(
-        screen.getByText('Nothing to review from 1–7 days ago'),
+        screen.getByText('Nothing to review from the last 7 days'),
       ).toBeTruthy();
-    });
-
-    it('the older tab with a source: the plain empty state when only the last 24 hours have jobs', async () => {
-      rpc.mockImplementation(
-        async (fn: string, args: { p_source?: unknown }) =>
-          fn === 'match_list_counts' && args.p_source === null
-            ? {
-                data: [{ list: 'matches', count24h: 2, count7d: 2 }],
-                error: null,
-              }
-            : { data: [], error: null },
-      );
-      renderView({ source: 'ASHBY', tab: '7d' }, { rows: [] });
-      expect(
-        await screen.findByText('No matches from 1–7 days ago'),
-      ).toBeTruthy();
-      expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull();
-    });
-
-    it('no 24h matches: offers the last 7 days, in place', () => {
-      renderView({}, { rows: [OLD] });
-      expect(screen.getByText('No matches in the last 24 hours')).toBeTruthy();
-      const week = screen.getByRole('link', { name: '1–7 days ago' });
-      expect(week.getAttribute('href')).toBe('/?tab=7d');
-      fireEvent.click(week);
-      expect(url()).toBe('/?tab=7d');
-      expect(push).not.toHaveBeenCalled();
     });
 
     it('a draft profile: finish setup, and no list read', () => {
@@ -778,7 +724,7 @@ describe('MatchesView empty states', () => {
     rpc.mockImplementation(async (fn: string, args: { p_source?: unknown }) =>
       fn === 'match_list_counts' && args.p_source === null
         ? {
-            data: [{ list: 'matches', count24h: 2, count7d: 3 }],
+            data: [{ list: 'matches', count24h: 0, count7d: 2 }],
             error: null,
           }
         : { data: [], error: null },
@@ -805,11 +751,12 @@ describe('MatchesView empty states', () => {
     ]);
   });
 
-  it('says no matches yet on an empty 7 day tab', () => {
-    renderView({ tab: '7d' }, { rows: [] });
-    expect(screen.getByText('No matches from 1–7 days ago')).toBeTruthy();
+  it('says no matches yet on an empty week, with no link to another window', () => {
+    renderView({}, { rows: [] });
+    expect(screen.queryByRole('link', { name: '1–7 days ago' })).toBeNull();
+    expect(screen.getByText('No matches in the last 7 days')).toBeTruthy();
     expect(
-      screen.getByText("New jobs are matched as they're collected."),
+      screen.getByText('Matches appear here as new jobs are collected.'),
     ).toBeTruthy();
   });
 
@@ -821,11 +768,11 @@ describe('MatchesView empty states', () => {
   // Below `md` the list and heading are hidden while a job is open, so the pane needs its
   // own way back.
   it('links back to the list from a job that is not in the matches', () => {
-    renderView({ job: J3, tab: '7d' }, { selected: [] });
+    renderView({ job: J3, profile: P2 }, { profiles: TWO, selected: [] });
     const back = screen.getByRole('link', { name: 'Back to matches' });
-    expect(back.getAttribute('href')).toBe('/?tab=7d');
+    expect(back.getAttribute('href')).toBe(`/?profile=${P2}`);
     fireEvent.click(back);
-    expect(url()).toBe('/?tab=7d');
+    expect(url()).toBe(`/?profile=${P2}`);
   });
 });
 
@@ -874,12 +821,16 @@ describe('MatchesView job decisions', () => {
     renderView({ job: J1 }, { selected: [FRESH] });
     fireEvent.click(screen.getByRole('button', { name: 'Applied' }));
     await waitFor(() => expect(decideJobAction).toHaveBeenCalled());
-    // The user moves to the last 7 days while the save runs; the decided job stays open.
-    fireEvent.click(screen.getByRole('tab', { name: /1–7 days ago/ }));
-    expect(url()).toBe(`/?tab=7d&job=${J1}`);
+    // The user moves to Top while the save runs; the decided job stays open.
+    const sort = screen.getByRole('combobox', { name: 'Sort' });
+    fireEvent.click(sort);
+    const top = await screen.findByRole('option', { name: 'Top' });
+    fireEvent.pointerDown(top, { pointerType: 'mouse' });
+    fireEvent.click(top);
+    expect(url()).toBe(`/?job=${J1}&sort=top`);
     await act(async () => save());
-    // Mid job was next in the 24h list: it is not opened in the 7d one; the decided job closes.
-    await waitFor(() => expect(url()).toBe('/?tab=7d'));
+    // Mid job was next in the Recent list: it is not opened in the Top one; the decided job closes.
+    await waitFor(() => expect(url()).toBe('/?sort=top'));
     expect(toast.success).toHaveBeenCalled();
   });
 
@@ -919,7 +870,7 @@ describe('MatchesView job decisions', () => {
       expect(toast.error).toHaveBeenCalledWith("Couldn't save. Try again."),
     );
     expect(url()).toBe(`/?job=${J1}`);
-    expect(rowLinks()).toHaveLength(2);
+    expect(rowLinks()).toHaveLength(3);
   });
 });
 
@@ -972,15 +923,17 @@ describe('MatchesView notice slot', () => {
   });
 
   it('keeps job, filter and Back links on /indeed on the Indeed tab', () => {
-    renderView({ tab: '7d' }, { basePath: '/indeed' });
-    expect(rowLinks()[0].getAttribute('href')).toBe(`/indeed?tab=7d&job=${J1}`);
+    renderView({ sort: 'top' }, { basePath: '/indeed' });
+    expect(rowLinks()[0].getAttribute('href')).toBe(
+      `/indeed?job=${J1}&sort=top`,
+    );
     cleanup();
-    renderView({ job: J3, tab: '7d' }, { basePath: '/indeed', selected: [] });
+    renderView({ job: J3, sort: 'top' }, { basePath: '/indeed', selected: [] });
     expect(
       screen
         .getByRole('link', { name: 'Back to matches' })
         .getAttribute('href'),
-    ).toBe('/indeed?tab=7d');
+    ).toBe('/indeed?sort=top');
   });
 
   it('reads the indeed scope and pushes list changes to /indeed', async () => {
