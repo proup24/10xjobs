@@ -42,38 +42,6 @@
         "group": null
       },
       {
-        "text": "TypeScript",
-        "code": "typescript",
-        "kind": "must",
-        "domain": null,
-        "years": null,
-        "group": null
-      },
-      {
-        "text": "React",
-        "code": "react",
-        "kind": "must",
-        "domain": null,
-        "years": null,
-        "group": null
-      },
-      {
-        "text": "AngularJS",
-        "code": "angular",
-        "kind": "must",
-        "domain": null,
-        "years": null,
-        "group": null
-      },
-      {
-        "text": "REST APIs",
-        "code": "rest",
-        "kind": "must",
-        "domain": null,
-        "years": null,
-        "group": null
-      },
-      {
         "text": "AWS",
         "code": "aws",
         "kind": "must",
@@ -138,6 +106,22 @@
         "group": null
       },
       {
+        "text": "event-driven architecture",
+        "code": "event_driven",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "infrastructure as code",
+        "code": "iac",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
         "text": "Claude Code",
         "code": "claude_code",
         "kind": "must",
@@ -152,6 +136,38 @@
         "domain": null,
         "years": null,
         "group": "g1"
+      },
+      {
+        "text": "TypeScript",
+        "code": "typescript",
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "React",
+        "code": "react",
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "AngularJS",
+        "code": null,
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "REST APIs",
+        "code": "rest",
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
       }
     ],
     "groups": [

@@ -102,7 +102,7 @@ describe('postSystemPrompt', () => {
 
   it('pins the listing prompt hash (update it with every prompt edit)', () => {
     expect(promptHash()).toBe(
-      'f610b0fca061ba887751da8264a3c00fed7a813ac4171fdf7db53b62a11c3da1',
+      '5cb863885409e80e8e115cf0e82e2c804aa4ca63ed1ebf8e0c0f046a2a3fb969',
     );
   });
 
@@ -217,6 +217,26 @@ describe('hiring scope (schema v5)', () => {
       );
       expect(text).not.toContain('is neither a stated scope nor a hint');
     },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads one preference for several places as one clue',
+    (_, text) => {
+      expect(text).toContain(
+        '"US or Canada preferred" -> `"hinted"` [country US, country CA]',
+      );
+      expect(text).toContain(
+        'Apart from a preference, clues naming two different countries set none',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never makes a preferred place the office',
+    (_, text) =>
+      expect(text).toContain(
+        '"Hybrid, London preferred" -> `{ ["hybrid"], [], scope unstated }`',
+      ),
   );
 
   it.each(Object.entries(prompts))(

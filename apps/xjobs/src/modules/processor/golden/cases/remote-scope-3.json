@@ -8,7 +8,28 @@
     "openings": [
       {
         "arrangements": ["unstated"],
-        "places": [],
+        "places": [
+          {
+            "kind": "country",
+            "code": "NO"
+          },
+          {
+            "kind": "country",
+            "code": "GB"
+          },
+          {
+            "kind": "country",
+            "code": "IE"
+          },
+          {
+            "kind": "country",
+            "code": "US"
+          },
+          {
+            "kind": "country",
+            "code": "CA"
+          }
+        ],
         "scope": {
           "kind": "stated",
           "places": [

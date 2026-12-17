@@ -68,6 +68,11 @@ describe('golden set', () => {
     expect(scopeOf('01a27f65-7062-771e-ae16-59cf0f715a16')).toEqual([
       { kind: 'stated', places: countries('NO', 'GB', 'IE', 'US', 'CA') },
     ]);
+    // No arrangement is stated, so the countries are in `places` too.
+    expect(
+      cases.find((c) => c.id === '01a27f65-7062-771e-ae16-59cf0f715a16')
+        ?.expected.openings?.[0].places,
+    ).toEqual(countries('NO', 'GB', 'IE', 'US', 'CA'));
     // "Full Stack Engineer (Remote Ireland)"
     expect(scopeOf('01a1e5bc-31dc-75e2-8b6f-59bfffeb807c')).toEqual([
       { kind: 'stated', places: countries('IE') },

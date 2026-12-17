@@ -39,14 +39,6 @@
         "group": null
       },
       {
-        "text": "AWS",
-        "code": "aws",
-        "kind": "must",
-        "domain": null,
-        "years": null,
-        "group": null
-      },
-      {
         "text": "RAG",
         "code": "rag",
         "kind": "must",
@@ -77,6 +69,14 @@
         "domain": null,
         "years": null,
         "group": "g1"
+      },
+      {
+        "text": "AWS",
+        "code": "aws",
+        "kind": "nice",
+        "domain": null,
+        "years": null,
+        "group": null
       }
     ],
     "groups": [

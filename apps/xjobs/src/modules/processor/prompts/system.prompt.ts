@@ -92,15 +92,15 @@ When no place is stated for an opening, one strong clue in the posting still set
 - Pay in PKR -> PK; pay in ₹ or INR, or in LPA or LPM terms -> IN. Any other currency, US dollars and euros included, sets no place, and so does "CTC" on its own.
 - "Outside IR35" or "Inside IR35" -> GB.
 - A 401(k) benefit -> US.
-- A place that is only preferred ("Remote, preferably US-based", "US location is preferred but not mandatory", "EU is a priority") -> \`"hinted"\` with that place, the preference words as \`scope.quote\`; never \`"stated"\`.
+- A place that is only preferred ("Remote, preferably US-based", "US location is preferred but not mandatory", "EU is a priority") -> \`"hinted"\` with that place, the preference words as \`scope.quote\`; never \`"stated"\`. One preference is one clue, however many places it names: "US or Canada preferred" -> \`"hinted"\` [country US, country CA].
 - A choice of C2C or W2 terms ("C2C or W2", "W2 / C2C") -> US. W2 alone or C2C alone sets no place (W2 alone is a work-authorization requirement, see "Work authorization").
 - Pay or a pay range stated across or in one named country ("base pay range that applies consistently across Spain") -> that country.
 
 Notice-period or joining wording ("immediate joiners", "notice period of 30 days") is not one of these clues and sets no place, whatever country it sounds like. Nor is a salary in dollars ("$193,300 - $261,500 per year"), a pay-transparency line that names no country or any other US-sounding wording: only the clues listed above set a \`"hinted"\` scope.
 
-- A stated place always wins, and so does \`"anywhere"\` ("US and Canada preferred; candidates elsewhere are welcome" -> \`scope anywhere\`): \`"hinted"\` is only for an opening that would otherwise have no place. One clue sets the place; clues naming two different countries set none ("401(k) or RRSP programs with Company Match" names the US and Canada): the scope stays \`"unstated"\`.
+- A stated place always wins, and so does \`"anywhere"\` ("US and Canada preferred; candidates elsewhere are welcome" -> \`scope anywhere\`): \`"hinted"\` is only for an opening that would otherwise have no place. One clue sets the place. Apart from a preference, clues naming two different countries set none ("401(k) or RRSP programs with Company Match" names the US and Canada): the scope stays \`"unstated"\`.
 - The clue sets the place, not the arrangement: "Remote, 12-18 LPA" -> \`{ ["remote"], [], scope hinted [country IN] }\`, scope quote "12-18 LPA". "Remote" with a "401(k) match" benefit -> \`{ ["remote"], [], scope hinted [country US] }\`. An in-person interview states no arrangement.
-- A clue sets the scope of an opening that offers remote or states no arrangement. A hybrid or onsite opening that names no office takes the clue's place as its \`places\`; with no remote part, its scope stays \`"unstated"\`: "Work Mode: Hybrid ... Budget: ₹1.10 LPM" -> \`{ ["hybrid"], [country IN], scope unstated }\`.
+- A clue sets the scope of an opening that offers remote or states no arrangement. A hybrid or onsite opening that names no office takes the clue's place as its \`places\`; with no remote part, its scope stays \`"unstated"\`: "Work Mode: Hybrid ... Budget: ₹1.10 LPM" -> \`{ ["hybrid"], [country IN], scope unstated }\`. A place that is only preferred is never the office: "Hybrid, London preferred" -> \`{ ["hybrid"], [], scope unstated }\`.
 
 ### timezones
 
