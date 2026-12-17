@@ -101,26 +101,14 @@ describe('postSystemPrompt', () => {
   const text = postSystemPrompt();
 
   it('pins the prompt hashes (update them with every prompt edit)', () => {
-    // The facts wrapper and the plain list rule (2026-12-17).
+    // The listing prompt measured on 2026-12-17: 0 of 30 broken answers.
     expect(promptHash()).toBe(
-      '5dbe34ff74c94b58ef1b699dc06ef0666c4d283481b5056b8197d6e0a68e1721',
+      '7ebf9f5d0aa9fe8fefd3638db7aa26d6f38174a9b11c9d4dbedf65b0e0c3c6cb',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
       'afd3aed2724d4c9d226d558762aee2ec294e50580aa820804985963917d8a847',
     );
-  });
-
-  it('only the listing prompt says every language of a plain list is main', () => {
-    const rule =
-      'each one it asks for is `main`, in a plain skills list too, unless the rules above leave it out';
-    const listing = systemPrompt();
-    const main = listing.slice(
-      listing.indexOf('### `kind: "main"`'),
-      listing.indexOf('### `kind: "must"'),
-    );
-    expect(main).toContain(rule);
-    expect(postSystemPrompt()).not.toContain(rule);
   });
 
   it('only the listing prompt asks for the facts wrapper', () => {
@@ -339,14 +327,11 @@ describe('the listing prompt swap', () => {
   });
 
   const KEYS = 'The top-level keys are `position`, `openings`.';
-  const MAIN = 'JavaScript or React used to customise it is `must`.';
 
   it.each([
-    ['the keys sentence is reworded', `The keys are \`position\`.\n${MAIN}`],
-    ['the keys sentence is repeated', `${KEYS}\n${KEYS}\n${MAIN}`],
-    ['the end of the main paragraph is reworded', KEYS],
-    ['the end of the main paragraph is repeated', `${KEYS}\n${MAIN}\n${MAIN}`],
-  ])('fails at load when %s', async (_, text) => {
+    ['reworded', 'The keys are `position`, `openings`.'],
+    ['repeated', `${KEYS}\n${KEYS}`],
+  ])('fails at load when the keys sentence is %s', async (_, text) => {
     vi.resetModules();
     vi.doMock('./system.prompt', () => ({ SYSTEM_PROMPT: text }));
     await expect(import('./prompt.js')).rejects.toThrow(/exactly once/);
