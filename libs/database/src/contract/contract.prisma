@@ -1464,8 +1464,8 @@ model JobMatch {
   eligibilityVersion Int?
   // The location tier the decision recorded (1 to 4); null on rows decided before tiers.
   locationTier       SmallInt?
-  // The order within location tier 2 that Top sorts by: 1 is a job listed in, or from a company
-  // in, an OK-too place, 2 any other tier-2 job; null on rows decided before ranks.
+  // The order within location tier 2 that Top sorts by: 1 is a tier-2 remote job listed in, or
+  // from a company in, an OK-too place, 2 every other row; null on rows decided before ranks.
   locationRank       SmallInt?
   // A job posted in several places (normalized_jobs.places): the raw items of the places
   // that fit this profile, and the earliest posted (open places first) and first-seen
