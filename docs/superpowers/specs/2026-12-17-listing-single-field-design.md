@@ -1,0 +1,85 @@
+# Listing answers under one `facts` field
+
+Date: 2026-12-17
+Status: approved by the owner (2026-12-17)
+
+## Intent
+
+Cut Claude usage without losing a job. On Dec 14–16, 24% of listing calls (1,439 of 5,892) returned a `StructuredOutput` answer that could not be parsed as JSON, and the model wrote the whole document again inside the same call. A clean call writes about 1,550 output tokens, a call with one rewrite about 2,830. The rewrites were 15–18% of listing output, roughly $8–10 a day at API prices. Posts, on the same model and CLI, do this in under 1% of calls.
+
+This is the first of several usage changes the owner is considering; it comes first because it skips nothing.
+
+## Cause
+
+The listing schema has 15 top-level fields. After the long `techStack` field, the model sometimes writes `,0}` and ends the answer, so the JSON is invalid and the last three fields are missing. Every broken answer captured in the test broke this way. Why the model does it is not known; that the 15-field top level triggers it is measured.
+
+The same 30 listings (all had broken before), with the engine's prompt, schema, pinned CLI (2.1.314), `--effort low` and `--max-turns 3`:
+
+| Shape                                            | Broken first answers | Average output tokens |
+| ------------------------------------------------ | -------------------- | --------------------- |
+| Today: 15 top-level fields                       | 9 of 30              | 1,924                 |
+| `techStack` without its own `quote`              | 8 of 30              | 2,030                 |
+| `techStack` with `value` last                    | 9 of 30              | 2,038                 |
+| **One top-level field, `facts`, holds the rest** | **0 of 30**          | **1,334**             |
+
+Against today's shape, the `facts` run gave the same role kind and seniority in 29 of 30, the same arrangement in 30 of 30, the same scope kinds in 28 of 30 and 6.2 requirements per document in both. Two runs of the unwrapped shapes differ by the same amounts.
+
+## Goals
+
+- Listing calls with an answer that could not be parsed fall from about 20% (Dec 15–16) to under 2%.
+- The extracted facts do not change in quality.
+
+## Non-goals
+
+- Posts. They almost never break.
+- Trimming the document (empty fields, repeated `confidence`), the Haiku role check, duplicate reuse and pacing: separate changes.
+- Reprocessing old jobs.
+
+## Anti-goals
+
+- **Switching off email sending.** `EMAIL_SENDING_KEY` is derived from the post prompt text, `POST_SCHEMA_VERSION`, `EXTRACTION_SCHEMA_VERSION` and the model. None of them may change here.
+- **Changing what is stored.** The wrapper never reaches the database, the matcher or the web app.
+
+## Approaches
+
+1. **Wrap the listing answer in one `facts` field and unwrap it in the engine** _(picked by the owner)_. Measured at 0 of 30. Small, and stored data keeps its shape.
+2. **Reshape `techStack` only.** Measured twice; it does not help.
+3. **Repair the broken JSON in code.** The broken answer lacks three fields, and the CLI starts the rewrite before the engine sees it.
+
+## Design
+
+- **Schema.** A listing-only output schema, `{ facts: <today's model output> }`, strict. `buildModelOutput` stays as it is, because post roles embed it.
+- **Prompt.** The listing prompt says that the answer has one top-level key, `facts`, which holds every field, and that the field paths are inside it. This is the sentence the test used, in place of "The top-level keys are …":
+
+  > The answer is `{ "facts": { … } }`: one top-level key, `facts`, that holds every field. Paths below are inside `facts`. Its keys are `position`, …
+
+  The rest of the listing prompt is unchanged. `SYSTEM_PROMPT`, which the post prompt embeds, stays byte for byte the same.
+
+- **Prompt hash.** `promptHash()` hashes the listing prompt that is really sent, so it changes. `postPromptHash()` does not.
+- **Unwrap.** The listing generation spec hands `parsed.facts` to `FactAssembler`. Nothing after it sees the wrapper.
+- **Schema versions.** `EXTRACTION_SCHEMA_VERSION` and `POST_SCHEMA_VERSION` stay: the stored document is the same.
+- **Every listing caller** gets the new pair of prompt and schema: the worker, the preview endpoint, `processor:eval` and `processor:smoke`.
+
+**Side effect.** Reuse is keyed by the prompt hash, so a listing that comes back with the same text is read once more after the deploy. This is the same as for any prompt change.
+
+## Testing
+
+- Unit: the listing JSON schema has exactly one top-level property, `facts`; the wrapped document assembles to the same result as before; a bare, unwrapped document is rejected and retried; the post prompt and post schema are unchanged.
+- The email key printed on `main` and on the branch is the same.
+- `processor:eval` (the listing golden set) on `main` and on the branch: no bar that holds on `main` fails on the branch. It uses the Claude subscription, so the owner approves the run.
+
+## Rollout
+
+Merge deploys dev. On the next day with a LinkedIn listing run, compare with Dec 15–16:
+
+- the share of listing calls with a "could not be parsed as JSON" rejection: under 2%, was about 20%;
+- average output tokens per listing call: about 1,550, was 1,840–1,890;
+- failed listings and the share of qualified and review decisions: no visible jump.
+
+If the facts get worse, revert the PR; no data needs repair.
+
+## Left to the builder
+
+- How the listing sentence is swapped without changing `SYSTEM_PROMPT` (for example, both texts built from one template).
+- Names of the new schema and its place in the module.
+- The README lines that describe the listing output.
