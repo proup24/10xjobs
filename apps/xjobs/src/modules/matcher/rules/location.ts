@@ -250,7 +250,8 @@ function checkOpening(
 }
 
 /**
- * Rank 1 within tier 2 when a remote-kept opening whose scope is unstated is listed in,
+ * Rank 1 within tier 2 when an opening whose own remote result is tier 2, with an
+ * unstated scope, is listed in,
  * or the company is located in, a country the profile is OK with too; else 2.
  */
 function rankOf(
@@ -269,7 +270,7 @@ function rankOf(
     });
   const listed = per.some(
     (p) =>
-      p.results.some((r) => r.arrangement === 'remote') &&
+      p.results.some((r) => r.arrangement === 'remote' && r.tier === 2) &&
       p.opening.scope.kind === 'unstated' &&
       inAlsoOk(p.opening.listedPlaces),
   );

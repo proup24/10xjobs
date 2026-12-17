@@ -738,4 +738,32 @@ describe('checkLocation: short labels and the tier-2 rank', () => {
         idx,
       ),
     ).toMatchObject({ outcome: 'fail', unsure: true }));
+  it('an opening that failed on time zones does not lend its listed place to another opening', () =>
+    expect(
+      checkLocation(
+        [
+          remote({
+            scope: unstated,
+            listedPlaces: [country('US')],
+            timezones: [{ fromUtc: 8, toUtc: 10, label: 'far east' }],
+          }),
+          remote({ scope: unstated }),
+        ],
+        [],
+        owner(),
+        idx,
+      ),
+    ).toMatchObject({ outcome: 'pass', tier: 2, rank: 2 }));
+  it('a hybrid opening listed in an OK-too place does not rank a plain remote opening', () =>
+    expect(
+      checkLocation(
+        [
+          hybrid({ scope: unstated, listedPlaces: [country('US')] }),
+          remote({ scope: unstated }),
+        ],
+        [],
+        owner(),
+        idx,
+      ),
+    ).toMatchObject({ tier: 2, rank: 2 }));
 });
