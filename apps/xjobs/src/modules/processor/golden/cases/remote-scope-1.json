@@ -89,7 +89,7 @@
   "drafted": {
     "arrangement": {
       "value": "remote",
-      "reviewed": false
+      "reviewed": true
     },
     "contractType": {
       "value": "contract",
@@ -101,7 +101,7 @@
     },
     "requirements": {
       "value": null,
-      "reviewed": false
+      "reviewed": true
     }
   }
 }

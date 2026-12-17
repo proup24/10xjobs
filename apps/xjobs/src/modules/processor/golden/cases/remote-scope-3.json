@@ -126,7 +126,7 @@
   "drafted": {
     "arrangement": {
       "value": "unstated",
-      "reviewed": false
+      "reviewed": true
     },
     "contractType": {
       "value": "unstated",
@@ -138,7 +138,7 @@
     },
     "requirements": {
       "value": null,
-      "reviewed": false
+      "reviewed": true
     }
   }
 }
