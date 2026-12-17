@@ -17,6 +17,7 @@ import { loadPlaceIndex } from './place-index';
 import { workPlaceCodes } from 'src/modules/users/rules/work-places';
 import type {
   Check,
+  LocationRank,
   LocationTier,
   MatchEligibility,
   MatchProfile,
@@ -26,7 +27,10 @@ import { MATCHABLE_SCHEMA_VERSIONS } from 'src/modules/processor/schema/extracti
 import type { PlaceEntry } from 'src/modules/ingest/normalize/merge';
 
 /** A decision as stored: one row per profile and job. */
-export interface StoredMatch extends Omit<Decision, 'locationTier'> {
+export interface StoredMatch
+  extends Omit<Decision, 'locationTier' | 'locationRank'> {
+  /** The location rank within tier 2; not stored yet (the column arrives with the next step). */
+  locationRank?: LocationRank;
   /** The location check's tier; null on a row decided before tiers. */
   locationTier: LocationTier | null;
   profileId: string;

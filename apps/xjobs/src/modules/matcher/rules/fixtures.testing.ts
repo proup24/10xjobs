@@ -43,6 +43,8 @@ export const tierIdx: PlaceIndex = {
     ['NO', 'Norway'],
     ['CA', 'Canada'],
     ['EMEA', 'EMEA'],
+    ['AFRICA', 'Africa'],
+    ['EUROPE', 'Europe'],
     ['LATAM', 'Latin America'],
   ]),
 };

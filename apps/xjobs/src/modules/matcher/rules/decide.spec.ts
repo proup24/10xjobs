@@ -492,6 +492,11 @@ describe('decide', () => {
     // A remote opening with no region stated is tier 2.
     expect(by.location).toBe('pass');
     expect(d.locationTier).toBe(2);
+    expect(d.locationRank).toBe(2);
+    // The rank is a decision field, not part of the stored check.
+    expect(d.checks.find((c) => c.rule === 'location')).not.toHaveProperty(
+      'rank',
+    );
   });
 
   it('rejects a GB-only remote job for a Moroccan resident with no OK-too place, tier 4', () => {
