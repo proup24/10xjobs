@@ -129,3 +129,14 @@ This is one attempt. If it fails, the wording is not tuned further against the s
 ### Rollout
 
 The goal for rejected listing calls becomes under 5% instead of under 2%, because the wrapper makes broken JSON rare and does not remove it. The target for average output tokens per listing call becomes under 1,550.
+
+### Result (2026-12-17): failed
+
+Both runs (36bcc108) stopped on the Claude usage limit after 36 scored listings of 96. They were not run again, because the limit on technologies wrongly called main was already broken and could only grow. The same 36 listings, two runs of each:
+
+| Both runs together              | `main` | Wrapper | Wrapper and wording |
+| ------------------------------- | ------ | ------- | ------------------- |
+| Main technologies found, of 194 | 181    | 180     | 189                 |
+| Wrongly called main (limit 20)  | 11     | 11      | 23                  |
+
+2 of 76 calls had a rejected answer, both broken JSON. The four listings behind the revision were not reached. The wording finds more main technologies and wrongly adds about as many, so it is not used. The owner chooses between merging the wrapper alone and dropping it.
