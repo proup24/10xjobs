@@ -24,6 +24,7 @@ const ctx: MatchContext = {
 const worldwide: JobFactsDocument['openings'][number] = {
   arrangements: ['remote'],
   places: [],
+  listedPlaces: [],
   scope: { kind: 'anywhere', places: [], quote: '' },
   timezones: [],
   quote: '',

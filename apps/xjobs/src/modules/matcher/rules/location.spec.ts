@@ -35,6 +35,7 @@ const owner = (edit?: (p: MatchProfile) => void): MatchProfile => {
 const opening = (edit: Partial<Opening>): Opening => ({
   arrangements: ['remote'],
   places: [],
+  listedPlaces: [],
   scope: { kind: 'unstated', places: [], quote: '' },
   timezones: [],
   quote: '',

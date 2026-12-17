@@ -80,13 +80,19 @@ function factOpening(
   scope: HiringScope,
   vocab: PlaceVocabulary,
 ): FactOpening {
+  // A hint with no quote of its own is not evidence of a place: it reads as unstated.
+  const quoted: HiringScope =
+    scope.kind === 'hinted' && scope.quote.trim() === ''
+      ? { kind: 'unstated', places: [], quote: '' }
+      : scope;
   return {
     arrangements: o.arrangements,
     places: places.map((p) => resolvePlace(p, vocab)),
     scope: {
-      ...scope,
-      places: scope.places.map((p) => resolvePlace(p, vocab)),
+      ...quoted,
+      places: quoted.places.map((p) => resolvePlace(p, vocab)),
     },
+    listedPlaces: [],
     timezones: o.timezones,
     quote: o.quote,
     confidence: o.confidence,
@@ -301,10 +307,24 @@ function combineOpenings(
       quote: '',
     };
     if (places.length === 0)
-      return [{ ...base, places: [], scope: unstatedScope }];
+      return [{ ...base, places: [], scope: unstatedScope, listedPlaces: [] }];
     if (arrangement === 'remote')
-      return [{ ...base, places: [], scope: listingScope(places, quote) }];
-    return [{ ...base, places: [...places], scope: unstatedScope }];
+      return [
+        {
+          ...base,
+          places: [],
+          scope: unstatedScope,
+          listedPlaces: [...places],
+        },
+      ];
+    return [
+      {
+        ...base,
+        places: [...places],
+        scope: unstatedScope,
+        listedPlaces: [],
+      },
+    ];
   }
   // The listing supplies only the place, to each opening with none: as the office of one
   // with an office arrangement, as the scope of a remote-only one that states none. The
@@ -320,12 +340,8 @@ function combineOpenings(
     if (isRemoteOnly(o)) {
       if (o.scope.kind !== 'unstated')
         return places.length > 1 ? widenToListing(o, places, added, vocab) : o;
-      return {
-        ...o,
-        scope: listingScope(places, added),
-        quote: added,
-        scopeSource: 'linkedin',
-      };
+      // The listing place is where the job is listed, not a limit on who is hired.
+      return { ...o, listedPlaces: [...places] };
     }
     if (o.places.length > 0)
       return places.length > 1 ? widenToListing(o, places, added, vocab) : o;
@@ -387,13 +403,6 @@ function widenToListing(
 
 const isRemoteOnly = (o: FactOpening): boolean =>
   o.arrangements.every((a) => a === 'remote');
-
-/** The scope a listing's places set for remote work; a worldwide place makes it `anywhere`. */
-function listingScope(places: Place[], quote: string): FactOpening['scope'] {
-  return places.some((p) => p.kind === 'worldwide')
-    ? { kind: 'anywhere', places: [], quote }
-    : { kind: 'stated', places: [...places], quote };
-}
 
 /**
  * An opening whose arrangement is only `unstated` takes the description's top-level
