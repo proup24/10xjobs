@@ -141,7 +141,7 @@ export const SEND_FIT_CASES: readonly SendFitCase[] = [
     code: 'location_unconfirmed',
   },
   {
-    name: 'location unknown, region not recognised, is not confirmed',
+    name: 'location unknown, Region unclear, is not confirmed',
     checks: [unrecognisedCheck, stackCheck('pass', covered)],
     reviewedRule: null,
     code: 'location_unconfirmed',

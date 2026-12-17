@@ -1454,7 +1454,7 @@ model JobMatch {
   reviewRule     String?
   reviewField    String?
   // On a stack pass: how many of the job's main and must units your technologies miss; null
-  // when the stack check did not pass, or on rows decided before the count. Matches sorts by it.
+  // when the stack check did not pass, or on rows decided before the count.
   stackMissing   SmallInt?
   checks         Jsonb
   decidedAt      TimestamptzJsDate(3)

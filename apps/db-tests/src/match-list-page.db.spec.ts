@@ -145,7 +145,7 @@ async function seedMixedTiers(userId: string, profileId: string) {
   const a = await seedDetailedJob({ postedAt: ago(1 * HOUR) });
   await seedMatchOn(userId, profileId, a, {
     locationTier: 3,
-    checks: location(3, 'US only, the form may ask for work authorization'),
+    checks: location(3, 'Likely United States'),
   });
   const b = await seedDetailedJob({ postedAt: ago(5 * HOUR) });
   await seedMatchOn(userId, profileId, b, {
@@ -203,7 +203,7 @@ describe('match_list_page', () => {
     const a = await seedDetailedJob({ postedAt: ago(1 * HOUR) });
     await seedMatchOn(user.id, profileId, a, {
       locationTier: 3,
-      checks: location(3, 'US only, the form may ask for work authorization'),
+      checks: location(3, 'Likely United States'),
     });
     const b = await seedDetailedJob({ postedAt: ago(5 * HOUR) });
     await seedMatchOn(user.id, profileId, b, {
@@ -231,9 +231,7 @@ describe('match_list_page', () => {
       d.jobId,
     ]);
     expect(all.map((r) => r.tier)).toEqual([1, 2, 3, 9]);
-    expect(all[2].tierReason).toBe(
-      'US only, the form may ask for work authorization',
-    );
+    expect(all[2].tierReason).toBe('Likely United States');
 
     const paged: string[] = [];
     let after: PageRow | null = null;
@@ -415,9 +413,7 @@ describe('match_list_page', () => {
     expect(all.map((r) => r.jobId)).toEqual([a, c, d, b]);
     expect(all.map((r) => r.tier)).toEqual([9, 9, 9, 9]);
     expect(all.map((r) => r.missing)).toEqual([99, 99, 99, 99]);
-    expect(all[0].tierReason).toBe(
-      'US only, the form may ask for work authorization',
-    );
+    expect(all[0].tierReason).toBe('Likely United States');
   });
 
   it('recent keeps the tier reason of a tier 2 or 3 job and gives a tier 1 job none; top keeps the tier 1 reason', async () => {
@@ -435,7 +431,7 @@ describe('match_list_page', () => {
         ).map((r) => [r.jobId, r.tierReason]),
       );
     expect(await reasons('recent')).toEqual({
-      [a]: 'US only, the form may ask for work authorization',
+      [a]: 'Likely United States',
       [c]: 'region not stated',
       [d]: null,
       [b]: null,
