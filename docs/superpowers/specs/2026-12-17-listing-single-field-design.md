@@ -1,7 +1,7 @@
 # Listing answers under one `facts` field
 
 Date: 2026-12-17
-Status: approved by the owner (2026-12-17); the revision at the end waits for approval
+Status: approved by the owner (2026-12-17); so is the revision at the end
 
 ## Intent
 
@@ -86,7 +86,7 @@ If the facts get worse, revert the PR; no data needs repair.
 
 ## Revision: wording for main technologies (2026-12-17)
 
-Status: waiting for the owner's approval
+Status: approved by the owner (2026-12-17)
 
 ### Why
 
