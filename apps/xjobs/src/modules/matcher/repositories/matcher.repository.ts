@@ -29,8 +29,8 @@ import type { PlaceEntry } from 'src/modules/ingest/normalize/merge';
 /** A decision as stored: one row per profile and job. */
 export interface StoredMatch
   extends Omit<Decision, 'locationTier' | 'locationRank'> {
-  /** The location rank within tier 2; not stored yet (the column arrives with the next step). */
-  locationRank?: LocationRank;
+  /** The location rank within tier 2 (Top's order); null on a row decided before ranks. */
+  locationRank: LocationRank | null;
   /** The location check's tier; null on a row decided before tiers. */
   locationTier: LocationTier | null;
   profileId: string;
@@ -451,7 +451,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
         const [stored] = await tx.query(
           tx.raw.sql`INSERT INTO job_matches
               (id, "userId", "profileId", "jobId", "extractionId", "factsHash", "matcherVersion",
-               "profileVersion", "eligibilityVersion", "locationTier",
+               "profileVersion", "eligibilityVersion", "locationTier", "locationRank",
                "fitSources", "placePostedAt", "placeFirstSeenAt",
                outcome, unverified, "reviewRule", "reviewField", "stackMissing", checks, "decidedAt")
             VALUES (${randomUUID()}::uuid, ${r.userId}::uuid, ${r.profileId}::uuid, ${r.jobId}::uuid,
@@ -459,6 +459,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               NULLIF(${r.profileVersion === null ? '' : String(r.profileVersion)}::text, '')::int,
               NULLIF(${r.eligibilityVersion === null ? '' : String(r.eligibilityVersion)}::text, '')::int,
               NULLIF(${r.locationTier === null ? '' : String(r.locationTier)}::text, '')::smallint,
+              NULLIF(${r.locationRank === null ? '' : String(r.locationRank)}::text, '')::smallint,
               NULLIF(${r.fitSources === null ? '' : `{${r.fitSources.join(',')}}`}::text, '')::uuid[],
               NULLIF(${r.placePostedAt?.toISOString() ?? ''}::text, '')::timestamptz,
               NULLIF(${r.placeFirstSeenAt?.toISOString() ?? ''}::text, '')::timestamptz,
@@ -473,6 +474,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               "profileVersion" = EXCLUDED."profileVersion",
               "eligibilityVersion" = EXCLUDED."eligibilityVersion",
               "locationTier" = EXCLUDED."locationTier",
+              "locationRank" = EXCLUDED."locationRank",
               "fitSources" = EXCLUDED."fitSources", "placePostedAt" = EXCLUDED."placePostedAt",
               "placeFirstSeenAt" = EXCLUDED."placeFirstSeenAt",
               outcome = EXCLUDED.outcome, unverified = EXCLUDED.unverified,
@@ -565,7 +567,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const { raw } = this.db;
     const rows = await this.db.query(
       raw.sql`SELECT "profileId", "userId", "jobId", "extractionId", "factsHash",
-          "profileVersion", "eligibilityVersion", "locationTier", outcome,
+          "profileVersion", "eligibilityVersion", "locationTier", "locationRank", outcome,
           unverified, "reviewRule", "reviewField", "stackMissing", checks,
           to_jsonb("fitSources") AS "fitSources", "placePostedAt", "placeFirstSeenAt"
         FROM job_matches WHERE "jobId" = ${jobId}::uuid
@@ -579,6 +581,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
           profileVersion: 'pg/int4@1',
           eligibilityVersion: 'pg/int4@1',
           locationTier: 'pg/int2@1',
+          locationRank: 'pg/int2@1',
           outcome: TEXT,
           unverified: BOOL,
           reviewRule: TEXT,
@@ -611,6 +614,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
       stackMissing: (r.stackMissing as number | null) ?? null,
       checks: r.checks as unknown as Check[],
       locationTier: toTier(r.locationTier),
+      locationRank: toRank(r.locationRank),
       fitSources: (r.fitSources as unknown as string[] | null) ?? null,
       placePostedAt: (r.placePostedAt as Date | null) ?? null,
       placeFirstSeenAt: (r.placeFirstSeenAt as Date | null) ?? null,
@@ -620,4 +624,8 @@ export class PrismaMatcherRepository extends MatcherRepository {
 
 function toTier(v: unknown): LocationTier | null {
   return v === 1 || v === 2 || v === 3 || v === 4 ? v : null;
+}
+
+function toRank(v: unknown): LocationRank | null {
+  return v === 1 || v === 2 ? v : null;
 }

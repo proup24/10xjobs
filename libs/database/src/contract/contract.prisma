@@ -1464,6 +1464,9 @@ model JobMatch {
   eligibilityVersion Int?
   // The location tier the decision recorded (1 to 4); null on rows decided before tiers.
   locationTier       SmallInt?
+  // The order within location tier 2 that Top sorts by: 1 is a job listed in, or from a company
+  // in, an OK-too place, 2 any other tier-2 job; null on rows decided before ranks.
+  locationRank       SmallInt?
   // A job posted in several places (normalized_jobs.places): the raw items of the places
   // that fit this profile, and the earliest posted (open places first) and first-seen
   // times among them. Set only on qualified and review rows; null when the job's own times
@@ -1483,6 +1486,7 @@ model JobMatch {
   @@check(expression: sql`"stackMissing" IS NULL OR "stackMissing" >= 0`, name: "job_matches_stack_missing")
   @@check(expression: sql`NOT (outcome IN ('rejected','review') AND unverified)`, name: "job_matches_rejected_verified")
   @@check(expression: sql`"locationTier" IS NULL OR "locationTier" BETWEEN 1 AND 4`, name: "job_matches_location_tier")
+  @@check(expression: sql`"locationRank" IS NULL OR "locationRank" BETWEEN 1 AND 2`, name: "job_matches_location_rank")
   @@unique([profileId, jobId])
   @@index([profileId, outcome, decidedAt])
   @@index([jobId])

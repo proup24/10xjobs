@@ -27,7 +27,9 @@ export type AppCursor = { at: string; jobId: string };
 /**
  * A keyset cursor: `k1` and `k2` stay the exact strings the rpc returned (microseconds included);
  * `tier` is the location tier the list sorts by first (9 when the list has none), then `missing`
- * (the missing technologies, 99 when unknown). A cursor cached before `missing` has none.
+ * (the location rank: 1 and 2 within tier 2, 3 when decided before ranks, 99 when the list has
+ * no order). The name is the database column's, kept so the cursor and rpc args do not change. A
+ * cursor cached before `missing` has none.
  */
 export type Cursor = {
   tier: number;

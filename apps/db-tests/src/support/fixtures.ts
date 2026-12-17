@@ -791,6 +791,8 @@ export const seedMatchOn = (
     stackMissing?: number | null;
     /** job_matches."locationTier" (1 to 4); null before tiers. */
     locationTier?: number | null;
+    /** job_matches."locationRank" (1 or 2): the order within tier 2; null otherwise. */
+    locationRank?: number | null;
   } = {},
 ): Promise<string> =>
   insertTracked('job_matches', {
@@ -807,6 +809,7 @@ export const seedMatchOn = (
     stackMissing: opts.stackMissing ?? null,
     checks: opts.checks ?? {},
     locationTier: opts.locationTier ?? null,
+    locationRank: opts.locationRank ?? null,
     decidedAt: new Date().toISOString(),
   });
 
