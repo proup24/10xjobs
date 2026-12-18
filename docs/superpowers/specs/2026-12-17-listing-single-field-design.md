@@ -140,3 +140,17 @@ Both runs (36bcc108) stopped on the Claude usage limit after 36 scored listings 
 | Wrongly called main (limit 20)  | 11     | 11      | 23                  |
 
 2 of 76 calls had a rejected answer, both broken JSON. The four listings behind the revision were not reached. The wording finds more main technologies and wrongly adds about as many, so it is not used. The owner chooses between merging the wrapper alone and dropping it.
+
+### Decision and final run (2026-12-17)
+
+The owner keeps the wrapper alone and accepts its `mainStack` of 0.885 against the 0.90 bar (runs 1 and 2). The wording was reverted. After `main` changed the listing prompt (#265), one run of the branch (75e2ae53, 100 listings, pinned CLI 2.1.314), against #265's own run of `main`:
+
+| Bar                       | `main` (#265) | Wrapper |
+| ------------------------- | ------------- | ------- |
+| openingPlaces (>= 0.95)   | 0.960         | 0.960   |
+| mainStack (>= 0.90)       | 0.935         | 0.925   |
+| arrangement (>= 0.97)     | 0.920         | 0.950   |
+| sure contradicted (<= 2%) | 2.8%          | 2.2%    |
+| Cost per job              | $0.0346       | $0.0261 |
+
+2 of 100 calls had a rejected answer, and output averaged 1,313 tokens per call.
