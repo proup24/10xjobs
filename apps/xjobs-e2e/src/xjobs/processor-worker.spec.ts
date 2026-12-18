@@ -45,8 +45,9 @@ const ALLOWED_CHILD_ENV = [
   'DISABLE_AUTOUPDATER',
 ];
 
-/** success.jsonl with the extraction as its structured output. */
+/** success.jsonl with the extraction, under `facts` as a listing answers, as its structured output. */
 function extractionScenario(): string {
+  const answer = { facts: OUTPUT };
   return readFileSync(SUCCESS, 'utf8')
     .split('\n')
     .map((line) => {
@@ -54,8 +55,8 @@ function extractionScenario(): string {
       const result = JSON.parse(line);
       return JSON.stringify({
         ...result,
-        structured_output: OUTPUT,
-        result: JSON.stringify(OUTPUT),
+        structured_output: answer,
+        result: JSON.stringify(answer),
       });
     })
     .join('\n');
