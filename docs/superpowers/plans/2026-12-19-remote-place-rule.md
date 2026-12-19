@@ -344,7 +344,7 @@ Expected: PASS.
 - [ ] **Step 2: Ask the owner to approve the spend, then run the evals** (pinned claude 2.1.314)
 
 Run: `pnpm --filter @xjobs/xjobs processor:eval` then `pnpm --filter @xjobs/xjobs processor:eval -- --posts`
-Expected: exit 0 for both; `locationCheck: PASS` in each; the post run prints `EMAIL_SENDING_KEY=…`. A miss: read the quote, fix the prompt wording (Task 2's tests still pass), ask the owner before each rerun. To retry only the missed posts: `-- --posts --case <n>` (no bars), then one full run.
+Expected: the post run exits 0, shows `locationCheck: PASS` and prints `EMAIL_SENDING_KEY=…` (the only hard gate). The listing run informs and does not block: `locationCheck: PASS`, bars judged against #266's final run on the same cases (see the spec's Gate paragraph). Run from the main checkout's `apps/xjobs` with the worktree's `tsx`, tsconfig and script (env is found from the cwd; reports go beside the script), the pinned CLI first on PATH and `DISABLE_AUTOUPDATER=1`. A miss: read the quote, fix the prompt wording (Task 2's tests still pass), ask the owner before each rerun. To retry only the missed posts: `-- --posts --case <n>` (no bars), then one full run.
 
 - [ ] **Step 3: Push and open the PR**
 
@@ -353,7 +353,7 @@ git push -u origin feat/remote-place-rule
 gh pr create --base main --title "One place rule: a place named for the role limits remote too"
 ```
 
-PR body: the bar and location-check lines of both runs, the printed `EMAIL_SENDING_KEY` with "do not set it until the re-read has drained", the changed existing labels (1197, 1537, 10807, post 164), and the "After merge" steps below.
+PR body: the bar and location-check lines of both runs, the listing comparison against #266 with the mainStack line from the spec, the printed `EMAIL_SENDING_KEY` with "do not set it until the re-read has drained", the changed existing labels (1197, 1537, 10807, post 164), and the "After merge" steps below.
 
 ## After merge (dev, with the owner)
 
