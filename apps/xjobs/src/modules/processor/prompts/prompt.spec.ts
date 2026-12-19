@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '1d4c3ee919e05088e8389c5deb94e9de9f567b662a6c854569aa2a0c9e80fc99',
+      '2fe6fbd2824665ca56993cf2835be852aede4d6b8284ea1ac5c4a7f48da1e196',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '488467e4afb196d3add19176a97e92cbf3bceb8b95eff1e74be465bc2494c12f',
+      '2b3b194aa0fcc7fb913b560709ca192095eb55b030ed45bb200f8c5bd34a09ee',
     );
   });
 
@@ -400,13 +400,35 @@ describe('one place rule', () => {
 
   it('does not narrow remote by a perk office, a candidate office option or a narrower location line', () => {
     expect(SYSTEM_PROMPT).toContain(
-      'An office named only as a perk or benefit ("Oficinas pet-friendly en el centro de Barcelona y Madrid") is not a place named for the role and never limits the remote hire',
+      'An office named only among the benefits ("Oficinas pet-friendly en el centro de Barcelona y Madrid") is not a place named for the role and never limits the remote hire',
+    );
+    expect(SYSTEM_PROMPT).not.toContain('perk or benefit');
+    expect(SYSTEM_PROMPT).toContain(
+      'Below country level (a city, a metro area, "local to" a named office) a place the employer prefers limits the remote hire',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'an office the candidate may use "if preferred" is not one (see "scope")',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'so does the employer preferring candidates willing to work at an office ("Strong preference for candidates willing to work a hybrid schedule on-site at the client’s McLean, VA office")',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'only an office offered as the candidate\'s own option ("office if preferred", "if you prefer") limits nothing',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'A list of places the hire may work from, wider than a country location line,',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Such a list is never an authorization line: "authorized to work in India" sets no scope (see "Authorization lines").',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Pay "for any location" in each country counts; pay ranges for named cities, or a city location line, set no wider place.',
     );
     expect(SYSTEM_PROMPT).toContain(
       '"Location: could be fully remote (Central London office if preferred)" -> `{ ["remote"], [], scope unstated }`, London in `companyLocation`',
     );
     expect(SYSTEM_PROMPT).toContain(
-      'Who prefers decides: a place the employer prefers ("New York preferred", "Our ideal applicant is based in Seattle") limits the remote hire; an office the candidate may use if they prefer limits nothing',
+      'Who prefers decides: a place the employer prefers ("New York preferred", "Our ideal applicant is based in Seattle") limits the remote hire, and so does',
     );
     expect(SYSTEM_PROMPT).toContain(
       '"Location: France" with "You must be legally eligible to work from France, Belgium or Spain" -> `{ ["unstated"], [country FR, country BE, country ES], scope stated [country FR, country BE, country ES] }`',
