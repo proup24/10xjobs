@@ -116,7 +116,26 @@ describe('the post golden set', () => {
       reason: 'funnel',
     });
     expect(cases[158].roles).toEqual([]);
-    for (const o of cases[164].roles[0].facts.openings ?? [])
+    // Time zones stay -8..-5 on both openings; the one place rule (12-19) restates the remote scope.
+    const openings164 = cases[164].roles[0].facts.openings ?? [];
+    expect(openings164).toHaveLength(2);
+    for (const o of openings164)
       expect(o.timezones).toEqual([{ fromUtc: -8, toUtc: -5 }]);
+  });
+
+  it('holds the one place rule labels', () => {
+    const [remote] = cases[164].roles[0].facts.openings!.filter((o) =>
+      o.arrangements.includes('remote'),
+    );
+    expect(remote.scope).toEqual({
+      kind: 'stated',
+      places: [{ kind: 'city', name: 'Bengaluru', countryCode: 'IN' }],
+    });
+    expect(cases[164].note).not.toContain('borrows');
+    const checked = cases.flatMap((c) =>
+      c.roles.filter((r) => r.locationCheck),
+    );
+    expect(checked.length).toBe(16); // 11 table rows + 5 parity
+    expect(checked.filter((r) => r.locationCheck!.requireSure)).toHaveLength(2); // Kochi, and its parity twin
   });
 });
