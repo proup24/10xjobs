@@ -437,9 +437,10 @@ describe('the post eval', () => {
               {
                 arrangements: ['remote'],
                 places: [],
+                // Same places as the role read (EMEA), another scope kind.
                 scope: {
-                  kind: 'stated',
-                  places: [{ kind: 'country', code: 'ZZ' }],
+                  kind: 'hinted',
+                  places: [{ kind: 'region', code: 'EMEA' }],
                 },
               },
             ],
@@ -451,6 +452,9 @@ describe('the post eval', () => {
       { index: 0 },
     );
     const report = summarizePosts([score]);
+    expect(score.roleFacts[0].facts.openingPlaces?.correct).toBe(1);
+    expect(Object.values(report.roleFacts.bars).every(Boolean)).toBe(true);
+    expect(report.roleFacts.blockedBy).toEqual([]);
     expect(report.roleFacts.locationCheck).toMatchObject({
       checked: 1,
       pass: false,
@@ -482,6 +486,8 @@ describe('the post eval', () => {
       { index: 0 },
     );
     const report = summarizePosts([score]);
+    expect(Object.values(report.roleFacts.bars).every(Boolean)).toBe(true);
+    expect(report.roleFacts.blockedBy).toEqual([]);
     expect(report.roleFacts.locationCheck.checked).toBe(1);
     expect(report.roleFacts.locationCheck.pass).toBe(false);
     expect(report.roleFacts.locationCheck.failed[0]).toMatchObject({

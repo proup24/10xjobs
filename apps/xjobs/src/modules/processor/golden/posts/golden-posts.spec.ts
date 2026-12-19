@@ -136,6 +136,7 @@ describe('the post golden set', () => {
       c.roles.filter((r) => r.locationCheck),
     );
     expect(checked.length).toBe(16); // 11 table rows + 5 parity
+    expect(checked.every((r) => r.reviewed === true)).toBe(true);
     expect(checked.filter((r) => r.locationCheck!.requireSure)).toHaveLength(2); // Kochi, and its parity twin
   });
 });
