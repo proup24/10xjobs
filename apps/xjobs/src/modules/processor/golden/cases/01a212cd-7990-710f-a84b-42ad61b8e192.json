@@ -1,0 +1,48 @@
+{
+  "id": "01a212cd-7990-710f-a84b-42ad61b8e192",
+  "input": {
+    "title": "Senior DevOps Engineer",
+    "description": "Senior DevOps Engineer\n\n\nCompany Overview\n\nAt Allia Health, the umbrella organization for Southend Pharmacy, Brello Health, and Woven, we don’t just follow industry trends—we redefine them. Our mission is to commoditize anti-aging solutions, making them affordable and accessible to the average consumer—not just the wealthy. By offering customized and cost-effective wellness products that follow cost-containment models, we aim to improve people’s quality of life and meet them wherever they are on their health journey.\n\n\nSalary & Location\n\n * Salary Range: €45,000–60,000\n * Location: Ideally located in Madeira, remote in Portugal, or remote in a Portuguese timezone-friendly location\n\n\nJob Summary\n\nThe Senior DevOps Engineer will play a key role in scaling and securing Allia Health Group’s cloud infrastructure and operations. Reporting to the Principal Cloud & Security Ops Engineer, this role focuses on automation, observability, and operational resilience across production systems. The successful candidate will ensure high availability, performance, and security of services, while mentoring engineers and promoting modern DevOps practices.\n\n\nKey Responsibilities\n\n * Design, implement, and manage CI/CD pipelines with integrated security controls.\n * Build and maintain infrastructure using Infrastructure-as-Code (Terraform, Ansible, or equivalents).\n * Oversee containerized environments with Kubernetes and Docker in production.\n * Implement observability tools for monitoring, alerting, and logging.\n * Optimize cloud infrastructure for scalability, performance, and cost efficiency.\n * Automate repetitive operational tasks to improve reliability and reduce downtime.\n * Collaborate with development teams to embed DevOps best practices across the stack.\n * Participate in on-call rotations and incident response to ensure operational continuity.\n\n\nRequired Qualifications\n\n * Ideal Degree(s): BSc or MSc in Computer Science, Cloud Computing, or a related field\n * Experience: 4–7 years in DevOps, InfraOps, or cloud engineering roles\n * Must-Have:\n * Strong experience with Google Cloud (AWS/Azure acceptable)\n * Hands-on expertise with Kubernetes, Docker, and container orchestration\n * Proficiency with IaC tools (Terraform, Ansible, or equivalents)\n * Experience managing CI/CD pipelines (GitHub Actions, GitLab CI, or equivalents)\n * Strong background in observability tools (e.g., Prometheus, Grafana, ELK stack)\n * Familiarity with networking fundamentals, load balancing, and secure configurations\n * Hands-on experience with incident response and system troubleshooting\n\n\nPreferred Qualifications\n\n * Preferred: Google Cloud; Looker; Vertex AI; UiPath; N8N; CI/CD with GitHub & Google Cloud; React; PostgreSQL; Docker; Kubernetes; and other role-adjacent tools. Candidates with AWS experience are welcome but Google Cloud is preferred.\n\n\nPhysical Requirements\n\n * Working in Madeira in a shared office space, remote in Portugal, or remote in a Portuguese timezone-friendly location.\n * Flexibility to shift portions of the day to increase timezone overlap with US CST timezone.\n\n\nBenefits\n\nPaid time off, EOR contract, quarterly bonuses.\n\n\n\nEqual Opportunity Employer Statement\n\nAllia Health Group is an Equal Opportunity Employer. We celebrate diversity and are committed to creating an inclusive environment for all employees. All qualified applicants will receive consideration for employment without regard to race, color, religion, gender, gender identity or expression, sexual orientation, national origin, genetics, disability, age, or veteran status.\n\nIf you have any questions or require accommodations during the application process, please contact [email]."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["onsite", "remote"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Madeira",
+            "countryCode": "PT"
+          }
+        ],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        },
+        "timezones": [
+          {
+            "fromUtc": 0,
+            "toUtc": 0
+          }
+        ]
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "onsite",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

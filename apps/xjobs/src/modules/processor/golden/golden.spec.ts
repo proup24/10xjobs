@@ -39,8 +39,8 @@ describe('golden set', () => {
     expect(byId('316').companyLocation).toEqual([
       { kind: 'city', name: 'London', countryCode: 'GB' },
     ]);
-    // "Toronto, Ontario (Hybrid/Remote)": the office, no stated scope.
-    expect(byId('1537').openings?.[1].scope.kind).toBe('unstated');
+    // "Toronto, Ontario (Hybrid/Remote)": the office limits the remote hire too.
+    expect(byId('1537').openings?.[1].scope.kind).toBe('stated');
     // Company places are labelled only where v4 judged a place a mention.
     expect(byId('7398')).not.toHaveProperty('companyLocation');
     expect(byId('7319').companyLocation).toEqual([]);
@@ -77,6 +77,42 @@ describe('golden set', () => {
     expect(scopeOf('01a1e5bc-31dc-75e2-8b6f-59bfffeb807c')).toEqual([
       { kind: 'stated', places: countries('IE') },
     ]);
+  });
+
+  it('holds the one place rule labels', () => {
+    const scopeOf = (id: string) =>
+      cases.find((c) => c.id === id)?.expected.openings?.map((o) => o.scope);
+    expect(scopeOf('1197')).toEqual([
+      {
+        kind: 'stated',
+        places: [{ kind: 'city', name: 'Cologne', countryCode: 'DE' }],
+      },
+    ]);
+    expect(scopeOf('1537')?.[1]).toEqual({
+      kind: 'stated',
+      places: [{ kind: 'city', name: 'Toronto', countryCode: 'CA' }],
+    });
+    expect(scopeOf('10807')).toEqual([
+      {
+        kind: 'stated',
+        places: [{ kind: 'city', name: 'New York', countryCode: 'US' }],
+      },
+    ]);
+    expect(scopeOf('01a1e963-0761-76d9-b008-71711697731b')?.[0].kind).toBe(
+      'unstated',
+    );
+    const checked = cases.filter((c) => c.locationCheck);
+    expect(checked.map((c) => c.id)).toEqual(
+      expect.arrayContaining([
+        '01a284bc-e04a-74be-9c7c-79f1cba6e892',
+        '01a27930-4d44-7787-83b1-5feefa53fe90',
+        '10807',
+        'parity-1',
+        'parity-5',
+      ]),
+    );
+    // 16 table rows (14 new files, plus 10807 and 01a27f7d-… marked) + 5 parity
+    expect(checked.length).toBe(21);
   });
 
   it('every case input has only title and description', () => {
@@ -220,10 +256,12 @@ describe('convertGoldenCase', () => {
       expect(convertGoldenCase(structuredClone(c))).toEqual(c);
   });
 
-  it('holds all 100 cases in the converted shape', () => {
-    expect(cases).toHaveLength(100);
+  it('holds all 119 cases in the converted shape', () => {
+    expect(cases).toHaveLength(119);
     for (const c of cases) {
       expect(c.expected).not.toHaveProperty('mainStack');
+      // The one place rule's location cases label only openings; nothing scores their stack.
+      if (c.locationCheck && c.expected.requirements === undefined) continue;
       expect(Array.isArray(c.expected.requirements)).toBe(true);
       const years = c.expected.yearsRequired;
       expect(years === null || typeof years === 'object').toBe(true);

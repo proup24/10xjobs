@@ -1,0 +1,60 @@
+{
+  "id": "01a284c1-31a4-709b-92fd-2aeeebeabcf9",
+  "input": {
+    "title": "Staff Machine Learning Engineer",
+    "description": "At Evolve, we’re on a mission to make vacation rental easy for everyone. Our high-performing, customer-obsessed team runs on curiosity, communication, and accountability—working together to create exceptional experiences for our owners and guests. Whether solving big challenges, delivering outstanding results, or celebrating wins, we approach every day with purpose and passion. If you’re ready to join a mission-driven company where every teammate has the opportunity to thrive, Evolve might just be the place for you.\n\n\n\nWhy this role\n\n\n\nEvolve's Data Product team builds data and machine-learning products that improve owner acquisition and retention, pricing, revenue performance, and how teams make decisions. We're hiring a Staff Machine Learning Engineer to own how those models get to production and stay there: the training and inference systems, the deployment and monitoring patterns, and the engineering standards the rest of the team builds on.\n\n\n\nYou'll be Evolve's first and most senior ML engineer. You'll turn working models into durable production systems: design feature and training pipelines, batch and online inference, deployment, monitoring, and retraining; integrate models into products and operating workflows; and measure adoption and business impact. You'll be a key decision-maker on ML infrastructure strategy, choosing what we build, what we buy, and what we standardize on. You'll partner with data scientists on the modeling itself, including forecasting, price-elasticity, and optimization work for pricing and revenue, and on LLM-based products.\n\n\n\nThis is a hands-on individual-contributor role for someone who wants to set technical direction, not just execute it. You'll define pragmatic engineering standards for a lean data science team, mentor engineers and data scientists, and partner closely with Product, Engineering, Data Engineering, Revenue Management, and business leaders. The mix of initiatives will shift with company priorities; end-to-end ownership and measurable business use will not. This role reports to Anto Kajajian.\n\n\n\nWhat You'll Do\n\n\n\n\n\n\n * Build and operate ML systems end to end: data and feature pipelines, training and evaluation, batch or online inference, deployment, monitoring, retraining, failure handling, and iteration after launch.\n * Define how ML ships at Evolve: the patterns for packaging, deploying, versioning, monitoring, and retraining models on Snowflake, dbt, Python, AWS, and our Kubernetes-based deployment stack, plus the CI/CD, logging, and observability standards (GitHub, Sumo Logic) the team builds on.\n * Shape ML infrastructure strategy as a key decision-maker: evaluate build-versus-buy options, choose platform components, and set the roadmap for how the team's production footprint grows.\n * Productionize LLM-based products: evaluation harnesses, guardrails, cost and latency management, and the operating patterns that keep them reliable after launch.\n * Lead the technical direction and hands-on delivery of one or two prioritized ML initiatives at a time.\n * Translate business opportunities into clear technical approaches, success measures, and plans for adoption and impact evaluation.\n * Partner with data scientists on forecasting, price-elasticity, and optimization models for pricing and revenue decisions, owning the path from prototype to production and instrumenting the experiments that measure impact.\n * Establish reusable standards for testing, reproducibility, versioning, observability, documentation, and responsible model operation; review designs and code across the team.\n * Partner with Product, Engineering, Data Engineering, Revenue Management, and other business owners to make technical tradeoffs and integrate models into products and operating workflows.\n * Mentor engineers and data scientists, raise the team's engineering judgment, and create leverage beyond your own projects while remaining hands-on.\n   \n   \n   \n   \n   \n   \n\nWhat Makes You a Great Fit\n\n\n\n\n\n\n * Typically 8+ years building and operating production ML or data-intensive systems, with several of those years owning systems that business decisions depended on.\n * Evidence of Staff-level scope: you have led ML systems from idea through sustained production use, set technical direction beyond one project, and created leverage for other engineers and data scientists.\n * Expert Python and strong software engineering fundamentals: testing, code review, CI/CD, packaging, dependency management, and observability. Strong SQL and comfort working with large datasets in a cloud warehouse.\n * Experience designing and running production ML systems: training pipelines, batch or online inference, deployment, monitoring, retraining, incident response, and iteration after launch.\n * Hands-on experience with cloud infrastructure (AWS or equivalent), containers and orchestration (Kubernetes or equivalent), and the tradeoffs involved in choosing and operating ML platform components.\n * Enough modeling and evaluation judgment to be a real partner to data scientists: offline and online evaluation, leakage, drift, and basic experiment design.\n * Ability to connect technical decisions to business outcomes and communicate tradeoffs clearly to technical, product, business, and executive audiences.\n * A self-directed, collaborative working style: you can prioritize across a broad problem space, receive and give direct feedback, influence without formal authority, and remain hands-on in a lean, remote team.\n   \n   \n   \n   \n   \n   \n\nHelpful Experience\n\n\n\n\n\n\n * Snowflake, dbt, feature stores, model registries, workflow orchestration, and practical MLOps or model-governance patterns.\n * LLM evaluation, retrieval-augmented generation, agents, or cost and latency optimization for LLM products in production.\n * Demand forecasting, dynamic pricing, revenue management, price-elasticity estimation, causal inference, or optimization.\n * Marketplace, travel, hospitality, or another domain where models influence high-frequency operating decisions.\n * Standing up ML infrastructure or platform patterns at a company that did not have them yet.\n * An advanced degree in a quantitative field, or equivalent depth demonstrated through applied work.\n   \n   \n   \n   \n   \n   \n\nCompensation\n\n\n\nAnnual base salary range: $160,000–$208,000, depending on relevant experience. This role is also eligible for equity and a variable annual bonus based on both company and individual performance.\n\n\n\nLocation\n\n\n\nAll Evolve team members must live in one of our approved locations by their first day. We can hire from anywhere in the U.S. except D.C. and Hawaii. Some positions may also have restrictions based on compensation in the following states: California, Maryland, New York, Pennsylvania, Rhode Island, and Washington. If you live in Colorado, you can work remotely anywhere in the state, at our downtown Denver office, or a hybrid of both! If you're planning to move soon, please let us know, and we'll be happy to review your application again.\n\n\n\nCalifornia Applicant Privacy Policy | Evolve\n\n\n\nHow We Reward Evolvers\n\n\n\nWe’re intentional about offering benefits that empower every Evolver to thrive both professionally and personally because they’re more than perks—they’re investments in our customer-obsessed, high-performing team.\n\n\n\nWe believe in treating others as they want to be treated, providing benefits that deliver real value, and challenging the status quo to meet the diverse needs of our team. Whether it’s helping you take care of your health, plan for the future, or celebrate life’s milestones, our offerings are designed to support you every step of the way.\n\n\n\n\n\n\n * Financial Wellness: Industry-competitive pay, equity in the company, and a 401(k) with a 4% immediate vesting match.\n * Family Support: 16-18 weeks of paid parental leave for birthing parents and 10 weeks for non-birthing parents, plus infertility coverage.\n * Health & Wellness: Comprehensive medical, dental, and vision plans, with 100% employer-paid dental and vision for individual coverage, a low-cost medical option, 10 free mental health visits, and pet insurance.\n * Time to Recharge: Generous PTO, RTO (for full-time exempt employees), sick leave, holidays, and a personal holiday to celebrate what matters most to you.\n * Travel Perks: Annual Evolve travel credit after one year and discounts on stays at all Evolve properties.\n * Growth Opportunities: World-class onboarding programs, learning, and development resources to help you grow your impact.\n * Connection: Employee Resource Groups celebrating our diverse communities at Evolve.\n   \n   \n   \n   \n   \n   \n\nHow We Work Together\n\n\n\nWith our core values as our guide, every Evolver helps shape the company we want to work for and the people we want to be. We’ve cultivated a culture of collaboration, care, and responsibility that we can all be proud of, and we’re excited to see what you’ll bring as your authentic self.\n\n\n\nStill curious about who we are and what we do? Read more about our business and our culture at evolve.com.\n\n\n\nEEO\n\n\n\nAt Evolve, we are committed to diversity and inclusion. As an equal opportunity employer, all qualified candidates will be considered for employment without regard to race, color, creed, religion, age, sex or gender (including pregnancy, childbirth, lactation and related medical conditions), gender identity or gender expression, sexual orientation, marital status, national origin, ancestry, citizenship status, military service or veteran status, physical or mental disability, or any other legally protected characteristic. Evolve participates in e-Verify for all positions.\n\n\n\nIf you have a disability or special need that requires accommodation at any point in the hiring process, please let your recruiter know."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote"],
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
+      },
+      {
+        "arrangements": ["remote", "hybrid"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Denver",
+            "countryCode": "US"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "US"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "hybrid",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

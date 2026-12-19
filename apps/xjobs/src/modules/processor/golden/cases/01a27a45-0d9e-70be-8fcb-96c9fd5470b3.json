@@ -1,0 +1,48 @@
+{
+  "id": "01a27a45-0d9e-70be-8fcb-96c9fd5470b3",
+  "input": {
+    "title": "Principal Architect",
+    "description": "Principal Architect\n\nHybrid Seattle preferred\n\nFull-Time\n\n\nWe're hiring a Principal Architect to reinvent how legal work gets done in the age of AI.\n\n\n\n\n\nBoundless is a Series C legal tech company based in Seattle, backed by Foundry Group (Brad Feld) and Silver Lake. We operate in 10+ countries and have helped over 100,000 people and companies navigate immigration. We build tech-powered immigration solutions for two audiences: corporate HR teams managing high volumes of employer-sponsored cases, and individuals navigating family and naturalization cases. We have in-house lawyers and are building a world-class AI-powered services firm.\n\n\n\n\n\nAnthropic is not coming for this. Immigration is vertical, regulated, and workflow-deep, and we are racing to build the defining AI product in the\n\ncategory.\n\n\n\nWhy this role exists\n\nWe are rebuilding our software platform and engineering infrastructure from the ground up, and we need a Principal Architect to lead that transformation and set the technical vision that ties it together.\n\n\n\nYou will have a real customer base and a real platform - and the autonomy to reshape both - on day one. We are looking for someone who loves the speed and impact of startups, but wants their work to be immediately scaled on day one.\n\n\n\nImmigration is complex, with endless edge cases and global scale. We are building intelligent automation, orchestration, and decision-making to support the agentification of legal workflows, with the checks and balances required to ensure accuracy in a regulated domain and to enable the lawyers who ultimately own legal decisions. The challenge is systems and data infrastructure that can handle this complexity without sacrificing accuracy, observability, or speed, at the scale required to reliably serve thousands of people every year.\n\n\n\nWe are looking for someone who can hold the whole technical picture: the platform, the AI layer, the data infrastructure, the engineering infrastructure - and how they interact. Someone who makes hard calls, thinks in years not months, and partners with our engineering team to build a durable, world-class AI platform that helps millions of people achieve their immigration dreams.\n\n\n\nWe are a remote-first team with a small in-person office in Seattle. Our ideal applicant is based in Seattle and will be in the office two-days per week, although we are open to fully remote for the right person.\n\n\n\nWhat you will do\n\n * Own the platform architecture end to end: service boundaries, API design, multi-tenancy, data modeling, and the shift to agent-orchestrated legal work.\n * Design the AI layer: how LLMs, retrieval systems, and structured tools connect to case data; how we evaluate quality; how we handle failure modes that matter in a regulated domain.\n * Build and own foundational agent infrastructure that product teams use to deploy, monitor, and manage agents independently.\n * Define how context is structured and managed: what gets persisted, how customer and session state is scoped, and how agents share or isolate domain knowledge.\n * Build agents that handle legal tasks, communications, data hygiene, payments, and the full operational surface of an immigration case, from intake to government submission to resolution.\n * Define how data moves, from transactional systems to the warehouse to the operational tooling case managers and legal teams rely on every day.\n * Transition our engineering infrastructure into a software factory, overhauling dev processes, systems, tools, and culture in partnership with product and engineering.\n * Be the senior technical voice in design reviews and hard tradeoff conversations. Write architecture decision records that give the team durable context.\n * Mentor engineers on architectural thinking by doing the work visibly and giving direct feedback on design proposals.\n * Ship code and lead from the front.\n   \n   \n   \n   \n\n\nWho you are\n\n * You have 10+ years in engineering, with meaningful time as a principal, staff, CTO, or architect-level IC. You have owned real architectural decisions on production systems people depend on.\n * You think in systems. You can hold the platform, the AI layer, the data infrastructure, and the business constraints in your head at once and see where they don't line up.\n * You are a builder. You set new benchmarks for output and want a role where you ship with autonomy and speed, with immediate impact on thousands of existing customers. Not a role where you wait for consensus or others to write the code.\n * You move fast by making decisions quickly, not by cutting corners. You know the difference between a reversible call and one that will cost the team six months to unwind.\n * You have shipped AI into production. You have views on retrieval, evaluation, latency, and where LLMs break down, and you know when to use AI and when another tool is the right call.\n * You have taste. You can build systems where agents and humans work in harmony without overbuilding.\n * You write well. The most durable output of this role is documentation that helps engineers make the right call when you are not in the room.\n * You have worked in a domain where correctness has consequences: legal, healthcare, financial services, or public safety. You understand why accuracy and auditability are non-negotiable.\n   \n   \n   \n   \n\n\nGood signals, not requirements\n\n * You have worked at both large and small companies and have a preference for small. You understand speed and impact but also know what matters at scale.\n * Founder or CTO experience.\n * Experience with workflow automation, case management, or document processing pipelines.\n * Prior work with vector search, semantic retrieval, or document understanding systems at production scale.\n   \n   \n   \n   \n\n\n\nCompensation\n\nAt Boundless, we believe compensation is more than just a paycheck. We invest in our team’s health, flexibility, and future:\n\n\n\nSalary\n\n * Seattle Base Pay Range: $236k - $275k\n * Our Approach: The applicable base pay range will depend on what ultimately is determined to be the candidate’s primary work location, complexity and responsibility of role, job duties/requirements, and relevant experience and skills.\n   \n   \n   \n   \n\nHealth & Wellness\n\n * Comprehensive Coverage: Robust medical, dental, and vision insurance.\n * Financial Protection: Life insurance, plus short- and long-term disability coverage.\n * Well-being: Access to holistic health benefits and wellness programs.\n   \n   \n   \n   \n\nTime Off & Flexibility\n\n * Work Flexibility: Hybrid and remote work options.\n * Unlimited PTO and generous Leave policies\n   \n   \n   \n   \n\nFinancial Security\n\n * Retirement: A 401(k) plan with a competitive company match."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["hybrid", "remote"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Seattle",
+            "countryCode": "US"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Seattle",
+              "countryCode": "US"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "hybrid",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

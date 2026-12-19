@@ -1,0 +1,42 @@
+{
+  "id": "01a1f34b-be46-7171-a559-2b15e1aa8210",
+  "input": {
+    "title": "Data Engineer",
+    "description": "Job Title: Senior Data Engineer\n\n\n\nLocation: Remote (Preference for Hybrid in McLean, VA)\n\n\n\nContract Type: Long-Term Contract\n\n\n\nOpenings: 2\n\n\n\nExperience Level: 4–5+ Years\n\n\n\nIndustry Domain: Banking & Financial Services / Big 4 Consulting\n\n\n\nOverview\n\n\n\nWe are seeking two experienced Data Engineers to join a long-term consulting engagement supporting a major banking institution through a high-profile, large-scale merger integration. You will design, build, and optimize enterprise data pipelines to reconcile, migrate, and harmonize financial data across disparate legacy and modern platforms.\n\n\n\nKey Responsibilities\n\n\n\n\n * Architect and implement robust batch and streaming ETL/ELT pipelines using PySpark and Databricks to handle large-scale financial datasets.\n * Design, build, and optimize data warehouse models and storage layers in Snowflake.\n * Lead data integration, transformation, and migration efforts to consolidate core banking and entity relationship data (ERM/CDM frameworks).\n * Perform data validation, reconciliation, and audit trail implementations to ensure regulatory compliance and data integrity throughout the merger.\n * Partner with enterprise architecture, consulting leads, and client engineering teams to automate pipelines, troubleshoot bottlenecks, and improve query performance.\n   \n   \n   \n   \n\nTechnical Qualifications\n\n\n\n\n * Core Experience: 4–5+ years of dedicated data engineering experience, preferably within financial services, banking, or enterprise consulting environments.\n * Data Processing & Analytics: Strong proficiency in PySpark, Apache Spark, and Databricks for large-scale data transformation.\n * Data Warehousing: Hands-on expertise building schemas, optimizing queries, and managing workloads in Snowflake.\n * Data Modeling: Solid understanding of ERM (Entity Relationship Management / Enterprise Reference Data), relational data modeling, and data migration strategies.\n * Languages & Scripting: Advanced Python and SQL.\n * Cloud & DevOps: Familiarity with AWS or Azure cloud environments, version control (Git), and CI/CD deployment workflows.\n   \n   \n   \n   \n\nLogistics & Work Arrangement\n\n\n\n\n * Location: Remote-friendly. Strong preference for candidates willing to work a hybrid schedule on-site at the client’s McLean, VA office.\n * Contract Duration: Long-term engagement (multi-year program scope)."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote"],
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "McLean",
+              "countryCode": "US"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "contract",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

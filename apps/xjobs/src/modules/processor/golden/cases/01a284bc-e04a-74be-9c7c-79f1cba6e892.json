@@ -1,0 +1,48 @@
+{
+  "id": "01a284bc-e04a-74be-9c7c-79f1cba6e892",
+  "input": {
+    "title": "AI Developer",
+    "description": "All open roles\n\n\n\nCareers at PropertySuite\n\n\n\nAI Developer Platform: Owner Portal, AgentSuite, PartnerSuite, TenantSuite and Admin\n\n\n\nIf you still code everything by hand, this is not your seat. Ship features across a live platform with AI-native speed, and propose the package you want.\n\n\n\nDubai or remote\n\n\n\n\n * Full-time or project\n * Next.js + Supabase\n * Propose your package\n   \n   \n   \n   \n\nApply now All roles\n\n\n\nThe opportunity\n\n\n\nWhy this seat\n\n\n\nis different.\n\n\n\nPropertySuite is live, not a prototype: five suites on one codebase and one database, with real owners, tenants, service partners and agents using it daily. Next.js, Supabase with row level security, Stripe, a WhatsApp AI layer and a large body of Dubai market data.\n\n\n\nThe work is end to end. A short brief becomes a scoped feature, a pull request, a verified result and a merge, with screenshots on desktop and mobile and the access rules checked as more than one role before anyone calls it done.\n\n\n\nWe do not care how fast you type. We care how much you ship, how little of it comes back, and whether the person after you can read it.\n\n\n\nCompensation is the unusual part: you propose the package. Tell us what you want and what you will deliver for it, and we will tell you straight whether it works.\n\n\n\nWhat you will do\n\n\n\n\n * Ship features end to end: scope, build, prove it works, hand over a pull request that can be merged in minutes.\n * Keep the integration layer healthy: the WhatsApp AI, mail and drive sync, scheduled jobs, payment webhooks and the market data sync.\n * Treat access rules as part of the feature, not as an afterthought. Every change is checked as at least two roles.\n * Keep quality measurable: type checks, tests and security advisories clean before a merge, not after a bug report.\n   \n   \n   \n   \n\nWho you are\n\n\n\n\n * Genuinely AI-native. You already build this way and can show what came out of it.\n * Strong with Next.js and Postgres. Supabase and row level security specifically are a real plus.\n * Able to work from a short brief without a specification being written for you.\n * Honest about what is verified and what is assumed. That distinction matters more here than speed.\n * Fluent English. Dubai or remote, as long as the overlap with Dubai hours works.\n   \n   \n   \n   \n\nWhat you get\n\n\n\nFull time or project based. We have an internal yardstick and will tell you plainly where your proposal lands against it.\n\n\n\nPropose your package\n\n\n\n\n * You propose: base, project rate or a mix, and what you commit to deliver for it.\n * We answer straight: accepted, or a counter with the reason. No drawn out process.\n * Performance linked components are possible if you want more upside and less fixed pay. Say so in your proposal.\n   \n   \n   \n   \n\nThere is no published band for this seat on purpose: the range between someone who ships weekly and someone who does not is larger than any band we could print. Your package is confirmed in writing before you start.\n\n\n\nVisa sponsorship\n\n\n\n\n * As a licensed company we sponsor and process your UAE work visa, from paperwork to issuance. That part is on us.\n   \n   \n   \n   \n\nGrowth path\n\n\n\n\n * Tech Lead once you own the platform day to day: shipped features, clean security checks, every suite working.\n * A switch option after six months between full time and project based, in either direction, if the shape of the work changes.\n   \n   \n   \n   \n\nHow we hire\n\n\n\nFast, transparent, no black box.\n\n\n\n01\n\n\n\nApply\n\n\n\nShort form, CV, and ideally a one-minute intro video so we get to know you, not just your paper.\n\n\n\n02\n\n\n\nTalk to us\n\n\n\nOne focused interview, plus a small practical task where the role calls for it.\n\n\n\n03\n\n\n\nClear answer, fast start\n\n\n\nYou always know where you stand. On a yes, we handle your work visa end to end.\n\n\n\nApplying for: AI Developer\n\n\n\nApply now.\n\n\n\nShort form. We review everything personally and get back to you quickly.\n\n\n\nLeave this field empty\n\n\n\nFull name\n\n\n\nEmail\n\n\n\nPhone / WhatsApp\n\n\n\nLinkedIn (or upload a CV below)\n\n\n\nUpload your CV (PDF or Word, max 4 MB)\n\n\n\nWhere are you based today?Select…UAE, resident visaUAE, visit visaOutside UAE\n\n\n\nYour GitHub profile link\n\n\n\nLink to a project of yours that is live\n\n\n\nHow many years have you been building with LLM APIs?Select…NoneLess than 1 year1-2 years3+ years\n\n\n\nYour monthly salary expectation in AED\n\n\n\nIn Supabase, what restricts which rows a logged-in user can read?Select…Keeping the API keys in environment variablesRow Level Security policiesEdge FunctionsDatabase indexes\n\n\n\nCan you overlap at least 4 hours a day with Dubai working hours?Select…YesNo\n\n\n\nIntro video link (optional, one minute is plenty)\n\n\n\nReferred by someone? (their name, must be given now to count)\n\n\n\nI consent to Propertysuite L.L.C-FZ processing my personal data for this recruitment process, including sharing my application with verified partners where a role matches my profile. I understand that an AI tool (Anthropic, USA) may assist the team with a first assessment of my CV and application; it only makes suggestions, no application is rejected automatically, and every hiring decision is made by a person. If I accepted marketing cookies, a hashed conversion signal (never my CV or application content) is shared with Meta to measure job advertising. See our privacy policy.Send me updates about my application on WhatsApp. Optional. Reply STOP at any time to stop.\n\n\n\nFast, transparent process. You always know where you stand.\n\n\n\nKnow someone who might be interested?\n\n\n\nIf someone you refer joins and stays, there is a AED 2,000 referral bonus for you, paid after the six-month probation. They must name you in their application, not retroactively."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["onsite", "remote"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Dubai",
+            "countryCode": "AE"
+          }
+        ],
+        "scope": {
+          "kind": "anywhere",
+          "places": []
+        },
+        "timezones": [
+          {
+            "fromUtc": 4,
+            "toUtc": 4
+          }
+        ]
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "onsite",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}
