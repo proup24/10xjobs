@@ -114,6 +114,18 @@ export function modelOutputSchema(options: ListOptions) {
 }
 
 /**
+ * What the model answers for a listing: the document under one field, which
+ * the engine unwraps. With the 15 fields at the top level, the model broke the
+ * JSON after `techStack` in about a fifth of calls and wrote it all again
+ * (docs/superpowers/specs/2026-12-17-listing-single-field-design.md).
+ */
+export function listingAnswerSchema(options: ListOptions) {
+  return z.strictObject({ facts: buildModelOutput(options) });
+}
+
+export type ListingAnswer = z.infer<ReturnType<typeof listingAnswerSchema>>;
+
+/**
  * Keywords strict structured output does not accept everywhere. They only
  * constrain values, and the full zod schema still validates every answer
  * locally, so dropping them from the sent schema loses no checking: a

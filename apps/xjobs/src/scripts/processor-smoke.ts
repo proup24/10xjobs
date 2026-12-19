@@ -25,7 +25,7 @@ import type { PostingInput } from 'src/modules/processor/models/types';
 import { systemPrompt } from 'src/modules/processor/prompts/prompt';
 import {
   type ListOptions,
-  modelOutputSchema,
+  listingAnswerSchema,
 } from 'src/modules/processor/schema';
 import { SEED } from 'src/modules/processor/vocab/seed-data';
 import { LIST_NAMES } from 'src/modules/processor/vocab/lists';
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
 
   const extraction = await model.generate(POSTING, {
     systemPrompt: systemPrompt(),
-    schema: modelOutputSchema(options),
+    schema: listingAnswerSchema(options),
   });
   const { meta } = extraction;
   console.log(

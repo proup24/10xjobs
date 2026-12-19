@@ -6,7 +6,7 @@ import type { PostingInput } from '../models/types';
 import type { Vocabulary } from '../repositories/vocab.repository';
 import { needsReview } from '../rules/validate';
 import { FakeExtractionModel, MemoryVocabRepository } from '../testing/fakes';
-import { DESCRIPTION, generatorOutput, mf } from '../testing/generator-output';
+import { DESCRIPTION, listingAnswer, mf } from '../testing/generator-output';
 import { AttemptLog } from './attempt-log';
 import {
   ExtractionFailed,
@@ -52,7 +52,7 @@ describe('ExtractionPipeline', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     vocabulary = await new MemoryVocabRepository().snapshot();
     log = new AttemptLog('job-1');
-    extraction = new FakeExtractionModel(() => generatorOutput(), EXT);
+    extraction = new FakeExtractionModel(() => listingAnswer(), EXT);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -72,7 +72,7 @@ describe('ExtractionPipeline', () => {
 
   it('retries a schema failure with its errors, then fails', async () => {
     extraction = new FakeExtractionModel(
-      () => generatorOutput({ seniority: mf('wizard') }),
+      () => listingAnswer({ seniority: mf('wizard') }),
       EXT,
     );
 
@@ -80,12 +80,12 @@ describe('ExtractionPipeline', () => {
 
     expect(error).toBeInstanceOf(ExtractionFailed);
     expect((error as ExtractionFailed).errors.join('\n')).toContain(
-      'seniority.value',
+      'facts.seniority.value',
     );
     expect(extraction.calls).toHaveLength(3);
     expect(extraction.calls[0].req.retryErrors).toBeUndefined();
     expect(extraction.calls[1].req.retryErrors?.join('\n')).toContain(
-      'seniority.value',
+      'facts.seniority.value',
     );
     expect(steps()).toEqual([
       ['generation', 'invalid'],
@@ -98,9 +98,7 @@ describe('ExtractionPipeline', () => {
     let n = 0;
     extraction = new FakeExtractionModel(
       () =>
-        n++ < 2
-          ? generatorOutput({ seniority: mf('wizard') })
-          : generatorOutput(),
+        n++ < 2 ? listingAnswer({ seniority: mf('wizard') }) : listingAnswer(),
       EXT,
     );
 
@@ -133,7 +131,7 @@ describe('ExtractionPipeline', () => {
       ],
     };
     extraction = new FakeExtractionModel(
-      () => generatorOutput(n++ === 0 ? badStrictness : {}),
+      () => listingAnswer(n++ === 0 ? badStrictness : {}),
       EXT,
     );
 
@@ -160,7 +158,7 @@ describe('ExtractionPipeline', () => {
   it('roleKind and isSoftwareEngineeringRole inconsistent: both unsure, needsReview', async () => {
     extraction = new FakeExtractionModel(
       () =>
-        generatorOutput({
+        listingAnswer({
           position: mf(
             { roleKind: 'support', title: 'Backend Engineer' },
             'Senior Backend Engineer',
@@ -209,7 +207,7 @@ describe('ExtractionPipeline', () => {
   it('merges two aliases of one technology', async () => {
     extraction = new FakeExtractionModel(
       () =>
-        generatorOutput({
+        listingAnswer({
           techStack: mf({
             requirements: [
               req('.NET Core', null, 'backend'),
@@ -233,7 +231,7 @@ describe('ExtractionPipeline', () => {
   it('merges a standalone copy with a group that collapses to it', async () => {
     extraction = new FakeExtractionModel(
       () =>
-        generatorOutput({
+        listingAnswer({
           techStack: mf({
             requirements: [
               req('AWS', null),
@@ -259,7 +257,7 @@ describe('ExtractionPipeline', () => {
   it('retries a technology listed on its own and in a group, then fails', async () => {
     extraction = new FakeExtractionModel(
       () =>
-        generatorOutput({
+        listingAnswer({
           techStack: mf({
             requirements: [
               req('AWS', null),

@@ -11,7 +11,11 @@ import {
   MemoryVocabRepository,
   sequence,
 } from '../testing/fakes';
-import { DESCRIPTION, generatorOutput } from '../testing/generator-output';
+import {
+  DESCRIPTION,
+  generatorOutput,
+  listingAnswer,
+} from '../testing/generator-output';
 import { AttemptLog } from './attempt-log';
 import { FactAssembler } from './fact-assembler.service';
 import { type GenerationSpec, GenerationService } from './generation.service';
@@ -67,13 +71,39 @@ describe('GenerationService', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('generate sends the listing prompt and schema', async () => {
-    const model = new FakeExtractionModel(() => generatorOutput(), EXT);
+    const model = new FakeExtractionModel(() => listingAnswer(), EXT);
 
     const result = await service(model).generate(input, vocabulary, log);
 
     expect(result.ok).toBe(true);
     expect(model.calls[0].req.systemPrompt).toBe(systemPrompt());
     expect(steps()).toEqual([['generation', 'ok']]);
+  });
+
+  it('generate unwraps facts before assembling', async () => {
+    const model = new FakeExtractionModel(() => listingAnswer(), EXT);
+
+    const result = await service(model).generate(input, vocabulary, log);
+
+    if (!result.ok) throw new Error(result.errors.join('; '));
+    expect(result.assembled.doc.seniority.value).toBe('senior');
+    expect(result.assembled.doc).not.toHaveProperty('facts');
+  });
+
+  it('generate retries a bare document with feedback that names facts', async () => {
+    const model = new FakeExtractionModel(
+      sequence<unknown>(generatorOutput(), listingAnswer()),
+      EXT,
+    );
+
+    const result = await service(model).generate(input, vocabulary, log);
+
+    expect(result.ok).toBe(true);
+    expect(steps()).toEqual([
+      ['generation', 'invalid'],
+      ['generation_retry', 'ok'],
+    ]);
+    expect(model.calls[1].req.retryErrors?.join(' ')).toContain('facts');
   });
 
   it("generateWith sends the spec's prompt and schema and returns its assembly", async () => {
