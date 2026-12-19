@@ -98,5 +98,8 @@
       "value": null,
       "reviewed": true
     }
+  },
+  "locationCheck": {
+    "requireSure": false
   }
 }

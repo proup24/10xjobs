@@ -10,9 +10,13 @@
         "arrangements": ["remote"],
         "places": [],
         "scope": {
-          "kind": "hinted",
+          "kind": "stated",
           "places": [
-            { "kind": "city", "name": "New York", "countryCode": "US" }
+            {
+              "kind": "city",
+              "name": "New York",
+              "countryCode": "US"
+            }
           ]
         }
       }
@@ -125,5 +129,8 @@
       "value": null,
       "reviewed": true
     }
+  },
+  "locationCheck": {
+    "requireSure": false
   }
 }

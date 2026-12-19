@@ -1,0 +1,48 @@
+{
+  "id": "01a1f343-23aa-732e-aab2-eeedf01717ae",
+  "input": {
+    "title": "(Senior) Full-Stack Developer Laravel (m/w/d) München oder Remote",
+    "description": "Deine Aufgaben\n\n\n\nBears with Benefits ist eine schnell wachsende Münchner Marke für Nahrungsergänzung in\n\n\n\nBärchen-Form und Teil der Havea Group. Unsere Produkte vertreiben wir über sechs eigene Shopify-Shops in Europa, zwei in Nordamerika und verschiedene Marktplätze. Der Versand läuft über Fulfillment-Dienstleister mit mehreren globalen Lagerstandorten.\n\n\n\nZusammengehalten wird das von unserer eigenen Unternehmensapplikation auf Basis von\n\n\n\nLaravel: Sie verbindet als zentrale Schnittstelle Shops, ERP (Xentral), Marktplätze und\n\n\n\nLogistik und versorgt über eine REST API unser eigenes Frontend und andere Systeme.\n\n\n\nFür unser IT-Team suchen wir eine:n erfahrene:n Full-Stack Developer mit Schwerpunkt\n\n\n\nLaravel, der oder die diese Applikation technisch mitprägt, Verantwortung für zentrale\n\n\n\nIntegrationen übernimmt und auch im Frontend zu Hause ist.\n\n\n\nSo arbeiten wir\n\n\n\nIn Zeiten von KI-gestütztem und agentenbasiertem Coding liegt für uns der Schwerpunkt\n\n\n\ndarauf, Systeme und Architektur zu verstehen und gute Entscheidungen zu treffen. Wir\n\n\n\nsuchen langfristig stabile Lösungen, statt Probleme nur kurzfristig zu fixen oder mit KI schnelle Lösungen zu bauen, die unsere Software auf Dauer nicht besser machen. Diese Denkweise leben wir im Team – und als Senior prägst du sie aktiv mit.\n\n\n\n\n * Du verantwortest die Weiterentwicklung unserer internen Unternehmensapplikation (Laravel): neue Features, Prozessautomatisierungen und Integrationen zu Shopify, Xentral, Marktplätzen und Fulfillment-Partnern.\n * Du prägst Architektur und Konventionen der Applikation mit und triffst technische Entscheidungen gemeinsam mit der Teamleitung.\n * Du treibst den Ausbau der REST API voran, über die unser eigenes Frontend und andere Systeme angebunden werden.\n * Du arbeitest an unserem React-Frontend mit.\n * Du sorgst für einen stabilen und skalierbaren Betrieb: Queues und Jobs, Performance, Fehleranalyse, Monitoring sowie Laravel- und PHP-Upgrades.\n * Du übersetzt Anforderungen aus Operations, Customer Service und dem Marketing-Team in tragfähige technische Lösungen und stimmst dich mit externen Partnern ab.\n * Du unterstützt unsere Kolleg:innen bei Fragen und Problemen rund um unsere IT-Systeme.\n * Du setzt Qualitätsstandards in Code Reviews, Tests und Dokumentation und unterstützt Kolleg:innen fachlich.\n * Du bekommst eine strukturierte Einarbeitung in unsere Systeme und Prozesse und regelmäßiges Feedback.\n   \n   \n   \n   \n\nDein Profil\n\n\n\nDu hast ein Studium der Informatik, Wirtschaftsinformatik oder eines vergleichbaren Fachs, eine abgeschlossene Ausbildung als Fachinformatiker:in für Anwendungsentwicklung oder eine vergleichbare Qualifikation.\n\n\n\n\n * Du hast mehrjährige Berufserfahrung mit Laravel und PHP in produktiven Systemen.\n * Du hast ein fundiertes Verständnis von PHP, objektorientierter Programmierung und gängigen Design Patterns und weißt, was Laravel im Hintergrund für dich erledigt.\n * Neben dem Backend hast du fundierte Erfahrung im Frontend, idealerweise mit React und TypeScript.\n * Du schreibst sauberen, wartbaren Code, denkst in Architektur statt in Einzelfixes und hast Erfahrung mit automatisierten Tests (z. B. Pest oder PHPUnit), Git-Workflows und Code Reviews.\n * Du hast Erfahrung mit dem Design von REST-APIs und der Integration externer Systeme, inklusive asynchroner Verarbeitung über Queues.\n * Du bewegst dich sicher auf der Kommandozeile und auf Linux-Servern, hast Erfahrung mit Deployments und ein Grundverständnis von CI/CD.\n * Du nutzt KI-Tools wie Claude Code, Cursor oder Copilot routiniert in deinem Entwicklungsalltag. Gleichzeitig verstehst du jede Zeile, die du committest, und kannst Code auch ohne KI schreiben, debuggen und erklären.\n * Du übernimmst Verantwortung für eigene Themen und kommunizierst technische Entscheidungen klar, auch gegenüber Nicht-Techniker:innen.\n * Du sprichst sehr gut Englisch (unsere Unternehmenssprache) und fließend Deutsch.\n   \n   \n   \n   \n\nNice to have: Erfahrung mit Shopify, mit E-Commerce, ERP-Systemen oder Marktplätzen\n\n\n\nsowie tiefergehende Erfahrung mit CI/CD-Pipelines\n\n\n\nUnser Tech-Stack\n\n\n\n\n * Backend: PHP 8.5, Laravel 13, MySQL, Queues & Jobs, REST API mit Laravel Sanctum\n * Frontend: React, Vite\n * Systeme & Integrationen: Shopify (6 Shops in Europa, 2 in Nordamerika), Xentral (ERP)sowie Fremdsysteme unserer Fulfillment-Partner, unserer Marktplätze und Tools\n * Betrieb: Git, Pull Requests und Code Reviews, Zero-Downtime-Deployments mit Deployer\n * KI & Dokumentation: Claude für Entwicklung und Dokumentation; Projekt- und Dokumentationsmanagement in Notion, eng verzahnt mit Claude\n   \n   \n   \n   \n\nUnsere Benefits\n\n\n\n\n * Ein modernes Büro mitten in München mit einem schnell wachsenden, leidenschaftlichen und ambitionierten Team – oder die Möglichkeit, remote zu arbeiten\n * Echte Verantwortung ab dem ersten Tag, eine steile Lernkurve und direkten Einfluss auf unsere komplette Systemarchitektur\n * Ein eigenes Tech-Produkt statt Agenturgeschäft: Du siehst direkt, was dein Code im Tagesgeschäft bewirkt\n * Flache Hierarchien und schnelle Entscheidungen, damit gute Ideen schnell umgesetzt werden\n * Die Freiheit, ein junges, erfolgreiches und schnell wachsendes Unternehmen mitzugestalten\n * 30 Urlaubstage zum Auftanken sowie frei am 24. und 31. Dezember\n * Ein Extra-Benefit deiner Wahl, z. B. Deutschlandticket oder Wellpass\n * Ein leistungsstarker Laptop mit dem Betriebssystem deiner Wahl\n * Regelmäßige Team-Events und gemeinsame Lunches\n * Eine großartige Arbeitskultur mit einem freundlichen Team und einer offenen, positiven Feedbackkultur\n * Leckere Bears-with-Benefits-Produkte\n * Kostenloser Kaffee, Tee, Obst und gelegentlich weitere Snacks\n   \n   \n   \n   \n\nDeine Bewerbung\n\n\n\nBitte schick uns deinen Lebenslauf, deine Gehaltsvorstellung und deinen frühestmöglichen\n\n\n\nEintrittstermin. Ein kurzes Anschreiben, in dem du in eigenen Worten erzählst, was dich an der Stelle reizt, und ein Link zu GitHub oder anderen Code-Beispielen sind gern gesehen, aber kein Muss.\n\n\n\nÜber uns\n\n\n\nBears with Benefits ist ein schnell wachsendes Consumer-Health-Unternehmen mit Sitz in München, das eine moderne, starke Marke in einer der dynamischsten Kategorien des Marktes aufbaut. Gegründet mit dem Anspruch, Health- und Wellbeing-Marken neu zu denken, verbinden wir klares Brand Thinking mit einem starken Fokus auf Impact, Qualität und langfristige Relevanz.\n\n\n\nMit starkem Momentum und ambitionierten Wachstumsplänen befinden wir uns in einer Phase rasanter internationaler Expansion, während wir gleichzeitig unsere Organisation, Prozesse und Leadership-Strukturen kontinuierlich weiterentwickeln. Wir arbeiten unternehmerisch, mit hohem Ownership und schnellen Entscheidungswegen – und schaffen so die Grundlage für ein skalierbares, nachhaltiges Wachstum.\n\n\n\nDiversity, Equity, and Inclusion\n\n\n\nAt Havea, respect for human rights is primarily reflected in the creation of an open, transparent, equitable, and inclusive work environment, where everyone can work safely, express themselves freely, and reach their full potential. Havea is committed to firmly combating all forms of discrimination and harassment, whether direct or indirect. This includes discrimination based on identity and gender, marital status, ethnic origin, physical characteristics, skin color, geographical origin, nationality, social background, economic situation, sensory, cognitive, physical, or mental disabilities, religious or political beliefs, union affiliation, age, professional role, tenure within the company, or any other factor that may undermine human dignity. Havea categorically rejects any behavior that constitutes physical or psychological violence, coercion, or harassment, including all forms of sexual harassment."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["onsite", "remote"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "München",
+            "countryCode": "DE"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "München",
+              "countryCode": "DE"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "onsite",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

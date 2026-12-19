@@ -1,0 +1,42 @@
+{
+  "id": "01a284ba-7a7a-77d5-a0c2-61a388202c51",
+  "input": {
+    "title": "Full Stack AI Agentic Software Engineer / AI Builder",
+    "description": "We are looking for an innovative, hands-on Full Stack AI Agentic Software Engineer / Builder who is passionate about using AI to build software faster, rethink traditional workflows, and turn ideas into practical solutions. This is not a traditional software engineering role. We are looking for someone who embraces AI-assisted development and agentic coding tools, has strong product instincts and design sensibility, and can take an open-ended problem from concept to a working prototype quickly.\n\n\nYou will work closely with the engineering and product leadership team in Atlanta to build modern applications, shared services, AI-powered tools, and workflow automation solutions. You should be comfortable making technical and product decisions, experimenting with new approaches, and iterating based on user feedback.\n\n\nWhat You'll Do\n\n * Build and deliver full-stack applications, AI-powered tools, and agentic workflows using modern AI-assisted development tools.\n * Translate loosely defined business problems and user stories into practical solutions, prototypes, and working software.\n * Leverage AI coding tools such as Claude Code and similar agentic development platforms to accelerate software development.\n * Make thoughtful product, UX/UI, and technical design decisions throughout the development process.\n * Develop reusable components and shared services, including authentication, roles and permissions, data models, migrations, notifications, and integrations.\n * Collaborate with engineering and product leadership to establish development patterns, reusable frameworks, and engineering guardrails.\n * Work across the technology stack, contributing to front-end and back-end development as needed.\n * Reimagine existing manual processes and inefficient applications into intuitive, AI-enabled experiences.\n * Build conversational interfaces, chatbots, AI agents, and intelligent workflow automation where appropriate.\n * Test, troubleshoot, and continuously improve applications for quality, reliability, and usability.\n * Participate in rapid development cycles, demos, and collaborative reviews, incorporating feedback from teammates and business users.\n\n\nWhat Skills and Experience do you need to have?\n\n * 5–10+ years of experience in software development, full-stack engineering, product engineering, or a related technical discipline.\n * Demonstrated hands-on experience using AI-assisted coding and agentic development tools to build functional applications.\n * Strong understanding of modern application development and the ability to make sound technical decisions.\n * Experience with JavaScript/TypeScript, Node.js, React, Next.js, APIs, databases, and modern web application development.\n * Familiarity with AI/LLM platforms, AI agents, prompt engineering, and integrating AI capabilities into applications.\n * Strong product mindset with the ability to understand user needs and translate them into intuitive solutions.\n * Excellent problem-solving skills, curiosity, creativity, and willingness to experiment.\n * Ability to work independently, move quickly, and take ownership from idea through implementation.\n * Strong verbal and written communication skills, with the ability to collaborate effectively with both technical and non-technical stakeholders.\n * Must be comfortable working in a fast-moving environment where requirements evolve and solutions are developed iteratively.\n\n\nPreferred Technical Experience\n\nExperience with some of the following technologies is beneficial:\n\n * AI-assisted development: Claude Code, Cursor, Lovable, AI Studio, and other agentic coding tools.\n * Front End: React, Next.js, JavaScript, TypeScript, modern UI/UX frameworks.\n * Back End: Node.js, serverless functions, REST APIs, integrations.\n * Databases: PostgreSQL, Supabase, data modeling and migrations.\n * AI/Agentic Development: LLM integrations, AI agents, conversational interfaces, workflow automation, and prompt engineering.\n * Cloud/Deployment: Vercel, AWS Lambda, CI/CD, Git, and modern deployment practices.\n\n\nIdeal Candidate Profile\n\nSomeone located in Atlanta, GA where much of the team is based! We are interested in people who are excited about what AI makes possible and are already using these tools to build applications, automate tasks, or bring personal ideas to life. You might be a traditional software engineer who has embraced AI-assisted development, a product-minded engineer, or even someone with a strong design or front-end background who has developed the ability to build full applications using AI tools. Above all, you should be a builder: someone who enjoys solving problems, experimenting with new technologies, creating useful software, and turning ideas into working solutions.\n\n\nCommunication is essential. You must be able to clearly explain your ideas, collaborate with colleagues, and engage confidently with business users.\n\n\nLocation and Travel\n\nAtlanta-based candidates are preferred to support collaboration with the engineering and leadership team. Remote candidates will also be considered, with some travel to Atlanta expected, including an initial in-person kickoff week.\n\n\nIf this opportunity is a good match for your skills and experience as well as your interest, please apply so we can set up a time to speak with you directly and answer any questions you may have."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote"],
+        "places": [],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Atlanta",
+              "countryCode": "US"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

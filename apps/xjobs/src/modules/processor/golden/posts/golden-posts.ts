@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { PostDetail } from '../../../ingest/normalize/record';
 import type { ApplyKind, Verdict } from '../../schema/post-extraction';
 import type { GoldenFacts } from '../golden';
+import type { LocationCheckLabel } from '../location-check';
 
 /**
  * Who confirmed a label: the owner, or Claude's pre-label and Extract
@@ -23,6 +24,8 @@ export interface PostGoldenRole {
   reviewed: boolean;
   /** Who reviewed it; absent means the owner. */
   reviewedBy?: ReviewedBy;
+  /** Set to check this role's opening scopes and time zones exactly. */
+  locationCheck?: LocationCheckLabel;
 }
 
 /** One real LinkedIn post and the labels Extract is scored against. */

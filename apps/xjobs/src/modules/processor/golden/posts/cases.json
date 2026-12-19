@@ -8766,11 +8766,12 @@
               "arrangements": ["remote"],
               "places": [],
               "scope": {
-                "kind": "hinted",
+                "kind": "stated",
                 "places": [
                   {
-                    "kind": "country",
-                    "code": "IN"
+                    "kind": "city",
+                    "name": "Bengaluru",
+                    "countryCode": "IN"
                   }
                 ]
               },
@@ -8808,7 +8809,7 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "location inference (owner ruling 12-09): \"Remote / Bengaluru (Hybrid)\": the placeless remote opening borrows IN (implied) from the same line, hybrid Bengaluru is label; \"US Team Shift Overlap\" takes the US span, UTC-8..-5, on both openings. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
+    "note": "location inference (owner ruling 12-09), restated by the one place rule (owner, 2026-12-19): \"Remote / Bengaluru (Hybrid)\": the remote opening is limited to Bengaluru (stated [city Bengaluru, IN]), hybrid Bengaluru is the office; \"US Team Shift Overlap\" takes the US span, UTC-8..-5, on both openings. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
   },
   {
     "rawItemId": "01a255fb-08d6-729d-95e3-7ff12ed3c7f6",
@@ -8873,5 +8874,1794 @@
       }
     ],
     "note": "location inference (owner ruling 12-09): a stated place wins over a pay clue: \"Location: Remote (India)\" is IN as label, not implied, despite \"Up to ₹35 LPA\". (post job 01a255fb-0a90-753f-b106-0e11fa189c72)"
+  },
+  {
+    "rawItemId": "01a28298-8c96-7720-ace2-336f8ed7f3b3",
+    "sources": [
+      {
+        "id": "7539200443923656704",
+        "url": "https://www.linkedin.com/posts/grace-vilasini-b1203b215_hiring-fullstackdeveloper-fullstackengineer-activity-7539200443923656704-KxLS",
+        "author": {
+          "key": "profile:grace-vilasini-b1203b215",
+          "name": "Grace Vilasini",
+          "profileUrl": "https://www.linkedin.com/in/grace-vilasini-b1203b215?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAADZJ034BQqyGHtojeY5j1ncneK5oL8dF170",
+          "headline": "Recruiter at Switchr Consulting",
+          "type": "person"
+        },
+        "text": "We're Hiring: Full Stack Engineer\nLocation: Kochi, Kerala / Remote\nExperience: 3–5 Years\nWork Timings: 1 PM – 10 PM\nEmployment Type: Full-Time\nWe're looking for a talented Full Stack Engineer with hands-on experience in modern frontend and backend development.\nKey Skills Required:\nPython and/or JavaScript / TypeScript\nReact.js\nREST API Development\nFastAPI / Express / Spring Boot\nSQL / PostgreSQL\nDocker & Microservices\nGoogle Cloud Platform (GCP)\nCI/CD Pipelines & Git\nGood to Have:\nKafka / Pub/Sub\nLLMs, AI APIs & Prompt Engineering\nRAG, MCP & Agentic AI exposure\nWhat We're Looking For:\nStrong problem-solving and development skills.\nExcellent English communication.\nAbility to work independently and collaboratively.\nCandidates from Kerala / Malayali candidates preferred.\nInterested candidates: Share your updated CV via DM or email.\nKnow someone who would be a great fit? Tag them or share this opportunity!\nHiring FullStackDeveloper FullStackEngineer PythonDeveloper ReactDeveloper JavaScriptDeveloper SoftwareJobs KochiJobs KeralaJobs RemoteJobs TechHiring ITJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-17T05:30:57.402Z",
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Full Stack Engineer",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "contractType": "full_time",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite", "remote"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Kochi",
+                  "countryCode": "IN"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Kochi",
+                    "countryCode": "IN"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": true
+        }
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Location: Kochi, Kerala / Remote\" limits the remote hire to Kochi (stated, sure); \"Work Timings: 1 PM – 10 PM\" names no zone, so no time zone; \"Kerala / Malayali candidates preferred\" adds nothing past Kochi. (post job 01a28298-8e62-7509-ab18-1e3ea2067f26)"
+  },
+  {
+    "rawItemId": "01a25af9-ef71-74d9-b624-2fe2d523032c",
+    "sources": [
+      {
+        "id": "7536416474895396864",
+        "url": "https://www.linkedin.com/posts/bscnoida_senioraiengineer-agenticai-generativeai-activity-7536416474895396864-iZ-T",
+        "author": {
+          "key": "company:bscnoida",
+          "name": "Brainsearch Consulting An ISO 9001:2008 Certified Recruitment Consulting Firm",
+          "profileUrl": "https://www.linkedin.com/company/bscnoida/posts",
+          "headline": "1,410 followers",
+          "type": "company"
+        },
+        "text": "WE ARE HIRING!!!\nSENIOR AI ENGINEER, Agentic AI | Generative AI | HR Tech / HCM\nShare your updated CV at: it@brainsearchindia.com\n\nLocation: Pune (Hybrid) / Remote\nOpportunity: US-Based Product Engineering Organisation\n\nABOUT THE OPPORTUNITY\n\nWork with a leading global technology and product engineering organisation specialising in enterprise software, HR technology, digital transformation and AI-powered business solutions. Be part of an innovative team building an AI-native Human Capital Management (HCM) platform, transforming HR operations through intelligent automation, LLM-powered applications and AI agents.\n\nKEY TECHNICAL SKILLS\n\nAgentic AI & Multi-Agent Workflows\nLLM, Generative AI & RAG\nLangGraph / LangChain\nPython & FastAPI\nAWS Bedrock / Anthropic Claude / OpenAI\nVector Databases – pgvector, FAISS, Pinecone\nAPI Integration, PostgreSQL & SQL\nAI Guardrails, Evaluation & Deployment\n\nIDEAL CANDIDATE\n\n6–8 years of relevant engineering experience.\nStrong hands-on experience developing and deploying LLM-powered applications.\nPractical expertise in AI agents, RAG and agent orchestration.\nExperience with HR Tech / HRMS / HRIS / HCM platforms.\nUnderstanding of recruitment, onboarding, payroll and employee lifecycle workflows.\nSeniorAIEngineer AgenticAI GenerativeAI LLM LangGraph LangChain RAG Python FastAPI AWSBedrock HRTech HCM AIAgents PuneJobs RemoteJobs brainsearch socialmedia hiring opentowork #",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-09T13:08:27.462Z",
+        "original": null,
+        "links": {
+          "emails": ["it@brainsearchindia.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Senior AI Engineer, Agentic AI",
+        "applyKinds": ["email"],
+        "contactEmail": "it@brainsearchindia.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "seniority": "senior",
+          "arrangement": "hybrid",
+          "openings": [
+            {
+              "arrangements": ["hybrid", "remote"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Pune",
+                  "countryCode": "IN"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Pune",
+                    "countryCode": "IN"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Location: Pune (Hybrid) / Remote\": one opening, office Pune, the remote hire limited to Pune (stated); \"US-Based Product Engineering Organisation\" describes the client, not the role. (post job 01a25af9-f139-73a3-903b-21817e55830d)"
+  },
+  {
+    "rawItemId": "01a25efa-ac03-70b1-aad2-827fc0c7c6e7",
+    "sources": [
+      {
+        "id": "7536697470790172672",
+        "url": "https://www.linkedin.com/posts/sobhangini-singhdeo-622110302_fullstackdeveloper-fullstackjobs-reactjs-activity-7536697470790172672-RwKU",
+        "author": {
+          "key": "profile:sobhangini-singhdeo-622110302",
+          "name": "Sobhangini Singhdeo",
+          "profileUrl": "https://www.linkedin.com/in/sobhangini-singhdeo-622110302?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAE1CQHoBCzobXpFUIb1I1BOYLB_Abne7LIw",
+          "headline": "Business Development Manager at JP IT STAFFING",
+          "type": "person"
+        },
+        "text": "URGENT HIRING | Full Stack Developer | USA\n\nLocation: USA – Remote / Hybrid / Onsite\nExperience: 0–5 Years\nDuration: 6–12+ Months\nEmployment Type: W2 | C2C | Contract\n\nRequired Skills:\n\n- JavaScript / TypeScript\n- React.js / Angular\n- Node.js\n- HTML5 & CSS3\n- REST APIs\n- SQL / MongoDB\n- Git & GitHub\n- AWS / Azure (Plus)\n\nFresh graduates with strong projects and experienced professionals are welcome!\n\nSend your updated resume:\nsinghdeosuchi@gmail.com\n\nFullStackDeveloper FullStackJobs ReactJS NodeJS JavaScriptJobs SoftwareDeveloper USAHiring ITRecruitment TechJobs RemoteJobs W2Jobs C2CJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-10T07:45:02.104Z",
+        "original": null,
+        "links": {
+          "emails": ["singhdeosuchi@gmail.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "junk",
+      "reason": "other",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [],
+    "note": "one place rule (owner, 2026-12-19): junk (other): an agency's BDM, a personal gmail address, no employer; the USA location line is covered by #170, #172 and #178. (post job 01a25efa-adbc-73d8-a49c-198faf3d906a)"
+  },
+  {
+    "rawItemId": "01a273c8-aade-731c-81a5-134b7052e8ed",
+    "sources": [
+      {
+        "id": "7538152447735828481",
+        "url": "https://www.linkedin.com/posts/saharsh-srivastava-3a454a388_we-are-hiring-agentic-ai-engineer-ai-agents-activity-7538152447735828481-5Su9",
+        "author": {
+          "key": "profile:saharsh-srivastava-3a454a388",
+          "name": "Saharsh Srivastava",
+          "profileUrl": "https://www.linkedin.com/in/saharsh-srivastava-3a454a388?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAF96BawBl1sKYffdlLqx52RBlC_PG5MC29c",
+          "headline": "--Devops Engenier",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING: Agentic AI Engineer | AI Agents & Generative AI\n\nCompany: Infocomm Solutions\nJob Title: Agentic AI Engineer\nDepartment: Artificial Intelligence & Software Engineering\nEmployment Type: Full-Time\nWork Mode: Remote / Hybrid / On-site\nLocation: Ahmedabad, Gujarat, India (Remote applicants across India welcome)\n\nAbout Infocomm Solutions\n\nInfocomm Solutions is looking to build an innovative AI engineering team focused on developing intelligent, autonomous, and agent-driven software solutions.\n\nWe aim to develop next-generation AI applications using advanced Large Language Models (LLMs), multi-agent architectures, intelligent automation, AI-powered workflows, and modern software engineering technologies.\n\nWe are looking for passionate engineers who want to build practical AI products and contribute to the development of scalable, intelligent technology solutions.\n\nPosition: Agentic AI Engineer\n\nWe are seeking an enthusiastic Agentic AI Engineer to design, develop, integrate, and optimize AI agents capable of reasoning, planning, using tools, executing workflows, and collaborating with other agents.\n\nKey Responsibilities\n\n- Design and develop autonomous AI agents and multi-agent systems.\n- Build intelligent AI workflows using LLMs.\n- Integrate OpenAI, Anthropic Claude, and other LLM APIs.\n- Develop AI applications using LangChain and LangGraph.\n- Implement agent orchestration using CrewAI, AutoGen, and similar frameworks.\n- Develop Retrieval-Augmented Generation (RAG) systems.\n- Integrate external APIs, databases, and third-party tools.\n- Implement Model Context Protocol (MCP) integrations.\n- Develop AI assistants and automated business solutions.\n- Build backend services using Python, FastAPI, and REST APIs.\n- Optimize agent performance, reliability, security, and response quality.\n- Collaborate with the engineering team to develop production-ready AI products.\n\nRequired Technical Skills\n\n- Python programming.\n- Large Language Models (LLMs).\n- Agentic AI architectures.\n- LangChain / LangGraph.\n- CrewAI / AutoGen.\n- OpenAI API / Anthropic API.\n- Prompt engineering.\n- RAG and vector databases.\n- API integration.\n- FastAPI and backend development.\n- Git and GitHub.\n- SQL and database fundamentals.\n\nPreferred Skills\n\n- MCP (Model Context Protocol).\n- Multi-agent orchestration.\n- AI tool calling and function calling.\n- FAISS, Pinecone, ChromaDB, or Weaviate.\n- Docker and cloud deployment.\n- AWS, Azure, or Google Cloud.\n- AI evaluation and observability.\n- AI automation and workflow orchestration.\n\nWho Can Apply?\n\n- Freshers with strong practical AI projects.\n- Experienced AI/ML engineers.\n- Python developers transitioning into Agentic AI.\n- Generative AI engineers.\n- Independent AI developers and researchers.\n\nPractical projects and demonstrated technical ability will be valued.\n\nApplication Requirements\n\nInterested candidates should share:\n\n1. Updated resume.\n2. GitHub profile.",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-14T08:06:35.640Z",
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Agentic AI Engineer",
+        "employer": "Infocomm Solutions",
+        "applyKinds": ["unstated"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "ai_engineer",
+          "contractType": "full_time",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Ahmedabad",
+                  "countryCode": "IN"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "IN"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Location: Ahmedabad, Gujarat, India (Remote applicants across India welcome)\": office Ahmedabad, the remote option has its own wider terms, India (stated [country IN]); the post names no address to apply to. (post job 01a273c8-ac95-717c-b85b-ddbed8308c10)"
+  },
+  {
+    "rawItemId": "01a27fd4-62e6-73ec-b989-63d58cb68754",
+    "sources": [
+      {
+        "id": "7538988822911426561",
+        "url": "https://www.linkedin.com/posts/alluri-saidarao-chowdary-aa0332305_hiring-foundingengineer-fullstackengineer-activity-7538988822911426561-Op-Y",
+        "author": {
+          "key": "profile:alluri-saidarao-chowdary-aa0332305",
+          "name": "ALLURI SAIDARAO CHOWDARY",
+          "profileUrl": "https://www.linkedin.com/in/alluri-saidarao-chowdary-aa0332305?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAE3TOpgBzOJFMKq2Yt73RM1618QHYF7oZsU",
+          "headline": "US IT Technical Recruiter | Talent Acquisition Specialist | IT Recruitment | Sourcing & Screening | End-to-End Recruitment",
+          "type": "person"
+        },
+        "text": "Hello Everyone.,\nGood Morning.,\n\nJob Title : Founding Engineer | Resfi AI\nLocation: New York City, NY (Remote initially; Hybrid/In-office transition)\nSalary: $150,000–$300,000 Base + 1–4% Equity\nJob Type: Full-Time\nVisa: OPT and H-1B Transfers Considered\nAbout the Role\nWe are looking for a talented Founding Full-Stack Engineer to help build the next generation of fintech infrastructure from the ground up.\nThis is an opportunity to join an early-stage fintech company in a founding engineering capacity, taking ownership of core product development, financial infrastructure, and AI-powered experiences.\nYou will play a critical role in designing and building scalable systems that power money movement, payments, financial workflows, and intelligent automation. You'll work closely with the founding team, influence technical strategy, and help shape the engineering culture as the company grows.\nKey Responsibilities\nDesign, develop, and ship end-to-end full-stack applications from 0 to 1.\nBuild scalable frontend experiences using React, React Native, and TypeScript.\nDevelop backend services and APIs using Python and modern cloud technologies.\nArchitect financial infrastructure, including money movement, payment integrations, banking APIs, and financial workflows.\nBuild and integrate AI-powered applications, LLMs, RAG pipelines, and agentic AI systems.\nIntegrate third-party banking-as-a-service (BaaS) providers, payment rails, and KYC/AML solutions.\nDesign reliable, secure, and scalable cloud infrastructure using AWS, GCP, or Azure.\nTake ownership of technical architecture, engineering decisions, and product delivery.\nCollaborate with founders and cross-functional teams while helping build and lead the engineering team.\nRequired Qualifications\n5+ years of professional software engineering experience, preferably in full-stack or product engineering.\nStrong experience building and shipping products from 0 to 1.\nHands-on experience across frontend, backend, APIs, and cloud infrastructure.\nProficiency in TypeScript, React, React Native, Python, or similar modern technologies.\nExperience building production-grade applications used by real customers.\nExperience with fintech, financial services, banking infrastructure, lending, card issuing, or money movement systems.\nFamiliarity with LLMs, AI agents, RAG, or agentic workflows.\nStrong product mindset with the ability to work independently and make architectural decisions.\nBachelor's degree in Computer Science, Engineering, or a related technical field\n\nInterested in building fintech infrastructure from the ground up? Apply now or reach out to learn more about this founding engineering opportunity : alluri.saidarao@verizservices.com\n\nHiring FoundingEngineer FullStackEngineer FintechJobs SoftwareEngineer AIEngineer Fintech React TypeScript Python AgenticAI LLM NYCTech StartupJobs EngineeringJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-16T15:30:03.021Z",
+        "original": null,
+        "links": {
+          "emails": ["alluri.saidarao@verizservices.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Founding Full-Stack Engineer",
+        "employer": "Resfi AI",
+        "applyKinds": ["email"],
+        "contactEmail": "alluri.saidarao@verizservices.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "contractType": "full_time",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "New York",
+                  "countryCode": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "New York",
+                    "countryCode": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Location: New York City, NY (Remote initially; Hybrid/In-office transition)\": office New York, the remote phase limited to New York (stated); arrangements remote, hybrid and in-office as written. (post job 01a27fd4-649c-73b6-bf15-aa14e5cc3681)"
+  },
+  {
+    "rawItemId": "01a27e84-9148-756c-9cc4-13bf3209b402",
+    "sources": [
+      {
+        "id": "7538836511991939085",
+        "url": "https://www.linkedin.com/posts/tanisha1497_hiring-enterprisearchitecture-dataarchitect-activity-7538836511991939085-ONfo",
+        "author": {
+          "key": "profile:tanisha1497",
+          "name": "Tanisha Verma",
+          "profileUrl": "https://www.linkedin.com/in/tanisha1497?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAC7_AN4B61cnunOPJRyHmXrfNvI1qFPQnYI",
+          "headline": "IT Recruitment Lead | Technical Recruiter | Global Talent Acquisition | IT Staffing | Contract & Full-Time Hiring | Sourcing & Client Management",
+          "type": "person"
+        },
+        "text": "WE’RE HIRING | MULTIPLE ARCHITECT & AI ENGINEERING ROLES\n\nWe are looking for experienced professionals for multiple architecture and AI opportunities.\n\nOpen Positions\n\n1. Data Architect | 8+ Years\nLocation: Riyadh, Saudi Arabia (On-site preferred; remote candidates considered)\nEnterprise Data Architecture & Data Management\nData Governance, Classification & Modeling\nData Integration, Data Quality & Metadata Management\nNDMO, PDPL\nGood to have: TOGAF, DAMA CDMP, MDM, Data Lakes, Lakehouse.\n\n2. Lead Enterprise Architect | 10+ Years\nLocation: Riyadh, Saudi Arabia (100% On-site)\n5+ years of Enterprise Architecture leadership.\nBusiness Architecture, Capability Mapping & Value Stream Analysis\nEA Governance, Architecture Review Board & EA Roadmaps\nExperience establishing EA Offices.\nMandatory: TOGAF Certification.\nSaudi nationals strongly preferred.\n\n3. Infrastructure & Security Architect | 8+ Years\nLocation: Riyadh, Saudi Arabia (100% On-site)\n3+ years of Security Architecture experience.\nInfrastructure, Multi-Cloud & Hybrid Cloud Architecture\nNetworking, Observability & Cybersecurity\nNCA ECC, PDPL, NDMO\nMandatory: CISSP, CCSP, SABSA or equivalent certification.\nSaudi nationals strongly preferred.\n\n4. Application & Integration Architect | 8+ Years\nLocation: Riyadh, Saudi Arabia (On-site preferred; remote candidates considered)\n3+ years of Application/Integration Architecture.\nEnterprise Application & Integration Architecture\nAPI Management & Enterprise Integration Platforms\nBusiness Process Engines\nGood to have: Microservices, SOA, EDA, ESB, iPaaS, TOGAF.\n\n5. Forward Deployed Engineer – Agentic AI / LLM | 6 Months\nLocation: Dubai / Abu Dhabi, UAE (On-site at customer locations; Dubai office 1–2 days/week)\nAgentic AI, LLMs & RAG\nEmbeddings, Hybrid Search & Reranking\nPython, Azure OpenAI & CI/CD\nClaude Code, Cursor, Codex\nOn-prem LLM Deployment: Qwen, DeepSeek, GLM\nGood to have: Langfuse, LangSmith, OpenTelemetry, OCR, IAM.\n\nLanguage & Eligibility\nEnglish B2+ mandatory for all roles.\nArabic is a plus.\nSaudi nationals strongly preferred for Lead Enterprise Architect and Infrastructure & Security Architect.\n\nInterested candidates: Share your updated resume at tanisha.verma@oaktreecloud.in\n\nPlease mention the relevant Job Title and Location in the email subject line.\n\nFeel free to share these opportunities with your network!\n\nHiring EnterpriseArchitecture DataArchitect LeadEnterpriseArchitect InfrastructureArchitect SecurityArchitect ApplicationArchitect IntegrationArchitect AgenticAI LLM RAG CloudArchitecture TOGAF RiyadhJobs SaudiArabiaJobs DubaiJobs AbuDhabiJobs UAEJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-16T05:24:49.268Z",
+        "original": null,
+        "links": {
+          "emails": ["tanisha.verma@oaktreecloud.in"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Data Architect",
+        "applyKinds": ["email"],
+        "contactEmail": "tanisha.verma@oaktreecloud.in",
+        "facts": {
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite", "remote"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Riyadh",
+                  "countryCode": "SA"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Riyadh",
+                    "countryCode": "SA"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Lead Enterprise Architect",
+        "applyKinds": ["email"],
+        "contactEmail": "tanisha.verma@oaktreecloud.in",
+        "facts": {
+          "seniority": "lead",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Riyadh",
+                  "countryCode": "SA"
+                }
+              ],
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Infrastructure & Security Architect",
+        "applyKinds": ["email"],
+        "contactEmail": "tanisha.verma@oaktreecloud.in",
+        "facts": {
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Riyadh",
+                  "countryCode": "SA"
+                }
+              ],
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Application & Integration Architect",
+        "applyKinds": ["email"],
+        "contactEmail": "tanisha.verma@oaktreecloud.in",
+        "facts": {
+          "roleKind": "software_architect",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite", "remote"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Riyadh",
+                  "countryCode": "SA"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Riyadh",
+                    "countryCode": "SA"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      },
+      {
+        "title": "Forward Deployed Engineer – Agentic AI / LLM",
+        "applyKinds": ["email"],
+        "contactEmail": "tanisha.verma@oaktreecloud.in",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "contractType": "contract",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Dubai",
+                  "countryCode": "AE"
+                },
+                {
+                  "kind": "city",
+                  "name": "Abu Dhabi",
+                  "countryCode": "AE"
+                }
+              ],
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): each role has its own location line. \"Riyadh, Saudi Arabia (On-site preferred; remote candidates considered)\" (Data Architect, Application & Integration Architect): office Riyadh, remote only considered, so the remote hire is limited to Riyadh (stated); the two 100% on-site Riyadh roles and the Dubai / Abu Dhabi role offer no remote, scope unstated, and no role borrows another role's place. (post job 01a27e84-9320-7772-b70d-f1830331d92c)"
+  },
+  {
+    "rawItemId": "01a25d46-742d-73d1-8b68-c4046cb49281",
+    "sources": [
+      {
+        "id": "7536497011806859264",
+        "url": "https://www.linkedin.com/posts/priyanshu-tak-56906a258_opt-activity-7536497011806859264-RYV2",
+        "author": {
+          "key": "profile:priyanshu-tak-56906a258",
+          "name": "Priyanshu Tak",
+          "profileUrl": "https://www.linkedin.com/in/priyanshu-tak-56906a258?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAD9ebKEB65HhvHFjv1rq6q-K7JErxXVXiis",
+          "headline": "Senior Technical Recruiter @ Divine Talent | U.S. IT Recruitment | Talent Acquisition | Candidate Sourcing | Technical Hiring | W2 • Full-Time Hiring",
+          "type": "person"
+        },
+        "text": "We're Hiring: Entry-Level Remote, Hybrid & On-Site IT Opportunities at PwC\n\nPwC is actively hiring for entry-level IT opportunities across the United States. If you're a recent graduate, entry-level professional, or STEM OPT candidate looking to launch your career, we'd love to hear from you.\n\nOpen Positions:\n\n• Machine Learning Engineer\n• Data Analyst\n• Data Engineer\n• Business Analyst\n• Systems Analyst\n• Software Developer\n• Full Stack Developer / Software Engineer\n• Java Developer\n• Python Developer\n• Cloud Engineer\n• DevOps Engineer\n• Cybersecurity Analyst\n• QA Engineer\n\nEligibility Criteria:\n\n0–3 years of experience\nRecent graduates are encouraged to apply\nBachelor's or Master's degree in a relevant field\nValid U.S. work authorization (OPT/STEM OPT, GC, USC, H4-EAD, etc.)\n\nWork Locations:\n\nRemote, Hybrid, and On-Site opportunities are available across the United States.\n(Work model depends on the client and project requirements.)\n\nInterested in applying?\n\nComment \"INTERESTED\" or send your updated resume via DM.\n\nFeel free to Like, Share, Tag, or Refer someone who could be a great fit!\n\nPwC Hiring EntryLevelJobs USAJobs RemoteJobs HybridJobs OnsiteJobs ITJobs TechJobs SoftwareEngineer JavaDeveloper PythonDeveloper DataEngineer DataAnalyst BusinessAnalyst MachineLearning CyberSecurity CloudEngineer DevOps QAEngineer STEMOPT OPT OpenToWork NowHiring",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-09T18:28:28.958Z",
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Machine Learning Engineer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "ml_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Data Analyst",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "other",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Data Engineer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "data_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Business Analyst",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "other",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Systems Analyst",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "other",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Software Developer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Full Stack Developer / Software Engineer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      },
+      {
+        "title": "Java Developer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "backend_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Python Developer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "backend_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Cloud Engineer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "cloud_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "DevOps Engineer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "devops_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Cybersecurity Analyst",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "QA Engineer",
+        "employer": "PwC",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "roleKind": "qa_engineer",
+          "seniority": "junior",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "hybrid", "onsite"],
+              "places": [
+                {
+                  "kind": "country",
+                  "code": "US"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "country",
+                    "code": "US"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Remote, Hybrid, and On-Site opportunities are available across the United States\" applies to every listed role: the remote hire limited to the US (stated [country US]), US offices; entry level (0–3 years). (post job 01a25d46-76a6-7786-aeb4-dbb85bd34c7d)"
+  },
+  {
+    "rawItemId": "01a20d01-6857-728b-87eb-ea65a6bdbd61",
+    "sources": [
+      {
+        "id": "7530906116340367361",
+        "url": "https://www.linkedin.com/posts/mingwei-liu-3a0539268_hiring-remote-fullstackdeveloper-activity-7530906116340367361-rjFd",
+        "author": {
+          "key": "profile:mingwei-liu-3a0539268",
+          "name": "Mingwei Liu",
+          "profileUrl": "https://www.linkedin.com/in/mingwei-liu-3a0539268?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAEGTLegBXsv4DEhK7-SWmiKxSzmUHj3TbrU",
+          "headline": "Associate Consultant @ ADL Group Australia",
+          "type": "person"
+        },
+        "text": "[Date Posted: November 24, 2026]\nWe're hiring for multiple long-term contract roles for our federal government clients\n\n[Remote or Canberra; NV1]\n* Senior Full Stack Developers (x4)\n\n[Canberra only; NV1]\n* Application Support Software Engineers (x2)\n* Senior Business Analyst\n\n[Remote or Canberra; Baseline]\n* Organisational Change Manager\n* Senior Front-End Developer - Astro & Headless CMS\n\nApply via the https://lnkd.in/gP3ST94w or jobs@adlgroup.com.au\n\nIf any of the roles not showing in Linkedin, or want to be considered for future opportunities, contact me or jobs@adlgroup.com.au for further details.\n\nFullStackDeveloper DotNet CSharp Angular Azure DevOps FederalGovernment CanberraJobs SoftwareDeveloper TechJobs GovernmentIT ContractJobs#ApplicationSupport SoftwareEngineer TechSupport PowerShell SQLServer TSQL ITIL AzureDevOps CanberraJobs GovernmentJobs\nBusinessAnalyst SeniorBusinessAnalyst Agile AzureDevOps DigitalTransformation FederalGovernment ICT DigitalTransformation Agile SDLC BusinessAnalysis CanberraJobs GovTech ArtificialIntelligence\nFrontendDeveloper AstroJS TypeScript React WebDevelopment Accessibility HeadlessCMS Contentstack Agile Canberra\nFederalGovernment AustralianGovernment GovernmentJobs ICTJobs ICTCareers TechJobs CanberraJobs\n\nView ADL Group Recent Jobs:\nhttps://lnkd.in/gQ_vWukP",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-11-24T08:12:15.605Z",
+        "original": null,
+        "links": {
+          "emails": ["jobs@adlgroup.com.au"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": ["https://lnkd.in/gP3ST94w", "https://lnkd.in/gQ_vWukP"]
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Senior Full Stack Developer",
+        "applyKinds": ["external_link", "email"],
+        "contactEmail": "jobs@adlgroup.com.au",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "contractType": "contract",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Canberra",
+                  "countryCode": "AU"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Canberra",
+                    "countryCode": "AU"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      },
+      {
+        "title": "Application Support Software Engineer",
+        "applyKinds": ["external_link", "email"],
+        "contactEmail": "jobs@adlgroup.com.au",
+        "facts": {
+          "contractType": "contract",
+          "arrangement": "unstated",
+          "openings": [
+            {
+              "arrangements": ["unstated"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Canberra",
+                  "countryCode": "AU"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Canberra",
+                    "countryCode": "AU"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ]
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Senior Business Analyst",
+        "applyKinds": ["external_link", "email"],
+        "contactEmail": "jobs@adlgroup.com.au",
+        "facts": {
+          "roleKind": "other",
+          "seniority": "senior",
+          "contractType": "contract",
+          "arrangement": "unstated",
+          "openings": [
+            {
+              "arrangements": ["unstated"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Canberra",
+                  "countryCode": "AU"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Canberra",
+                    "countryCode": "AU"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Organisational Change Manager",
+        "applyKinds": ["external_link", "email"],
+        "contactEmail": "jobs@adlgroup.com.au",
+        "facts": {
+          "roleKind": "other",
+          "contractType": "contract",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Canberra",
+                  "countryCode": "AU"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Canberra",
+                    "countryCode": "AU"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": false
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      },
+      {
+        "title": "Senior Front-End Developer - Astro & Headless CMS",
+        "applyKinds": ["external_link", "email"],
+        "contactEmail": "jobs@adlgroup.com.au",
+        "facts": {
+          "roleKind": "frontend_engineer",
+          "seniority": "senior",
+          "contractType": "contract",
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["remote", "onsite"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Canberra",
+                  "countryCode": "AU"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Canberra",
+                    "countryCode": "AU"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner"
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"[Remote or Canberra; NV1]\" and \"[Remote or Canberra; Baseline]\": office Canberra, the remote hire limited to Canberra (stated); \"[Canberra only; NV1]\" states no arrangement, so Canberra is both place and stated scope. (post job 01a20d01-6a02-718d-aec4-12b38e1c96ec)"
+  },
+  {
+    "rawItemId": "01a283a9-5a63-7449-b615-8c45882fd92a",
+    "sources": [
+      {
+        "id": "7539269990865231874",
+        "url": "https://www.linkedin.com/posts/rictika-karati-832622372_hiring-senioraiengineer-agenticai-activity-7539269990865231874-FRmH",
+        "author": {
+          "key": "profile:rictika-karati-832622372",
+          "name": "Rictika Karati",
+          "profileUrl": "https://www.linkedin.com/in/rictika-karati-832622372?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAFxI3CYBp6vqS8mmhHgcTj1YR1siIRyWB4Y",
+          "headline": "Executive-Talent Acquisition at ERM Placement Services (P) Ltd.",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | SENIOR AI ENGINEER – AUTOMATION & AGENTIC AI\n\nERM Placement Services is hiring for one of the Big4!\n\nLocation: Remote / Hyderabad (Preferred)\nExperience: 4–8 Years\n\nKey Skills Required:\n\nStrong Python development experience.\nHands-on experience with Agentic AI, LangGraph and RAG.\nLLM integration, optimization and API integrations.\nAgentic memory, context management and caching.\nAI workflow automation and tool calling.\nLLM observability, tracing, logging and monitoring.\nWorking knowledge of Azure / AWS.\nExperience in end-to-end AI solution development and deployment.\n\nInterested candidates can share their updated CV at:\nrictika@ermrecruits.com\n\nPlease share this opportunity with relevant connections.\n\nHiring SeniorAIEngineer AgenticAI GenerativeAI Python LangGraph RAG LLM AIJobs HyderabadJobs RemoteJobs Big4",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-17T10:07:18.685Z",
+        "original": null,
+        "links": {
+          "emails": ["rictika@ermrecruits.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Senior AI Engineer – Automation & Agentic AI",
+        "applyKinds": ["email"],
+        "contactEmail": "rictika@ermrecruits.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "seniority": "senior",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Hyderabad",
+                    "countryCode": "IN"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Location: Remote / Hyderabad (Preferred)\": a preferred city limits the remote hire (stated [city Hyderabad, IN]); a preferred place is never the office; the client (\"one of the Big4\") is not named. (post job 01a283a9-5c2a-74b8-86f0-3cb39c3b7d0c)"
+  },
+  {
+    "rawItemId": "01a25966-00ba-7639-a86b-9511fa441853",
+    "sources": [
+      {
+        "id": "7536299850250768384",
+        "url": "https://www.linkedin.com/posts/shehroz-siddiquii_hiring-fullstackdeveloper-reactdeveloper-activity-7536299850250768384-yB7M",
+        "author": {
+          "key": "profile:shehroz-siddiquii",
+          "name": "Shehroz Siddiqui",
+          "profileUrl": "https://www.linkedin.com/in/shehroz-siddiquii?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAEoi4kIBkEd3bIfRDEEbRub1iNxzm7vdFeA",
+          "headline": "Talent Acquisition Specialist at Truelancer.com",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | FULL STACK DEVELOPER\nTruelancer Enterprise is looking for an experienced Senior Full Stack Developer with strong expertise in React, TypeScript, Python and Azure DevOps.\nExperience: 8+ Years\nWork Mode: Remote\nInterview Location: Pune (In-person)\nImportant Interview Requirement: All interview rounds will be conducted in person at our Pune office on a single day. Candidates must be available to attend all rounds on that day.\n\nRequired Technical Skills:\nStrong hands-on experience with React, TypeScript and JavaScript.\nBackend development experience using Python.\nStrong knowledge of PostgreSQL, including schema design and query optimisation.\nExperience with Azure DevOps – CI/CD pipelines, repositories and releases.\nStrong understanding of REST API design and integration.\nExperience building and maintaining scalable web applications.\nKey Responsibilities:\nDevelop and maintain front-end applications using React and TypeScript.\nBuild backend services and APIs using Python.\nDesign and optimise PostgreSQL databases and queries.\nManage CI/CD pipelines and deployments using Azure DevOps.\nCollaborate with Product, Design and QA teams.\nConduct code reviews and mentor junior developers.\nTroubleshoot and resolve production issues across the full stack.\nTake ownership of features from development to deployment.\nGood to Have:\nAzure App Service, Azure Functions and Key Vault.\nDocker and Kubernetes.\nAgile/Scrum development experience.\nIdeal Candidate:\nA senior-level developer with proven end-to-end full-stack ownership and experience delivering production-ready applications.\nInterested candidates can share their updated resumes at:\nshehroz.siddiqui@truelancer.com\nDipesh Garg Shakshi Singh Vaibhavi Dubey Shagun Khanna Kanishka Chaudhary\nPlease mention \"Full Stack Developer – React/Python\" in the subject line.\nHiring FullStackDeveloper ReactDeveloper PythonDeveloper TypeScript PostgreSQL AzureDevOps Azure RemoteJobs PuneJobs SoftwareDeveloper ITJobs TruelancerEnterprise",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-09T05:25:01.980Z",
+        "original": null,
+        "links": {
+          "emails": ["shehroz.siddiqui@truelancer.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Senior Full Stack Developer",
+        "employer": "Truelancer Enterprise",
+        "applyKinds": ["email"],
+        "contactEmail": "shehroz.siddiqui@truelancer.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "scope": {
+                "kind": "hinted",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Pune",
+                    "countryCode": "IN"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Work Mode: Remote\" with \"Interview Location: Pune (In-person)\": the in-person interview city stays a clue (hinted [city Pune, IN]), unchanged. (post job 01a25966-026a-7138-afb7-4f1b38fe800f)"
+  },
+  {
+    "rawItemId": "01a27e88-4123-7091-806c-e30a6482d381",
+    "sources": [
+      {
+        "id": "7538831849603903488",
+        "url": "https://www.linkedin.com/posts/kirti-sharma-984964237_hiring-remotejobs-contractjobs-activity-7538831849603903488-06CB",
+        "author": {
+          "key": "profile:kirti-sharma-984964237",
+          "name": "Kirti Sharma",
+          "profileUrl": "https://www.linkedin.com/in/kirti-sharma-984964237?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAADsNYnQBzDoRdlMqMkc9cYL2XU6FbgBR0kQ",
+          "headline": "Human Resources Executive at Aaryavin Services",
+          "type": "person"
+        },
+        "text": "We're Hiring: Senior Full-Stack Engineer (Vue.js / Java)\n\nJob Details:\nRole: Senior Full-Stack Engineer\nEmployment Type: Contract\nWork Mode: 100% Remote\nShift: 2:00 PM – 11:00 PM IST\n\nKey Skills & Requirements:\nStrong hands-on experience with Vue.js 3, TypeScript and Java.\nExpertise in Spring Boot, AWS and microservices architecture.\nExperience with OAuth 2.0 / OIDC authentication and authorization.\nKnowledge of frontend accessibility standards (WCAG).\nHands-on experience with Playwright and Vitest for automated testing.\nExperience in event-driven microservices architecture.\nExposure to AWS EventBridge and event-based integrations.\n\nInterested candidates can share their updated CV at kirti@aaryavinservices.com or DM me.\nFeel free to share this opportunity with relevant connections!\n\nHiring RemoteJobs ContractJobs JavaDeveloper VueJS SpringBoot AWS FullStackDeveloper ITJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-16T05:06:17.668Z",
+        "original": null,
+        "links": {
+          "emails": ["kirti@aaryavinservices.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Senior Full-Stack Engineer",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "kirti@aaryavinservices.com",
+        "facts": {
+          "roleKind": "fullstack_engineer",
+          "seniority": "senior",
+          "contractType": "contract",
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
+              "timezones": [
+                {
+                  "fromUtc": 5.5,
+                  "toUtc": 5.5
+                }
+              ]
+            }
+          ],
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "one place rule (owner labels 2026-12-19): \"Work Mode: 100% Remote\" with \"Shift: 2:00 PM – 11:00 PM IST\": the shift is a required time zone (5.5..5.5) and sets no place, scope unstated. (post job 01a27e88-4349-7391-a55f-3576322efa4b)"
+  },
+  {
+    "rawItemId": "parity-1",
+    "sources": [
+      {
+        "id": "parity-1",
+        "url": "https://www.linkedin.com/posts/parity-1",
+        "author": {
+          "key": "company:example-parity-co",
+          "name": "Example Parity Co",
+          "profileUrl": "https://www.linkedin.com/company/example-parity-co",
+          "headline": "Software company",
+          "type": "company"
+        },
+        "text": "We're Hiring: Full Stack Engineer\nLocation: Kochi, Kerala / Remote\nExperience: 3–5 Years\nWork Timings: 1 PM – 10 PM\nEmployment Type: Full-Time\nWe're looking for a talented Full Stack Engineer with hands-on experience in modern frontend and backend development.\nKey Skills Required:\nPython and/or JavaScript / TypeScript\nReact.js\nREST API Development\nFastAPI / Express / Spring Boot\nSQL / PostgreSQL\nDocker & Microservices\nGoogle Cloud Platform (GCP)\nCI/CD Pipelines & Git\nGood to Have:\nKafka / Pub/Sub\nLLMs, AI APIs & Prompt Engineering\nRAG, MCP & Agentic AI exposure\nWhat We're Looking For:\nStrong problem-solving and development skills.\nExcellent English communication.\nAbility to work independently and collaboratively.\nCandidates from Kerala / Malayali candidates preferred.\nInterested candidates: Share your updated CV via DM or email.\nKnow someone who would be a great fit? Tag them or share this opportunity!\nHiring FullStackDeveloper FullStackEngineer PythonDeveloper ReactDeveloper JavaScriptDeveloper SoftwareJobs KochiJobs KeralaJobs RemoteJobs TechHiring ITJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": null,
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Full Stack Engineer",
+        "applyKinds": ["connect_dm_comment"],
+        "contactEmail": null,
+        "facts": {
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite", "remote"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Kochi",
+                  "countryCode": "IN"
+                }
+              ],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "Kochi",
+                    "countryCode": "IN"
+                  }
+                ]
+              },
+              "timezones": []
+            }
+          ]
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": true
+        }
+      }
+    ],
+    "note": "parity 1 with cases/parity-1.json"
+  },
+  {
+    "rawItemId": "parity-2",
+    "sources": [
+      {
+        "id": "parity-2",
+        "url": "https://www.linkedin.com/posts/parity-2",
+        "author": {
+          "key": "company:example-parity-co",
+          "name": "Example Parity Co",
+          "profileUrl": "https://www.linkedin.com/company/example-parity-co",
+          "headline": "Software company",
+          "type": "company"
+        },
+        "text": "Full-Stack Engineer — Product\n\nLocation: New York, NY\n\nAbout Us\n\nSavant is transforming how healthcare and life sciences organizations unlock the value trapped in unstructured medical data. Our platform combines cutting-edge large language models (LLMs) with domain-specific quality controls to convert free-text clinical records into structured, analysis-ready data — efficiently, accurately, and at scale. We work with leading institutions across healthcare, life sciences, and research, supporting faster studies, sharper insights, and better care. Backed by Roivant (NASDAQ: ROIV), Savant is built for organizations that see structured data not just as an output, but as a foundation for innovation.\n\nThe Opportunity\n\nWe’re looking for a Full-Stack Engineer with special affection for frontend work. This role will own and improve the Savant’s user-facing surfaces. You’ll turn complex clinical-research workflows into interfaces that feel legible, fast, and trustworthy, while also contributing to the services and systems behind them.\n\nYou’ll have substantial ownership of frontend architecture, interaction patterns, and product polish.\n\nSavant is based in NYC, and this role is remote-eligible. Preference will be given to candidates able to come to work in NYC.\n\nSome Things You Might Work On\n\n\n * Turn complex technical and clinical workflows into clear, approachable product experiences\n * Develop reusable frontend components and establish consistent interaction patterns across the product\n * Improve application responsiveness, accessibility, reliability, and perceived performance\n * Design stateful and asynchronous workflows using Cloudflare Workers, Durable Objects, queues, and related patterns\n * Build and extend APIs and backend services that support product functionality\n * Implement real-time progress, background-job, notification, and collaboration experiences\n * Improve frontend testing, observability, release processes, and error handling\n * Participate in customer feedback sessions and use what you learn to improve the product\n * Help define a high bar for product quality, usability, and visual polish\n   \n   \n\nWhat We’re Looking For\n\n\n * 3+ years of professional software engineering experience, or equivalent evidence of strong production work\n * Strong TypeScript, HTML, and CSS skills\n * Strong product judgment, attention to the details, and excellent taste\n * Experience building modern, component-based web applications\n * Working knowledge of APIs, backend services, data persistence, and asynchronous application patterns\n   \n   \n\nBonus Points For\n\n\n * Experience with React or another modern frontend framework\n * Experience with Cloudflare Workers, Durable Objects, edge runtimes, or serverless application patterns\n * Backend experience with Python, SQL, or relational databases\n * Experience with healthcare, scientific, or other sensitive and data-intensive products\n * Experience in an early-stage startup or small, fast-moving product team\n   \n   \n\nWhy Join Us\n\n\n * Visible Ownership: Shape the primary interfaces through which customers experience Savant\n * Product Influence: Help define not only how features are built, but how they should work\n * Full-Stack Growth: Go deep on frontend development while expanding into services and distributed systems\n * Close Collaboration: Work directly with product, clinical, AI, and backend partners\n * Mission-Driven Work: Make sophisticated clinical-data technology genuinely useful to the people who depend on it\n   \n   \n\nBase salary for this role will be determined during the interview process and will vary based on multiple factors, including but not limited to prior experience, relevant expertise, current business needs, and market conditions. The expected base salary for the role will generally be between $150,000 to $200,000 per year, with meaningful equity. The final salary offered may be outside this range based on individual circumstances and business and market conditions.\n\nBase salary if hired is only part of the total compensation package, which, depending on the position, may also include other components such as discretionary bonuses and Company-sponsored benefit programs.\n\nThis position is at-will and Savant reserves the right to modify base salary (as well as any other discretionary payment or compensation program) at any time, including for reasons related to individual performance and business and market conditions.\n\nSavant provides equal employment opportunities to all employees and applicants for employment and prohibits discrimination and harassment of any type without regard to race, color, religion, age, sex, national origin, disability status, genetics, protected veteran status, sexual orientation, gender identity or expression, or any other characteristic protected by federal, state or local laws.",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": null,
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Full-Stack Engineer — Product",
+        "applyKinds": ["unstated"],
+        "contactEmail": null,
+        "facts": {
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "scope": {
+                "kind": "stated",
+                "places": [
+                  {
+                    "kind": "city",
+                    "name": "New York",
+                    "countryCode": "US"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "parity 2 with cases/parity-2.json"
+  },
+  {
+    "rawItemId": "parity-3",
+    "sources": [
+      {
+        "id": "parity-3",
+        "url": "https://www.linkedin.com/posts/parity-3",
+        "author": {
+          "key": "company:example-parity-co",
+          "name": "Example Parity Co",
+          "profileUrl": "https://www.linkedin.com/company/example-parity-co",
+          "headline": "Software company",
+          "type": "company"
+        },
+        "text": "AI Developer\n\nAll open roles\n\n\n\nCareers at PropertySuite\n\n\n\nAI Developer Platform: Owner Portal, AgentSuite, PartnerSuite, TenantSuite and Admin\n\n\n\nIf you still code everything by hand, this is not your seat. Ship features across a live platform with AI-native speed, and propose the package you want.\n\n\n\nDubai or remote\n\n\n\n\n * Full-time or project\n * Next.js + Supabase\n * Propose your package\n   \n   \n   \n   \n\nApply now All roles\n\n\n\nThe opportunity\n\n\n\nWhy this seat\n\n\n\nis different.\n\n\n\nPropertySuite is live, not a prototype: five suites on one codebase and one database, with real owners, tenants, service partners and agents using it daily. Next.js, Supabase with row level security, Stripe, a WhatsApp AI layer and a large body of Dubai market data.\n\n\n\nThe work is end to end. A short brief becomes a scoped feature, a pull request, a verified result and a merge, with screenshots on desktop and mobile and the access rules checked as more than one role before anyone calls it done.\n\n\n\nWe do not care how fast you type. We care how much you ship, how little of it comes back, and whether the person after you can read it.\n\n\n\nCompensation is the unusual part: you propose the package. Tell us what you want and what you will deliver for it, and we will tell you straight whether it works.\n\n\n\nWhat you will do\n\n\n\n\n * Ship features end to end: scope, build, prove it works, hand over a pull request that can be merged in minutes.\n * Keep the integration layer healthy: the WhatsApp AI, mail and drive sync, scheduled jobs, payment webhooks and the market data sync.\n * Treat access rules as part of the feature, not as an afterthought. Every change is checked as at least two roles.\n * Keep quality measurable: type checks, tests and security advisories clean before a merge, not after a bug report.\n   \n   \n   \n   \n\nWho you are\n\n\n\n\n * Genuinely AI-native. You already build this way and can show what came out of it.\n * Strong with Next.js and Postgres. Supabase and row level security specifically are a real plus.\n * Able to work from a short brief without a specification being written for you.\n * Honest about what is verified and what is assumed. That distinction matters more here than speed.\n * Fluent English. Dubai or remote, as long as the overlap with Dubai hours works.\n   \n   \n   \n   \n\nWhat you get\n\n\n\nFull time or project based. We have an internal yardstick and will tell you plainly where your proposal lands against it.\n\n\n\nPropose your package\n\n\n\n\n * You propose: base, project rate or a mix, and what you commit to deliver for it.\n * We answer straight: accepted, or a counter with the reason. No drawn out process.\n * Performance linked components are possible if you want more upside and less fixed pay. Say so in your proposal.\n   \n   \n   \n   \n\nThere is no published band for this seat on purpose: the range between someone who ships weekly and someone who does not is larger than any band we could print. Your package is confirmed in writing before you start.\n\n\n\nVisa sponsorship\n\n\n\n\n * As a licensed company we sponsor and process your UAE work visa, from paperwork to issuance. That part is on us.\n   \n   \n   \n   \n\nGrowth path\n\n\n\n\n * Tech Lead once you own the platform day to day: shipped features, clean security checks, every suite working.\n * A switch option after six months between full time and project based, in either direction, if the shape of the work changes.\n   \n   \n   \n   \n\nHow we hire\n\n\n\nFast, transparent, no black box.\n\n\n\n01\n\n\n\nApply\n\n\n\nShort form, CV, and ideally a one-minute intro video so we get to know you, not just your paper.\n\n\n\n02\n\n\n\nTalk to us\n\n\n\nOne focused interview, plus a small practical task where the role calls for it.\n\n\n\n03\n\n\n\nClear answer, fast start\n\n\n\nYou always know where you stand. On a yes, we handle your work visa end to end.\n\n\n\nApplying for: AI Developer\n\n\n\nApply now.\n\n\n\nShort form. We review everything personally and get back to you quickly.\n\n\n\nLeave this field empty\n\n\n\nFull name\n\n\n\nEmail\n\n\n\nPhone / WhatsApp\n\n\n\nLinkedIn (or upload a CV below)\n\n\n\nUpload your CV (PDF or Word, max 4 MB)\n\n\n\nWhere are you based today?Select…UAE, resident visaUAE, visit visaOutside UAE\n\n\n\nYour GitHub profile link\n\n\n\nLink to a project of yours that is live\n\n\n\nHow many years have you been building with LLM APIs?Select…NoneLess than 1 year1-2 years3+ years\n\n\n\nYour monthly salary expectation in AED\n\n\n\nIn Supabase, what restricts which rows a logged-in user can read?Select…Keeping the API keys in environment variablesRow Level Security policiesEdge FunctionsDatabase indexes\n\n\n\nCan you overlap at least 4 hours a day with Dubai working hours?Select…YesNo\n\n\n\nIntro video link (optional, one minute is plenty)\n\n\n\nReferred by someone? (their name, must be given now to count)\n\n\n\nI consent to Propertysuite L.L.C-FZ processing my personal data for this recruitment process, including sharing my application with verified partners where a role matches my profile. I understand that an AI tool (Anthropic, USA) may assist the team with a first assessment of my CV and application; it only makes suggestions, no application is rejected automatically, and every hiring decision is made by a person. If I accepted marketing cookies, a hashed conversion signal (never my CV or application content) is shared with Meta to measure job advertising. See our privacy policy.Send me updates about my application on WhatsApp. Optional. Reply STOP at any time to stop.\n\n\n\nFast, transparent process. You always know where you stand.\n\n\n\nKnow someone who might be interested?\n\n\n\nIf someone you refer joins and stays, there is a AED 2,000 referral bonus for you, paid after the six-month probation. They must name you in their application, not retroactively.",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": null,
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI Developer",
+        "applyKinds": ["unstated"],
+        "contactEmail": null,
+        "facts": {
+          "arrangement": "onsite",
+          "openings": [
+            {
+              "arrangements": ["onsite", "remote"],
+              "places": [
+                {
+                  "kind": "city",
+                  "name": "Dubai",
+                  "countryCode": "AE"
+                }
+              ],
+              "scope": {
+                "kind": "anywhere",
+                "places": []
+              },
+              "timezones": [
+                {
+                  "fromUtc": 4,
+                  "toUtc": 4
+                }
+              ]
+            }
+          ]
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "parity 3 with cases/parity-3.json"
+  },
+  {
+    "rawItemId": "parity-4",
+    "sources": [
+      {
+        "id": "parity-4",
+        "url": "https://www.linkedin.com/posts/parity-4",
+        "author": {
+          "key": "company:example-parity-co",
+          "name": "Example Parity Co",
+          "profileUrl": "https://www.linkedin.com/company/example-parity-co",
+          "headline": "Software company",
+          "type": "company"
+        },
+        "text": "Applied AI Engineer\n\nAbout Block Labs\n\n\n\nBlock Labs is a premier technology studio operating at the bleeding edge of Web3, Artificial Intelligence, and iGaming. We don't just ship features; we engineer high-scale, production-grade platforms that power the next generation of digital products.\n\n\n\nWe are a collective of senior engineers, product strategists, and builders who refuse to compromise on architecture. Whether we are designing autonomous multi-agent AI systems, building decentralized financial infrastructure, or architecting high-frequency iGaming platforms, our standard is excellence.\n\n\n\nWe move fast, but we build for the long term. If you are looking to work alongside a team that values deep technical expertise, thoughtful system design, and product ownership, Block Labs is where you belong.\n\n\n\nThe Role\n\n\n\nWe are investing in governed AI agents that work directly with our customers and internal teams. Data & Intelligence now sits at the centre of several products we are developing, and the platform we have built is ready to carry more advanced intelligence: real-time decisioning, predictive modelling, and governed AI agents.\n\n\n\nThis role reflects that shift. Our decision engine is governed by a formal decision register: over 100 decisions across 15 platform modules, spanning real-time risk gates, reward and engagement orchestration, payment routing, treasury alerting, and responsible gambling interventions. Humans set objectives, budgets and approval gates; AI and ML models author, score, simulate and optimise within them; the engine executes deterministically inside approved boundaries and logs everything. As an AI Engineer on the Intelligence team, you are the product engineer of the data and agent platform. You build production agents that answer real business questions and, as they earn autonomy, act with real customers and real money: grounded, auditable, secured against adversarial input, and gated by human approval where the stakes demand it. And you build the intelligence underneath and around them: the models and analyses that power decisions, and the dashboards where the business sees and steers everything, on a platform where a wrong decision can move money and every decision must be reconstructable.\n\n\n\nKey Responsibilities:\n\n\n\nYour first deliverable is a production SQL BI analyst agent: a Slack-native agent that answers business questions with governed SQL over the analytical warehouse, with validated queries, sanity-checked results, and cited evidence behind every number. From there, the role balances four crafts in roughly equal measure: AI agents, machine learning, data science, and the dashboards and surfaces that expose them.\n\n\n\nAI Agents\n\n\n\n\n * Build and own analyst agents end to end: Slack-native agents that translate natural-language business questions into governed SQL over the analytical warehouse, answer executive P&L questions, post daily health briefings, and explain metric movements with data-backed root cause analysis; guarded by SQL and schema validation, result sanity checks, and cross-checks of daily metrics against canonical reporting views.\n * Extend into customer-facing agents: intent triage and routing, retrieval-grounded (RAG) responses over versioned knowledge bases with strict abort-and-escalate fallbacks, multi-turn conversational state machines, localized brand voice, and escalation logic; integrated with our helpdesk and CRM platforms (webhook ingestion, session lifecycle management, intent metadata tagging, automated escalation tickets with pre-packaged tool context).\n * Build the risk-stratified tool layer between agents and back-office APIs: read-only context-gathering tools, information-first validation before any action, multi-turn confirmation workflows, and a per-tool switch that moves low-risk mutations from lead approval to fully autonomous execution as evidence accumulates. Harden agents against adversarial input: prompt injection screening, confidence-threshold freezes on sensitive intents, silent security escalation paths, and defences against tool misuse and data exfiltration.\n * Build agents up the autonomy ladder using LangGraph, the Anthropic Agent SDK / Model Context Protocol (MCP), or equivalent orchestration frameworks. Engineer the closed feedback loop (corrections capture, proven-query and semantic memory), decision audit logging, and evaluation harnesses, including regression suites proving new tools or intents introduce zero degradation to existing paths.\n   \n   \n   \n   \n\nMachine Learning\n\n\n\n\n * Build and productionise the models behind the platform's decision signals: churn, lifetime value, and bonus-sensitivity models for engagement; composite player risk scores across identity, payment, gameplay, bonus, and network signals; collusion, bot-play, and multi-accounting detection; and anomaly detection for treasury and payments.\n * Ship models as governed signals, not notebooks: versioned, SLA'd contracts with the decision engine and your agents, with freshness, drift, and calibration monitoring and automated retraining paths, served across real-time (Kafka/MSK), near-real-time, and batch (ClickHouse) tiers.\n   \n   \n   \n   \n\nData Science\n\n\n\n\n * Own multi-vector withdrawal risk scoring: per-vector scores with cited rationale and confidence, evidence-aware aggregation, and automatic re-scoring when late evidence lands.\n * Codify business rules with domain owners and keep policy auditable: translate policy into deterministic, configurable rules; simulate and backtest every rule or threshold change against historical data before activation; design holdouts and control groups to measure true uplift; and run the deep-dive analyses that feed both your agents and the executive team.\n   \n   \n   \n   \n\nDashboards & Surfaces\n\n\n\n\n * Build the supervisor and approval surfaces for your agents: review queues with one-click action proposal cards for high-risk mutations, searchable session replay exposing prompts, model outputs, reasoning chains, and tool calls, and a structured grading module whose output feeds evaluation and fine-tuning datasets.\n * Design and ship the dashboards through which the business consumes your work: decision audit views, agent performance dashboards (correction rate, failure rate, decision volume by rule and vector), risk review queues, and KPI views built with the BI team, moving dashboarding toward AI-assisted anomaly detection and explanation.\n   \n   \n   \n   \n\nAbout You:\n\n\n\n\n * 4+ years of experience in software, data science, or machine learning engineering, including 1+ years building LLM-powered agents in production: tool use and function calling, structured outputs, retrieval and memory, and multi-step orchestration with frameworks such as LangGraph or the Anthropic Agent SDK.\n * You have shipped a production RAG system and can talk concretely about grounding, chunking and retrieval quality, hallucination control, and when to refuse to answer.\n * You treat customer-facing agents as an attack surface: you can explain how you would defend against prompt injection, tool-call abuse, and data leakage through model outputs.\n * Production ML lifecycle ownership: feature engineering, training, serving, monitoring, and retraining. Fraud, risk, or abuse detection experience is a strong signal: imbalanced classes, adversarial users, and cost-asymmetric decisions.\n * Statistical rigour: experiment design, holdouts and control groups, uplift measurement, and score calibration; you can defend a threshold choice to a compliance officer as comfortably as to an engineer.\n * Evaluation discipline for non-deterministic systems: you have built evaluation harnesses and regression suites and caught quality drift before your users did.\n * Strong Python for production services, comfort in TypeScript for the review and approval surfaces you will ship, and strong SQL skills on columnar analytical databases (ClickHouse preferred).\n * Able to take your own work to a stakeholder-ready surface: review queues, approval interfaces, dashboards, and lightweight internal apps, using a front-end framework or tools such as Streamlit. You do not wait for another team to make your work visible.\n * Experience designing systems where model outputs feed deterministic execution, keeping that boundary clean (models score, suggest, and draft; governed logic decides), with LLM observability and tracing (Langfuse, LangSmith, or similar) and ownership of what you ship, including when it breaks.\n   \n   \n   \n   \n\nNice to Have\n\n\n\n\n * Experience in iGaming or other high-trust, transaction-intensive environments where security, fraud prevention, auditability, traceability, data integrity, and robust operational controls are core engineering requirements.\n * Helpdesk or CS-platform integration experience (Intercom, Zendesk, or similar): webhooks, conversation APIs, agent-assist, or full automation.\n * Exposure to blockchain or crypto-native transaction flows, including on-chain data, wallet clustering, or stablecoin settlement.\n * Experience with constrained optimisation, bandits, or reinforcement learning applied within hard business constraints (budgets, caps, exclusion lists).\n * Experience with rule engines or decision-management systems, and Slack app development.\n * Event-driven and streaming experience: Kafka or MSK consumers, idempotent processing, and failure handling.\n   \n   \n   \n   \n\nHow We Work\n\n\n\n\n * Fully remote with asynchronous-first communication. EU timezone overlap is preferred.\n * Small, high-autonomy Intelligence team within the Data function. You report to the Head of Data and coordinate with the AI, BI, and Infrastructure Teams and, for customer-facing agents, with the Head of CS and the product squads whose platforms your agents serve.\n * Architecture decisions are documented and debated. You will participate in design reviews and own your domain decisions.\n * Autonomy is earned by evidence. Models and agents start in propose-only, human-gated mode and graduate one level at a time, backed by simulation and outcome data.\n * We build for multi-tenant scale from day one. What you ship for one operator must absorb the next without additional engineering effort.\n   \n   \n   \n   \n\nWhat kind of culture can I expect?\n\n\n\nMature, mission-driven, and low-ego. We value clarity over noise, outcomes over theatrics, and pace without chaos. If you’re one of the smartest minds in your craft and want to build with other experts, you’ll feel at home here.",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": null,
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Applied AI Engineer",
+        "applyKinds": ["unstated"],
+        "contactEmail": null,
+        "facts": {
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
+              "timezones": []
+            }
+          ]
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "parity 4 with cases/parity-4.json"
+  },
+  {
+    "rawItemId": "parity-5",
+    "sources": [
+      {
+        "id": "parity-5",
+        "url": "https://www.linkedin.com/posts/parity-5",
+        "author": {
+          "key": "company:example-parity-co",
+          "name": "Example Parity Co",
+          "profileUrl": "https://www.linkedin.com/company/example-parity-co",
+          "headline": "Software company",
+          "type": "company"
+        },
+        "text": "Analytics Engineer (HealthCare Enterprise) | Full Remote | €40K - €60K\n\nOne of the companies we work with at Joppy is looking for an engineer who wants to take agentic AI to production on a real project. A hybrid profile between data, infrastructure and backend.\n\n\nThe project\n\nAn internal agentic platform at a large US healthcare enterprise that automates analytical exploration to detect fraud, waste and abuse on claims data. The agents are already running in production on-premise, and the immediate focus is migrating the platform to Azure with Claude and continuing to improve the system.\n\nIt’s a new client that will evaluate the team closely: what counts is professionalism, communication, quality, speed and the real use of AI.\n\n\nWhat you’ll do\n\n✅ Extend and improve the multi-agent system: agent logic, tools and how agents reach each data source\n\n✅ Take part in the migration from on-premise to Azure with Claude\n\n✅ Work with several data sources, keeping data access reliable, secure and well documented\n\n✅ Contribute to the team’s Scrum process: refine, estimate, deliver and demo\n\n✅ Communicate progress and risks clearly to a distributed client team\n\n\nWhat we’re looking for\n\n🔹 +5 years of professional experience in data, infrastructure or backend, with real client projects behind you\n\n🔹 Hands-on experience with LLMs and agentic systems in production: orchestration, tool calling, evaluation and observability\n\n🔹 Strong Python and solid knowledge of cloud, ideally Azure\n\n🔹 Comfortable working with several databases and data platforms at once\n\n🔹 Fluent English and a clear written style\n\n🔹 Autonomy with visibility: you raise your hand early when something is unclear\n\n🔹 Good judgment with AI: you direct it, verify it and can defend your decisions\n\n➕ Nice to have: Snowflake, Databricks or Postgres · regulated sectors (healthcare, insurance, fraud detection) · cloud migrations of production systems\n\n\nHow we work\n\n🌍 100% remote, with overlap with US hours\n\n👥 Client team of about 20 people across the US, India and Ireland, with classic Scrum\n\n🔒 Exclusive dedication to this engagement, under a confidentiality agreement",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": null,
+        "original": null,
+        "links": {
+          "emails": [],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "Analytics Engineer (HealthCare Enterprise) | Full Remote | €40K - €60K",
+        "applyKinds": ["unstated"],
+        "contactEmail": null,
+        "facts": {
+          "arrangement": "remote",
+          "openings": [
+            {
+              "arrangements": ["remote"],
+              "places": [],
+              "scope": {
+                "kind": "unstated",
+                "places": []
+              },
+              "timezones": [
+                {
+                  "fromUtc": -8,
+                  "toUtc": -5
+                }
+              ]
+            }
+          ]
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "locationCheck": {
+          "requireSure": false
+        }
+      }
+    ],
+    "note": "parity 5 with cases/parity-5.json"
   }
 ]

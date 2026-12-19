@@ -1,0 +1,59 @@
+{
+  "id": "01a27a0d-fc4e-7518-9b8c-c1cf13d6d35d",
+  "input": {
+    "title": "Senior Software Engineer",
+    "description": "Who we are 🚀\n\n\n\nHeritage is building the Modern Investment Office, supporting some of the most prominent families globally to achieve their capital enhancement and preservation goals.\n\n\n\nOur vision is to help clients build enduring wealth across generations by combining institutional-grade investment sourcing with personalized portfolio construction, cutting-edge technology, and deep sector expertise. We aim to make sophisticated private market opportunities and modern wealth solutions more transparent, connected, and actionable.\n\n\n\nOur team comprises of a diverse international group of individuals from leading organisations and with diverse backgrounds, including private equity, venture capital, banking, software development, law, and entrepreneurship. We are committed to attracting top-notch talent and providing opportunities for growth and development based on their individual strengths and interests.\n\n\n\nYour role 💻\n\n\n\nAs a Senior Software Engineer, you will be part of the Engineering organization that is responsible for designing and developing all our user-facing products as well as the back-office tools and the automation and integration mechanisms that accelerates the efficiency and the scale of our business model.\n\n\n\nYou will work closely with our CTO, Federico Feroldi, and other senior members of our internal engineering organization, to discuss ideas and solve complex multi-disciplinary problems with innovative technical solutions. (where we value innovative solutions)\n\n\n\nYou will 🧰\n\n\n\n\n * Develop solutions in collaboration with stakeholder groups and other developers;\n * Implement a best-in-class experience for our users across stakeholder groups;\n * Empower advisors with stronger tools, data, and insights;\n * Develop automations for internal processes to enable efficiency and sustainable growth;\n * Enhance and extend the use of third party systems as part of a unified, scalable technology ecosystem.\n   \n   \n   \n   \n   \n   \n\nYou may be fit for this role if you💪\n\n\n\n\n * Have 5+ years of industry front-end and/or back-end development experience, building, running, and debugging web applications using modern JS/TS frameworks (desired experiences: React, Node.js (Fastify), GraphQL, Functional Programming).\n * Have a passion for performance and API design.\n * See the advantages in functional programming and strive to use it in your everyday work.\n * Have an appreciation for the importance of good documentation – internal and external.\n * Have a high level of attention to detail, especially around performance, reliability, and security.\n * Prefer simple solutions and designs over complex ones.\n * Have previous experience in the FinTech field (but it’s not mandatory)\n * Enjoy working with a diverse group of people with different areas of expertise. Engineering works closely with a variety of teams: Sales and Operations to better understand our customers’ needs, Legal and Accounting to understand how global policies influence our financial infrastructure, etc...\n * Have a growth mindset and love learning.\n * Is fluent in English both written and verbally.\n   \n   \n   \n   \n   \n   \n\nYour Benefits & Compensation🔥\n\n\n\n\n * Heritage engineering team was born in a remote-only setting and, therefore, we remain a fully flexible organization. Join us remotely or in one of our offices in Milan and London.\n * Meet the team at fun off-sites once or twice a year.\n * Diversity is at our core: we represent 10+ nationalities and counting.\n   \n   \n   \n   \n   \n   \n\nProcess 📅\n\n\n\nCV screening > Introductory call with HR > Interview with CPO > Technical assessments > Interview with CTO > Interview with COO > Offer\n\n\n\nAt Heritage, we are proud to have a diverse team representing over 15 nationalities, with all communication conducted in English. We are deeply committed to providing equal opportunities and work actively to remove potential biases in our hiring process by involving a Hiring Committee in all decision-making.\n\n\n\nBy applying to this job offer, you confirm that you have read and understood Heritage's privacy policy: http://bit.ly/privacypolicy121."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote", "onsite"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Milan",
+            "countryCode": "IT"
+          },
+          {
+            "kind": "city",
+            "name": "London",
+            "countryCode": "GB"
+          }
+        ],
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        }
+      }
+    ],
+    "companyLocation": [
+      {
+        "kind": "city",
+        "name": "Milan",
+        "countryCode": "IT"
+      },
+      {
+        "kind": "city",
+        "name": "London",
+        "countryCode": "GB"
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "onsite",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

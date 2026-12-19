@@ -1,0 +1,42 @@
+{
+  "id": "parity-5",
+  "input": {
+    "title": "Analytics Engineer (HealthCare Enterprise) | Full Remote | €40K - €60K",
+    "description": "One of the companies we work with at Joppy is looking for an engineer who wants to take agentic AI to production on a real project. A hybrid profile between data, infrastructure and backend.\n\n\nThe project\n\nAn internal agentic platform at a large US healthcare enterprise that automates analytical exploration to detect fraud, waste and abuse on claims data. The agents are already running in production on-premise, and the immediate focus is migrating the platform to Azure with Claude and continuing to improve the system.\n\nIt’s a new client that will evaluate the team closely: what counts is professionalism, communication, quality, speed and the real use of AI.\n\n\nWhat you’ll do\n\n✅ Extend and improve the multi-agent system: agent logic, tools and how agents reach each data source\n\n✅ Take part in the migration from on-premise to Azure with Claude\n\n✅ Work with several data sources, keeping data access reliable, secure and well documented\n\n✅ Contribute to the team’s Scrum process: refine, estimate, deliver and demo\n\n✅ Communicate progress and risks clearly to a distributed client team\n\n\nWhat we’re looking for\n\n🔹 +5 years of professional experience in data, infrastructure or backend, with real client projects behind you\n\n🔹 Hands-on experience with LLMs and agentic systems in production: orchestration, tool calling, evaluation and observability\n\n🔹 Strong Python and solid knowledge of cloud, ideally Azure\n\n🔹 Comfortable working with several databases and data platforms at once\n\n🔹 Fluent English and a clear written style\n\n🔹 Autonomy with visibility: you raise your hand early when something is unclear\n\n🔹 Good judgment with AI: you direct it, verify it and can defend your decisions\n\n➕ Nice to have: Snowflake, Databricks or Postgres · regulated sectors (healthcare, insurance, fraud detection) · cloud migrations of production systems\n\n\nHow we work\n\n🌍 100% remote, with overlap with US hours\n\n👥 Client team of about 20 people across the US, India and Ireland, with classic Scrum\n\n🔒 Exclusive dedication to this engagement, under a confidentiality agreement"
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote"],
+        "places": [],
+        "scope": {
+          "kind": "unstated",
+          "places": []
+        },
+        "timezones": [
+          {
+            "fromUtc": -8,
+            "toUtc": -5
+          }
+        ]
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

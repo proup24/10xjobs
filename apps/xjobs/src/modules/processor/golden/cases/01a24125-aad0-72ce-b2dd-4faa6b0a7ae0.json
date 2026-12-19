@@ -1,0 +1,68 @@
+{
+  "id": "01a24125-aad0-72ce-b2dd-4faa6b0a7ae0",
+  "input": {
+    "title": "Go Engineer",
+    "description": "Job Description\n\n\n\nCiklum is looking for a Go Engineer to join our team full-time in the Czech Republic.\n\n\n\nWe are a custom product engineering company that supports both multinational organizations and scaling startups to solve their most complex business challenges. With a global team of over 3,000 highly skilled developers, consultants, analysts and product owners, we engineer technology that redefines industries and shapes the way people live.\n\n\n\nAbout The Role\n\n\n\nAs a Go Engineer, become a part of a cross-functional development team engineering experiences of tomorrow. You will contribute to a cloud-based Industrial IoT SaaS platform focused on equipment health monitoring and predictive maintenance. Connected industrial devices continuously produce telemetry that needs to be processed and stored reliably, then exposed through REST APIs and live monitoring channels for users. The web frontend is already in place, while the backend services, data processing components, and integrations are being developed from scratch. You will help connect the existing interface to real platform data and functionality.\n\n\n\nResponsibilities\n\n\n\n\n * Develop and unit-test Go microservices, workers, and supporting backend components\n * Implement ingestion workers that consume messages from AWS Kinesis Data Streams\n * Build and maintain PostgreSQL schemas, database migrations, queries, and connection-pooling configurations\n * Work with time-series data structures, including partitioned tables and TimescaleDB where applicable\n * Implement REST endpoints and WebSocket channels based on OpenAPI 3.1 contracts\n * Deserialize, validate, and process structured and binary payloads, including CBOR\n * Write table-driven unit tests, integration tests, and contract-verification tests\n * Collaborate with frontend engineers to replace mock data integrations with live backend services and resolve payload mismatches\n * Work with the platform team on Docker-based services, local AWS emulation, and CI/CD integration\n * Participate in code reviews and communicate progress, blockers, and technical findings proactively\n   \n   \n   \n   \n\nRequirements\n\n\n\n\n * At least 2 years of professional, production Go (Golang) experience; experience in another backend language alone is not sufficient\n * Good knowledge of PostgreSQL, complex SQL, schema design, and database migrations\n * Hands-on REST API development experience and familiarity with API contracts\n * Experience with Docker and Git\n * Understanding of asynchronous processing, event-driven systems, or message streaming\n * Solid testing practices, including unit and integration testing\n * Ability to troubleshoot integration issues and work effectively with other engineers\n * Proactive communication and professional spoken and written English\n   \n   \n   \n   \n\nDesirable\n\n\n\n\n * AWS SDK for Go v2, Kinesis, S3, SQS, or AWS IoT Core\n * WebSockets and OpenAPI 3.1\n * Time-series databases, TimescaleDB, or PostgreSQL partitioning\n * CBOR, Protobuf, or other binary serialization formats\n * LocalStack or other local cloud-service emulation tools\n * High-throughput data processing\n   \n   \n   \n   \n\nWhat’s in it for you?\n\n\n\n\n * Flexible working hours\n * Home office option\n * 5 weeks of holiday\n * 5 sick days\n * Multisport Card\n * Meal allowance\n * Internal trainings including workshops and seminars\n * Paid certifications and technical as well as soft-skills training\n * Possibility to participate in international conferences\n * Fresh fruit, coffee, and a weekly company breakfast in the office\n * Loyalty bonus after 5, 10, 15 and more years with the company\n * Referral bonus programme\n * Corporate events including team building, outdoor activities, Christmas party, health week, summer ice cream, and more\n * Hybrid and remote working options available across our Czech offices in Prague, Hradec Králové, and Zlín\n   \n   \n   \n   \n\nAbout Us\n\n\n\nAt Ciklum, we are always exploring innovations, empowering each other to achieve more, and engineering solutions that matter. With us, you’ll work with cutting-edge technologies, contribute to impactful projects, and be part of a One Team culture that values collaboration and progress.\n\n\n\nWith delivery centers in Prague, Hradec Králové, and Zlín, our Czech team delivers end-to-end solutions across industries. Here, innovation thrives through collaboration, and every idea drives our partners' success.\n\n\n\nExplore, empower, engineer with Ciklum!\n\n\n\nInterested already? We would love to get to know you! Submit your application. We can’t wait to see you at Ciklum."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["hybrid", "remote"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Prague",
+            "countryCode": "CZ"
+          },
+          {
+            "kind": "city",
+            "name": "Hradec Králové",
+            "countryCode": "CZ"
+          },
+          {
+            "kind": "city",
+            "name": "Zlín",
+            "countryCode": "CZ"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Prague",
+              "countryCode": "CZ"
+            },
+            {
+              "kind": "city",
+              "name": "Hradec Králové",
+              "countryCode": "CZ"
+            },
+            {
+              "kind": "city",
+              "name": "Zlín",
+              "countryCode": "CZ"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "hybrid",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}
