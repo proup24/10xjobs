@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '63544c9ac5abccce4815634f943d3c2b74201c4d9514c1aff695bc60548331d1',
+      '26ccc47afc1a0fa59bc6c1a4f875f23f21296a2be6d0bd3ef622d37e6c49521d',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'c58073d44ff4672eb5bc2f27e9824d5ea6d35198713a10596bfb03e612e1b97e',
+      '8a9aee73ce3e5686e59eedee8f35ce65ec52a3c62b106ac853ebe11bceeee41b',
     );
   });
 
@@ -190,7 +190,7 @@ describe('hiring scope (schema v5)', () => {
         expect(text).toContain(`"${kind}"`);
       expect(text).toContain('companyLocation');
       expect(text).toMatch(
-        /"Hybrid or remote, Paris" -> [^\n]*\[city Paris, FR\][^\n]*scope unstated/,
+        /"Hybrid or remote, Paris" -> [^\n]*\[city Paris, FR\][^\n]*scope stated \[city Paris, FR\]/,
       );
       expect(text).not.toContain('placeStrictness');
     },
@@ -214,7 +214,7 @@ describe('hiring scope (schema v5)', () => {
       expect(text).toContain('US location is preferred but not mandatory');
       expect(text).toContain('EU is a priority');
       expect(text).toContain(
-        'A place the posting only prefers is never `"stated"`, even in a location line',
+        'A country or region the posting only prefers is never `"stated"`, even in a location line',
       );
     },
   );
@@ -332,11 +332,70 @@ describe('hiring scope (schema v5)', () => {
   it('keeps an authorization line out of the scope', () => {
     expect(SYSTEM_PROMPT).toContain('An authorization line is not a place');
   });
+});
 
-  it('keeps the sibling-borrow rule in the post prompt only', () => {
-    expect(POST_PROMPT_HEAD).toContain('Remote / Bengaluru (Hybrid)');
-    expect(POST_PROMPT_HEAD).toMatch(/scope hinted \[country IN\]/);
-    expect(SYSTEM_PROMPT).not.toContain('Remote / Bengaluru (Hybrid)');
+describe('one place rule', () => {
+  it('limits remote by the role place, whatever the arrangement', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"Hybrid or remote, Paris" -> `{ ["hybrid", "remote"], [city Paris, FR], scope stated [city Paris, FR] }`',
+    );
+    expect(SYSTEM_PROMPT).toContain('"Location: Kochi, Kerala / Remote"');
+    expect(SYSTEM_PROMPT).not.toContain(
+      'a place given with them is the office, and the scope stays',
+    );
+    expect(SYSTEM_PROMPT).not.toMatch(
+      /Toronto, Ontario \(Hybrid\/Remote\)"[^\n]*scope unstated/,
+    );
+  });
+
+  it('lets remote terms of its own set the scope', () => {
+    for (const s of [
+      'Remote applicants across India welcome',
+      'overlap with Dubai hours',
+      'Portuguese timezone-friendly',
+      'Hybrid in Toronto or remote within Canada',
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
+  });
+
+  it('tells company offices across countries from offices in one', () => {
+    expect(SYSTEM_PROMPT).toContain('our offices in Milan and London');
+    expect(SYSTEM_PROMPT).toContain('across our Czech offices');
+  });
+
+  it('reads a preferred city as a limit, a preferred country as a clue', () => {
+    expect(SYSTEM_PROMPT).toContain('"New York preferred"');
+    expect(SYSTEM_PROMPT).toContain('Remote, preferably US-based');
+    expect(SYSTEM_PROMPT).toContain(
+      '"Hybrid, London preferred" -> `{ ["hybrid"], [], scope unstated }`',
+    );
+    expect(SYSTEM_PROMPT).toContain('Interview Location: Pune'); // still a hinted clue
+  });
+
+  it('sets nothing from a preferred time zone and no place from a time zone', () => {
+    expect(SYSTEM_PROMPT).toContain('EU timezone overlap is preferred');
+    expect(SYSTEM_PROMPT).toContain('U.S.-hours escalation point');
+    expect(SYSTEM_PROMPT).toContain('Shift: 2:00 PM – 11:00 PM IST');
+  });
+
+  it('holds the rules moved from the post head', () => {
+    for (const s of [
+      'Remote / Bengaluru (Hybrid)',
+      'US Team Shift Overlap',
+      'US -> -8...-5',
+      'UAE timings (GST)',
+      'Company: X (Country)',
+      'phone number',
+      '.pk',
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
+    expect(SYSTEM_PROMPT).toMatch(
+      /[Hh]ashtags[^\n]*no place[^\n]*no `workAuthorization` requirement[^\n]*no `sponsorship`/,
+    );
+  });
+
+  it('keeps a place given for another role on that role', () => {
+    expect(SYSTEM_PROMPT).toContain('belongs to that role only');
   });
 });
 
@@ -418,7 +477,6 @@ describe('post place inference', () => {
     expect(SYSTEM_PROMPT).not.toContain('"implied"');
     expect(SYSTEM_PROMPT).not.toContain('`implied`');
     expect(SYSTEM_PROMPT).not.toContain('placeHint');
-    expect(SYSTEM_PROMPT).not.toContain('US Team Shift Overlap');
   });
 
   it('maps stated US statuses to a US work permit', () => {
