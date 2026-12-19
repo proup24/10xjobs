@@ -55,6 +55,32 @@ function got(
   return doc;
 }
 
+type Open = [arrangements: string[], scope: Scope, places?: GoldenPlace[]];
+
+const wantedOpenings = (list: Open[]): GoldenCase => ({
+  ...wanted([]),
+  expected: {
+    openings: list.map(([arrangements, scope, places = []]) => ({
+      arrangements,
+      places,
+      scope,
+    })),
+  },
+});
+
+const gotOpenings = (list: Open[]): ExtractionDocument => {
+  const doc = got([]);
+  const base = fixtureDocument().openings[0];
+  doc.openings = list.map(([arrangements, scope, places = []]) => ({
+    ...base,
+    arrangements,
+    places,
+    scope: { ...scope, quote: '' },
+    timezones: [],
+  })) as ExtractionDocument['openings'];
+  return doc;
+};
+
 describe('checkLocation', () => {
   it('compares scope places by country', () => {
     const c = wanted([stated(city('Kochi', 'IN'))]);
@@ -81,6 +107,43 @@ describe('checkLocation', () => {
     expect(checkLocation(got([stated(country('CZ')), unstated]), c)?.pass).toBe(
       true,
     );
+  });
+
+  it('reads an office and remote line as one opening or two', () => {
+    const c = wantedOpenings([
+      [['onsite', 'remote'], stated(city('Kochi', 'IN'))],
+    ]);
+    const twoOpenings = gotOpenings([
+      [['onsite'], unstated, [city('Kochi', 'IN')]],
+      [['remote'], stated(city('Kochi', 'IN'))],
+    ]);
+    expect(checkLocation(twoOpenings, c)?.pass).toBe(true);
+  });
+
+  it('reads two remote openings with one scope as one', () => {
+    const us = stated(country('US'));
+    const c = wantedOpenings([
+      [['remote'], us],
+      [['remote'], us],
+    ]);
+    expect(checkLocation(gotOpenings([[['remote'], us]]), c)?.pass).toBe(true);
+  });
+
+  it('ignores the scope of an office-only opening', () => {
+    const c = wantedOpenings([[['remote'], stated(country('US'))]]);
+    const withOffice = gotOpenings([
+      [['remote'], stated(country('US'))],
+      [['onsite'], stated(country('DE'))],
+    ]);
+    expect(checkLocation(withOffice, c)?.pass).toBe(true);
+  });
+
+  it('fails a remote opening with the wrong scope', () => {
+    const c = wantedOpenings([[['remote'], stated(country('US'))]]);
+    expect(
+      checkLocation(gotOpenings([[['remote'], stated(country('DE'))]]), c)
+        ?.pass,
+    ).toBe(false);
   });
 
   it('fails a scope kind miss', () => {

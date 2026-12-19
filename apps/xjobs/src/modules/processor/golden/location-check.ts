@@ -33,9 +33,27 @@ export function scopeCountryKey(scope: GoldenScope | Opening['scope']): string {
   );
 }
 
-const sortedScopes = (
-  openings: readonly { scope: GoldenScope | Opening['scope'] }[],
-): string[] => openings.map((o) => scopeCountryKey(o.scope)).sort();
+/** An opening whose remote scope the matcher reads: it includes `remote`, or is exactly `unstated`. */
+const readsRemoteScope = (o: { arrangements: readonly string[] }): boolean =>
+  o.arrangements.includes('remote') ||
+  (o.arrangements.length === 1 && o.arrangements[0] === 'unstated');
+
+/**
+ * The distinct scope keys of the openings that carry a remote scope, sorted.
+ * A set, so one opening for office and remote or two, and two remote openings
+ * with one scope or one, read the same.
+ */
+const scopeSet = (
+  openings: readonly {
+    arrangements: readonly string[];
+    scope: GoldenScope | Opening['scope'];
+  }[],
+): string[] =>
+  [
+    ...new Set(
+      openings.filter(readsRemoteScope).map((o) => scopeCountryKey(o.scope)),
+    ),
+  ].sort();
 
 const zoneKeys = (
   openings: readonly {
@@ -53,7 +71,10 @@ const zoneKeys = (
 const same = (a: string[], b: string[]): boolean =>
   a.length === b.length && a.every((v, i) => v === b[i]);
 
-/** Scopes (by country) and time zones of the openings against a marked case; null when unmarked. */
+/**
+ * The remote scopes (a set, by country) and time zones of the openings against a
+ * marked case; null when unmarked. Office-only openings' scopes are ignored.
+ */
 export function checkLocation(
   doc: ExtractionDocument,
   c: GoldenCase,
@@ -61,11 +82,11 @@ export function checkLocation(
   if (!c.locationCheck) return null;
   const openings = c.expected.openings ?? [];
   const want = {
-    scopes: sortedScopes(openings),
+    scopes: scopeSet(openings),
     timezones: zoneKeys(openings),
   };
   const got = {
-    scopes: sortedScopes(doc.openings),
+    scopes: scopeSet(doc.openings),
     timezones: zoneKeys(doc.openings),
   };
   const notSure =
@@ -90,7 +111,7 @@ export function missedLocation(c: GoldenCase): LocationCheckResult | null {
   return {
     caseId: c.id,
     pass: false,
-    want: { scopes: sortedScopes(openings), timezones: zoneKeys(openings) },
+    want: { scopes: scopeSet(openings), timezones: zoneKeys(openings) },
     got: { scopes: [], timezones: [] },
     notSure: false,
   };
