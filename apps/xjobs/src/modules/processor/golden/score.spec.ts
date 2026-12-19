@@ -488,6 +488,29 @@ describe('summarize', () => {
     expect(report.pass).toBe(true);
   });
 
+  it('fails the run on a failing location check while the bars pass', () => {
+    const c = {
+      ...matchingCase(),
+      locationCheck: { requireSure: false },
+    };
+    c.expected.openings = [
+      {
+        arrangements: ['remote'],
+        places: [],
+        scope: { kind: 'unstated', places: [] },
+      },
+    ];
+    const scores = scoreCase(fixtureDocument(), c);
+    expect(scores.location?.pass).toBe(false);
+    const report = summarize([
+      scores,
+      scoreCase(fixtureDocument(), matchingCase('c2')),
+    ]);
+    expect(report.locationCheck).toMatchObject({ checked: 1, pass: false });
+    expect(report.locationCheck.failed).toHaveLength(1);
+    expect(report.pass).toBe(false);
+  });
+
   it('reports have no ingest share', () => {
     const report = summarize([scoreCase(fixtureDocument(), matchingCase())]);
     for (const fact of Object.values(report.facts))

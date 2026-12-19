@@ -425,6 +425,39 @@ describe('the post eval', () => {
     expect(report.pass).toBe(false);
   });
 
+  it('fails roleFacts when a role with locationCheck misses its scope', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com', {
+          facts: {
+            openings: [
+              {
+                arrangements: ['remote'],
+                places: [],
+                scope: {
+                  kind: 'stated',
+                  places: [{ kind: 'country', code: 'ZZ' }],
+                },
+              },
+            ],
+          },
+          locationCheck: { requireSure: false },
+        }),
+      ]),
+      got,
+      { index: 0 },
+    );
+    const report = summarizePosts([score]);
+    expect(report.roleFacts.locationCheck).toMatchObject({
+      checked: 1,
+      pass: false,
+    });
+    expect(report.roleFacts.pass).toBe(false);
+  });
+
   it('reports no place hints', async () => {
     const [hiringScore] = await passingSet();
     expect(hiringScore).not.toHaveProperty('placeHints');

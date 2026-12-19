@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SKILL_DOMAINS } from '../schema/shared';
+import type { LocationCheckLabel } from './location-check';
 
 /** Golden labels drafted by a model, which count once a human reviews them. */
 export type LabelKey =
@@ -96,6 +97,8 @@ export interface GoldenCase {
   expected: Partial<GoldenFacts>;
   /** A drafted value counts only once a human sets `reviewed: true`. */
   drafted: Partial<Record<DraftedKey, { value: unknown; reviewed: boolean }>>;
+  /** Set on a case whose openings' scopes and time zones the eval checks exactly. */
+  locationCheck?: LocationCheckLabel;
 }
 
 export const GOLDEN_CASES_DIR = join(__dirname, 'cases');

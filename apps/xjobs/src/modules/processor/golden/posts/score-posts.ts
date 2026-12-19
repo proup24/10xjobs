@@ -148,6 +148,7 @@ function roleCase(id: string, role: PostGoldenRole): GoldenCase {
     input: { title: role.title, description: '' },
     expected: role.facts,
     drafted,
+    ...(role.locationCheck ? { locationCheck: role.locationCheck } : {}),
   };
 }
 
@@ -397,7 +398,10 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     ...facts,
     bars: factBars,
     blockedBy: roleBlocked,
-    pass: Object.values(factBars).every(Boolean) && roleBlocked.length === 0,
+    pass:
+      Object.values(factBars).every(Boolean) &&
+      facts.locationCheck.pass &&
+      roleBlocked.length === 0,
   };
 
   const perPost = (pick: (s: PostScore) => number): number =>

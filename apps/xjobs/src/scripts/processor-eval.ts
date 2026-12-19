@@ -140,6 +140,19 @@ function printMisses(misses: Miss[]): void {
 const pct = (n: number | null): string =>
   n === null ? '   n/a' : `${(n * 100).toFixed(1).padStart(5)}%`;
 
+function printLocationCheck(
+  lc: EvalReport['locationCheck'],
+  indent = '',
+): void {
+  console.log(
+    `${indent}locationCheck: ${lc.pass ? 'PASS' : 'FAIL'} (${lc.checked} cases)`,
+  );
+  for (const f of lc.failed)
+    console.log(
+      `${indent}  ${f.caseId} ${f.want.scopes.join(', ')} → ${f.got.scopes.join(', ')}, ${f.want.timezones.join(', ') || 'no zones'} → ${f.got.timezones.join(', ') || 'no zones'}${f.notSure ? ' [not sure]' : ''}`,
+    );
+}
+
 function print(report: EvalReport, failed: string[]): void {
   console.log(`\ncases: ${report.cases}   failed to process: ${failed.length}`);
   console.log('\nfact                       scored  accuracy');
@@ -165,6 +178,7 @@ function print(report: EvalReport, failed: string[]): void {
     console.log(
       `  ${ok ? 'PASS' : 'FAIL'} ${name} (${name === 'sureContradicted' ? '<=' : '>='} ${BARS[name as keyof typeof BARS]})`,
     );
+  printLocationCheck(report.locationCheck);
   console.log(`\noverall: ${report.pass ? 'PASS' : 'FAIL'}`);
 }
 
@@ -235,6 +249,7 @@ function printPosts(report: PostEvalReport): void {
     console.log(
       `  ${scoredFor(name) === 0 ? 'n/a ' : ok ? 'PASS' : 'FAIL'} roleFacts.${name} (${name === 'sureContradicted' ? '<=' : '>='} ${BARS[name as keyof typeof BARS]})`,
     );
+  printLocationCheck(rf.locationCheck, '  roleFacts.');
   if (rf.blockedBy.length)
     console.log(`  FAIL roleFacts${blocked(rf.blockedBy)}`);
   if (report.failures.length) {

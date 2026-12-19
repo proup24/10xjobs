@@ -14,6 +14,7 @@ import type {
   GoldenRange,
   GoldenScope,
 } from './golden';
+import { checkLocation, type LocationCheckResult } from './location-check';
 
 export const FACT_NAMES = [
   'arrangement',
@@ -99,6 +100,8 @@ export interface FactScores {
   drafts: Partial<Record<DraftedKey, DraftCheck>>;
   requirements: RequirementCounts | null;
   required: RequiredDiff | null;
+  /** Null for a case without `locationCheck`. */
+  location: LocationCheckResult | null;
   generatorCalls: number;
   costUsd: number;
 }
@@ -230,6 +233,7 @@ export function scoreCase(
     drafts: draftChecks(doc, c),
     requirements: scoreRequirements(doc, c),
     required: requiredDiff(doc, c),
+    location: checkLocation(doc, c),
     generatorCalls: extra.generatorCalls ?? 0,
     costUsd: extra.costUsd ?? 0,
   };
@@ -740,6 +744,12 @@ export interface EvalReport {
   generatorCallsPerJob: number;
   costPerJob: number;
   bars: Record<keyof typeof BARS, boolean>;
+  /** Marked cases whose scopes or time zones missed; any failure fails the run. */
+  locationCheck: {
+    checked: number;
+    failed: LocationCheckResult[];
+    pass: boolean;
+  };
   pass: boolean;
 }
 
@@ -757,6 +767,12 @@ export function summarize(scores: FactScores[]): EvalReport {
     mainStack: (facts.mainStack.accuracy ?? 0) >= BARS.mainStack,
     sureContradicted: sureContradicted <= BARS.sureContradicted,
   };
+  const locations = scores.flatMap((s) => (s.location ? [s.location] : []));
+  const locationCheck = {
+    checked: locations.length,
+    failed: locations.filter((l) => !l.pass),
+    pass: locations.every((l) => l.pass),
+  };
   const perJob = (pick: (s: FactScores) => number): number =>
     scores.length === 0
       ? 0
@@ -771,7 +787,8 @@ export function summarize(scores: FactScores[]): EvalReport {
     generatorCallsPerJob: perJob((s) => s.generatorCalls),
     costPerJob: perJob((s) => s.costUsd),
     bars,
-    pass: Object.values(bars).every(Boolean),
+    locationCheck,
+    pass: Object.values(bars).every(Boolean) && locationCheck.pass,
   };
 }
 
