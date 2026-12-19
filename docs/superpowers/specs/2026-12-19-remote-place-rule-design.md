@@ -36,7 +36,7 @@ Do not reopen these.
 ## Approaches considered
 
 - **A. Prompt change only, new jobs only.** Stored Kochi-type rows stay qualified and auto-sendable until they age out (~2 weeks).
-- **B. Prompt change, then re-read the affected recent jobs (chosen).** Same prompt work, plus a re-read of the 14-day jobs whose reading this rule changes. Fixes the live rows within hours. About $8 of Claude calls on top of the eval (see Rollout).
+- **B. Prompt change, then re-read the affected recent jobs (chosen).** Same prompt work, plus a re-read of the recent jobs this rule changes that can still reach the user (qualified or review, not yet sent or decided; see Rollout). Fixes the live rows within hours, for about $2 of Claude calls on top of the eval.
 - **C. Code-only: facts turns an office + remote opening's office into a country limit.** Free and instant, but it cannot see the exceptions: on the labelled set it would reject Dubai and Madeira and limit Heritage and CreateFuture, against 3–4 of 22 owner labels. Dropped.
 
 ## Design
@@ -126,15 +126,22 @@ Existing reviewed cases whose expected reading this rule changes, updated with t
 Sending stays off until the re-read has drained _(my call, from the builder check)_: setting the key first would make the stored Kochi-type rows auto-sendable again, the path of the 10 wrong emails.
 
 1. Merge; the deploy turns automatic sending off (prompt hash changed).
-2. **Re-read** _(owner, approach B; the owner approves the spend first)_: the jobs first seen in the last 14 days, not archived, whose current facts have an opening that offers remote and an office (or the rule's other cases: a hinted scope or time zone whose quote is a time-zone line), with a place **from the posting text** and an `unstated` scope; plus the jobs with a `"hinted"` scope that names a city (37 listings and 6 post roles in the window; decision 7); and, for post roles, their parent posts. On 2026-12-18 that was 147 listings and the posts behind 132 post roles: about 147 × $0.032 + ≤132 × $0.021 ≈ **$8**, plus about $1 for the city clues: **about $9**. Listings whose office place comes only from the LinkedIn field are left out: the prompt never sees that field, so a re-read changes nothing.
+2. **Re-read only what can still reach the user** _(owner, approach B, narrowed 2026-12-19; the owner approves the spend after a dry count)_. The new rule only moves jobs from qualified to rejected, so a job already rejected everywhere gains nothing from a re-read. Re-read the jobs first seen in the last 14 days, not archived, that:
+   - match the pattern: an opening that offers remote and an office, with a place **from the posting text** and an `unstated` scope; or a `"hinted"` scope that names a city (decision 7);
+   - and have, for some profile, a `qualified` or `review` match with no email sent and no decision (applied, dismissed) yet;
+   - plus **every** job whose hinted scope or time zone comes from a time-zone line, whatever its outcome: the time-zone fix (decision 5) is the one change that can turn a rejection into a pass (4 jobs in the window).
+   - For post roles, re-read their parent posts.
+
+   On 2026-12-19 that was **42 listings and 26 parent posts** (30 post roles): about 42 × $0.032 + 26 × $0.021 ≈ **$2**. Listings whose office place comes only from the LinkedIn field are left out: the prompt never sees that field. Accepted cost: an older rejected job keeps its old reading if a profile change re-decides it; it ages out within about 2 weeks.
+
 3. Once the processor has drained and the matcher sweep has re-decided those jobs, the owner sets the `EMAIL_SENDING_KEY` the passing post eval printed.
 4. Checks after the processor has drained:
    1. The 22 labelled cases and the EU-timezone job read and match as the golden tables say, on the owner's two profiles: Kochi, Pune, USA, Ahmedabad, Canberra and the other limits outside Morocco are rejected (tier 4), Dubai and Madeira qualify on the time-zone check, Heritage and CreateFuture stay tier 2.
-   2. The owner's 54 text-place rows from Why: rejected, except those with remote terms of their own.
+   2. The re-read jobs on the owner's profiles: rejected, except those with remote terms of their own.
    3. No application email to a role of this kind after the key is set (`email_sends` joined to the facts pattern).
    4. `db:match-shares -- --days 1`: review share not up (the rule should read these as sure).
    5. The 147 listing-field-only rows are unchanged.
-   6. Every city-level clue in the window is now a limit, every country or region clue still shows "Likely X", and interview-city clues are unchanged.
+   6. Every re-read city-level clue is now a limit, every country or region clue still shows "Likely X", and interview-city clues are unchanged.
 
 ## Non-goals
 
