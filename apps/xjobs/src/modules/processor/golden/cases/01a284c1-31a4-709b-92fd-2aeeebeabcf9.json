@@ -20,7 +20,7 @@
         }
       },
       {
-        "arrangements": ["remote", "hybrid"],
+        "arrangements": ["remote", "onsite", "hybrid"],
         "places": [
           {
             "kind": "city",
@@ -42,7 +42,7 @@
   },
   "drafted": {
     "arrangement": {
-      "value": "hybrid",
+      "value": "onsite",
       "reviewed": true
     },
     "contractType": {
