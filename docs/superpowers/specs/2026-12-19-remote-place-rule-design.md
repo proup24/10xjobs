@@ -1,6 +1,6 @@
 # One place rule: a place named for the role limits remote too
 
-Date: 2026-12-19. Status: design, awaiting owner approval (decisions 1–7 made with the owner; 8 to confirm while reading). Revises the arrangement-dependent scope rules in `prompts/system.prompt.ts` and `prompts/post-system.prompt.ts`, which `2026-12-17-remote-scope-line-design.md` left in place. Decisions marked _(owner)_ are the owner's from the 2026-12-18/19 session, most of them from a labelled set of 22 dev postings ([label sheet](https://claude.ai/artifact/BiBwhZoQiWXgE9mSWC62hd)); _(my call)_ marks calls made while writing.
+Date: 2026-12-19. Status: design, awaiting owner approval. Revises the arrangement-dependent scope rules in `prompts/system.prompt.ts` and `prompts/post-system.prompt.ts`, which `2026-12-17-remote-scope-line-design.md` left in place. Decisions marked _(owner)_ are the owner's from the 2026-12-18/19 session, most of them from a labelled set of 22 dev postings ([label sheet](https://claude.ai/artifact/BiBwhZoQiWXgE9mSWC62hd)); _(my call)_ marks calls made while writing.
 
 ## Why
 
@@ -31,7 +31,9 @@ Do not reopen these.
 5. **A time-zone line sets no place**, and **a time zone that is only preferred sets no time zone either** ("clues never reject"). A required time zone ("Shift: 2–11 PM IST", "must overlap 4 hours with CET") still fills `timezones`, and still sets no place.
 6. **Approach B** (below): prompt change, eval, then re-read the affected recent jobs.
 7. **A preferred place is a limit only below country level.** A preferred city or local area ("New York preferred", "Atlanta-based candidates are preferred", "Remote (Preference for Hybrid in McLean, VA)", "Our ideal applicant is based in Seattle", "Riyadh (On-site preferred; remote candidates considered)") limits the remote hire to its country: a `"stated"` scope with that place. A preferred country or region ("US preferred", "Remote, preferably US-based", "EU is a priority", "US or Canada preferred") stays a clue, `"hinted"`, "Likely X", as the 12-17 spec decided: the employer may consider other countries. Remote terms of the posting's own still win (decision 2): "Berlin preferred, remote anywhere in Europe" → stated [region EUROPE].
-8. **Company offices** _(my reading of the labels; the owner agreed with the proposal in general terms, to confirm while reading)_: offices all in one country, offered as where one may work, are a place for the role (Czech → a limit); offices across several countries are company information, and the remote scope stays unstated (Heritage, CreateFuture).
+8. **Company offices**: offices all in one country, offered as where one may work, are a place for the role (Czech → a limit); offices across several countries are company information, and the remote scope stays unstated (Heritage, CreateFuture).
+9. **One location rulebook for listings and posts.** Every rule about places, remote scope, clues, time zones and hashtags lives once, in the shared job-posting rules (`system.prompt.ts`), worded for "a posting" (a job ad or a post). The post head keeps no location rule; a unit test fails CI if it gains one. The hashtag rule (no place, no work-authorization requirement, no sponsorship from tags) is shared too, so work authorization and sponsorship have one rulebook as well.
+10. **Role kind is a separate follow-up**, not this change: today listings read it from the duties ("never from the title") and posts from the title's kind word, and the post head has tech lead, AI/ML, manual QA and product-consultant rules listings never get. A later spec unifies it, with its own golden cases and eval check.
 
 ## Approaches considered
 
@@ -62,11 +64,21 @@ Under "### scope":
 - **Preferences (decision 7):** rewrite the preference bullet under "### Hints": a preferred place below country level (a city, a metro area, "local to" a named office) is `"stated"` with that place; a preferred country or region stays `"hinted"`. The rule is in the prompt, not in code: a city clue from an in-person interview ("Interview Location: Pune (In-person)") has the same stored shape and stays `"hinted"` (12-17 decision 4). "Preference for local candidates" that names no place sets nothing.
 - **Hints:** the preference clue ("[place] preferred") excludes time zones: "EU timezone overlap is preferred", "preference for candidates in or near the Eastern time zone" set no place. Next to "A time zone is never a place" under "### timezones", add: a time zone that is only preferred ("preferred", "ideally", "a plus") sets no time zone either; only a required one does. "U.S.-hours escalation point" (a duty, not a condition) sets neither.
 
-### Post prompt (`prompts/post-system.prompt.ts`)
+### One rulebook: the post head (`prompts/post-system.prompt.ts`) and the shared rules (decision 9)
 
-- **Replace** the "Remote / Bengaluru (Hybrid)" bullet: one line or quote that offers remote and names the role's place gives the remote opening that place as a `"stated"` scope, whether Claude writes one opening or two: "Remote / Bengaluru (Hybrid)" → `{ ["remote"], [], scope stated [city Bengaluru, IN] }` and `{ ["hybrid"], [city Bengaluru, IN], scope unstated }`. The listing prompt's rule and exception apply to posts as they are (the post prompt includes the job-posting rules).
-- **Separate statements** _(my call)_: drop "Openings from separate statements … borrow nothing". By decision 1 a place the post names for the role limits its remote option wherever in the post it stands (the owner labelled Seattle, where the office and the remote offer are two sentences, a US limit). A place for a different role of a multi-role post still belongs to that role only.
-- A time-zone line already sets no place in posts; add the "only preferred sets no time zone" sentence there too, or point to the listing rule.
+The post prompt is `POST_PROMPT_HEAD` followed by the listing `SYSTEM_PROMPT` unchanged, so every shared rule above already applies to posts. The head's section "Where a post's role is, when it does not say" and the location part of "### Hashtags" go; what they teach moves into the shared rules, worded for any posting:
+
+- "Remote / Bengaluru (Hybrid)" → remote gets a hinted country, only when split: **removed**. The shared rule covers it, one opening or two: the remote opening gets scope stated [city Bengaluru, IN].
+- "Openings from separate statements … borrow nothing": **removed** _(my call)_. A place given for the role limits its remote option wherever in the posting it stands (the owner labelled Seattle, office and remote offer in two sentences, a US limit). A place given for a different role of a multi-role post still belongs to that role only (the head's "facts the post states for all roles go on every role" stays).
+- A time-zone line ("UAE timings (GST)", "EST hours") sets a time zone and no place: **shared** (already "A time zone is never a place"; the preferred-time-zone sentence goes there).
+- A country's hours with no zone named ("US hours", "US Team Shift Overlap") → that country's span, US -8..-5, no place, posting-wide: **moved to shared** "### timezones". This fixes listings, where "Serve as a U.S.-hours escalation point" became a hinted US.
+- Never a place: email or website domains (`.in`, `.pk`), phone numbers (+91), the author's or agency's country or headline, a "Company: X (Country)" line: **moved to shared**, next to `companyLocation` (the company line goes in `companyLocation`).
+- Hashtags (tag words, '#' removed) set no place, no work-authorization requirement and no sponsorship: **moved to shared**, merged with the existing "Hashtags (#usc, #greencard, #h1b) are not statements and add no requirement". The head keeps only that hashtags still count for the verdict.
+- The head's first paragraph exception ("Nothing is guessed … except where the post's role is") points to the shared "### Hints".
+
+**Drift test** (`prompt.spec.ts`): `POST_PROMPT_HEAD` contains none of `scope`, `timezones`, `companyLocation`, `"hinted"`, `"stated"`, nor a heading about location; the shared prompt contains each moved rule once. Today's assertions on the head ("Remote / Bengaluru (Hybrid)", "US Team Shift Overlap", "US -> -8...-5") move to `SYSTEM_PROMPT`.
+
+**Parity golden cases:** five wordings run as both a listing case and a post case with the same expected opening: "Location: Kochi, Kerala / Remote", "New York preferred", "Dubai or remote, as long as the overlap with Dubai hours works", "EU timezone overlap is preferred", "US hours". The builder takes real texts from dev where they exist and otherwise writes the pair from one real text; the owner reviews them with the other new cases.
 
 ### Unchanged
 
@@ -148,6 +160,7 @@ Sending stays off until the re-read has drained _(my call, from the builder chec
 - The LinkedIn or Indeed location field as a remote scope (12-17 decision 3; the owner parked it).
 - Dropping city matching (decision 4).
 - Changing the overall arrangement order, the matcher, facts, send fit or labels.
+- Role kind (decision 10; its own follow-up spec).
 - Re-reading jobs older than 14 days.
 
 ## Left to the builder
