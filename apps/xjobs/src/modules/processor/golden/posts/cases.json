@@ -9052,51 +9052,13 @@
       }
     ],
     "verdict": {
-      "value": "hiring",
-      "reason": "hiring",
+      "value": "junk",
+      "reason": "other",
       "reviewed": true,
       "reviewedBy": "owner"
     },
-    "roles": [
-      {
-        "title": "Full Stack Developer",
-        "applyKinds": ["email"],
-        "contactEmail": "singhdeosuchi@gmail.com",
-        "facts": {
-          "roleKind": "fullstack_engineer",
-          "contractType": "contract",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner",
-        "locationCheck": {
-          "requireSure": false
-        }
-      }
-    ],
-    "note": "one place rule (owner labels 2026-12-19): \"Location: USA – Remote / Hybrid / Onsite\": one opening, US offices, the remote hire limited to the US (stated). (post job 01a25efa-adbc-73d8-a49c-198faf3d906a)"
+    "roles": [],
+    "note": "one place rule (owner, 2026-12-19): junk (other): an agency's BDM, a personal gmail address, no employer; the USA location line is covered by #170, #172 and #178. (post job 01a25efa-adbc-73d8-a49c-198faf3d906a)"
   },
   {
     "rawItemId": "01a273c8-aade-731c-81a5-134b7052e8ed",

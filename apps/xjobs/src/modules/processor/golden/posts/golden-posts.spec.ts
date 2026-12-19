@@ -135,7 +135,7 @@ describe('the post golden set', () => {
     const checked = cases.flatMap((c) =>
       c.roles.filter((r) => r.locationCheck),
     );
-    expect(checked.length).toBe(16); // 11 table rows + 5 parity
+    expect(checked.length).toBe(15); // 11 table rows minus #168 (junk) + 5 parity
     expect(checked.every((r) => r.reviewed === true)).toBe(true);
     expect(checked.filter((r) => r.locationCheck!.requireSure)).toHaveLength(2); // Kochi, and its parity twin
   });
