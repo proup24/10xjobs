@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '66b0012cec5838963c2de0fbdc1663e0aca2672b04ea1f8cfc200668239cf567',
+      '1d4c3ee919e05088e8389c5deb94e9de9f567b662a6c854569aa2a0c9e80fc99',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'db5f94522dfbb784bd837616672387df6f8eaa0fc21f28c58a520e91af2285f0',
+      '488467e4afb196d3add19176a97e92cbf3bceb8b95eff1e74be465bc2494c12f',
     );
   });
 
@@ -395,6 +395,24 @@ describe('one place rule', () => {
   it('places a role by offices in two countries on its location line', () => {
     expect(SYSTEM_PROMPT).toContain(
       '"Remote, Koblenz oder Wecker (Luxemburg)" -> scope stated [city Koblenz, DE, city Wecker, LU]',
+    );
+  });
+
+  it('does not narrow remote by a perk office, a candidate office option or a narrower location line', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'An office named only as a perk or benefit ("Oficinas pet-friendly en el centro de Barcelona y Madrid") is not a place named for the role and never limits the remote hire',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '"Location: could be fully remote (Central London office if preferred)" -> `{ ["remote"], [], scope unstated }`, London in `companyLocation`',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Who prefers decides: a place the employer prefers ("New York preferred", "Our ideal applicant is based in Seattle") limits the remote hire; an office the candidate may use if they prefer limits nothing',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '"Location: France" with "You must be legally eligible to work from France, Belgium or Spain" -> `{ ["unstated"], [country FR, country BE, country ES], scope stated [country FR, country BE, country ES] }`',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '"Location: Canada" with pay for "US employees (any location)" and "Canadian employees (any location)" -> `{ ["unstated"], [country CA, country US], scope stated [country CA, country US] }`',
     );
   });
 
