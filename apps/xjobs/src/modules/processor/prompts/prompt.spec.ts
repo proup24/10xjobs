@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      'da245cdb134485c6aa000f3f854a64debc4286826adcb11e75801237659a9fa8',
+      '66b0012cec5838963c2de0fbdc1663e0aca2672b04ea1f8cfc200668239cf567',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '999bf6e8818dbd47d1462db7e51c378976f3772b6ec12ecc5bf29831b2a93d1d',
+      'db5f94522dfbb784bd837616672387df6f8eaa0fc21f28c58a520e91af2285f0',
     );
   });
 
@@ -370,12 +370,50 @@ describe('one place rule', () => {
       '"Hybrid, London preferred" -> `{ ["hybrid"], [], scope unstated }`',
     );
     expect(SYSTEM_PROMPT).toContain('Interview Location: Pune'); // still a hinted clue
+    expect(SYSTEM_PROMPT).toContain(
+      'an interview city is not a preferred city',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '`"hinted"` (except a preferred city, which is `"stated"`, below)',
+    );
   });
 
   it('sets nothing from a preferred time zone and no place from a time zone', () => {
     expect(SYSTEM_PROMPT).toContain('EU timezone overlap is preferred');
     expect(SYSTEM_PROMPT).toContain('U.S.-hours escalation point');
     expect(SYSTEM_PROMPT).toContain('Shift: 2:00 PM – 11:00 PM IST');
+    expect(SYSTEM_PROMPT).toContain(
+      'A preferred one: "Fully remote ... EU timezone overlap is preferred"',
+    );
+    expect(SYSTEM_PROMPT).not.toContain('so it is required: "Fully remote');
+    expect(SYSTEM_PROMPT).toContain(
+      '"flexibility to shift hours toward US CST" set neither a time zone nor a place',
+    );
+    expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"');
+  });
+
+  it('places a role by offices in two countries on its location line', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"Remote, Koblenz oder Wecker (Luxemburg)" -> scope stated [city Koblenz, DE, city Wecker, LU]',
+    );
+  });
+
+  it('keeps remote beside a commuting distance', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"primarily remote; must live within commuting distance to Scott AFB, IL or Ft. Meade, MD" -> remote is kept',
+    );
+  });
+
+  it('gives conflicting places, not a time-zone welcome, as the unsure example', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'a "Location: Remote, Germany" line and a later "candidates must be based in Poland"',
+    );
+    expect(SYSTEM_PROMPT).not.toContain('a templated "based in <place>" intro');
+  });
+
+  it('reads staffing hashtags as tags, even run together', () => {
+    expect(SYSTEM_PROMPT).toContain('#c2c, #w2');
+    expect(SYSTEM_PROMPT).toContain('"W2Jobs C2CJobs"');
   });
 
   it('holds the rules moved from the post head', () => {
