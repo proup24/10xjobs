@@ -107,7 +107,7 @@ describe('postSystemPrompt', () => {
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '9e9269ea75109fb63c0dd6bc8506e35794d0e940b02d3b3865c179c495d0dff3',
+      '999bf6e8818dbd47d1462db7e51c378976f3772b6ec12ecc5bf29831b2a93d1d',
     );
   });
 
@@ -451,9 +451,7 @@ describe('post place inference', () => {
     expect(POST_PROMPT_HEAD).toContain(
       'Nothing is guessed, inferred from a name or a domain, or composed',
     );
-    expect(POST_PROMPT_HEAD).toContain(
-      "Where a post's role is, when it does not say",
-    );
+    expect(POST_PROMPT_HEAD).toContain('"Hints"');
   });
 
   it('closes the pay clues to the named terms', () => {
@@ -464,30 +462,14 @@ describe('post place inference', () => {
     expect(POST_PROMPT_HEAD).not.toContain('placeHint');
   });
 
-  it("gives a country's hours its span", () => {
-    expect(POST_PROMPT_HEAD).toContain('US Team Shift Overlap');
-    expect(POST_PROMPT_HEAD).toContain('US -> -8...-5');
-    expect(POST_PROMPT_HEAD).toContain('sets no time zone');
-    expect(POST_PROMPT_HEAD).toContain(
-      '"label": "US Team Shift Overlap" }`) and sets no place',
-    );
-    expect(POST_PROMPT_HEAD).not.toContain('US shift overlap');
-  });
-
-  it('says hashtags arrive without their # and set nothing for location', () => {
+  it('says hashtags arrive without their #', () => {
     expect(POST_PROMPT_HEAD).toContain(
       "Hashtags reach you with their '#' removed",
     );
     expect(POST_PROMPT_HEAD).not.toMatch(/#[A-Za-z]/);
-    expect(POST_PROMPT_HEAD).toContain('Hashtags are ignored for location');
     expect(POST_PROMPT_HEAD).toContain(
       'They still count for the verdict rules',
     );
-  });
-
-  it('names the weak clues that set no place', () => {
-    for (const s of ['phone number', 'Company: X (Country)', 'domain'])
-      expect(POST_PROMPT_HEAD).toContain(s);
   });
 
   it('keeps the post-only clues out of the listing prompt', () => {
@@ -517,5 +499,43 @@ describe('the listing prompt swap', () => {
     vi.resetModules();
     vi.doMock('./system.prompt', () => ({ SYSTEM_PROMPT: text }));
     await expect(import('./prompt.js')).rejects.toThrow(/exactly once/);
+  });
+});
+
+describe('one location rulebook', () => {
+  it('keeps no location rule in the post head', () => {
+    for (const s of [
+      'scope',
+      'timezones',
+      'companyLocation',
+      '"hinted"',
+      '"stated"',
+      'US Team Shift Overlap',
+      'Remote / Bengaluru',
+    ])
+      expect(POST_PROMPT_HEAD).not.toContain(s);
+    expect(POST_PROMPT_HEAD).not.toMatch(/^#+ .*(where|location|place)/im);
+    expect(POST_PROMPT_HEAD).toContain(
+      "Hashtags reach you with their '#' removed",
+    );
+    expect(POST_PROMPT_HEAD).toContain(
+      'They still count for the verdict rules',
+    );
+  });
+  it('has each moved rule once in the shared prompt', () => {
+    for (const s of [
+      'US Team Shift Overlap',
+      'UAE timings (GST)',
+      'Company: X (Country)',
+    ])
+      expect(SYSTEM_PROMPT.split(s).length - 1).toBeGreaterThanOrEqual(1);
+    expect(
+      postSystemPrompt().split('"label": "US Team Shift Overlap"').length - 1,
+    ).toBe(1);
+  });
+  it('keeps the post facts-for-all-roles rule', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Facts the post states for all roles go on every role',
+    );
   });
 });
