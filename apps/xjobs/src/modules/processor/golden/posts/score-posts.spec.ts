@@ -458,6 +458,39 @@ describe('the post eval', () => {
     expect(report.roleFacts.pass).toBe(false);
   });
 
+  it('fails the location check for a marked role Claude did not extract', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com'),
+        labelRole('Data Scientist', null, {
+          facts: {
+            openings: [
+              {
+                arrangements: ['remote'],
+                places: [],
+                scope: { kind: 'unstated', places: [] },
+              },
+            ],
+          },
+          locationCheck: { requireSure: false },
+        }),
+      ]),
+      got,
+      { index: 0 },
+    );
+    const report = summarizePosts([score]);
+    expect(report.roleFacts.locationCheck.checked).toBe(1);
+    expect(report.roleFacts.locationCheck.pass).toBe(false);
+    expect(report.roleFacts.locationCheck.failed[0]).toMatchObject({
+      caseId: '0:data-scientist',
+      got: { scopes: [], timezones: [] },
+    });
+    expect(report.roleFacts.pass).toBe(false);
+  });
+
   it('reports no place hints', async () => {
     const [hiringScore] = await passingSet();
     expect(hiringScore).not.toHaveProperty('placeHints');

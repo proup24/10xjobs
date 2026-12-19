@@ -82,3 +82,16 @@ export function checkLocation(
     notSure,
   };
 }
+
+/** The result for a marked case whose role was never extracted: a failure with nothing read. */
+export function missedLocation(c: GoldenCase): LocationCheckResult | null {
+  if (!c.locationCheck) return null;
+  const openings = c.expected.openings ?? [];
+  return {
+    caseId: c.id,
+    pass: false,
+    want: { scopes: sortedScopes(openings), timezones: zoneKeys(openings) },
+    got: { scopes: [], timezones: [] },
+    notSure: false,
+  };
+}

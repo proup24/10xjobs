@@ -3,6 +3,7 @@ import type { Confidence } from '../../schema';
 import { VERDICTS, type Verdict } from '../../schema/post-extraction';
 import type { AssembledPost } from '../../services/post-assembler.service';
 import type { GoldenCase, LabelKey } from '../golden';
+import { missedLocation } from '../location-check';
 import {
   type CallStats,
   type EvalReport,
@@ -63,7 +64,7 @@ export interface PostScore {
   roleCount: { want: number; got: number };
   /** Pairs whose labelled and extracted role keys differ: a warning, not a miss. */
   keyMismatches: { want: string; got: string }[];
-  /** Listing fact scores of each reviewed labelled role that has an extracted pair. */
+  /** Listing fact scores of each reviewed labelled role that has an extracted pair, and a failed location result for each marked one without. */
   roleFacts: FactScores[];
   generatorCalls: number;
   costUsd: number;
@@ -206,16 +207,30 @@ export function scorePost(
     want && g && want.key !== g.key ? [{ want: want.key, got: g.key }] : [],
   );
 
-  const roleFacts = pairs.flatMap(({ want, got: g }) =>
-    want?.item.reviewed && g
+  const roleFacts = pairs.flatMap(({ want, got: g }): FactScores[] => {
+    if (!want?.item.reviewed) return [];
+    const labelled = roleCase(
+      `${extra.index ?? c.rawItemId}:${want.key}`,
+      want.item,
+    );
+    if (g) return [scoreCase(g.item.facts, labelled)];
+    // A marked role Claude did not extract still counts, as a failed location check.
+    const location = missedLocation(labelled);
+    return location
       ? [
-          scoreCase(
-            g.item.facts,
-            roleCase(`${extra.index ?? c.rawItemId}:${want.key}`, want.item),
-          ),
+          {
+            caseId: labelled.id,
+            facts: {},
+            drafts: {},
+            requirements: null,
+            required: null,
+            location,
+            generatorCalls: 0,
+            costUsd: 0,
+          },
         ]
-      : [],
-  );
+      : [];
+  });
 
   const byOwner = (x: { reviewed: boolean; reviewedBy?: string }): boolean =>
     x.reviewed && (x.reviewedBy ?? 'owner') === 'owner';
