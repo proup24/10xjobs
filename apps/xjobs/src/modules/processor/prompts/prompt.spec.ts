@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '26ccc47afc1a0fa59bc6c1a4f875f23f21296a2be6d0bd3ef622d37e6c49521d',
+      'da245cdb134485c6aa000f3f854a64debc4286826adcb11e75801237659a9fa8',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '8a9aee73ce3e5686e59eedee8f35ce65ec52a3c62b106ac853ebe11bceeee41b',
+      '9e9269ea75109fb63c0dd6bc8506e35794d0e940b02d3b3865c179c495d0dff3',
     );
   });
 
@@ -392,6 +392,23 @@ describe('one place rule', () => {
     expect(SYSTEM_PROMPT).toMatch(
       /[Hh]ashtags[^\n]*no place[^\n]*no `workAuthorization` requirement[^\n]*no `sponsorship`/,
     );
+  });
+
+  it('keeps a role place limited when remote is only considered', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"Riyadh (On-site preferred; remote candidates considered)" -> `{ ["onsite", "remote"], [city Riyadh, SA], scope stated [city Riyadh, SA] }`',
+    );
+  });
+
+  it('lets only a preferred place give way to a welcome', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'The one exception is a place that is only preferred: a preferred city or country followed by words welcoming people from elsewhere is `"anywhere"` (see "Hints")',
+    );
+  });
+
+  it('reads "ideally" as a preference only when said of the time zone', () => {
+    expect(SYSTEM_PROMPT).toContain('said of the time zone itself');
+    expect(SYSTEM_PROMPT).toContain('"ideally" is said of the place');
   });
 
   it('keeps a place given for another role on that role', () => {
