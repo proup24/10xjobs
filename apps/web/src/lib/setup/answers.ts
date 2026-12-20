@@ -415,8 +415,18 @@ function dropRemoteOnlyRows(draft: unknown): unknown {
   return { ...draft, terms: { ...terms, places: kept } };
 }
 
+/** Drafts saved when salary was one minimum: the range's maximum was not there yet. */
+function addSalaryMax(draft: unknown): unknown {
+  if (!draft || typeof draft !== 'object' || !('terms' in draft)) return draft;
+  const { terms } = draft;
+  if (!terms || typeof terms !== 'object' || !('salary' in terms)) return draft;
+  const { salary } = terms;
+  if (!salary || typeof salary !== 'object' || 'max' in salary) return draft;
+  return { ...draft, terms: { ...terms, salary: { ...salary, max: null } } };
+}
+
 const readOldDraft = (draft: unknown) =>
-  dropRemoteOnlyRows(dropWorldwideRows(draft));
+  addSalaryMax(dropRemoteOnlyRows(dropWorldwideRows(draft)));
 
 /**
  * Steps 3 and 4 as entered, before the profile exists. Only the shape is checked here:

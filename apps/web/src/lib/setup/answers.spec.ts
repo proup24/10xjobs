@@ -461,6 +461,14 @@ describe('termsSchema', () => {
 });
 
 describe('parseDraft', () => {
+  it('reads a salary saved before the range as a minimum only', () => {
+    const { max: _, ...oldSalary } = terms.salary!;
+    expect(
+      parseDraft({ version: 1, terms: { ...terms, salary: oldSalary } })?.terms
+        ?.salary,
+    ).toEqual({ ...oldSalary, max: null });
+  });
+
   it('reads a draft saved with remote rows: the flag goes, remote-only rows too', () => {
     const old = {
       ...terms,
@@ -561,6 +569,17 @@ describe('parseDraft', () => {
 
 describe('parseNewProfileDraft', () => {
   const ids = { newProfileId: BERLIN, copyFrom: null };
+
+  it('reads a salary saved before the range as a minimum only', () => {
+    const { max: _, ...oldSalary } = terms.salary!;
+    expect(
+      parseNewProfileDraft({
+        version: 2,
+        ...ids,
+        terms: { ...terms, salary: oldSalary },
+      })?.terms?.salary,
+    ).toEqual({ ...oldSalary, max: null });
+  });
 
   it('reads a version 2 draft', () => {
     expect(
