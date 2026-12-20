@@ -139,4 +139,14 @@ describe('the post golden set', () => {
     expect(checked.every((r) => r.reviewed === true)).toBe(true);
     expect(checked.filter((r) => r.locationCheck!.requireSure)).toHaveLength(2); // Kochi, and its parity twin
   });
+
+  it('labels the role kind of every role the role-kind check names', () => {
+    const checked = cases.flatMap((c) =>
+      c.roles.filter((r) => r.roleKindCheck),
+    );
+    for (const r of checked) {
+      expect(r.facts.roleKind, r.title).toEqual(expect.any(String));
+      expect(r.reviewed, r.title).toBe(true);
+    }
+  });
 });

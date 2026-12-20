@@ -9982,10 +9982,10 @@
         "contactEmail": "jobs@adlgroup.com.au",
         "facts": {
           "contractType": "contract",
-          "arrangement": "unstated",
+          "arrangement": "onsite",
           "openings": [
             {
-              "arrangements": ["unstated"],
+              "arrangements": ["onsite"],
               "places": [
                 {
                   "kind": "city",
@@ -9994,14 +9994,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Canberra",
-                    "countryCode": "AU"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               },
               "timezones": []
             }
@@ -10018,10 +10012,10 @@
           "roleKind": "other",
           "seniority": "senior",
           "contractType": "contract",
-          "arrangement": "unstated",
+          "arrangement": "onsite",
           "openings": [
             {
-              "arrangements": ["unstated"],
+              "arrangements": ["onsite"],
               "places": [
                 {
                   "kind": "city",
@@ -10030,14 +10024,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Canberra",
-                    "countryCode": "AU"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               },
               "timezones": []
             }
@@ -10121,7 +10109,7 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "one place rule (owner labels 2026-12-19): \"[Remote or Canberra; NV1]\" and \"[Remote or Canberra; Baseline]\": office Canberra, the remote hire limited to Canberra (stated); \"[Canberra only; NV1]\" states no arrangement, so Canberra is both place and stated scope. (post job 01a20d01-6a02-718d-aec4-12b38e1c96ec)"
+    "note": "one place rule (owner labels 2026-12-19): \"[Remote or Canberra; NV1]\" and \"[Remote or Canberra; Baseline]\": office Canberra, the remote hire limited to Canberra (stated); \"[Canberra only; NV1]\" states no arrangement, so Canberra is both place and stated scope. (post job 01a20d01-6a02-718d-aec4-12b38e1c96ec) \"[Canberra only]\" next to \"[Remote or Canberra]\" means no remote: onsite Canberra, scope unstated (owner approved 2026-12-20)."
   },
   {
     "rawItemId": "01a283a9-5a63-7449-b615-8c45882fd92a",

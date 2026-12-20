@@ -1,0 +1,25 @@
+{
+  "id": "01a27f87-6ff6-776b-848d-1d33d36c3705",
+  "input": {
+    "title": "Fullstack Software Engineer I",
+    "description": "About The Company\n\n\n\nAt Affirm, we exist for the moments that matter—giving people a clear, predictable way to pay over time, with no hidden fees, no surprises, and no tradeoffs on what matters most. Our mission is to empower consumers by providing transparent and flexible payment options that enhance their shopping experience. As search has become the default way consumers discover where to shop, compare options, and decide what to buy across platforms like Google, TikTok, and Klarna, we are building a new Ads business and evolving Marketplace into a best-in-class shopping experience. Improving search is one of our highest leverage investments to create an experience users choose and merchants want to invest in.\n\n\n\nAbout The Role\n\n\n\nAs a Software Engineer at Affirm, you will work collaboratively with your team and stakeholders to contribute to the development and enhancement of backend systems that support our evolving Ads business and Marketplace. You will be responsible for executing tasks that align with the team’s projects and goals, balancing speed and quality to meet business objectives while ensuring system reliability. This role requires proactive communication, visibility into risks and trade-offs, and a commitment to community and personal growth within the team. You will have the opportunity to engage in growth and development activities, contributing to a positive and productive engineering culture.\n\n\n\nQualifications\n\n\n\n\n * Previous work or internship experience with Javascript/Typescript.\n * Experience designing, developing, and launching backend systems at scale using Python or Kotlin.\n * Strong problem-solving skills, with the ability to translate simple problems or business scenarios into multi-component software solutions.\n * Proficiency in writing clear, well-tested, and extensible code.\n * Comfortable navigating large codebases, debugging code, and providing constructive feedback through code reviews.\n * Demonstrated ownership of personal growth by proactively seeking feedback from team members, managers, and stakeholders.\n * Strong verbal and written communication skills to support effective collaboration within a global engineering team.\n * Equivalent practical experience or a Bachelor’s degree in a related field.\n   \n   \n   \n   \n\nResponsibilities\n\n\n\n\n * Collaborate with your team and stakeholders to deliver projects aligned with team goals.\n * Develop backend systems that scale and support the business’s evolving needs.\n * Balance speed and quality to ensure timely delivery while maintaining system stability and uptime.\n * Communicate proactively about risks, trade-offs, and progress to foster transparency.\n * Engage in code reviews and provide constructive feedback to peers.\n * Participate in growth and development activities to contribute to team culture and personal improvement.\n * Maintain high standards of code quality, testing, and documentation.\n   \n   \n   \n   \n\nBenefits\n\n\n\n\n * Competitive base pay with transparent pay structure based on location, experience, and skills.\n * Equity rewards as part of total compensation.\n * 100% subsidized medical coverage, dental, and vision for employees and their dependents.\n * Monthly spending stipends to support technology setup, health, and wellness options.\n * Flexible time off and generous holiday calendar to support work-life balance.\n * Employee Stock Purchase Plan (ESPP) allowing employees to buy Affirm stock at a discount.\n * Remote-first work environment with flexibility and occasional in-person onboarding.\n   \n   \n   \n   \n\nEqual Opportunity\n\n\n\nAffirm is an equal opportunity employer committed to fostering an inclusive and diverse workplace. We provide accommodations for candidates with disabilities throughout the interview process and encourage all qualified individuals to apply. For positions based in San Francisco or Los Angeles, Affirm considers qualified applicants with arrest and conviction records in accordance with applicable laws. We strive to create a respectful environment where all employees can thrive and contribute to our mission."
+  },
+  "expected": {
+    "roleKind": "backend_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "roleKindCheck": true
+}
