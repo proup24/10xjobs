@@ -54,7 +54,7 @@ const terms: TermsAnswers = {
   contractTypes: ['permanent'],
   engagements: ['employee'],
   noticePeriodDays: 30,
-  salary: { min: 90000, currency: 'EUR', period: 'year' },
+  salary: { min: 90000, max: null, currency: 'EUR', period: 'year' },
   acceptsAnyCurrency: false,
   acceptedCurrencies: ['EUR', 'USD'],
 };
@@ -141,6 +141,7 @@ describe('toProfileWrite', () => {
         'languages',
         'acceptsOtherPostingLanguages',
         'salaryMin',
+        'salaryMax',
         'salaryCurrency',
         'salaryPeriod',
         'acceptsAnyCurrency',
@@ -159,6 +160,7 @@ describe('toProfileWrite', () => {
       engagements: ['employee'],
       noticePeriodDays: 30,
       salaryMin: 90000,
+      salaryMax: null,
       salaryCurrency: 'EUR',
       salaryPeriod: 'year',
       acceptsAnyCurrency: false,
@@ -184,11 +186,21 @@ describe('toProfileWrite', () => {
     });
   });
 
-  it('writes the three salary keys as null without a salary', () => {
+  it('termsColumns writes salaryMax', () => {
+    expect(
+      termsColumns({
+        ...terms,
+        salary: { min: 100000, max: 150000, currency: 'EUR', period: 'year' },
+      }),
+    ).toMatchObject({ salaryMin: 100000, salaryMax: 150000 });
+  });
+
+  it('writes the four salary keys as null without a salary', () => {
     expect(
       toProfileWrite(job, { ...terms, salary: null }).profile,
     ).toMatchObject({
       salaryMin: null,
+      salaryMax: null,
       salaryCurrency: null,
       salaryPeriod: null,
     });
@@ -219,6 +231,16 @@ describe('fromProfile', () => {
     };
     const { profile } = toProfileWrite(job, t);
     expect(fromProfile(storedRow(profile), storedSkills()).terms).toEqual(t);
+  });
+
+  it('reads a maximum-only row as { min: null, max: 150000, ... }', () => {
+    const { profile } = toProfileWrite(job, terms);
+    expect(
+      fromProfile(
+        storedRow({ ...profile, salaryMin: null, salaryMax: 150000 }),
+        storedSkills(),
+      ).terms.salary,
+    ).toEqual({ min: null, max: 150000, currency: 'EUR', period: 'year' });
   });
 
   it('reads values setup never writes: notice 45', () => {

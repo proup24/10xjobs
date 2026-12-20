@@ -30,6 +30,7 @@ const draft = () => ({
   },
   languages: [{ lang: 'en', level: 'fluent' }],
   salaryMin: 3000,
+  salaryMax: null,
   salaryCurrency: 'EUR',
   salaryPeriod: 'month',
   acceptsAnyCurrency: false,
@@ -103,7 +104,7 @@ describe('profile codes are checked against the value lists', () => {
     const { data, error: readError } = await a.client
       .from('profiles')
       .select(
-        'contractTypes, locations, languages, salaryMin, salaryCurrency, salaryPeriod, acceptsAnyCurrency, acceptedCurrencies',
+        'contractTypes, locations, languages, salaryMin, salaryMax, salaryCurrency, salaryPeriod, acceptsAnyCurrency, acceptedCurrencies',
       )
       .eq('id', id)
       .single();
@@ -113,6 +114,7 @@ describe('profile codes are checked against the value lists', () => {
       locations,
       languages,
       salaryMin,
+      salaryMax,
       salaryCurrency,
       salaryPeriod,
       acceptsAnyCurrency,
@@ -123,6 +125,7 @@ describe('profile codes are checked against the value lists', () => {
       locations,
       languages,
       salaryMin,
+      salaryMax,
       salaryCurrency,
       salaryPeriod,
       acceptsAnyCurrency,
@@ -416,7 +419,7 @@ describe('profile codes are checked against the value lists', () => {
     expect(error?.code).toBe(CHECK_VIOLATION);
     // PostgREST passes Postgres's message through: 'new row for relation
     // "profiles" violates check constraint "<name>_<hash>"'.
-    expect(error?.message).toContain('profiles_salary_all_or_none');
+    expect(error?.message).toContain('profiles_salary_range_all_or_none');
   });
 
   it('refuses currency "any" with a list', async () => {
