@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '87407e413747a0fc96439b520421e319a896cddb081c041e95278fdc197acb6d',
+      '413b7bb4dfb565baedc2308e20b09593aa40070326d8cb7c217b5986c13b0286',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'fd1e910aaaa7012a96e577c204cf3a18777bce557c22d1a6fecce44e3b10f414',
+      '6d8de1cae05eeb85251f3fac5a9c0f5fd797695727967131ada6360258dc08ac',
     );
   });
 
@@ -635,5 +635,37 @@ describe('one location rulebook', () => {
     expect(POST_PROMPT_HEAD).toContain(
       'Facts the post states for all roles go on every role',
     );
+  });
+});
+
+describe('one role-kind rule', () => {
+  const ROLE_KIND_WORDS = [
+    'roleKind',
+    'tech_lead',
+    'qa_manual',
+    'ai_engineer',
+    'ml_engineer',
+    'fullstack_engineer',
+    'backend_engineer',
+  ];
+  it('keeps no role-kind rule in the post head', () => {
+    for (const w of ROLE_KIND_WORDS) expect(POST_PROMPT_HEAD).not.toContain(w);
+    expect(POST_PROMPT_HEAD).not.toMatch(/^#+ .*role kind/im);
+  });
+  it('decides by duties when given, else by the title kind word', () => {
+    expect(SYSTEM_PROMPT).toContain('"Forward Deployed Engineer"');
+    expect(SYSTEM_PROMPT).toContain('"AI Engineering Backend Senior"');
+    expect(SYSTEM_PROMPT).toContain('"Full Stack Tech Lead"');
+  });
+  it.each([
+    ['tech lead', '"Technical Lead"'],
+    ['AI/ML', '"AI/ML"'],
+    ['manual QA', '`qa_manual`'],
+    ['product consultant', 'Denodo, IBM MQ'],
+  ])('has the %s rule once, in the shared prompt', (_n, s) => {
+    expect(SYSTEM_PROMPT.split(s).length - 1).toBe(1);
+  });
+  it('no longer says "never from the title" without the title fallback', () => {
+    expect(SYSTEM_PROMPT).not.toContain('never from the title');
   });
 });
