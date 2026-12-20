@@ -47,7 +47,7 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 23  | [Dismissal report](23-dismissal-report.md)                                     | Ops     | Idea                                                                                  |
 | 24  | [Pause after ticks](24-pause-after-ticks.md)                                   | Harvest | Building                                                                              |
 | 25  | [Stack reading](25-stack-reading.md)                                           | Enrich  | Built (PRs 254, 255); checks in 26                                                    |
-| 26  | [Friday rollout checks](26-friday-rollout-checks.md)                           | Ops     | Planned for 2026-12-18                                                                |
+| 26  | [Rollout checks, week of 12-15](26-friday-rollout-checks.md)                   | Ops     | Part 1 done 2026-12-20; part 2 waits for Apify (collection down since 12-17)          |
 
 ## Follow-ups from slice 02
 
