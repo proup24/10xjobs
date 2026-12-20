@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      'e02d517c4540a20d5c12334f9f584194262ffb05ab7fe86cfee7756c952e6108',
+      'e70082293d4fb7b440cf19b2d43d00659de3df562ad4d753ea876b7ee981e42c',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '419fb99b10c424b9b65178d1b32f800019536ac315aa01c92014964fbdac60eb',
+      'c87080c1f94bd36918c72a03f933adfa25a1229d4e3301379ca6a3624f6fbaef',
     );
   });
 
@@ -691,8 +691,7 @@ describe('one role-kind rule', () => {
   it('splits ml_engineer from ai_engineer by main duties', () => {
     for (const s of [
       '"AI" and "AI/ML" in a title do not choose between `ai_engineer` and `ml_engineer`',
-      'the larger share of the duties and requirements decides',
-      'fine-tuning pre-trained models as a main duty',
+      'the larger share of the duties decides',
       '"explore and integrate LLMs"',
       '"Machine Learning Engineer"',
       '"Generative AI Engineer"',
