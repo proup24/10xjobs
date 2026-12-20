@@ -3062,8 +3062,7 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner",
-        "roleKindCheck": true
+        "reviewedBy": "owner"
       },
       {
         "title": "Network Storage Administrator",
@@ -3116,7 +3115,7 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "recruiter lists immediate roles incl. Senior AI/ML Engineer remote, .NET Full Stack | pre-label: unsure because a staffing recruiter lists 5 unrelated reqs in different cities, likely several unnamed clients (junk sign many_roles_across_companies?). Owner ruled 2026-11-24 (role facts, Extract's reading): Senior AI/ML & Constraint Programming Engineer: roleKind ai_engineer."
+    "note": "recruiter lists immediate roles incl. Senior AI/ML Engineer remote, .NET Full Stack | pre-label: unsure because a staffing recruiter lists 5 unrelated reqs in different cities, likely several unnamed clients (junk sign many_roles_across_companies?). Owner ruled 2026-11-24 (role facts, Extract's reading): Senior AI/ML & Constraint Programming Engineer: roleKind ai_engineer.; role kind of the AI/ML & Constraint Programming role not checked: the owner accepts either kind (2026-12-20, read ml_engineer in ML vs AI post eval runs 3 and 4)"
   },
   {
     "rawItemId": "01a1fe32-1beb-747c-aa97-11e5ea834a18",
