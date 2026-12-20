@@ -44,7 +44,7 @@ First decide the verdict: \`verdict.{value, reason, quote, confidence}\`.
 Signs of junk often come together: "tag your friends", a big role list with no employer, and an apply link that leads to a group or a sale. Two signs are \`junk\` on their own, even when the post also carries a real role with its own apply link:
 
 - The post asks readers to join or sign up to a job-hunting group, channel, community, service or platform: "join my WhatsApp group for daily job updates", "follow our job channel on Telegram", the poster's paid sessions, a site that applies for you. Use \`messaging_group\` for a chat or community to join, \`funnel\` for a paid service or a platform. A sign-off that only lists the poster's social links, following the poster's page, or "repost to help" is not this sign.
-- The way to apply is a personal mailbox (gmail-style, not a company domain) and no employer stands behind the role: \`no_clear_employer\`, or \`other\` when an agency is named but no employer. A person's own address at a company domain is not a personal mailbox.
+- The way to apply is a personal mailbox (gmail-style, not a company domain) and no employer stands behind the role: \`no_clear_employer\`, or \`other\` when an agency is named but no employer. A company the post describes but does not name ("a multinational e-commerce company headquartered in the UK") is no employer. A person's own address at a company domain is not a personal mailbox.
 
 A post that reads like a real job ad is still \`junk\` when the only way to apply is joining a group.
 

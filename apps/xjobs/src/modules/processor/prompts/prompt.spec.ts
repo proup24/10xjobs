@@ -107,7 +107,7 @@ describe('postSystemPrompt', () => {
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '42c0b9e0d8796aee8af77f8d69a8375d00aded74ee86d7c695da995078ffd8ec',
+      'd2c0683a66a49e3a43e3e189ba15ed97a453c2a4690fe099ab5df77eafa617f1',
     );
   });
 
@@ -158,6 +158,7 @@ describe('postSystemPrompt', () => {
       'list of titles at one named employer',
       'not a funnel',
       'Never record a sure `junk`',
+      'A company the post describes but does not name ("a multinational e-commerce company headquartered in the UK") is no employer.',
     ])
       expect(head).toContain(sign);
     expect(head).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/);
