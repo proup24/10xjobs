@@ -135,9 +135,9 @@ describe('the post golden set', () => {
     const checked = cases.flatMap((c) =>
       c.roles.filter((r) => r.locationCheck),
     );
-    expect(checked.length).toBe(14); // 11 table rows minus #168 and #172 (junk) + 5 parity
+    expect(checked.length).toBe(13); // 11 table rows minus #168 and #172 (junk) + 5 parity, minus #177 (borderline, owner 12-20)
     expect(checked.every((r) => r.reviewed === true)).toBe(true);
-    expect(checked.filter((r) => r.locationCheck!.requireSure)).toHaveLength(2); // Kochi, and its parity twin
+    expect(checked.filter((r) => r.locationCheck!.requireSure)).toHaveLength(1); // Kochi (its parity twin #177 is borderline)
   });
 
   it('labels the role kind of every role the role-kind check names', () => {
@@ -149,5 +149,22 @@ describe('the post golden set', () => {
       expect(r.facts.roleKind, r.title).toEqual(expect.any(String));
       expect(r.reviewed, r.title).toBe(true);
     }
+  });
+
+  it('marks exactly the ten owner-approved borderline posts', () => {
+    // Adding one is a deliberate change: edit this list with the owner's say-so.
+    const marked = cases.flatMap((c, i) => (c.borderline ? [i] : []));
+    expect(marked).toEqual([42, 80, 98, 101, 113, 128, 173, 177, 178, 181]);
+    for (const i of marked) {
+      expect(cases[i].note, `case ${i}`).toContain(
+        'borderline (owner 2026-12-20)',
+      );
+      expect(cases[i].borderline).toBe(true);
+    }
+  });
+
+  it('keeps the role-kind check on borderline post 42', () => {
+    expect(cases[42].roles.every((r) => r.roleKindCheck)).toBe(true);
+    expect(cases[177].roles.some((r) => r.locationCheck)).toBe(false);
   });
 });

@@ -45,6 +45,12 @@ export interface PostGoldenCase {
     reviewedBy?: ReviewedBy;
   };
   roles: PostGoldenRole[];
+  /**
+   * Owner-approved: a genuinely ambiguous post. It is still run and scored,
+   * but stays out of the `hiringKept` and role fact bars (never out of
+   * `wrongSends` or `contactEmailExact`); the report lists it apart.
+   */
+  borderline?: true;
   /** The owner's note, or the pre-label description for an unreviewed case. */
   note: string | null;
 }

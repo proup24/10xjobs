@@ -39,6 +39,8 @@ export interface PostScore {
   rawItemId: string;
   label: Verdict;
   verdictReviewed: boolean;
+  /** The case is marked `borderline`: left out of the hiringKept and role fact bars. */
+  borderline: boolean;
   /** Every labelled role reviewed, and at least one for a hiring label. */
   rolesReviewed: boolean;
   /** Verdict reviewed by the owner and, for hiring, every role too (absent `reviewedBy` is the owner). */
@@ -244,6 +246,7 @@ export function scorePost(
     rawItemId: c.rawItemId,
     label,
     verdictReviewed: c.verdict.reviewed,
+    borderline: c.borderline === true,
     rolesReviewed,
     ownerReviewed:
       byOwner(c.verdict) &&
@@ -310,9 +313,18 @@ export interface PostEvalReport {
   roleFacts: EvalReport & { blockedBy: (number | string)[] };
   generatorCallsPerPost: number;
   costPerPost: number;
+  /** Failures of the gated bars (borderline posts' hiringKept and role fact lines are in `borderline`). */
   failures: PostFailure[];
+  /**
+   * Borderline posts, each with the failure lines it would have had on a bar
+   * it is left out of (hiringKept, roleFacts); they do not count toward pass.
+   */
+  borderline: { index: number | string; failures: PostFailure[] }[];
   pass: boolean;
 }
+
+/** Bars a borderline post is left out of. */
+const BORDERLINE_BARS: PostFailure['bar'][] = ['hiringKept', 'roleFacts'];
 
 const idOf = (s: PostScore): number | string => s.index ?? s.rawItemId;
 const show = (email: string | null): string => email ?? 'no email';
@@ -337,7 +349,9 @@ function barsOf(
     ]),
   ];
   const wrongSends = notHiring.filter((s) => s.sendsEmail);
-  const kept = hiring.filter((s) => s.sureHiring);
+  // A borderline post is left out of hiringKept (never out of the other two).
+  const gated = hiring.filter((s) => !s.borderline);
+  const kept = gated.filter((s) => s.sureHiring);
   const exact = withEmail.filter((s) => s.emailExact);
 
   const share = (n: number, d: number): number | null =>
@@ -372,9 +386,9 @@ function barsOf(
       (v) => v >= POST_BARS.contactEmailExact,
     ),
     hiringKept: bar(
-      share(kept.length, hiring.length),
+      share(kept.length, gated.length),
       POST_BARS.hiringKept,
-      hiring.length,
+      gated.length,
       verdictBlocked,
       (v) => v >= POST_BARS.hiringKept,
     ),
@@ -404,7 +418,26 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
   const owner = scores.filter((s) => s.ownerReviewed);
   const ownerBars = barsOf(owner, [], []);
 
-  const facts = summarize(scores.flatMap((s) => s.roleFacts));
+  // Borderline posts keep only their per-role named checks (location, role
+  // kind) in the pool; their fact scores (and so the printed accuracy line)
+  // are left out together with the gated role fact bars.
+  const facts = summarize(
+    scores.flatMap((s) =>
+      s.borderline
+        ? s.roleFacts
+            .filter((r) => r.location || r.roleKindCheck)
+            .map(
+              (r): FactScores => ({
+                ...r,
+                facts: {},
+                drafts: {},
+                requirements: null,
+                required: null,
+              }),
+            )
+        : s.roleFacts,
+    ),
+  );
   // A listing fact bar applies only where some reviewed role labels its fact.
   const factBars = {
     openingPlaces:
@@ -438,7 +471,17 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     roleFacts,
     generatorCallsPerPost: perPost((s) => s.generatorCalls),
     costPerPost: perPost((s) => s.costUsd),
-    failures: scores.flatMap(failuresOf),
+    failures: scores.flatMap((s) =>
+      failuresOf(s).filter(
+        (f) => !(s.borderline && BORDERLINE_BARS.includes(f.bar)),
+      ),
+    ),
+    borderline: scores
+      .filter((s) => s.borderline)
+      .map((s) => ({
+        index: idOf(s),
+        failures: failuresOf(s).filter((f) => BORDERLINE_BARS.includes(f.bar)),
+      })),
     pass: Object.values(bars).every((b) => b.pass) && roleFacts.pass,
   };
 }

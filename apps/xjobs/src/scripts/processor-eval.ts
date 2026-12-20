@@ -191,6 +191,19 @@ function print(report: EvalReport, failed: string[]): void {
     );
   printLocationCheck(report.locationCheck);
   printRoleKindCheck(report.roleKindCheck);
+  if (report.borderline.length) {
+    console.log(
+      `\nborderline (not gating; left out of hiringKept and the role fact bars and accuracy line, still in wrongSends and contactEmailExact): ${report.borderline.length} posts`,
+    );
+    for (const b of report.borderline) {
+      if (b.failures.length === 0)
+        console.log(`  #${String(b.index).padEnd(4)} borderline: clean`);
+      for (const f of b.failures)
+        console.log(
+          `  #${String(b.index).padEnd(4)} borderline ${f.bar}: ${f.reason}`,
+        );
+    }
+  }
   console.log(`\noverall: ${report.pass ? 'PASS' : 'FAIL'}`);
 }
 
@@ -227,7 +240,7 @@ function printPosts(report: PostEvalReport): void {
   );
   const rf = report.roleFacts;
   console.log(
-    `\nrole facts (reviewed roles only): ${
+    `\nrole facts (reviewed roles only, borderline posts left out): ${
       Object.entries(rf.facts)
         .filter(([, f]) => f.scored > 0)
         .map(([name, f]) => `${name} ${pct(f.accuracy).trim()} of ${f.scored}`)
@@ -269,6 +282,19 @@ function printPosts(report: PostEvalReport): void {
     console.log('\nfailures (case index, bar: reason):');
     for (const f of report.failures)
       console.log(`  #${String(f.index).padEnd(4)} ${f.bar}: ${f.reason}`);
+  }
+  if (report.borderline.length) {
+    console.log(
+      `\nborderline (not gating; left out of hiringKept and the role fact bars and accuracy line, still in wrongSends and contactEmailExact): ${report.borderline.length} posts`,
+    );
+    for (const b of report.borderline) {
+      if (b.failures.length === 0)
+        console.log(`  #${String(b.index).padEnd(4)} borderline: clean`);
+      for (const f of b.failures)
+        console.log(
+          `  #${String(b.index).padEnd(4)} borderline ${f.bar}: ${f.reason}`,
+        );
+    }
   }
   console.log(`\noverall: ${report.pass ? 'PASS' : 'FAIL'}`);
 }
