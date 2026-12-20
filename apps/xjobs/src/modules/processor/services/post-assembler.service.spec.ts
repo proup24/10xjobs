@@ -209,6 +209,21 @@ describe('PostAssembler', () => {
     expect(out.roles).toHaveLength(2);
   });
 
+  it("each role's arrangement comes from its own openings", async () => {
+    const withOpening = (arrangement: string): Role => {
+      const r = role();
+      return {
+        ...r,
+        openings: [{ ...r.openings[0], arrangements: [arrangement] }],
+      } as Role;
+    };
+    const out = await run(output(withOpening('remote'), withOpening('onsite')));
+    expect(out.roles.map((r) => r.doc.arrangement.value)).toEqual([
+      'remote',
+      'onsite',
+    ]);
+  });
+
   it('counts and clears a role quote that is not in the text', async () => {
     const o = output(role({ quote: 'Apply via carrier pigeon' }));
     const out = await run(o);

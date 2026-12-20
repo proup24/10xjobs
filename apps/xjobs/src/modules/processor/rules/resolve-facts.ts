@@ -5,6 +5,8 @@ import type {
   NamedPlace,
 } from '../schema';
 
+import { deriveArrangement } from './arrangement';
+
 type ModelPlace = ModelOutput['openings'][number]['places'][number];
 
 /** A model place as a document place: a city's id is looked up when the document is saved. */
@@ -52,18 +54,20 @@ export function resolveFacts(args: {
     model: generatorModel,
   });
 
+  const openings = output.openings.map((o) => ({
+    ...o,
+    places: o.places.map(withCityId),
+    scope: normalizeScope(o.scope),
+    decidedBy: 'generator' as const,
+  }));
+
   return {
     position: generated(output.position),
     isSoftwareEngineeringRole: generated(output.isSoftwareEngineeringRole),
     seniority: generated(output.seniority),
     yearsRequired: generated(output.yearsRequired),
-    arrangement: generated(output.arrangement),
-    openings: output.openings.map((o) => ({
-      ...o,
-      places: o.places.map(withCityId),
-      scope: normalizeScope(o.scope),
-      decidedBy: 'generator' as const,
-    })),
+    arrangement: deriveArrangement(openings, generatorModel),
+    openings,
     companyLocation: {
       ...output.companyLocation,
       places: output.companyLocation.places.map(withCityId),

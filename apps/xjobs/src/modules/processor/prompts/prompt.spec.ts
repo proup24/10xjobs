@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '2fe6fbd2824665ca56993cf2835be852aede4d6b8284ea1ac5c4a7f48da1e196',
+      'd4e255e5df983d0014cfe86787398618b026a22260dd6b00fd9eac93efb811d8',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '2b3b194aa0fcc7fb913b560709ca192095eb55b030ed45bb200f8c5bd34a09ee',
+      '156c07cf7f360fd6ffb44f714326308f72bc4b8e344e0b899f4bb5f21c3b592d',
     );
   });
 

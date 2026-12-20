@@ -436,7 +436,6 @@ describe('modelOutputSchema', () => {
       isSoftwareEngineeringRole: { value: true, quote: '', confidence: 'sure' },
       seniority: valid('staff'),
       yearsRequired: { value: null, quote: '', confidence: 'sure' },
-      arrangement: { value: null, quote: '', confidence: 'sure' },
       openings: [
         {
           arrangements: ['a'],

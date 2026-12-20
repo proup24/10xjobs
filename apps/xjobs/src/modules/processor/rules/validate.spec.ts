@@ -228,15 +228,6 @@ describe('schema rules the validation relies on', () => {
 const ENG = new Set(['backend_engineer']);
 
 describe('checkConsistency', () => {
-  it('downgrades arrangement and openings when they disagree', () => {
-    const doc = fixtureDocument();
-    doc.arrangement.value = 'remote';
-    doc.openings[0].arrangements = ['hybrid'];
-    const out = checkConsistency(doc, ENG);
-    expect(out.arrangement.confidence).toBe('unsure');
-    expect(out.openings[0].confidence).toBe('unsure');
-  });
-
   it('downgrades a remote-only opening that has office places, keeping the document', () => {
     const doc = fixtureDocument();
     doc.openings[0].places = [{ kind: 'country', code: 'FR' }];
@@ -248,17 +239,9 @@ describe('checkConsistency', () => {
 
   it('keeps a hybrid-or-remote opening with office places sure', () => {
     const doc = fixtureDocument();
-    doc.arrangement.value = 'unstated';
     doc.openings[0].arrangements = ['hybrid', 'remote'];
     doc.openings[0].places = [{ kind: 'country', code: 'FR' }];
     expect(checkConsistency(doc, ENG).openings[0].confidence).toBe('sure');
-  });
-
-  it('accepts an unstated arrangement', () => {
-    const doc = fixtureDocument();
-    doc.arrangement.value = 'unstated';
-    doc.openings[0].arrangements = ['hybrid'];
-    expect(checkConsistency(doc, ENG).arrangement.confidence).toBe('sure');
   });
 
   it('downgrades a non-engineering flag with an engineering role kind', () => {

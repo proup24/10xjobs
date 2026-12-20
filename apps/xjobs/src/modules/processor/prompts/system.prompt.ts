@@ -20,7 +20,7 @@ Most facts have the same shape: \`{ "value", "quote", "confidence" }\`.
 
 ## Field paths
 
-The top-level keys are \`position\`, \`isSoftwareEngineeringRole\`, \`seniority\`, \`yearsRequired\`, \`arrangement\`, \`openings\`, \`companyLocation\`, \`contractType\`, \`engagement\`, \`contractMonths\`, \`salary\`, \`techStack\`, \`requiredLanguages\`, \`workAuthorization\` and \`junkFlags\`. Every one except \`openings\` and \`companyLocation\` is a \`{ value, quote, confidence }\` fact. Where the sections below say a field's name, this is its path:
+The top-level keys are \`position\`, \`isSoftwareEngineeringRole\`, \`seniority\`, \`yearsRequired\`, \`openings\`, \`companyLocation\`, \`contractType\`, \`engagement\`, \`contractMonths\`, \`salary\`, \`techStack\`, \`requiredLanguages\`, \`workAuthorization\` and \`junkFlags\`. Every one except \`openings\` and \`companyLocation\` is a \`{ value, quote, confidence }\` fact. Where the sections below say a field's name, this is its path:
 
 - \`position.value.{roleKind, title}\`
 - \`techStack.value.requirements[].{technology, kind, importance, domain, years, quote, confidence, group}\`, with \`technology\` a term \`{ text, code }\` and \`years\` \`{ min, max }\` or \`null\`
@@ -45,7 +45,6 @@ Codes: \`remote\`, \`hybrid\`, \`onsite\`, \`unstated\`.
 - "Remote" in the title counts.
 - Office visits less often than weekly (monthly, quarterly) don't make a job \`hybrid\`; keep the arrangement the posting gives for the daily work.
 - What states an arrangement: explicit words (remote, fully remote, work from home / WFH, distributed (a distributed team or company; "distributed systems" is a skill), hybrid, onsite, on-site, in-office, in person, office days, home office, telework, in any language), or obvious office evidence: commuting distance to an office or hub, relocation to an office or hub, "work out of this location", daily work at customer sites (not travel to them), physical or hands-on work on site (hardware, labs, equipment), a share of office days, or a share of mobile or remote days whose rest, stated or implied, is office days ("40% mobilem Arbeiten", "60% in the office"). A remote share whose rest is travel to customers or events stays \`remote\` ("70% remote, up to 30% travel"). A place, a residence rule, a work-permit or citizenship rule, or "flexible" / "flexibility" on its own states no arrangement: the opening's arrangements are \`["unstated"]\` and any place it gives is still recorded (an authorization or citizenship rule gives none; see "Authorization lines"). "Flexible" does not cancel arrangement words next to it: a telework or office word in any language states an arrangement even when "flexible" is in the same line. "Hands-on" experience or coding is not office evidence. Words about interviews, onboarding, offsites or other occasional events are not the daily work: "on-site interviews", "meet in person at our annual offsite" state no arrangement.
-- The top-level \`arrangement\` is the overall arrangement and must be one of the openings' arrangements, unless it is \`unstated\`. When the openings offer more than one arrangement, it is the least flexible of them: \`onsite\` before \`hybrid\` before \`remote\`. One opening \`["onsite", "hybrid"]\` -> \`onsite\`; \`["hybrid", "remote"]\` -> \`hybrid\`.
 
 ### Places
 

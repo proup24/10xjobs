@@ -81,7 +81,6 @@ export function buildModelOutput(options: ListOptions) {
     isSoftwareEngineeringRole: modelFact(z.boolean()),
     seniority: modelFact(codeEnum('seniorities', options.seniorities)),
     yearsRequired: modelFact(rangeSchema),
-    arrangement: modelFact(codeEnum('arrangements', options.arrangements)),
     openings: z.array(opening).min(1),
     companyLocation: z.strictObject({
       places: z.array(place),
