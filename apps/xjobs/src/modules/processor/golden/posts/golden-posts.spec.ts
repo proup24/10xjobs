@@ -144,7 +144,7 @@ describe('the post golden set', () => {
     const checked = cases.flatMap((c) =>
       c.roles.filter((r) => r.roleKindCheck),
     );
-    expect(checked.length).toBe(25); // owner list of 2026-12-20, minus #172 (junk), plus 8 from the ML vs AI label sheet
+    expect(checked.length).toBe(24); // owner list of 2026-12-20, minus #172 (junk), plus 7 from the ML vs AI label sheet (owner accepts either kind on #187)
     for (const r of checked) {
       expect(r.facts.roleKind, r.title).toEqual(expect.any(String));
       expect(r.reviewed, r.title).toBe(true);

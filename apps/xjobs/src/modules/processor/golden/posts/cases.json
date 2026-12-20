@@ -10507,11 +10507,10 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner",
-        "roleKindCheck": true
+        "reviewedBy": "owner"
       }
     ],
-    "note": "ML vs AI label sheet, 2026-12-20: ml_engineer (role job 01a27401-f908-74ae-b721-46b6f5ebc534; post job 01a27400-9800-74ba-bc09-bd4035ec230d)"
+    "note": "ML vs AI label sheet, 2026-12-20: ml_engineer (role job 01a27401-f908-74ae-b721-46b6f5ebc534; post job 01a27400-9800-74ba-bc09-bd4035ec230d); not role-kind checked: the owner accepts either kind (2026-12-20, read ai_engineer in post eval run 2)"
   },
   {
     "rawItemId": "01a27512-a902-70bc-8bb8-f63f60996385",
