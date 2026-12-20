@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      'e70082293d4fb7b440cf19b2d43d00659de3df562ad4d753ea876b7ee981e42c',
+      'cb13ffc901a11b0a138cc781e02799a076a77c334a134af04f44e744713e912e',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'c87080c1f94bd36918c72a03f933adfa25a1229d4e3301379ca6a3624f6fbaef',
+      '5d92ec3fe9d80881775d98e6d9b893fff4994adf2e303304e898d3d37d518b41',
     );
   });
 
@@ -695,6 +695,7 @@ describe('one role-kind rule', () => {
       '"explore and integrate LLMs"',
       '"Machine Learning Engineer"',
       '"Generative AI Engineer"',
+      'names neither model-training nor LLM skills stays `ai_engineer`',
     ])
       expect(SYSTEM_PROMPT).toContain(s);
     expect(SYSTEM_PROMPT).not.toContain(
