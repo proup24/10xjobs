@@ -1,6 +1,6 @@
 # One place rule follow-ups: arrangement in code, four wording gaps, one role-kind rule
 
-Date: 2026-12-20. Status: design, awaiting owner approval. Follows `2026-12-19-remote-place-rule-design.md` (PR #267, live on dev, key `72f4479358ddf147`). Decisions marked _(owner)_ are the owner's from the 2026-12-20 session; _(my call)_ marks calls made while writing.
+Date: 2026-12-20. Status: approved by the owner 2026-12-20. Follows `2026-12-19-remote-place-rule-design.md` (PR #267, live on dev, key `72f4479358ddf147`). Decisions marked _(owner)_ are the owner's from the 2026-12-20 session; _(my call)_ marks calls made while writing.
 
 ## Why
 
