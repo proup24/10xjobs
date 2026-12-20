@@ -46,7 +46,7 @@ const profileInput: ProfileInput = {
   engagements: [Engagement.employee],
   seniorities: [Seniority.senior],
   contractTypes: ['full_time'],
-  salary: { min: 4000, currency: 'EUR', period: 'month' },
+  salary: { min: 4000, max: null, currency: 'EUR', period: 'month' },
   acceptsAnyCurrency: false,
   acceptedCurrencies: ['EUR'],
   noticePeriodDays: 30,
@@ -389,10 +389,49 @@ describe('ProfilesService', () => {
       locations: profileInput.locations,
       languages: profileInput.languages,
       contractTypes: ['full_time'],
-      salary: { min: 4000, currency: 'EUR', period: 'month' },
+      salary: { min: 4000, max: null, currency: 'EUR', period: 'month' },
     });
-    for (const hidden of ['salaryMin', 'salaryCurrency', 'salaryPeriod'])
+    for (const hidden of [
+      'salaryMin',
+      'salaryMax',
+      'salaryCurrency',
+      'salaryPeriod',
+    ])
       expect(view).not.toHaveProperty(hidden);
+  });
+
+  it("maps a maximum-only profile to { min: null, max: 150000, currency: 'EUR', period: 'year' }", async () => {
+    const stored = await create();
+    const view = toProfileView({
+      ...stored,
+      salaryMin: null,
+      salaryMax: 150000,
+      salaryCurrency: 'EUR',
+      salaryPeriod: 'year',
+    });
+    expect(view.salary).toEqual({
+      min: null,
+      max: 150000,
+      currency: 'EUR',
+      period: 'year',
+    });
+  });
+
+  it('maps a minimum-only profile with max: null', async () => {
+    const stored = await create();
+    const view = toProfileView({
+      ...stored,
+      salaryMin: 4000,
+      salaryMax: null,
+      salaryCurrency: 'EUR',
+      salaryPeriod: 'month',
+    });
+    expect(view.salary).toEqual({
+      min: 4000,
+      max: null,
+      currency: 'EUR',
+      period: 'month',
+    });
   });
 
   it('views hide the storage key and sort equal marks by technology', async () => {

@@ -142,6 +142,7 @@ export class FakeProfilesRepository extends ProfilesRepository {
       seniorities: data.seniorities,
       contractTypes: data.contractTypes,
       salaryMin: data.salary?.min ?? null,
+      salaryMax: data.salary?.max ?? null,
       salaryCurrency: data.salary?.currency ?? null,
       salaryPeriod: data.salary?.period ?? null,
       acceptsAnyCurrency: data.acceptsAnyCurrency,
