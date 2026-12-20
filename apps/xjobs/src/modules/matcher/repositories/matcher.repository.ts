@@ -139,7 +139,7 @@ export abstract class MatcherRepository {
    */
   abstract listStaleJobs(limit: number): Promise<string[]>;
   /** Every matchable job id (for db:rematch). */
-  abstract listMatchableJobs(): Promise<string[]>;
+  abstract listMatchableJobs(sinceDays?: number): Promise<string[]>;
   /**
    * Deletes rows of jobs that are no longer status='active' or are archived, and rows of
    * role jobs for profiles with post search off; returns how many.
@@ -537,15 +537,23 @@ export class PrismaMatcherRepository extends MatcherRepository {
     return rows.map((r) => r.id as string);
   }
 
-  async listMatchableJobs(): Promise<string[]> {
+  async listMatchableJobs(sinceDays?: number): Promise<string[]> {
     const { raw } = this.db;
     const rows = await this.db.query(
-      raw.sql`SELECT j.id FROM normalized_jobs j
+      sinceDays === undefined
+        ? raw.sql`SELECT j.id FROM normalized_jobs j
         JOIN job_extractions e ON e.id = j."currentExtractionId"
         WHERE ${matchable(raw)}
         ORDER BY j.id ASC`
-        .returnsRow({ id: UUID })
-        .build(),
+            .returnsRow({ id: UUID })
+            .build()
+        : raw.sql`SELECT j.id FROM normalized_jobs j
+        JOIN job_extractions e ON e.id = j."currentExtractionId"
+        WHERE ${matchable(raw)}
+          AND j."firstSeenAt" > now() - make_interval(days => ${sinceDays}::int)
+        ORDER BY j.id ASC`
+            .returnsRow({ id: UUID })
+            .build(),
     );
     return rows.map((r) => r.id as string);
   }
