@@ -560,8 +560,9 @@ model Profile {
   remoteAlsoOk       Jsonb                 @default(json`[]`)
   // [{ lang: ISO 639-1 code, level: native | fluent | working }].
   languages          Jsonb
-  // Minimum salary: all three set, or none.
+  // Salary range: at least one amount, with currency and period; or nothing.
   salaryMin          Int?
+  salaryMax          Int?
   salaryCurrency     String?
   salaryPeriod       String?
   // Either any currency, or a non-empty list of ISO 4217 codes.
@@ -604,8 +605,10 @@ model Profile {
   @@check(expression: sql`"timezoneCurrent" BETWEEN -720 AND 840 AND "timezoneMin" BETWEEN -720 AND 840 AND "timezoneMax" BETWEEN -720 AND 840 AND "timezoneMin" <= "timezoneMax"`, name: "profiles_tz_range")
   @@check(expression: sql`cardinality("engagements") > 0`, name: "profiles_engagements_nonempty")
   @@check(expression: sql`cardinality("seniorities") > 0`, name: "profiles_seniorities_nonempty")
-  @@check(expression: sql`("salaryMin" IS NULL) = ("salaryCurrency" IS NULL) AND ("salaryMin" IS NULL) = ("salaryPeriod" IS NULL)`, name: "profiles_salary_all_or_none")
+  @@check(expression: sql`("salaryCurrency" IS NULL) = ("salaryMin" IS NULL AND "salaryMax" IS NULL) AND ("salaryPeriod" IS NULL) = ("salaryCurrency" IS NULL)`, name: "profiles_salary_range_all_or_none")
   @@check(expression: sql`"salaryMin" > 0`, name: "profiles_salary_min_positive")
+  @@check(expression: sql`"salaryMax" > 0`, name: "profiles_salary_max_positive")
+  @@check(expression: sql`"salaryMin" IS NULL OR "salaryMax" IS NULL OR "salaryMax" >= "salaryMin"`, name: "profiles_salary_max_at_least_min")
   @@check(expression: sql`"salaryPeriod" IN ('hour','day','month','year')`, name: "profiles_salary_period")
   @@check(expression: sql`("acceptsAnyCurrency" AND cardinality("acceptedCurrencies") = 0) OR (NOT "acceptsAnyCurrency" AND cardinality("acceptedCurrencies") > 0)`, name: "profiles_currencies_any_xor_list")
   @@check(expression: sql`cardinality("contractTypes") > 0`, name: "profiles_contract_types_nonempty")

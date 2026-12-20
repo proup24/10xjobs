@@ -1,0 +1,10 @@
+{
+  "from": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5",
+  "to": "5cf16ca712b86fd52704ee5bf1677daa1de928480b064d604428f607cc1eca1f",
+  "providedInvariants": [
+    "create-profile-salary-max",
+    "profile-salary-max-grants"
+  ],
+  "createdAt": "2026-12-20T08:51:57.438Z",
+  "migrationHash": "84dab4df7c40ba1850b222ddd443c5a520120cde9a84eea619626fa400a45a6a"
+}

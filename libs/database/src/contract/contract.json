@@ -6926,6 +6926,13 @@
                   "kind": "scalar"
                 }
               },
+              "salaryMax": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "salaryMin": {
                 "nullable": true,
                 "type": {
@@ -7165,6 +7172,9 @@
                 },
                 "salaryCurrency": {
                   "column": "salaryCurrency"
+                },
+                "salaryMax": {
+                  "column": "salaryMax"
                 },
                 "salaryMin": {
                   "column": "salaryMin"
@@ -17094,9 +17104,14 @@
                   "prefix": "profiles_notice_range"
                 },
                 {
-                  "expression": "(\"salaryMin\" IS NULL) = (\"salaryCurrency\" IS NULL) AND (\"salaryMin\" IS NULL) = (\"salaryPeriod\" IS NULL)",
-                  "name": "profiles_salary_all_or_none_e3d82cd7",
-                  "prefix": "profiles_salary_all_or_none"
+                  "expression": "\"salaryMin\" IS NULL OR \"salaryMax\" IS NULL OR \"salaryMax\" >= \"salaryMin\"",
+                  "name": "profiles_salary_max_at_least_min_60a70728",
+                  "prefix": "profiles_salary_max_at_least_min"
+                },
+                {
+                  "expression": "\"salaryMax\" > 0",
+                  "name": "profiles_salary_max_positive_aa9858e6",
+                  "prefix": "profiles_salary_max_positive"
                 },
                 {
                   "expression": "\"salaryMin\" > 0",
@@ -17107,6 +17122,11 @@
                   "expression": "\"salaryPeriod\" IN ('hour','day','month','year')",
                   "name": "profiles_salary_period_fe0be813",
                   "prefix": "profiles_salary_period"
+                },
+                {
+                  "expression": "(\"salaryCurrency\" IS NULL) = (\"salaryMin\" IS NULL AND \"salaryMax\" IS NULL) AND (\"salaryPeriod\" IS NULL) = (\"salaryCurrency\" IS NULL)",
+                  "name": "profiles_salary_range_all_or_none_914179e7",
+                  "prefix": "profiles_salary_range_all_or_none"
                 },
                 {
                   "expression": "array_position(\"seniorities\", NULL) IS NULL",
@@ -17331,6 +17351,11 @@
                 "salaryCurrency": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": true
+                },
+                "salaryMax": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
                   "nullable": true
                 },
                 "salaryMin": {
@@ -19809,7 +19834,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5"
+    "storageHash": "5cf16ca712b86fd52704ee5bf1677daa1de928480b064d604428f607cc1eca1f"
   },
   "execution": {
     "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",

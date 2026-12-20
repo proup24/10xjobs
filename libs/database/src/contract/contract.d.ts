@@ -24,7 +24,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5'>;
+  StorageHashBase<'5cf16ca712b86fd52704ee5bf1677daa1de928480b064d604428f607cc1eca1f'>;
 export type ExecutionHash =
   ExecutionHashBase<'4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658'>;
 export type ProfileHash =
@@ -1301,6 +1301,7 @@ export namespace Models {
     resumeSizeBytes: FieldOutputTypes['public']['Profile']['resumeSizeBytes'];
     resumeUploadedAt: FieldOutputTypes['public']['Profile']['resumeUploadedAt'];
     salaryCurrency: FieldOutputTypes['public']['Profile']['salaryCurrency'];
+    salaryMax: FieldOutputTypes['public']['Profile']['salaryMax'];
     salaryMin: FieldOutputTypes['public']['Profile']['salaryMin'];
     salaryPeriod: FieldOutputTypes['public']['Profile']['salaryPeriod'];
     searchesVersion: FieldOutputTypes['public']['Profile']['searchesVersion'];
@@ -6363,6 +6364,12 @@ type ContractBase = Omit<
                 readonly salaryCurrency: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly salaryMax: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
                   readonly nullable: true;
                   readonly many: false;
                 };
@@ -12339,6 +12346,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly salaryMax: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly salaryMin: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -12466,6 +12477,7 @@ type ContractBase = Omit<
                 readonly resumeSizeBytes: { readonly column: 'resumeSizeBytes' };
                 readonly resumeUploadedAt: { readonly column: 'resumeUploadedAt' };
                 readonly salaryCurrency: { readonly column: 'salaryCurrency' };
+                readonly salaryMax: { readonly column: 'salaryMax' };
                 readonly salaryMin: { readonly column: 'salaryMin' };
                 readonly salaryPeriod: { readonly column: 'salaryPeriod' };
                 readonly searchesVersion: { readonly column: 'searchesVersion' };

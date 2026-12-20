@@ -1,5 +1,5 @@
 {
-  "hash": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5",
+  "hash": "5cf16ca712b86fd52704ee5bf1677daa1de928480b064d604428f607cc1eca1f",
   "invariants": [
     "end-expired-sessions",
     "code-check-fixes",
@@ -120,6 +120,8 @@
     "list-sort-week-page",
     "job-postings-places",
     "location-rank-list-keys",
-    "one-week-list-page"
+    "one-week-list-page",
+    "profile-salary-max-grants",
+    "create-profile-salary-max"
   ]
 }
