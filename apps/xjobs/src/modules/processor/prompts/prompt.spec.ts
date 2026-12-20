@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      'd4e255e5df983d0014cfe86787398618b026a22260dd6b00fd9eac93efb811d8',
+      '87407e413747a0fc96439b520421e319a896cddb081c041e95278fdc197acb6d',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '156c07cf7f360fd6ffb44f714326308f72bc4b8e344e0b899f4bb5f21c3b592d',
+      'fd1e910aaaa7012a96e577c204cf3a18777bce557c22d1a6fecce44e3b10f414',
     );
   });
 
@@ -387,14 +387,34 @@ describe('one place rule', () => {
     );
     expect(SYSTEM_PROMPT).not.toContain('so it is required: "Fully remote');
     expect(SYSTEM_PROMPT).toContain(
-      '"flexibility to shift hours toward US CST" set neither a time zone nor a place',
+      '"We offer flexible hours" set neither a time zone nor a place',
     );
     expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"');
   });
 
-  it('places a role by offices in two countries on its location line', () => {
+  it('reads a required flexibility as a time zone condition', () => {
+    expect(SYSTEM_PROMPT).toContain('a flexibility the role offers');
+    expect(SYSTEM_PROMPT).toContain('"must be flexible to work US hours"');
+    expect(SYSTEM_PROMPT).not.toContain(
+      'A duty or a flexibility is not a condition',
+    );
+  });
+
+  it("reads hours named after a city as that city's offset", () => {
+    expect(SYSTEM_PROMPT).toContain('"Dubai hours"');
+    expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"'); // still sets nothing
+  });
+
+  it('places a role by offices in two or more countries', () => {
+    expect(SYSTEM_PROMPT).toContain('offices in two or more countries');
     expect(SYSTEM_PROMPT).toContain(
-      '"Remote, Koblenz oder Wecker (Luxemburg)" -> scope stated [city Koblenz, DE, city Wecker, LU]',
+      '"Remote, Koblenz oder Wecker (Luxemburg)" -> `{ ["remote", "onsite"], [city Koblenz, DE, city Wecker, LU], scope stated [city Koblenz, DE, city Wecker, LU] }`',
+    );
+  });
+
+  it('gives the Leidos example its full opening', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '-> `{ ["remote", "hybrid"], [city Scott AFB, US, city Fort Meade, US], scope stated [city Scott AFB, US, city Fort Meade, US] }`',
     );
   });
 
@@ -440,7 +460,7 @@ describe('one place rule', () => {
 
   it('keeps remote beside a commuting distance', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '"primarily remote; must live within commuting distance to Scott AFB, IL or Ft. Meade, MD" -> remote is kept',
+      '"primarily remote; must live within commuting distance to Scott AFB, IL or Ft. Meade, MD" -> `{ ["remote", "hybrid"]',
     );
   });
 
