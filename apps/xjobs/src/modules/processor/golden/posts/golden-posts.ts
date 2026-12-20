@@ -26,6 +26,8 @@ export interface PostGoldenRole {
   reviewedBy?: ReviewedBy;
   /** Set to check this role's opening scopes and time zones exactly. */
   locationCheck?: LocationCheckLabel;
+  /** Set to require the model to read this role's labelled `roleKind`. */
+  roleKindCheck?: true;
 }
 
 /** One real LinkedIn post and the labels Extract is scored against. */
@@ -43,6 +45,12 @@ export interface PostGoldenCase {
     reviewedBy?: ReviewedBy;
   };
   roles: PostGoldenRole[];
+  /**
+   * Owner-approved: a genuinely ambiguous post. It is still run and scored,
+   * but stays out of the `hiringKept` and role fact bars (never out of
+   * `wrongSends` or `contactEmailExact`); the report lists it apart.
+   */
+  borderline?: true;
   /** The owner's note, or the pre-label description for an unreviewed case. */
   note: string | null;
 }

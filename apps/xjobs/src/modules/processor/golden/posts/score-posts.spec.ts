@@ -497,6 +497,53 @@ describe('the post eval', () => {
     expect(report.roleFacts.pass).toBe(false);
   });
 
+  it('fails the role-kind check for a marked role with no extracted pair', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com'),
+        labelRole('Data Scientist', null, {
+          facts: { roleKind: 'data_scientist' },
+          roleKindCheck: true,
+        }),
+      ]),
+      got,
+      { index: 0 },
+    );
+    const report = summarizePosts([score]);
+    expect(report.roleFacts.roleKindCheck.checked).toBe(1);
+    expect(report.roleFacts.roleKindCheck.failed[0]).toMatchObject({
+      caseId: '0:data-scientist',
+      want: 'data_scientist',
+      got: null,
+    });
+    expect(report.roleFacts.pass).toBe(false);
+  });
+
+  it('fails roleFacts.pass when a marked role misreads its kind', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com', {
+          facts: { roleKind: 'tech_lead' },
+          roleKindCheck: true,
+        }),
+      ]),
+      got,
+      { index: 0 },
+    );
+    const report = summarizePosts([score]);
+    expect(report.roleFacts.roleKindCheck).toMatchObject({
+      checked: 1,
+      pass: false,
+    });
+    expect(report.roleFacts.pass).toBe(false);
+  });
+
   it('reports no place hints', async () => {
     const [hiringScore] = await passingSet();
     expect(hiringScore).not.toHaveProperty('placeHints');
@@ -723,6 +770,243 @@ describe('the post eval', () => {
 
       expect(report.ownerCases).toBe(0);
       expect(report.ownerBars.wrongSends.scored).toBe(0);
+    });
+  });
+  describe('borderline posts', () => {
+    const borderline = (c: PostGoldenCase): PostGoldenCase => ({
+      ...c,
+      borderline: true,
+    });
+
+    it('does not fail hiringKept on a borderline hiring read that is unsure', async () => {
+      const got = await assembled('hiring', 'unsure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const report = summarizePosts([
+        ...(await passingSet()),
+        scorePost(
+          borderline(
+            goldenCase('hiring', [
+              labelRole('Backend Engineer', 'jobs@acme.com'),
+            ]),
+          ),
+          got,
+          { index: 3 },
+        ),
+      ]);
+
+      expect(report.bars.hiringKept).toMatchObject({
+        value: 1,
+        scored: 1,
+        pass: true,
+      });
+      expect(report.ownerBars.hiringKept).toMatchObject({
+        value: 1,
+        scored: 1,
+        pass: true,
+      });
+      expect(report.pass).toBe(true);
+      expect(report.failures).toEqual([]);
+    });
+
+    it('does not fail roleFacts.arrangement on a borderline role with the wrong arrangement', async () => {
+      const got = await assembled('hiring', 'sure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const score = scorePost(
+        borderline(
+          goldenCase('hiring', [
+            labelRole('Backend Engineer', 'jobs@acme.com', {
+              facts: { arrangement: 'onsite' },
+            }),
+          ]),
+        ),
+        got,
+        { index: 4 },
+      );
+      expect(score.roleFacts[0].facts.arrangement).toMatchObject({
+        correct: 0,
+      });
+      const report = summarizePosts([...(await passingSet()), score]);
+
+      expect(report.roleFacts.facts.arrangement).toEqual({
+        scored: 0,
+        accuracy: null,
+      });
+      expect(report.roleFacts.bars.arrangement).toBe(true);
+      expect(report.roleFacts.pass).toBe(true);
+      expect(report.pass).toBe(true);
+    });
+
+    it('still fails wrongSends on a borderline post that would be a wrong send', async () => {
+      const got = await assembled('hiring', 'sure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const report = summarizePosts([
+        ...(await passingSet()),
+        scorePost(borderline(goldenCase('junk')), got, { index: 7 }),
+      ]);
+
+      expect(report.bars.wrongSends).toMatchObject({ value: 1, pass: false });
+      expect(report.pass).toBe(false);
+      expect(report.failures).toContainEqual(
+        expect.objectContaining({ index: 7, bar: 'wrongSends' }),
+      );
+    });
+
+    it('still fails contactEmailExact on a borderline post with a missing contact email', async () => {
+      const got = await assembled('hiring', 'sure', [
+        role('Backend Engineer', null),
+      ]);
+      const report = summarizePosts([
+        ...(await passingSet()),
+        scorePost(
+          borderline(
+            goldenCase('hiring', [
+              labelRole('Backend Engineer', 'jobs@acme.com'),
+            ]),
+          ),
+          got,
+          { index: 5 },
+        ),
+      ]);
+
+      expect(report.bars.contactEmailExact).toMatchObject({
+        value: 0.5,
+        pass: false,
+      });
+      expect(report.pass).toBe(false);
+      expect(report.failures).toContainEqual({
+        index: 5,
+        bar: 'contactEmailExact',
+        reason: 'role backend-engineer: want jobs@acme.com, got no email',
+      });
+    });
+
+    it('keeps a borderline post role-kind and location checks gating roleFacts.pass', async () => {
+      const got = await assembled('hiring', 'sure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const kind = scorePost(
+        borderline(
+          goldenCase('hiring', [
+            labelRole('Backend Engineer', 'jobs@acme.com', {
+              facts: { roleKind: 'tech_lead' },
+              roleKindCheck: true,
+            }),
+          ]),
+        ),
+        got,
+        { index: 10 },
+      );
+      const kindReport = summarizePosts([kind]);
+      expect(kindReport.roleFacts.roleKindCheck).toMatchObject({
+        checked: 1,
+        pass: false,
+      });
+      expect(kindReport.roleFacts.pass).toBe(false);
+
+      const location = scorePost(
+        borderline(
+          goldenCase('hiring', [
+            labelRole('Backend Engineer', 'jobs@acme.com', {
+              facts: {
+                openings: [
+                  {
+                    arrangements: ['remote'],
+                    places: [],
+                    scope: {
+                      kind: 'hinted',
+                      places: [{ kind: 'region', code: 'EMEA' }],
+                    },
+                  },
+                ],
+              },
+              locationCheck: { requireSure: false },
+            }),
+          ]),
+        ),
+        got,
+        { index: 11 },
+      );
+      const locationReport = summarizePosts([location]);
+      expect(locationReport.roleFacts.locationCheck).toMatchObject({
+        checked: 1,
+        pass: false,
+      });
+      expect(locationReport.roleFacts.pass).toBe(false);
+    });
+
+    it('still counts a borderline owner-reviewed post in the owner wrongSends and contactEmailExact bars', async () => {
+      const sent = await assembled('hiring', 'sure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const noEmail = await assembled('hiring', 'sure', [
+        role('Backend Engineer', null),
+      ]);
+      const report = summarizePosts([
+        scorePost(borderline(goldenCase('junk')), sent, { index: 1 }),
+        scorePost(
+          borderline(
+            goldenCase('hiring', [
+              labelRole('Backend Engineer', 'jobs@acme.com'),
+            ]),
+          ),
+          noEmail,
+          { index: 2 },
+        ),
+      ]);
+
+      expect(report.ownerCases).toBe(2);
+      expect(report.ownerBars.wrongSends).toMatchObject({
+        value: 1,
+        scored: 1,
+        pass: false,
+      });
+      expect(report.ownerBars.contactEmailExact).toMatchObject({
+        value: 0,
+        scored: 1,
+        pass: false,
+      });
+    });
+
+    it('reports a borderline post apart, with what it would have failed', async () => {
+      const got = await assembled('hiring', 'unsure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const report = summarizePosts([
+        ...(await passingSet()),
+        scorePost(
+          borderline(
+            goldenCase('hiring', [
+              labelRole('Backend Engineer', 'jobs@acme.com', {
+                facts: { arrangement: 'onsite' },
+              }),
+            ]),
+          ),
+          got,
+          { index: 8 },
+        ),
+        scorePost(
+          borderline(goldenCase('not_hiring')),
+          await assembled('not_hiring', 'sure'),
+          {
+            index: 9,
+          },
+        ),
+      ]);
+
+      expect(report.borderline.map((b) => b.index)).toEqual([8, 9]);
+      expect(report.borderline[0].failures).toEqual([
+        {
+          index: 8,
+          bar: 'hiringKept',
+          reason: 'labelled hiring, came out hiring (unsure)',
+        },
+        expect.objectContaining({ index: 8, bar: 'roleFacts' }),
+      ]);
+      expect(report.borderline[1].failures).toEqual([]);
+      expect(report.failures).toEqual([]);
     });
   });
 });

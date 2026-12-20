@@ -514,6 +514,19 @@ describe('summarize', () => {
     expect(report.pass).toBe(false);
   });
 
+  it('fails the run when a marked case misreads its role kind', () => {
+    const c = { ...matchingCase(), roleKindCheck: true as const };
+    c.expected.roleKind = 'tech_lead';
+    const report = summarize([
+      scoreCase(fixtureDocument(), c),
+      scoreCase(fixtureDocument(), matchingCase('c2')),
+    ]);
+    expect(report.roleKindCheck.checked).toBe(1);
+    expect(report.roleKindCheck.pass).toBe(false);
+    expect(report.roleKindCheck.failed[0]).toMatchObject({ want: 'tech_lead' });
+    expect(report.pass).toBe(false);
+  });
+
   it('reports have no ingest share', () => {
     const report = summarize([scoreCase(fixtureDocument(), matchingCase())]);
     for (const fact of Object.values(report.facts))

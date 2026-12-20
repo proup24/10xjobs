@@ -44,7 +44,7 @@ First decide the verdict: \`verdict.{value, reason, quote, confidence}\`.
 Signs of junk often come together: "tag your friends", a big role list with no employer, and an apply link that leads to a group or a sale. Two signs are \`junk\` on their own, even when the post also carries a real role with its own apply link:
 
 - The post asks readers to join or sign up to a job-hunting group, channel, community, service or platform: "join my WhatsApp group for daily job updates", "follow our job channel on Telegram", the poster's paid sessions, a site that applies for you. Use \`messaging_group\` for a chat or community to join, \`funnel\` for a paid service or a platform. A sign-off that only lists the poster's social links, following the poster's page, or "repost to help" is not this sign.
-- The way to apply is a personal mailbox (gmail-style, not a company domain) and no employer stands behind the role: \`no_clear_employer\`, or \`other\` when an agency is named but no employer. A person's own address at a company domain is not a personal mailbox.
+- The way to apply is a personal mailbox (gmail-style, not a company domain) and no employer stands behind the role: \`no_clear_employer\`, or \`other\` when an agency is named but no employer. When the way to apply is such a mailbox, a company the post describes but does not name ("a multinational e-commerce company headquartered in the UK") counts as no employer. A recruiter, job board or job platform that describes its client without naming it and gives an apply link or an address at its own domain stays \`hiring\`, as the third-party recruiter rule below says. A person's own address at a company domain is not a personal mailbox.
 
 A post that reads like a real job ad is still \`junk\` when the only way to apply is joining a group.
 
@@ -63,10 +63,6 @@ A post that reads like a real job ad is still \`junk\` when the only way to appl
 One entry per distinct role the post offers. "Two senior backend engineers" is one role; "a backend and a frontend engineer" is two. Record every role the post offers, software or not: a sales, marketing, design or operations role is recorded with \`isSoftwareEngineeringRole: false\`, next to the engineering ones; never leave a role out, however long the list.
 
 Each role entry holds every top-level key of the job-posting facts below (\`position\`, \`openings\`, \`techStack\` and the rest), plus \`employer\`, \`authorRelation\` and \`howToApply\`. Record each role's facts by the rules below, where "posting" means the post, and the role's title is in \`position.value.title\`. Facts the post states for all roles go on every role. A post states far fewer facts than a job ad: a fact it doesn't state is the field's "not stated" value, \`sure\`.
-
-### Role kind in a post
-
-A post usually gives a role a title and a line or two of skills, not a job ad's duties. So in a post, a kind word in the role's title decides \`position.value.roleKind\`, and the short text next to it does not override it: "Full Stack Tech Lead" and "Full Stack Developer (Intern)" building a mobile app are \`fullstack_engineer\`; "AI Engineering Backend Senior" (Java, Spring Boot) is \`backend_engineer\`, because "AI Engineering" names the team and "Backend" the role. Use \`tech_lead\` only for a lead title with no kind word ("Technical Lead"). A title joining "AI/ML" is \`ai_engineer\`, unless its skills are training models (PyTorch, TensorFlow, MLOps): then \`ml_engineer\`. A tester or "QA / Software Testing" role that names no test automation is \`qa_manual\`, not a software engineering role. A consultant or administrator of a product (Denodo, IBM MQ) is \`other\`, not a software engineering role, unless the post says they build software. When the title has no kind word, read the role's text as the listing rules below say.
 
 ### \`employer\`
 

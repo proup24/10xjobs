@@ -196,7 +196,6 @@ export function checkQuotes(
     isSoftwareEngineeringRole: out.isSoftwareEngineeringRole,
     seniority: out.seniority,
     yearsRequired: out.yearsRequired,
-    arrangement: out.arrangement,
     contractType: out.contractType,
     engagement: out.engagement,
     contractMonths: out.contractMonths,
@@ -224,16 +223,6 @@ export function checkConsistency(
   engineeringRoleKinds: Set<string>,
 ): ExtractionDocument {
   const out = structuredClone(doc);
-
-  const arrangement = out.arrangement.value;
-  if (
-    arrangement !== null &&
-    arrangement !== 'unstated' &&
-    !out.openings.some((o) => o.arrangements.includes(arrangement))
-  ) {
-    out.arrangement.confidence = 'unsure';
-    for (const o of out.openings) o.confidence = 'unsure';
-  }
 
   // A remote-only opening has no office: places on it contradict its arrangement.
   for (const o of out.openings)
