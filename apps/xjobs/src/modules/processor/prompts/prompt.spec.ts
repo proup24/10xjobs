@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '5e30113b9f34bf18f006931389f1df3040363ea784a1c410d801d92006e8ce30',
+      'e70082293d4fb7b440cf19b2d43d00659de3df562ad4d753ea876b7ee981e42c',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'a02c166aa58d45df90ebc96bfd80f497bd21d14311be7528591252771275f150',
+      'c87080c1f94bd36918c72a03f933adfa25a1229d4e3301379ca6a3624f6fbaef',
     );
   });
 
@@ -412,9 +412,7 @@ describe('one place rule', () => {
   it("reads hours named after a city as that city's offset", () => {
     expect(SYSTEM_PROMPT).toContain('"Dubai hours"');
     expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"'); // still sets nothing
-    expect(SYSTEM_PROMPT).toContain(
-      "take that city's offset and set no place",
-    );
+    expect(SYSTEM_PROMPT).toContain("take that city's offset and set no place");
     expect(SYSTEM_PROMPT).toContain(
       'A line that names no zone, country or city ("overlap with the client\'s team") sets no time zone',
     );
@@ -689,6 +687,19 @@ describe('one role-kind rule', () => {
     ['product consultant', 'Denodo, IBM MQ'],
   ])('has the %s rule once, in the shared prompt', (_n, s) => {
     expect(SYSTEM_PROMPT.split(s).length - 1).toBe(1);
+  });
+  it('splits ml_engineer from ai_engineer by main duties', () => {
+    for (const s of [
+      '"AI" and "AI/ML" in a title do not choose between `ai_engineer` and `ml_engineer`',
+      'the larger share of the duties decides',
+      '"explore and integrate LLMs"',
+      '"Machine Learning Engineer"',
+      '"Generative AI Engineer"',
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
+    expect(SYSTEM_PROMPT).not.toContain(
+      'unless its work or skills are training models',
+    );
   });
   it('no longer says "never from the title" without the title fallback', () => {
     expect(SYSTEM_PROMPT).not.toContain('never from the title');
