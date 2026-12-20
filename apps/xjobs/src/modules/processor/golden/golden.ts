@@ -99,6 +99,8 @@ export interface GoldenCase {
   drafted: Partial<Record<DraftedKey, { value: unknown; reviewed: boolean }>>;
   /** Set on a case whose openings' scopes and time zones the eval checks exactly. */
   locationCheck?: LocationCheckLabel;
+  /** Set on a case whose labelled `roleKind` the eval requires the model to read. */
+  roleKindCheck?: true;
 }
 
 export const GOLDEN_CASES_DIR = join(__dirname, 'cases');

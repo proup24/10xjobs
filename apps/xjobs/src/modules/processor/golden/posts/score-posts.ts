@@ -4,6 +4,7 @@ import { VERDICTS, type Verdict } from '../../schema/post-extraction';
 import type { AssembledPost } from '../../services/post-assembler.service';
 import type { GoldenCase, LabelKey } from '../golden';
 import { missedLocation } from '../location-check';
+import { missedRoleKind } from '../role-kind-check';
 import {
   type CallStats,
   type EvalReport,
@@ -150,6 +151,7 @@ function roleCase(id: string, role: PostGoldenRole): GoldenCase {
     expected: role.facts,
     drafted,
     ...(role.locationCheck ? { locationCheck: role.locationCheck } : {}),
+    ...(role.roleKindCheck ? { roleKindCheck: true as const } : {}),
   };
 }
 
@@ -216,7 +218,8 @@ export function scorePost(
     if (g) return [scoreCase(g.item.facts, labelled)];
     // A marked role Claude did not extract still counts, as a failed location check.
     const location = missedLocation(labelled);
-    return location
+    const roleKindCheck = missedRoleKind(labelled);
+    return location || roleKindCheck
       ? [
           {
             caseId: labelled.id,
@@ -225,6 +228,7 @@ export function scorePost(
             requirements: null,
             required: null,
             location,
+            roleKindCheck,
             generatorCalls: 0,
             costUsd: 0,
           },
@@ -416,6 +420,7 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     pass:
       Object.values(factBars).every(Boolean) &&
       facts.locationCheck.pass &&
+      facts.roleKindCheck.pass &&
       roleBlocked.length === 0,
   };
 

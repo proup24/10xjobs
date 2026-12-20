@@ -15,6 +15,7 @@ import type {
   GoldenScope,
 } from './golden';
 import { checkLocation, type LocationCheckResult } from './location-check';
+import { checkRoleKind, type RoleKindCheckResult } from './role-kind-check';
 
 export const FACT_NAMES = [
   'arrangement',
@@ -102,6 +103,8 @@ export interface FactScores {
   required: RequiredDiff | null;
   /** Null for a case without `locationCheck`. */
   location: LocationCheckResult | null;
+  /** Null for a case without `roleKindCheck`. */
+  roleKindCheck: RoleKindCheckResult | null;
   generatorCalls: number;
   costUsd: number;
 }
@@ -234,6 +237,7 @@ export function scoreCase(
     requirements: scoreRequirements(doc, c),
     required: requiredDiff(doc, c),
     location: checkLocation(doc, c),
+    roleKindCheck: checkRoleKind(doc, c),
     generatorCalls: extra.generatorCalls ?? 0,
     costUsd: extra.costUsd ?? 0,
   };
@@ -750,6 +754,12 @@ export interface EvalReport {
     failed: LocationCheckResult[];
     pass: boolean;
   };
+  /** Marked cases whose role kind was misread; any failure fails the run. */
+  roleKindCheck: {
+    checked: number;
+    failed: RoleKindCheckResult[];
+    pass: boolean;
+  };
   pass: boolean;
 }
 
@@ -773,6 +783,14 @@ export function summarize(scores: FactScores[]): EvalReport {
     failed: locations.filter((l) => !l.pass),
     pass: locations.every((l) => l.pass),
   };
+  const kinds = scores.flatMap((s) =>
+    s.roleKindCheck ? [s.roleKindCheck] : [],
+  );
+  const roleKindCheck = {
+    checked: kinds.length,
+    failed: kinds.filter((k) => !k.pass),
+    pass: kinds.every((k) => k.pass),
+  };
   const perJob = (pick: (s: FactScores) => number): number =>
     scores.length === 0
       ? 0
@@ -788,7 +806,11 @@ export function summarize(scores: FactScores[]): EvalReport {
     costPerJob: perJob((s) => s.costUsd),
     bars,
     locationCheck,
-    pass: Object.values(bars).every(Boolean) && locationCheck.pass,
+    roleKindCheck,
+    pass:
+      Object.values(bars).every(Boolean) &&
+      locationCheck.pass &&
+      roleKindCheck.pass,
   };
 }
 

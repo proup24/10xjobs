@@ -7,9 +7,7 @@
   "expected": {
     "openings": [
       {
-        "arrangements": [
-          "remote"
-        ],
+        "arrangements": ["remote"],
         "places": [],
         "scope": {
           "kind": "anywhere",
@@ -17,9 +15,7 @@
         }
       },
       {
-        "arrangements": [
-          "hybrid"
-        ],
+        "arrangements": ["hybrid"],
         "places": [
           {
             "kind": "city",

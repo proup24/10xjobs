@@ -29,6 +29,7 @@ const score = (caseId: string, drafts: FactScores['drafts']): FactScores => ({
   requirements: null,
   required: null,
   location: null,
+  roleKindCheck: null,
   generatorCalls: 1,
   costUsd: 0,
 });

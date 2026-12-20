@@ -26,6 +26,8 @@ export interface PostGoldenRole {
   reviewedBy?: ReviewedBy;
   /** Set to check this role's opening scopes and time zones exactly. */
   locationCheck?: LocationCheckLabel;
+  /** Set to require the model to read this role's labelled `roleKind`. */
+  roleKindCheck?: true;
 }
 
 /** One real LinkedIn post and the labels Extract is scored against. */

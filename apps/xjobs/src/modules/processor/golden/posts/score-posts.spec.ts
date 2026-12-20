@@ -497,6 +497,53 @@ describe('the post eval', () => {
     expect(report.roleFacts.pass).toBe(false);
   });
 
+  it('fails the role-kind check for a marked role with no extracted pair', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com'),
+        labelRole('Data Scientist', null, {
+          facts: { roleKind: 'data_scientist' },
+          roleKindCheck: true,
+        }),
+      ]),
+      got,
+      { index: 0 },
+    );
+    const report = summarizePosts([score]);
+    expect(report.roleFacts.roleKindCheck.checked).toBe(1);
+    expect(report.roleFacts.roleKindCheck.failed[0]).toMatchObject({
+      caseId: '0:data-scientist',
+      want: 'data_scientist',
+      got: null,
+    });
+    expect(report.roleFacts.pass).toBe(false);
+  });
+
+  it('fails roleFacts.pass when a marked role misreads its kind', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com', {
+          facts: { roleKind: 'tech_lead' },
+          roleKindCheck: true,
+        }),
+      ]),
+      got,
+      { index: 0 },
+    );
+    const report = summarizePosts([score]);
+    expect(report.roleFacts.roleKindCheck).toMatchObject({
+      checked: 1,
+      pass: false,
+    });
+    expect(report.roleFacts.pass).toBe(false);
+  });
+
   it('reports no place hints', async () => {
     const [hiringScore] = await passingSet();
     expect(hiringScore).not.toHaveProperty('placeHints');
