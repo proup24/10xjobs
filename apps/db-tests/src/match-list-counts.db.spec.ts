@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { admin, anon } from './support/admin.js';
 import { seedSend } from './support/email-fixtures.js';
@@ -12,6 +13,7 @@ import {
   seedPostRawItem,
   seedPostRole,
   seedProfile,
+  setPlaceTimes,
 } from './support/fixtures.js';
 import {
   cleanupTestUsers,
@@ -68,13 +70,29 @@ async function countRows(user: TestUser, scope: string): Promise<CountRow[]> {
   return (data ?? []) as CountRow[];
 }
 
-/** Pages a list to the end, ten at a time, and returns every job id. */
+/**
+ * Pages a list to the end, ten at a time, and returns every job id. The page's window means what
+ * the count's does: '24h' the last 24 hours, '7d' the whole week.
+ */
 async function pageAll(
   user: TestUser,
   scope: string,
   list: string,
   window: '24h' | '7d',
   source: string | null = null,
+): Promise<string[]> {
+  const ids = await pageWindow(user, scope, list, window, source);
+  // Paging never returns a job twice.
+  expect(new Set(ids).size).toBe(ids.length);
+  return ids;
+}
+
+async function pageWindow(
+  user: TestUser,
+  scope: string,
+  list: string,
+  window: '24h' | '7d',
+  source: string | null,
 ): Promise<string[]> {
   const out: string[] = [];
   let after: PageRow | null = null;
@@ -97,6 +115,16 @@ async function pageAll(
     if (rows.length < 10) return out;
     after = rows[rows.length - 1];
   }
+}
+
+async function jobPostedAt(jobId: string): Promise<string | null> {
+  const { data, error } = await admin()
+    .from('normalized_jobs')
+    .select('postedAt')
+    .eq('id', jobId)
+    .single();
+  expect(error).toBeNull();
+  return (data as { postedAt: string | null }).postedAt;
 }
 
 async function userWithProfile(profile: Record<string, unknown> = {}) {
@@ -419,5 +447,79 @@ describe('match_list_counts and match_list_sources', () => {
     });
     expect(s.error).toBeNull();
     expect(s.data).toEqual([{ source: 'LINKEDIN_JOB_BOARD' }]);
+  });
+  it("a job's posted time is that of its earliest place that fits the profile; under All profiles the latest row's", async () => {
+    // One role, a US place posted three weeks ago and a Canada place posted an hour ago.
+    const { user, profileId: canadaOnly } = await userWithProfile();
+    const usOnly = await seedProfile(user.id);
+    await publishProfile(usOnly);
+    const job = await seedDetailedJob({ postedAt: ago(21 * DAY) });
+    const canadaMatch = await seedMatchOn(user.id, canadaOnly, job);
+    await setPlaceTimes(canadaMatch, {
+      fitSources: [randomUUID()],
+      placePostedAt: ago(HOUR),
+      placeFirstSeenAt: ago(HOUR),
+    });
+    // Every place the US profile wants fits it: no place times, the job's own time.
+    await seedMatchOn(user.id, usOnly, job);
+
+    expect((await counts(user, 'board', null, canadaOnly)).matches).toEqual({
+      count24h: 1,
+      count7d: 1,
+    });
+    expect((await counts(user, 'board', null, usOnly)).matches).toEqual({
+      count24h: 0,
+      count7d: 1,
+    });
+    // All profiles: the latest over the job's rows, so a role fresh for any profile is fresh.
+    expect((await counts(user, 'board')).matches).toEqual({
+      count24h: 1,
+      count7d: 1,
+    });
+
+    for (const profileId of [canadaOnly, null]) {
+      const { data, error } = await user.client.rpc('match_list_page', {
+        p_scope: 'board',
+        p_list: 'matches',
+        p_window: '24h',
+        p_profile_id: profileId,
+      });
+      expect(error).toBeNull();
+      const rows = (data ?? []) as PageRow[];
+      expect(rows.map((r) => r.jobId)).toEqual([job.jobId]);
+      expect(
+        Math.abs(new Date(rows[0].k1).getTime() - (Date.now() - HOUR)),
+      ).toBeLessThan(60_000);
+    }
+    // The US profile alone: the job's own time, three weeks ago.
+    const { data: us } = await user.client.rpc('match_list_page', {
+      p_scope: 'board',
+      p_list: 'matches',
+      p_window: '7d',
+      p_profile_id: usOnly,
+    });
+    const usRows = (us ?? []) as PageRow[];
+    expect(usRows.map((r) => r.jobId)).toEqual([job.jobId]);
+    expect(
+      Math.abs(new Date(usRows[0].k1).getTime() - (Date.now() - 21 * DAY)),
+    ).toBeLessThan(60_000);
+  });
+
+  it('a job with no place times keeps its own posted time', async () => {
+    const { user, profileId } = await userWithProfile();
+    const job = await seedDetailedJob({ postedAt: ago(2 * HOUR) });
+    await seedMatchOn(user.id, profileId, job);
+    const { data, error } = await user.client.rpc('match_list_page', {
+      p_scope: 'board',
+      p_list: 'matches',
+      p_window: '24h',
+      p_profile_id: profileId,
+    });
+    expect(error).toBeNull();
+    const rows = (data ?? []) as PageRow[];
+    expect(rows.map((r) => r.jobId)).toEqual([job.jobId]);
+    expect(new Date(rows[0].k1).getTime()).toBe(
+      new Date((await jobPostedAt(job.jobId)) as string).getTime(),
+    );
   });
 });

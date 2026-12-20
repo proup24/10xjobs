@@ -22,6 +22,16 @@ export async function loadPlaceIndex(db: DatabaseClient): Promise<PlaceIndex> {
       .returnsRow({ code: TEXT })
       .build(),
   );
+  const countryLabels = await db.query(
+    raw.sql`SELECT code, label FROM countries`
+      .returnsRow({ code: TEXT, label: TEXT })
+      .build(),
+  );
+  const regionLabels = await db.query(
+    raw.sql`SELECT code, label FROM regions`
+      .returnsRow({ code: TEXT, label: TEXT })
+      .build(),
+  );
   const countriesOfRegion = new Map<string, Set<string>>();
   for (const r of regions) {
     const set = countriesOfRegion.get(r.regionCode as string) ?? new Set();
@@ -35,5 +45,11 @@ export async function loadPlaceIndex(db: DatabaseClient): Promise<PlaceIndex> {
     ),
     countries: new Set(countries.map((c) => c.code as string)),
     nameOfCity: new Map(cities.map((c) => [c.id as string, c.name as string])),
+    labelOf: new Map(
+      [...countryLabels, ...regionLabels].map((r) => [
+        r.code as string,
+        r.label as string,
+      ]),
+    ),
   };
 }

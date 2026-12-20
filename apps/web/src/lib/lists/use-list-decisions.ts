@@ -18,6 +18,7 @@ import {
 import {
   countsKey,
   listKey,
+  SORTS,
   type ListName,
   type ListParams,
   type PageScope,
@@ -55,7 +56,7 @@ export function useListDecisions(
   /**
    * Takes the job out of the list now; a fetch still running would bring it back, so it stops.
    * A review choice is one profile's: the job leaves this list only. A job decision is the
-   * job's: it leaves Matches and Review of every cached profile, source and window of the scope
+   * job's: it leaves Matches and Review of every cached profile, source and sort of the scope
    * (and, on a listing page, of the other listing page, since a job can be on both)
    * (Disqualified and Junk keep decided jobs), and the undo puts it back in each.
    */
@@ -71,14 +72,11 @@ export function useListDecisions(
               decisionScopes(params.scope).includes(k[1] as PageScope) &&
               lists.includes(k[2] as ListName),
           })
-        : Promise.all([
-            qc.cancelQueries({
-              queryKey: listKey({ ...params, window: '24h' }),
-            }),
-            qc.cancelQueries({
-              queryKey: listKey({ ...params, window: '7d' }),
-            }),
-          ]),
+        : Promise.all(
+            SORTS.map((sort) =>
+              qc.cancelQueries({ queryKey: listKey({ ...params, sort }) }),
+            ),
+          ),
       everywhere
         ? qc.cancelQueries({
             predicate: ({ queryKey: k }) =>

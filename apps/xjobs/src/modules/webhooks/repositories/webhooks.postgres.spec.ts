@@ -180,12 +180,12 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
         .affectedCount()
         .build(),
     );
-    await seedBoardSighting(job.id);
-    return { jobId: job.id, extractionId: extraction.id };
+    const rawItemId = await seedBoardSighting(job.id);
+    return { jobId: job.id, extractionId: extraction.id, rawItemId };
   }
 
   /** One LINKEDIN_JOB_BOARD raw item linked to the job: the channel the board switch covers. */
-  async function seedBoardSighting(jobId: string): Promise<void> {
+  async function seedBoardSighting(jobId: string): Promise<string> {
     const channel = 'LINKEDIN_JOB_BOARD';
     const item = await db.orm.public.RawItem.create({
       channel,
@@ -245,6 +245,7 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
       normalizedVersionId: normalized.id,
       linkedAt: t0,
     } as never);
+    return item.id;
   }
 
   /** The profile's match on the job, `qualified` unless `outcome` says otherwise; returns its id. */
@@ -329,6 +330,65 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
     });
     expect(input?.facts).toEqual({ seniority: { value: 'senior' } });
     expect(await repo.loadPayloadInput(randomUUID())).toBeNull();
+  });
+
+  it("reads a folded job's places and the match's fitting sources", async () => {
+    const s = await seedMatch();
+    const fit = randomUUID();
+    const place = (rawItemId: string, location: string) => ({
+      rawItemId,
+      channel: 'LINKEDIN_JOB_BOARD',
+      location,
+      city: null,
+      state: null,
+      countryCode: null,
+      regionCode: null,
+      geoId: null,
+      applyUrl: `https://acme.test/apply/${location}`,
+      postingUrl: `https://www.linkedin.com/jobs/view/${location}`,
+      closed: false,
+      postedAt: null,
+      firstSeenAt: t0.toISOString(),
+    });
+    const places = [place(randomUUID(), 'US'), place(fit, 'Canada')];
+    await db.execute(
+      db.raw
+        .sql`UPDATE normalized_jobs SET places = ${JSON.stringify(places)}::jsonb
+        WHERE id = ${s.jobId}::uuid`
+        .affectedCount()
+        .build(),
+    );
+    await db.execute(
+      db.raw.sql`UPDATE job_matches SET "fitSources" = ARRAY[${fit}::uuid]
+        WHERE id = ${s.matchId}::uuid`
+        .affectedCount()
+        .build(),
+    );
+    const webhookId = randomUUID();
+    const deliveryId = randomUUID();
+    await db.execute(
+      db.raw.sql`INSERT INTO webhooks (id, "userId", url)
+        VALUES (${webhookId}::uuid, ${s.userId}::uuid, 'https://hook.example.com/x')`
+        .affectedCount()
+        .build(),
+    );
+    await db.execute(
+      db.raw.sql`INSERT INTO webhook_deliveries
+          (id, "userId", "webhookId", kind, "profileId", "jobId", "matchId", "trigger", status)
+        VALUES (${deliveryId}::uuid, ${s.userId}::uuid, ${webhookId}::uuid, 'match',
+          ${s.profileId}::uuid, ${s.jobId}::uuid, ${s.matchId}::uuid, 'decision', 'pending')`
+        .affectedCount()
+        .build(),
+    );
+    const input = (await loadMatch(deliveryId))?.input;
+    expect(input?.match?.fitSources).toEqual([fit]);
+    expect(input?.job.places).toEqual(places);
+
+    // A match with no fitting sources (one place, or every place fits) reads null.
+    const plain = await seedMatch();
+    const sample = await repo.latestQualifiedForUser(plain.userId);
+    expect(sample?.match?.fitSources).toBeNull();
+    expect(sample?.job.places).toBeNull();
   });
 
   /**
@@ -822,6 +882,67 @@ describe.skipIf(!url)('webhooks repository in PostgreSQL', () => {
 
       expect(await repo.claim(id, now)).toEqual({ skipped: true, webhookId });
       expect((await deliveryRow(id))?.status).toBe('skipped');
+    });
+
+    it("claim counts only the match's fitting sources for the switch gate", async () => {
+      const userId = await seedUser();
+      const webhookId = await seedWebhook(userId);
+      const profileId = await seedProfile(userId);
+      const job = await seedJob();
+      // The job's first sighting (t0) is before the board switch went on; a second place, first
+      // seen after it, is the only one that fits the profile.
+      const later = await seedBoardSighting(job.jobId);
+      await db.execute(
+        db.raw
+          .sql`UPDATE raw_items SET "firstSeenAt" = ${new Date(t0.getTime() + 7_200_000).toISOString()}::timestamptz,
+            "lastSeenAt" = now()
+          WHERE id = ${later}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      await db.execute(
+        db.raw
+          .sql`UPDATE profiles SET "boardSearchOnAt" = ${new Date(t0.getTime() + 3_600_000).toISOString()}::timestamptz
+          WHERE id = ${profileId}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      const matchId = await seedMatchRow(userId, profileId, job);
+      const id = randomUUID();
+      await db.execute(
+        db.raw.sql`INSERT INTO webhook_deliveries
+            (id, "userId", "webhookId", kind, "profileId", "jobId", "matchId", "trigger", status,
+             "nextAttemptAt", "createdAt", "updatedAt")
+          VALUES (${id}::uuid, ${userId}::uuid, ${webhookId}::uuid, 'match', ${profileId}::uuid,
+            ${job.jobId}::uuid, ${matchId}::uuid, 'decision', 'pending',
+            ${ago(1000).toISOString()}::timestamptz, ${ago(1000).toISOString()}::timestamptz, now())`
+          .affectedCount()
+          .build(),
+      );
+      /** The match's fitting sources, and the delivery pending again. */
+      const fitting = async (fitSources: string[] | null) => {
+        await db.execute(
+          db.raw.sql`UPDATE job_matches
+            SET "fitSources" = NULLIF(${fitSources === null ? '' : `{${fitSources.join(',')}}`}::text, '')::uuid[]
+            WHERE id = ${matchId}::uuid`
+            .affectedCount()
+            .build(),
+        );
+        await db.execute(
+          db.raw
+            .sql`UPDATE webhook_deliveries SET status = 'pending' WHERE id = ${id}::uuid`
+            .affectedCount()
+            .build(),
+        );
+      };
+
+      // Every source counts: the first sighting is before the switch went on.
+      await fitting(null);
+      expect(await repo.claim(id, now)).toEqual({ skipped: true, webhookId });
+      // Only the fitting place counts, first seen after it.
+      await fitting([later]);
+      expect(await repo.claim(id, now)).toMatchObject({ delivery: { id } });
+      expect((await deliveryRow(id))?.status).toBe('sending');
     });
 
     it('claim still sends a test delivery with every switch off', async () => {

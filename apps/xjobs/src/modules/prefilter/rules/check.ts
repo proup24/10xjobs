@@ -12,7 +12,8 @@ export interface OnSiteDemand {
 
 export interface PrefilterJob {
   workplaceType: string | null;
-  countryCode: string | null;
+  /** Every place's country, uppercased, first seen first (`listingCountryCodes`). */
+  countryCodes: string[];
   remoteAllowed: boolean | null;
   title: string | null;
   location: string | null;
@@ -38,6 +39,21 @@ export type PrefilterResult =
       matched?: string;
     }
   | { process: false; reason: SkipReason };
+
+/**
+ * A listing's countries: those of its `places` entries, else its country column;
+ * uppercased, nulls and repeats dropped, in order.
+ */
+export function listingCountryCodes(
+  places: readonly { countryCode: string | null }[] | null,
+  countryCode: string | null,
+): string[] {
+  const fromPlaces = (places ?? []).map((p) => p.countryCode);
+  const codes = (
+    fromPlaces.some((c) => c) ? fromPlaces : [countryCode]
+  ).flatMap((c) => (c ? [c.toUpperCase()] : []));
+  return [...new Set(codes)];
+}
 
 /** The countries where published profiles want hybrid or onsite work. */
 export function onSiteDemand(
@@ -70,9 +86,10 @@ export function checkBeforeProcessing(
   if (tag !== 'hybrid' && tag !== 'onsite') {
     return { process: true, why: tag === null ? 'no_tag' : 'tag' };
   }
-  if (!job.countryCode) return { process: true, why: 'no_country' };
-  const country = job.countryCode.toUpperCase();
-  if (demand.anywhere || demand.countries.has(country)) {
+  const codes = job.countryCodes.map((c) => c.toUpperCase());
+  if (codes.length === 0) return { process: true, why: 'no_country' };
+  // A job in several places is processed when any of them is wanted.
+  if (demand.anywhere || codes.some((c) => demand.countries.has(c))) {
     return { process: true, why: 'demand' };
   }
   if (job.remoteAllowed === true) {
@@ -84,6 +101,6 @@ export function checkBeforeProcessing(
   }
   return {
     process: false,
-    reason: { version: PREFILTER_VERSION, tag, country },
+    reason: { version: PREFILTER_VERSION, tag, country: codes[0] },
   };
 }

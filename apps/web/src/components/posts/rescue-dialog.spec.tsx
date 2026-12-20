@@ -417,8 +417,8 @@ describe('Confirm', () => {
 
   it('a saved rescue invalidates the posts lists instead of refreshing', async () => {
     const keys = [
-      ['list', 'posts', 'junk', '7d', 'all', 'all'],
-      ['list', 'posts', 'matches', '24h', 'all', 'all'],
+      ['list', 'posts', 'junk', 'all', 'all', 'recent'],
+      ['list', 'posts', 'matches', 'all', 'all', 'recent'],
       ['counts', 'posts', 'all', 'all'],
       ['job', 'posts', JOB],
     ];
@@ -476,7 +476,7 @@ describe('Confirm', () => {
 
   it('Undo of the email reads the posts lists again, so the role can come back', async () => {
     const keys = [
-      ['list', 'posts', 'matches', '24h', 'all', 'all'],
+      ['list', 'posts', 'matches', 'all', 'all', 'recent'],
       ['counts', 'posts', 'all', 'all'],
     ];
     await choose();
@@ -689,9 +689,9 @@ describe('a move between lists, on any loaded page', () => {
   const params = (list: ListParams['list']): ListParams => ({
     scope: 'posts',
     list,
-    window: '7d',
     profile: P1,
     source: 'all',
+    sort: 'recent',
   });
 
   /** The list as the page shows it, read through the real paged hook. */
@@ -718,10 +718,10 @@ describe('a move between lists, on any loaded page', () => {
       pageParams: [null, ...pages.slice(0, -1).map((pg) => pg.next)],
     });
     client.setQueryData(countsKey(p), {
-      matches: { '24h': 4, '7d': 4 },
-      review: { '24h': 0, '7d': 0 },
-      disqualified: { '24h': 6, '7d': 6 },
-      junk: { '24h': 6, '7d': 6 },
+      matches: 4,
+      review: 0,
+      disqualified: 6,
+      junk: 6,
     });
     // The invalidation reads page one again; nothing came in, so its cursor is the same.
     fetchListPage.mockReset();
@@ -761,9 +761,7 @@ describe('a move between lists, on any loaded page', () => {
       expect(fetchListPage.mock.calls[0][2]).toBeNull();
       await waitFor(() => expect(listed()).toEqual(['A', 'B', 'C', 'D', 'E']));
       expect(
-        client.getQueryData<Record<string, { '7d': number }>>(countsKey(p))?.[
-          list
-        ]['7d'],
+        client.getQueryData<Record<string, number>>(countsKey(p))?.[list],
       ).toBe(5);
     },
   );

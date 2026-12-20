@@ -1001,6 +1001,7 @@ export type Database = {
           jobId: string;
           matchSnapshot: Json | null;
           note: string | null;
+          placeSources: string[] | null;
           reason: string | null;
           source: string;
           status: string;
@@ -1015,6 +1016,7 @@ export type Database = {
           jobId: string;
           matchSnapshot?: Json | null;
           note?: string | null;
+          placeSources?: string[] | null;
           reason?: string | null;
           source?: string;
           status: string;
@@ -1028,6 +1030,7 @@ export type Database = {
           jobId?: string;
           matchSnapshot?: Json | null;
           note?: string | null;
+          placeSources?: string[] | null;
           reason?: string | null;
           source?: string;
           status?: string;
@@ -1315,11 +1318,15 @@ export type Database = {
           eligibilityVersion: number | null;
           extractionId: string;
           factsHash: string | null;
+          fitSources: string[] | null;
           id: string;
           jobId: string;
+          locationRank: number | null;
           locationTier: number | null;
           matcherVersion: number;
           outcome: string;
+          placeFirstSeenAt: string | null;
+          placePostedAt: string | null;
           profileId: string;
           profileVersion: number | null;
           reviewField: string | null;
@@ -1337,11 +1344,15 @@ export type Database = {
           eligibilityVersion?: number | null;
           extractionId: string;
           factsHash?: string | null;
+          fitSources?: string[] | null;
           id: string;
           jobId: string;
+          locationRank?: number | null;
           locationTier?: number | null;
           matcherVersion: number;
           outcome: string;
+          placeFirstSeenAt?: string | null;
+          placePostedAt?: string | null;
           profileId: string;
           profileVersion?: number | null;
           reviewField?: string | null;
@@ -1358,11 +1369,15 @@ export type Database = {
           eligibilityVersion?: number | null;
           extractionId?: string;
           factsHash?: string | null;
+          fitSources?: string[] | null;
           id?: string;
           jobId?: string;
+          locationRank?: number | null;
           locationTier?: number | null;
           matcherVersion?: number;
           outcome?: string;
+          placeFirstSeenAt?: string | null;
+          placePostedAt?: string | null;
           profileId?: string;
           profileVersion?: number | null;
           reviewField?: string | null;
@@ -1634,8 +1649,10 @@ export type Database = {
           listingState: string | null;
           location: string | null;
           mergedIntoId: string | null;
+          mergeReason: string | null;
           normalizerVersion: number;
           parentJobId: string | null;
+          places: Json | null;
           postedAt: string | null;
           posterName: string | null;
           posterProfileUrl: string | null;
@@ -1697,8 +1714,10 @@ export type Database = {
           listingState?: string | null;
           location?: string | null;
           mergedIntoId?: string | null;
+          mergeReason?: string | null;
           normalizerVersion: number;
           parentJobId?: string | null;
+          places?: Json | null;
           postedAt?: string | null;
           posterName?: string | null;
           posterProfileUrl?: string | null;
@@ -1759,8 +1778,10 @@ export type Database = {
           listingState?: string | null;
           location?: string | null;
           mergedIntoId?: string | null;
+          mergeReason?: string | null;
           normalizerVersion?: number;
           parentJobId?: string | null;
+          places?: Json | null;
           postedAt?: string | null;
           posterName?: string | null;
           posterProfileUrl?: string | null;
@@ -1826,6 +1847,7 @@ export type Database = {
       normalized_versions: {
         Row: {
           createdAt: string;
+          foldBlockKey: string | null;
           id: string;
           jobKey: string | null;
           normalizerVersion: number;
@@ -1837,6 +1859,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           createdAt?: string;
+          foldBlockKey?: string | null;
           id: string;
           jobKey?: string | null;
           normalizerVersion: number;
@@ -1847,6 +1870,7 @@ export type Database = {
         };
         Update: {
           createdAt?: string;
+          foldBlockKey?: string | null;
           id?: string;
           jobKey?: string | null;
           normalizerVersion?: number;
@@ -3073,6 +3097,10 @@ export type Database = {
         Args: { p_profile: Json; p_skills: Json };
         Returns: string;
       };
+      drop_unseen_location_dismissal: {
+        Args: { p_match: string };
+        Returns: boolean;
+      };
       effective_posted_at: {
         Args: {
           p_first_seen_at: string;
@@ -3332,8 +3360,11 @@ export type Database = {
       job_postings: {
         Args: { p_job_id: string };
         Returns: {
+          applyUrl: string;
           channel: string;
+          closed: boolean;
           descriptionDiffers: boolean;
+          fits: boolean;
           location: string;
           placeDiffers: boolean;
           postedAt: string;
@@ -3345,7 +3376,7 @@ export type Database = {
         }[];
       };
       job_switch_first_seen: {
-        Args: { p_job: string; p_switch: string };
+        Args: { p_job: string; p_sources?: string[]; p_switch: string };
         Returns: string;
       };
       link_group_all_blocked: {
@@ -3381,12 +3412,14 @@ export type Database = {
           extractionId: string;
           facts: Json;
           firstSeenAt: string;
+          fitSources: string[];
           jobId: string;
           kind: string;
           lastSeenAt: string;
           location: string;
           matchId: string;
           outcome: string;
+          places: Json;
           postedAt: string;
           posterName: string;
           posterProfileUrl: string;
@@ -3465,6 +3498,7 @@ export type Database = {
           p_list: string;
           p_profile_id?: string;
           p_scope: string;
+          p_sort?: string;
           p_source?: string;
           p_window: string;
         };
@@ -3624,7 +3658,7 @@ export type Database = {
         Returns: string;
       };
       profile_job_may_act: {
-        Args: { p_job: string; p_profile: string };
+        Args: { p_job: string; p_profile: string; p_sources?: string[] };
         Returns: boolean;
       };
       profile_sees_job: {

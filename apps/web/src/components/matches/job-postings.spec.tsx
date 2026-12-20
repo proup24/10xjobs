@@ -1,7 +1,16 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { JobPosting } from '@/lib/matches/postings';
+import { groupByJob } from '@/lib/matches/group';
 import { JobPostings, MergedBadge } from './job-postings';
+import { MatchRowLink } from './match-row';
+import { matchRow } from './test-fixtures';
 
 const now = new Date('2026-11-17T12:00:00Z');
 
@@ -16,6 +25,9 @@ const posting = (over: Partial<JobPosting>): JobPosting => ({
   titleDiffers: false,
   placeDiffers: false,
   descriptionDiffers: false,
+  applyUrl: null,
+  closed: false,
+  fits: false,
   ...over,
 });
 
@@ -209,5 +221,301 @@ describe('merged postings', () => {
     expect(
       screen.getAllByRole('link', { name: 'View on LinkedIn' }),
     ).toHaveLength(1);
+  });
+});
+
+describe('each place with its own apply link', () => {
+  it("links each posting's apply link and its own posting link, the posting link alone without one", () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({
+            rawItemId: 'a',
+            shown: true,
+            applyUrl: 'https://jobs.example.com/apply/us',
+            postingUrl: 'https://www.linkedin.com/jobs/view/1',
+          }),
+          posting({
+            rawItemId: 'b',
+            location: 'Canada',
+            placeDiffers: true,
+            applyUrl: null,
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: '2 postings of this job' }),
+    );
+    const [first, second] = screen.getAllByRole('listitem');
+    const [apply, own] = within(first).getAllByRole('link');
+    expect(apply.textContent).toBe('Apply');
+    expect(apply.getAttribute('href')).toBe(
+      'https://jobs.example.com/apply/us',
+    );
+    expect(apply.getAttribute('target')).toBe('_blank');
+    expect(apply.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(own.textContent).toBe('View on LinkedIn');
+    expect(own.getAttribute('href')).toBe(
+      'https://www.linkedin.com/jobs/view/1',
+    );
+    const links = within(second).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['View on LinkedIn']);
+    expect(links[0].getAttribute('href')).toBe(
+      'https://www.linkedin.com/jobs/view/2',
+    );
+  });
+
+  it('shows one link when the apply link is the posting link', () => {
+    const url = 'https://boards.greenhouse.io/acme/jobs/1';
+    render(
+      <JobPostings
+        postings={[
+          posting({ rawItemId: 'a', shown: true }),
+          posting({
+            rawItemId: 'b',
+            channel: 'GREENHOUSE',
+            applyUrl: url,
+            postingUrl: url,
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const [, second] = screen.getAllByRole('listitem');
+    expect(
+      within(second)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Apply']);
+  });
+
+  it('follows only an http(s) apply link, else the posting link', () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({ rawItemId: 'a', shown: true }),
+          posting({
+            rawItemId: 'b',
+            applyUrl: 'javascript:alert(1)',
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const [, second] = screen.getAllByRole('listitem');
+    const links = within(second).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['View on LinkedIn']);
+  });
+
+  it('reads "share this apply link" for one place, "of this job" for several', () => {
+    const one = [
+      posting({ rawItemId: 'a', shown: true }),
+      posting({
+        rawItemId: 'b',
+        postingUrl: 'https://www.linkedin.com/jobs/view/2',
+      }),
+    ];
+    render(<JobPostings postings={one} now={now} />);
+    expect(
+      screen.getByRole('button', { name: '2 postings share this apply link' }),
+    ).toBeTruthy();
+    cleanup();
+    render(
+      <JobPostings
+        postings={[
+          one[0],
+          { ...one[1], placeDiffers: true, location: 'Canada' },
+        ]}
+        now={now}
+      />,
+    );
+    expect(
+      screen.getByRole('button', { name: '2 postings of this job' }),
+    ).toBeTruthy();
+  });
+
+  it('names each Apply link by its place', () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({
+            rawItemId: 'a',
+            shown: true,
+            location: null,
+            applyUrl: 'https://a/1',
+          }),
+          posting({
+            rawItemId: 'b',
+            location: 'Canada',
+            applyUrl: 'https://a/2',
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    expect(
+      screen.getByRole('link', { name: 'Apply' }).getAttribute('href'),
+    ).toBe('https://a/1');
+    expect(
+      screen.getByRole('link', { name: 'Apply (Canada)' }).getAttribute('href'),
+    ).toBe('https://a/2');
+  });
+
+  it('marks a LinkedIn job closed only when every actor copy is', () => {
+    const url = 'https://www.linkedin.com/jobs/view/7';
+    const harvest = posting({ rawItemId: 'h', postingUrl: url, closed: true });
+    const cheap = posting({
+      rawItemId: 'c',
+      channel: 'LINKEDIN_JOB_BOARD_CHEAP',
+      postingUrl: url,
+      closed: false,
+    });
+    const other = posting({ rawItemId: 'a', shown: true });
+    render(<JobPostings postings={[other, harvest, cheap]} now={now} />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.queryByText('Closed')).toBeNull();
+    cleanup();
+    render(
+      <JobPostings
+        postings={[other, harvest, { ...cheap, closed: true }]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText('Closed')).toBeTruthy();
+  });
+
+  it('marks a closed posting', () => {
+    render(
+      <JobPostings
+        postings={[
+          posting({ rawItemId: 'a', shown: true }),
+          posting({
+            rawItemId: 'b',
+            closed: true,
+            postingUrl: 'https://www.linkedin.com/jobs/view/2',
+          }),
+        ]}
+        now={now}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    const [first, second] = screen.getAllByRole('listitem');
+    expect(within(first).queryByText('Closed')).toBeNull();
+    expect(within(second).getByText('Closed')).toBeTruthy();
+  });
+
+  it('keeps the place differs mark and the merged badge', () => {
+    const list = [
+      posting({ rawItemId: 'a', shown: true, fits: true }),
+      posting({
+        rawItemId: 'b',
+        location: 'Canada',
+        placeDiffers: true,
+        applyUrl: 'https://jobs.example.com/apply/ca',
+        postingUrl: 'https://www.linkedin.com/jobs/view/2',
+      }),
+    ];
+    render(
+      <>
+        <MergedBadge postings={list} />
+        <JobPostings postings={list} now={now} />
+      </>,
+    );
+    expect(screen.getByText('Merged · 2 postings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button'));
+    const [, second] = screen.getAllByRole('listitem');
+    expect(second.textContent).toContain('place differs');
+    expect(
+      within(second).getByRole('link', { name: 'Apply (Canada)' }),
+    ).toBeTruthy();
+  });
+});
+
+describe('the card and the postings toggle count places alike', () => {
+  const entry = (
+    rawItemId: string,
+    channel: string,
+    location: string,
+    codes: { countryCode: string; city: string } | null,
+  ) => ({
+    rawItemId,
+    channel,
+    location,
+    ...codes,
+    postingUrl: `https://example.com/${rawItemId}`,
+    applyUrl: null,
+    closed: false,
+    postedAt: '2026-11-17T09:00:00Z',
+    firstSeenAt: '2026-11-17T09:00:00Z',
+  });
+  // Greenhouse gives only the location text; harvestapi codes the place.
+  const gh = entry('gh', 'GREENHOUSE', 'Paris, France', null);
+  // The same place worded differently: the database marks it "place differs".
+  const li = entry('li', 'LINKEDIN_JOB_BOARD', 'Paris, Île-de-France, France', {
+    countryCode: 'FR',
+    city: 'Paris',
+  });
+  const lyon = entry('ly', 'LINKEDIN_JOB_BOARD', 'Lyon, France', {
+    countryCode: 'FR',
+    city: 'Lyon',
+  });
+  const postingOf = (e: ReturnType<typeof entry>, shown: boolean) =>
+    posting({
+      rawItemId: e.rawItemId,
+      channel: e.channel,
+      location: e.location,
+      postingUrl: e.postingUrl,
+      shown,
+      placeDiffers: !shown,
+    });
+
+  const renderBoth = (places: ReturnType<typeof entry>[]) => {
+    const [job] = groupByJob([
+      matchRow({ location: 'Paris, France', places, fitSources: null }),
+    ]);
+    render(
+      <>
+        <MatchRowLink
+          job={job}
+          href="/?job=J"
+          selected={false}
+          now={now}
+          showProfiles={false}
+          profileLabels={{}}
+        />
+        <JobPostings
+          postings={places.map((e, i) => postingOf(e, i === 0))}
+          places={job.rows[0].places}
+          now={now}
+        />
+      </>,
+    );
+  };
+
+  it('one place: no "+N" on the card, "share this apply link" in the toggle', () => {
+    renderBoth([gh, li]);
+    expect(screen.getByText('Acme · Paris, France · Remote')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: '2 postings share this apply link' }),
+    ).toBeTruthy();
+  });
+
+  it('Paris and Lyon: "+1 place" on the card, "of this job" in the toggle', () => {
+    renderBoth([gh, li, lyon]);
+    expect(
+      screen.getByText('Acme · Paris, France +1 place · Remote'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: '3 postings of this job' }),
+    ).toBeTruthy();
   });
 });

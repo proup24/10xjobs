@@ -12,7 +12,7 @@ import {
 } from '../models/types';
 import { systemPrompt } from '../prompts/prompt';
 import type { Vocabulary } from '../repositories/vocab.repository';
-import { type ModelOutput, modelOutputSchema } from '../schema';
+import { type ListingAnswer, listingAnswerSchema } from '../schema';
 import { zodErrors } from '../schema/errors';
 import type { AttemptLog } from './attempt-log';
 import {
@@ -62,9 +62,9 @@ export class GenerationService {
   ) {
     this.listing = {
       systemPrompt,
-      schema: (v) => modelOutputSchema(v.options),
+      schema: (v) => listingAnswerSchema(v.options),
       assemble: (parsed, meta, input, v) =>
-        assembler.assemble(parsed as ModelOutput, meta, input, v),
+        assembler.assemble((parsed as ListingAnswer).facts, meta, input, v),
       describe: (assembled) => {
         const { mergedDuplicates } = assembled;
         return [

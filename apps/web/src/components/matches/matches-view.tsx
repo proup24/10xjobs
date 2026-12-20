@@ -17,7 +17,7 @@ import {
   profileItems,
   profileLabels as labelsOf,
 } from '@/lib/lists/profile-items';
-import { useJobDetail } from '@/lib/lists/use-job-detail';
+import { useJobDetail, useListedJob } from '@/lib/lists/use-job-detail';
 import { useListView } from '@/lib/lists/use-list-view';
 import { useNow } from '@/lib/lists/use-now';
 import { usePagedList } from '@/lib/lists/use-paged-list';
@@ -54,25 +54,17 @@ type EmptyProps = {
   listingSearchesOff: boolean;
 };
 
-/** An empty list with every source: no listing search on, or nothing in the window. */
-function PlainEmpty({ state, href, go, listingSearchesOff }: EmptyProps) {
+/** An empty list with every source: no listing search on, or nothing in the week. */
+function PlainEmpty({ state, listingSearchesOff }: EmptyProps) {
   const review = state.list === 'review';
   if (listingSearchesOff && !review)
     return <MatchEmpty kind="no-listing-search" />;
-  if (state.tab === '24h')
-    return (
-      <MatchEmpty
-        kind={review ? 'no-review-24h' : 'no-matches-24h'}
-        weekHref={href({ ...state, tab: '7d' })}
-        onWeek={() => go({ tab: '7d' })}
-      />
-    );
-  return <MatchEmpty kind={review ? 'no-review-7d' : 'no-matches-7d'} />;
+  return <MatchEmpty kind={review ? 'no-review' : 'no-matches'} />;
 }
 
 /**
  * An empty list under a source: "No matches for this filter" when every source together has jobs
- * in the window (the list's all-sources count, read once), else the plain empty state.
+ * in the week (the list's all-sources count, read once), else the plain empty state.
  */
 function FilteredEmpty(props: EmptyProps) {
   const { params, state, href, go } = props;
@@ -82,7 +74,7 @@ function FilteredEmpty(props: EmptyProps) {
     queryKey: countsKey(all),
     queryFn: () => fetchCounts(supabase, all),
   });
-  if (data[params.list][params.window] > 0)
+  if (data[params.list] > 0)
     return (
       <MatchEmpty
         kind="filtered"
@@ -177,6 +169,8 @@ function OpenJob({
     params.list,
     { userId, profiles },
   );
+  // The card's time for the job, so the detail's age matches it.
+  const listed = useListedJob(params, jobId);
   // In one profile, show that profile's reasons when it matched the job.
   const own = selected?.filter((r) => r.profileId === profile) ?? [];
   const detailRows = own.length ? own : (selected ?? []);
@@ -203,6 +197,7 @@ function OpenJob({
       onDecideJob={decided ? undefined : onDecideJob}
       onReport={reportMismatchAction}
       postings={postings}
+      listed={listed}
       actions={
         decided && selected ? <DecidedNotice rows={selected} /> : undefined
       }
@@ -239,7 +234,7 @@ export function MatchesView({
 }) {
   const now = useNow(nowIso);
   const scope = basePath === '/indeed' ? 'indeed' : 'board';
-  const defaults = { tab: '24h', profile: defaultProfile(profiles) } as const;
+  const defaults = { profile: defaultProfile(profiles) } as const;
   // The profile falls back to the default one (readMatchesView) before the key is built.
   const view = useListView({
     read: (q) => readMatchesView(q, profiles),
@@ -298,12 +293,12 @@ export function MatchesView({
               {
                 value: 'matches',
                 label: 'Matches',
-                count: countText(counts.data?.matches['7d']),
+                count: countText(counts.data?.matches),
               },
               {
                 value: 'review',
                 label: 'Review',
-                count: countText(counts.data?.review['7d']),
+                count: countText(counts.data?.review),
               },
             ]}
             list={state.list}
@@ -316,12 +311,8 @@ export function MatchesView({
             sourceItems={isDraft ? null : sourceItems}
             source={params.source}
             onSource={(source) => go({ source })}
-            tab={state.tab}
-            counts={{
-              '24h': countText(counts.data?.[state.list]['24h']),
-              '7d': countText(counts.data?.[state.list]['7d']),
-            }}
-            onTab={(tab) => go({ tab })}
+            sort={state.list === 'matches' ? state.sort : null}
+            onSort={(sort) => go({ sort })}
           />
         }
         list={

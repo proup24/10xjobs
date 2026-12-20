@@ -7,14 +7,16 @@ export const MORE_PAGE = 10;
 export type PageScope = 'board' | 'indeed' | 'posts';
 /** A scope a job's detail is read in: a list page, or Applications. */
 export type DetailScope = PageScope | 'applications';
+export type ListSort = 'recent' | 'top';
+export const SORTS: readonly ListSort[] = ['recent', 'top'];
 export type ListName = 'matches' | 'held' | 'review' | 'disqualified' | 'junk';
 
 export type ListParams = {
   scope: PageScope;
   list: ListName;
-  window: '24h' | '7d';
   profile: string | 'all';
   source: string | 'all';
+  sort: ListSort;
 };
 
 /** An Applications page's keyset cursor: the last row's decision time (the rpc's exact string) and job. */
@@ -23,7 +25,9 @@ export type AppCursor = { at: string; jobId: string };
 /**
  * A keyset cursor: `k1` and `k2` stay the exact strings the rpc returned (microseconds included);
  * `tier` is the location tier the list sorts by first (9 when the list has none), then `missing`
- * (the missing technologies, 99 when unknown). A cursor cached before `missing` has none.
+ * (the location rank: 1 and 2 within tier 2, 3 when decided before ranks, 99 when the list has
+ * no order). The name is the database column's, kept so the cursor and rpc args do not change. A
+ * cursor cached before `missing` has none.
  */
 export type Cursor = {
   tier: number;
@@ -34,12 +38,12 @@ export type Cursor = {
 };
 
 export const listKey = (p: ListParams) =>
-  ['list', p.scope, p.list, p.window, p.profile, p.source] as const;
+  ['list', p.scope, p.list, p.profile, p.source, p.sort] as const;
 
-export const countsKey = (p: Omit<ListParams, 'list' | 'window'>) =>
+export const countsKey = (p: Omit<ListParams, 'list' | 'sort'>) =>
   ['counts', p.scope, p.profile, p.source] as const;
 
-export const sourcesKey = (p: Omit<ListParams, 'window' | 'source'>) =>
+export const sourcesKey = (p: Omit<ListParams, 'source' | 'sort'>) =>
   ['sources', p.scope, p.list, p.profile] as const;
 
 export const jobKey = (scope: DetailScope, jobId: string) =>

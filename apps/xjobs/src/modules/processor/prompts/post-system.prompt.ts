@@ -4,7 +4,7 @@
  */
 export const POST_PROMPT_HEAD = `# Read a LinkedIn post about a job
 
-You read one LinkedIn post and decide whether it offers a real job. When it does, you record each role it offers as JSON. Record what the post says, and only that. Nothing is guessed, inferred from a name or a domain, or composed, except where the post's role is, as the section "Where a post's role is, when it does not say" allows.
+You read one LinkedIn post and decide whether it offers a real job. When it does, you record each role it offers as JSON. Record what the post says, and only that. Nothing is guessed, inferred from a name or a domain, or composed, except where the role is, as "Hints" in the job-posting rules below allows.
 
 ## Input
 
@@ -94,17 +94,8 @@ A post usually gives a role a title and a line or two of skills, not a job ad's 
 
 \`quote\`: the words that say how to apply.
 
-### Where a post's role is, when it does not say
-
-Many posts give no location line. A few strong clues still tell where the role is, and only these set a place. This is the one exception to "nothing is inferred": the clues listed under "Hints" in the job-posting rules below set a \`"hinted"\` scope, with the clue's own words as \`scope.quote\` and \`confidence: "sure"\`. In a post, also:
-
-- A line naming a time zone and no place ("UAE timings (GST)", "EST hours") fills the opening's \`timezones\` by the time-zone rules below and sets no place.
-- A line asking for a country's hours with no zone named ("US Team Shift Overlap", "US hours", "US time zones") takes that country's span: US -> -8...-5 (\`{ "fromUtc": -8, "toUtc": -5, "label": "US Team Shift Overlap" }\`) and sets no place. It is posting-wide, so it goes on every opening. A line that names no country ("overlap with the client's team") sets no time zone.
-- When one line or one quote gives two openings and only one has a place, the remote one takes that place's country as its scope, \`"hinted"\`, with that line as its \`scope.quote\`: "Remote / Bengaluru (Hybrid)" -> \`{ ["remote"], [], scope hinted [country IN] }\` and \`{ ["hybrid"], [city Bengaluru, IN], scope unstated }\`. Openings from separate statements ("Bengaluru office ... We also hire remote") borrow nothing.
-- These never give a place: email or website domains (\`.in\`, \`.pk\`), phone numbers (+91), the author's or the agency's country or headline, and a "Company: X (Country)" line.
-
 ### Hashtags
 
 Hashtags reach you with their '#' removed, usually as a run of joined or lower-case tag words at the end of the post: "hiring fullstackdeveloper reactjs typescript remotejobs egyptjobs". Such tag words are hashtags for every rule here.
 
-Hashtags are ignored for location: a tag naming a country or city (IndiaHiring, StartupIndia, PuneJobs, egyptjobs) and US staffing tags (c2c, w2, usc, greencard, h1b) set no opening place, no \`workAuthorization\` requirement and no \`sponsorship\`. They still count for the verdict rules above.`;
+They still count for the verdict rules above.`;

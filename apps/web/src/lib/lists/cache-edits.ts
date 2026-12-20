@@ -4,6 +4,7 @@ import type {
   QueryKey,
 } from '@tanstack/react-query';
 import type { AppStatus } from '@/lib/applications/view-state';
+import type { MatchedJob } from '@/lib/matches/group';
 import type { AppPage, DecisionRow, ListPage } from './fetch';
 import type { JobDetail } from './job-detail';
 import {
@@ -12,6 +13,7 @@ import {
   countsKey,
   jobKey,
   listKey,
+  SORTS,
   type AppCursor,
   type Cursor,
   type DetailScope,
@@ -22,7 +24,7 @@ import {
 
 type Pages = InfiniteData<ListPage, Cursor | null>;
 type AppPages = InfiniteData<AppPage, AppCursor | null>;
-type Counts = Record<ListName, { '24h': number; '7d': number }>;
+type Counts = Record<ListName, number>;
 type AppCounts = Record<AppStatus, number>;
 
 /** Writes cached data and keeps its time, so an edit never makes a read look fresher. */
@@ -30,17 +32,6 @@ const write = (qc: QueryClient, key: QueryKey, data: unknown) =>
   qc.setQueryData(key, data, {
     updatedAt: qc.getQueryState(key)?.dataUpdatedAt ?? Date.now(),
   });
-
-const DAY_MS = 24 * 3600_000;
-
-/** The time the list's 24h window reads: first seen on Junk, effective posted time elsewhere. */
-function windowTime(page: ListPage, list: ListName, jobId: string) {
-  const item = page.items.find((i) => i.jobId === jobId);
-  if (item)
-    return (list === 'junk' ? item.firstSeenAt : item.postedAt).getTime();
-  const job = page.jobs.find((j) => j.jobId === jobId);
-  return job ? job.postedAt.getTime() : NaN;
-}
 
 const holds = (data: Pages | undefined, jobId: string) =>
   data?.pages.some(
@@ -127,10 +118,9 @@ function takeOut<F extends string>(
 const LIST_FIELDS = ['items', 'jobs'] as const;
 
 /**
- * Takes the job out of every cached page of the list (both windows of it) and lowers the list's
- * 7d count, and its 24h count when the job counts there, by one (`takeOut`: page cursors stay).
- * The returned undo puts back only this job where it was and raises the counts by what was
- * lowered.
+ * Takes the job out of every cached page of the list (both sorts of it) and lowers the list's
+ * count by one, never below zero (`takeOut`: page cursors stay). The returned undo puts back only
+ * this job where it was and raises the count by what was lowered.
  */
 export function removeJob(
   qc: QueryClient,
@@ -138,36 +128,19 @@ export function removeJob(
   jobId: string,
 ): () => void {
   const undos: (() => void)[] = [];
-  let in24h = false;
-  for (const window of ['24h', '7d'] as const) {
-    const key = listKey({ ...p, window });
+  for (const sort of SORTS) {
+    const key = listKey({ ...p, sort });
     const data = qc.getQueryData<Pages>(key);
     if (!data || !holds(data, jobId)) continue;
-    if (window === '24h') in24h = true;
-    for (const pg of data.pages) {
-      const t = windowTime(pg, p.list, jobId);
-      if (!Number.isNaN(t) && Date.now() - t <= DAY_MS) in24h = true;
-    }
     const undo = takeOut(qc, key, LIST_FIELDS, jobId);
     if (undo) undos.push(undo);
   }
-
   const cKey = countsKey(p);
   const counts = qc.getQueryData<Counts>(cKey);
-  let lowered = { '24h': 0, '7d': 0 };
-  if (undos.length > 0 && counts) {
-    const c = counts[p.list];
-    lowered = {
-      '24h': in24h && c['24h'] > 0 ? 1 : 0,
-      '7d': c['7d'] > 0 ? 1 : 0,
-    };
-    write(qc, cKey, {
-      ...counts,
-      [p.list]: {
-        '24h': c['24h'] - lowered['24h'],
-        '7d': c['7d'] - lowered['7d'],
-      },
-    });
+  let lowered = 0;
+  if (undos.length > 0 && counts && counts[p.list] > 0) {
+    lowered = 1;
+    write(qc, cKey, { ...counts, [p.list]: counts[p.list] - 1 });
   }
 
   let undone = false;
@@ -176,16 +149,8 @@ export function removeJob(
     undone = true;
     for (const undo of undos) undo();
     const now = qc.getQueryData<Counts>(cKey);
-    if (now && (lowered['24h'] || lowered['7d'])) {
-      const c = now[p.list];
-      write(qc, cKey, {
-        ...now,
-        [p.list]: {
-          '24h': c['24h'] + lowered['24h'],
-          '7d': c['7d'] + lowered['7d'],
-        },
-      });
-    }
+    if (now && lowered)
+      write(qc, cKey, { ...now, [p.list]: now[p.list] + lowered });
   };
 }
 
@@ -207,7 +172,7 @@ const reach = (scope: DetailScope): DetailScope[] =>
 
 /**
  * Takes the job out of every cached list of the scope (and, for a listing scope, the other
- * listing scope) named in `lists`, whatever its window,
+ * listing scope) named in `lists`, whatever its sort,
  * profile or source, with their counts (`removeJob` per list, profile and source). For a move
  * between lists (a rescue leaves Junk or Disqualified, an undo leaves Matches) and for a job
  * decision, which is per job, so every profile's list loses it: the following invalidation
@@ -224,7 +189,7 @@ export function dropJob(
   const undos: (() => void)[] = [];
   for (const sc of decisionScopes(scope)) {
     for (const q of qc.getQueryCache().findAll({ queryKey: ['list', sc] })) {
-      const [, , list, , profile, source] = q.queryKey as ReturnType<
+      const [, , list, profile, source] = q.queryKey as ReturnType<
         typeof listKey
       >;
       if (!lists.includes(list)) continue;
@@ -234,7 +199,7 @@ export function dropJob(
       undos.push(
         removeJob(
           qc,
-          { scope: sc, list, window: '7d', profile, source },
+          { scope: sc, list, profile, source, sort: 'recent' },
           jobId,
         ),
       );
@@ -329,6 +294,22 @@ export function cachedBlockedAddress(
   return (qc.getQueryData<Pages>(listKey(p))?.pages ?? []).some((pg) =>
     pg.items.some((i) => i.jobId === jobId && i.blockedAddress === true),
   );
+}
+
+/**
+ * The job as the list's cached pages hold it (a board or Indeed list); undefined when it isn't
+ * there. Its `postedAt` is the list's time for the job (the fitting place's, `fetchListPage`).
+ */
+export function cachedListJob(
+  qc: QueryClient,
+  p: ListParams,
+  jobId: string,
+): MatchedJob | undefined {
+  for (const pg of qc.getQueryData<Pages>(listKey(p))?.pages ?? []) {
+    const job = pg.jobs.find((j) => j.jobId === jobId);
+    if (job) return job;
+  }
+  return undefined;
 }
 
 const APP_FIELDS = ['rows'] as const;

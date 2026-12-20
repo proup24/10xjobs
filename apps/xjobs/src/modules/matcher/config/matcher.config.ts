@@ -1,5 +1,8 @@
-/** Bump when a rule changes, so stored decisions can be told apart. */
-export const MATCHER_VERSION = 19;
+/**
+ * Bump when a rule changes, so stored decisions can be told apart.
+ * 21: a stated place outside where you can work rejects; short location labels; tier-2 rank.
+ */
+export const MATCHER_VERSION = 21;
 /** The oldest an original post may be, in days, before a role from it fails. */
 export const POST_MAX_AGE_DAYS = 30;
 /**

@@ -6,7 +6,7 @@ export default function Loading() {
     <ListPageLoading
       title="Applications"
       sourceSelect={false}
-      windowTabs={false}
+      selectRow={false}
     />
   );
 }

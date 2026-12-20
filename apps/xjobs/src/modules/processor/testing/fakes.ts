@@ -136,7 +136,7 @@ export interface MemoryJob extends Omit<JobForProcessing, 'kind'> {
     | 'archived'
     | 'skipped'
     | null;
-  processingReason: 'new' | 'reopened' | 'joined' | null;
+  processingReason: 'new' | 'reopened' | 'joined' | 'folded' | null;
   /** Set when `status` is `merged`. */
   mergedIntoId: string | null;
   processingRequestedAt: Date | null;

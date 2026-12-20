@@ -21,8 +21,11 @@ import { z } from 'zod';
  * stored post-role link keys keep the old parameters), then `db:recheck-skips`.
  * Version 12 drops a leading mark from a post's emails ("Mail:-addr"); run
  * `db:renormalize`.
+ * Version 13 stores each version's role-fold block key (`foldBlockKey`) and
+ * folds one role posted in several places into one job; run `db:renormalize`,
+ * then `db:recheck-skips`.
  */
-export const NORMALIZER_VERSION = 12;
+export const NORMALIZER_VERSION = 13;
 
 const text = z.string().min(1).nullable();
 const url = z.url({ protocol: /^https?$/ });

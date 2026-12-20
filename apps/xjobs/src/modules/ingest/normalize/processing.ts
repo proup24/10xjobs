@@ -10,9 +10,10 @@ export type ProcessingStatus =
   | 'skipped';
 /**
  * 'joined': harvestapi's first source joined a job only trial actors had seen;
- * the processor may reuse the trial's extraction.
+ * the processor may reuse the trial's extraction. 'folded': a prefilter-skipped
+ * job gained a place from a copy folded into it, so the prefilter checks it again.
  */
-export type ProcessingReason = 'new' | 'reopened' | 'joined';
+export type ProcessingReason = 'new' | 'reopened' | 'joined' | 'folded';
 
 export interface ProcessingState {
   status: ProcessingStatus | null;

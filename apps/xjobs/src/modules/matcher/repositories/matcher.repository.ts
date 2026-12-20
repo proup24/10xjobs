@@ -17,15 +17,20 @@ import { loadPlaceIndex } from './place-index';
 import { workPlaceCodes } from 'src/modules/users/rules/work-places';
 import type {
   Check,
+  LocationRank,
   LocationTier,
   MatchEligibility,
   MatchProfile,
   RuleName,
 } from '../rules/types';
 import { MATCHABLE_SCHEMA_VERSIONS } from 'src/modules/processor/schema/extraction';
+import type { PlaceEntry } from 'src/modules/ingest/normalize/merge';
 
 /** A decision as stored: one row per profile and job. */
-export interface StoredMatch extends Omit<Decision, 'locationTier'> {
+export interface StoredMatch
+  extends Omit<Decision, 'locationTier' | 'locationRank'> {
+  /** The location rank within tier 2 (Top's order); null on a row decided before ranks. */
+  locationRank: LocationRank | null;
   /** The location check's tier; null on a row decided before tiers. */
   locationTier: LocationTier | null;
   profileId: string;
@@ -38,6 +43,17 @@ export interface StoredMatch extends Omit<Decision, 'locationTier'> {
   profileVersion: number | null;
   /** The user's `eligibilityVersion` the decision read; null on a row decided before it was recorded. */
   eligibilityVersion: number | null;
+  /**
+   * A job posted in several places: the raw items of the places that fit the profile, and
+   * the earliest posted (open places first) and first-seen times among them (`fitPlaces`).
+   * Set only on qualified and review rows; null when the job's own times apply.
+   * `placePostedAt` may be null while `placeFirstSeenAt` is set (no fitting place has a
+   * posted time): readers then fall back to the job's effective posted time (posted, else
+   * the published date, else first seen).
+   */
+  fitSources: string[] | null;
+  placePostedAt: Date | null;
+  placeFirstSeenAt: Date | null;
 }
 
 /** What a current row was decided on: the job's facts and its current extraction. */
@@ -63,6 +79,8 @@ export interface MatchCandidate {
   kind: 'job' | 'post_role';
   /** Set on a `post_role` job, null on a listing. */
   post: CandidatePost | null;
+  /** The job's `places` (every source's place); null on a post role and on rows not yet remerged. */
+  places: PlaceEntry[] | null;
 }
 
 /**
@@ -226,7 +244,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const { raw } = this.db;
     const [row] = await this.db.query(
       raw.sql`SELECT e.id AS "extractionId", j.kind, j."postedAt",
-          pe."verdictConfidence", pj."postSources"
+          pe."verdictConfidence", pj."postSources", j.places
         FROM normalized_jobs j JOIN job_extractions e ON e.id = j."currentExtractionId"
         LEFT JOIN normalized_jobs pj ON pj.id = j."parentJobId"
         LEFT JOIN job_extractions pe ON pe.id = pj."currentExtractionId" AND pe."docType" = 'post'
@@ -237,6 +255,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
           postedAt: TIMESTAMP,
           verdictConfidence: TEXT,
           postSources: JSONB,
+          places: JSONB,
         })
         .build(),
     );
@@ -254,6 +273,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
               postedAt: (row.postedAt as Date | null) ?? null,
             }
           : null,
+      places: (row.places as unknown as PlaceEntry[] | null) ?? null,
     };
   }
 
@@ -431,13 +451,18 @@ export class PrismaMatcherRepository extends MatcherRepository {
         const [stored] = await tx.query(
           tx.raw.sql`INSERT INTO job_matches
               (id, "userId", "profileId", "jobId", "extractionId", "factsHash", "matcherVersion",
-               "profileVersion", "eligibilityVersion", "locationTier",
+               "profileVersion", "eligibilityVersion", "locationTier", "locationRank",
+               "fitSources", "placePostedAt", "placeFirstSeenAt",
                outcome, unverified, "reviewRule", "reviewField", "stackMissing", checks, "decidedAt")
             VALUES (${randomUUID()}::uuid, ${r.userId}::uuid, ${r.profileId}::uuid, ${r.jobId}::uuid,
               ${r.extractionId}::uuid, ${r.factsHash}::text, ${MATCHER_VERSION}::int,
               NULLIF(${r.profileVersion === null ? '' : String(r.profileVersion)}::text, '')::int,
               NULLIF(${r.eligibilityVersion === null ? '' : String(r.eligibilityVersion)}::text, '')::int,
               NULLIF(${r.locationTier === null ? '' : String(r.locationTier)}::text, '')::smallint,
+              NULLIF(${r.locationRank === null ? '' : String(r.locationRank)}::text, '')::smallint,
+              NULLIF(${r.fitSources === null ? '' : `{${r.fitSources.join(',')}}`}::text, '')::uuid[],
+              NULLIF(${r.placePostedAt?.toISOString() ?? ''}::text, '')::timestamptz,
+              NULLIF(${r.placeFirstSeenAt?.toISOString() ?? ''}::text, '')::timestamptz,
               ${r.outcome}::text,
               ${r.unverified}::boolean,
               NULLIF(${r.review?.rule ?? ''}::text, ''), NULLIF(${r.review?.field ?? ''}::text, ''),
@@ -449,6 +474,9 @@ export class PrismaMatcherRepository extends MatcherRepository {
               "profileVersion" = EXCLUDED."profileVersion",
               "eligibilityVersion" = EXCLUDED."eligibilityVersion",
               "locationTier" = EXCLUDED."locationTier",
+              "locationRank" = EXCLUDED."locationRank",
+              "fitSources" = EXCLUDED."fitSources", "placePostedAt" = EXCLUDED."placePostedAt",
+              "placeFirstSeenAt" = EXCLUDED."placeFirstSeenAt",
               outcome = EXCLUDED.outcome, unverified = EXCLUDED.unverified,
               "reviewRule" = EXCLUDED."reviewRule", "reviewField" = EXCLUDED."reviewField",
               "stackMissing" = EXCLUDED."stackMissing", checks = EXCLUDED.checks, "updatedAt" = now(),
@@ -459,6 +487,14 @@ export class PrismaMatcherRepository extends MatcherRepository {
             .build(),
         );
         if (r.outcome !== 'qualified' || !stored) continue;
+        // A location dismissal steps aside for a fitting place its user never saw, before the
+        // email and webhook calls, so the job is back in Matches and may notify.
+        await tx.query(
+          tx.raw
+            .sql`SELECT drop_unseen_location_dismissal(${stored.id as string}::uuid) AS dropped`
+            .returnsRow({ dropped: BOOL })
+            .build(),
+        );
         // The email row first: lock order email lock -> email row -> webhook lock (migration
         // 20261130T0246_email_queue), so the webhook rule sees the pending email. Nothing else
         // may take a lock between these two calls.
@@ -531,8 +567,9 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const { raw } = this.db;
     const rows = await this.db.query(
       raw.sql`SELECT "profileId", "userId", "jobId", "extractionId", "factsHash",
-          "profileVersion", "eligibilityVersion", "locationTier", outcome,
-          unverified, "reviewRule", "reviewField", "stackMissing", checks
+          "profileVersion", "eligibilityVersion", "locationTier", "locationRank", outcome,
+          unverified, "reviewRule", "reviewField", "stackMissing", checks,
+          to_jsonb("fitSources") AS "fitSources", "placePostedAt", "placeFirstSeenAt"
         FROM job_matches WHERE "jobId" = ${jobId}::uuid
         ORDER BY "profileId" ASC`
         .returnsRow({
@@ -544,12 +581,16 @@ export class PrismaMatcherRepository extends MatcherRepository {
           profileVersion: 'pg/int4@1',
           eligibilityVersion: 'pg/int4@1',
           locationTier: 'pg/int2@1',
+          locationRank: 'pg/int2@1',
           outcome: TEXT,
           unverified: BOOL,
           reviewRule: TEXT,
           reviewField: TEXT,
           stackMissing: 'pg/int2@1',
           checks: JSONB,
+          fitSources: JSONB,
+          placePostedAt: TIMESTAMP,
+          placeFirstSeenAt: TIMESTAMP,
         })
         .build(),
     );
@@ -573,10 +614,18 @@ export class PrismaMatcherRepository extends MatcherRepository {
       stackMissing: (r.stackMissing as number | null) ?? null,
       checks: r.checks as unknown as Check[],
       locationTier: toTier(r.locationTier),
+      locationRank: toRank(r.locationRank),
+      fitSources: (r.fitSources as unknown as string[] | null) ?? null,
+      placePostedAt: (r.placePostedAt as Date | null) ?? null,
+      placeFirstSeenAt: (r.placeFirstSeenAt as Date | null) ?? null,
     }));
   }
 }
 
 function toTier(v: unknown): LocationTier | null {
   return v === 1 || v === 2 || v === 3 || v === 4 ? v : null;
+}
+
+function toRank(v: unknown): LocationRank | null {
+  return v === 1 || v === 2 ? v : null;
 }

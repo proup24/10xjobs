@@ -1,0 +1,9 @@
+{
+  "from": "bd0137de187d23682f3e25929e1c54d388d8786871dc6cd78b779cd60ec96c64",
+  "to": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5",
+  "providedInvariants": [
+    "location-rank-list-keys"
+  ],
+  "createdAt": "2026-12-17T06:29:44.885Z",
+  "migrationHash": "8bd9e3e04e2a53c5aef58e08cc7fc730b433bb2ca8e5693aa1b6304d319c48a3"
+}

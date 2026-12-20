@@ -76,14 +76,18 @@ export async function fetchListPage(
   const page = await supabase.rpc('match_list_page', {
     p_scope: p.scope,
     p_list: p.list,
-    p_window: p.window,
+    // One list of the week. Until the migration, the database reads '7d' as older than 24 hours.
+    p_window: '7d',
+    // The web deploys before the database migrates: only Top sends the argument.
+    ...(p.sort === 'top' ? { p_sort: 'top' } : {}),
     // NULL means all; the string 'all' would silently match nothing.
     p_profile_id: (p.profile === 'all' ? null : p.profile) as string,
     p_source: (p.source === 'all' ? null : p.source) as string,
     // Only a cursor from a tiered page sends the tier: the first page then also reads a
     // database still on the function without p_after_tier (the web deploys first).
     ...(typeof after?.tier === 'number' ? { p_after_tier: after.tier } : {}),
-    // The list orders by (tier, missing): the page after a row needs both.
+    // The list orders by (tier, missing), where missing is the location rank (3 decided before
+    // ranks, 99 no order): the page after a row needs both.
     ...(typeof after?.tier === 'number' && typeof after.missing === 'number'
       ? { p_after_missing: after.missing }
       : {}),
@@ -121,17 +125,35 @@ export async function fetchListPage(
   };
 
   // The card's location label, from the page's keys (the list read has no checks): the
-  // reason of a job on location tier 2 or 3 only.
+  // reason of a job on location tier 2 or 3 only. Under the Recent sort every row has tier 9 and the
+  // database returns a reason only for the real tiers 2 and 3, so a 9 keeps its reason too (a 9
+  // from the Top sort or an old database has none).
   const labels = new Map(
     rows.map((r) => [
       r.jobId,
-      r.tier === 2 || r.tier === 3 ? (r.tierReason ?? null) : null,
+      r.tier === 2 || r.tier === 3 || r.tier === 9
+        ? (r.tierReason ?? null)
+        : null,
     ]),
   );
   const withLabel = (j: MatchedJob): MatchedJob => ({
     ...j,
     tierLabel: labels.get(j.jobId) ?? null,
   });
+
+  // A job posted in several places is timed, per profile, by its earliest place that fits
+  // (match_list_keys: k2 is, over the listed rows, the match's placePostedAt, else the job's
+  // effective posted time; under All profiles the latest row's). A k2 other than the job's own time is such a place's
+  // posted time, which is exact; so "New" and the card's age read it.
+  const posted = new Map(rows.map((r) => [r.jobId, r.k2]));
+  const placeTimed = (j: MatchedJob): MatchedJob => {
+    const k2 = posted.get(j.jobId);
+    if (!k2) return j;
+    const at = new Date(k2);
+    return Number.isNaN(at.getTime()) || at.getTime() === j.postedAt.getTime()
+      ? j
+      : { ...j, postedAt: at, postedExact: true };
+  };
 
   if (p.scope !== 'posts') {
     const outcome = p.list === 'review' ? 'review' : 'qualified';
@@ -140,7 +162,7 @@ export async function fetchListPage(
       full: false,
       kind: 'job',
     });
-    const jobs = inOrder(groupByJob(matchRows)).map(withLabel);
+    const jobs = inOrder(groupByJob(matchRows)).map(withLabel).map(placeTimed);
     return { ...empty, jobs };
   }
 
@@ -230,34 +252,33 @@ export async function fetchListPage(
   };
 }
 
-/** The 7-day count and 24h count of every list of the scope; a list it lacks is zero. */
+/** The 7-day count of every list of the scope; a list it lacks is zero. */
 export async function fetchCounts(
   supabase: Client,
-  p: Omit<ListParams, 'list' | 'window'>,
-): Promise<Record<ListName, { '24h': number; '7d': number }>> {
+  p: Omit<ListParams, 'list'>,
+): Promise<Record<ListName, number>> {
   const r = await supabase.rpc('match_list_counts', {
     p_scope: p.scope,
     p_profile_id: (p.profile === 'all' ? null : p.profile) as string,
     p_source: (p.source === 'all' ? null : p.source) as string,
   });
   if (r.error) throw loadError('list counts read', r.error);
-  const out: Record<ListName, { '24h': number; '7d': number }> = {
-    matches: { '24h': 0, '7d': 0 },
-    held: { '24h': 0, '7d': 0 },
-    review: { '24h': 0, '7d': 0 },
-    disqualified: { '24h': 0, '7d': 0 },
-    junk: { '24h': 0, '7d': 0 },
+  const out: Record<ListName, number> = {
+    matches: 0,
+    held: 0,
+    review: 0,
+    disqualified: 0,
+    junk: 0,
   };
   for (const c of r.data ?? [])
-    if (c.list in out)
-      out[c.list as ListName] = { '24h': c.count24h, '7d': c.count7d };
+    if (c.list in out) out[c.list as ListName] = c.count7d;
   return out;
 }
 
 /** The channels present in a list, labelled, in label order. */
 export async function fetchSources(
   supabase: Client,
-  p: Omit<ListParams, 'window' | 'source'>,
+  p: Omit<ListParams, 'source'>,
 ): Promise<{ value: string; label: string }[]> {
   const r = await supabase.rpc('match_list_sources', {
     p_scope: p.scope,

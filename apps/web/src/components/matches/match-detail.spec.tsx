@@ -291,7 +291,7 @@ describe('MatchDetail', () => {
   it('with a list scope, marks the job viewed in the cache instead of refreshing', async () => {
     markViewed.mockResolvedValue(undefined);
     const qc = new QueryClient();
-    const key = ['list', 'posts', 'matches', '7d', 'all', 'all'];
+    const key = ['list', 'posts', 'matches', 'all', 'all', 'recent'];
     qc.setQueryData(key, {
       pages: [
         {
@@ -336,6 +336,12 @@ describe('MatchDetail', () => {
     expect(open.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  it('has no "Apply" for an apply URL that is not http(s); "Open post" stays', () => {
+    renderDetail([matchRow({ applyUrl: 'javascript:alert(1)' })]);
+    expect(screen.queryByRole('link', { name: 'Apply' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open post' })).toBeTruthy();
+  });
+
   it('has no "Apply" without an apply URL, and one with it', () => {
     renderDetail();
     expect(screen.queryByRole('link', { name: 'Apply' })).toBeNull();
@@ -370,6 +376,22 @@ describe('MatchDetail', () => {
     expect(text.indexOf('LinkedIn · harvestapi')).toBeLessThan(
       text.indexOf('LinkedIn · cheap_scraper'),
     );
+  });
+
+  it("reads the list row's time when given (a job timed by the place that fits)", () => {
+    render(
+      <MatchDetail
+        scope="board"
+        rows={[matchRow({ postedAt: hoursAgo(72) })]}
+        labels={labels}
+        profileLabels={PROFILE_LABELS}
+        now={new Date(NOW)}
+        userId="u1"
+        backHref="/"
+        listed={{ postedAt: new Date(hoursAgo(2)), postedExact: true }}
+      />,
+    );
+    expect(screen.getByText('posted ~2 hours ago on LinkedIn')).toBeTruthy();
   });
 
   it('words a date-only post by its date', () => {
@@ -625,6 +647,46 @@ describe('MatchDetail', () => {
     expect(within(why).getByText('The listing says France')).toBeTruthy();
   });
 
+  describe('the location check shows the remote scope quote', () => {
+    const withScope = (kind: string, quote: string) =>
+      matchRow({
+        checks: [
+          {
+            rule: 'location',
+            outcome: 'pass',
+            reason: 'Likely United States',
+            detail: { tier: 3, openings: [] },
+          },
+        ],
+        facts: {
+          ...facts,
+          openings: [
+            {
+              ...facts.openings[0],
+              scope: { kind, places: [], quote },
+            },
+          ],
+        },
+      });
+
+    it('quotes a hinted scope under the location line', () => {
+      renderDetail([withScope('hinted', 'Offers a 401(k) plan')]);
+      const loc = screen.getByText('Location').closest('li') as HTMLElement;
+      expect(within(loc).getByText('Likely United States')).toBeTruthy();
+      expect(within(loc).getByText('“Offers a 401(k) plan”')).toBeTruthy();
+    });
+
+    it('quotes a stated scope', () => {
+      renderDetail([withScope('stated', 'Remote (US only)')]);
+      expect(screen.getByText('“Remote (US only)”')).toBeTruthy();
+    });
+
+    it('shows no quote for a scope open anywhere', () => {
+      renderDetail([withScope('anywhere', 'work from anywhere')]);
+      expect(screen.queryByText('“work from anywhere”')).toBeNull();
+    });
+  });
+
   it('shows no decision buttons on a qualified row', () => {
     renderDetail([matchRow()], vi.fn());
     expect(
@@ -831,15 +893,14 @@ describe('MatchDetail', () => {
 
 describe('MatchDetail with useListDecisions (the list cache)', () => {
   type Pages = InfiniteData<ListPage, Cursor | null>;
-  type Counts = Record<ListName, { '24h': number; '7d': number }>;
+  type Counts = Record<ListName, number>;
   const params: ListParams = {
     scope: 'board',
     list: 'matches',
-    window: '7d',
     profile: 'all',
     source: 'all',
+    sort: 'recent',
   };
-  // Posted 2 h ago: every job of the list counts in 24h.
   const job = (jobId: string) =>
     ({
       jobId,
@@ -855,11 +916,11 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
   });
   const cursor: Cursor = { tier: 9, k1: 'a', k2: 'b', jobId: 'j2' };
   const counts: Counts = {
-    matches: { '24h': 3, '7d': 4 },
-    held: { '24h': 0, '7d': 0 },
-    review: { '24h': 0, '7d': 1 },
-    disqualified: { '24h': 0, '7d': 0 },
-    junk: { '24h': 0, '7d': 0 },
+    matches: 4,
+    held: 0,
+    review: 1,
+    disqualified: 0,
+    junk: 0,
   };
 
   /** The detail of j2 (posted 2 h ago), in a list j1, j2 | j3, j4. */
@@ -943,7 +1004,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
     // The job leaves the list at once, before the save answers.
     await waitFor(() => expect(h.ids()).toEqual([['j1'], ['j3', 'j4']]));
-    expect(h.matches()).toEqual({ '24h': 2, '7d': 3 });
+    expect(h.matches()).toEqual(3);
     answer({ status: 'failed' });
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Couldn't save. Try again."),
@@ -953,7 +1014,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       ['j3', 'j4'],
     ]);
     expect(h.qc.getQueryData(listKey(params))).toEqual(h.pages);
-    expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
+    expect(h.matches()).toEqual(4);
     expect(h.openJob).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
     // A refused save also reads the lists again, once, after the job is back.
@@ -963,7 +1024,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
         ['j1', 'j2'],
         ['j3', 'j4'],
       ],
-      matches: { '24h': 3, '7d': 4 },
+      matches: 4,
     });
   });
 
@@ -1054,7 +1115,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       ['j1', 'j2'],
       ['j3', 'j4'],
     ]);
-    expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
+    expect(h.matches()).toEqual(4);
   });
 
   it('an Undo that fails says so and leaves the job out', async () => {
@@ -1090,7 +1151,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     fireEvent.click(expiredJ5);
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(2));
     expect(h.ids()).toEqual([['j1', 'j2'], ['j4']]);
-    expect(h.matches()).toEqual({ '24h': 1, '7d': 2 });
+    expect(h.matches()).toEqual(2);
     const undoJ3 = vi.mocked(toast.success).mock.calls[0][1] as {
       action: { onClick: () => Promise<void> };
     };
@@ -1103,22 +1164,22 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       ['j1', 'j2'],
       ['j3', 'j4'],
     ]);
-    expect(h.matches()).toEqual({ '24h': 2, '7d': 3 });
+    expect(h.matches()).toEqual(3);
   });
 
-  /** j2 also cached in profile P2's Matches (both windows), Review and Disqualified lists. */
+  /** j2 also cached in profile P2's Matches (both sorts), Review and Disqualified lists. */
   function otherLists(qc: QueryClient) {
-    const other = (list: ListName, window: '24h' | '7d'): ListParams => ({
+    const other = (list: ListName, sort: 'recent' | 'top'): ListParams => ({
       ...params,
       list,
-      window,
+      sort,
       profile: P2,
     });
     const keys = [
-      other('matches', '7d'),
-      other('matches', '24h'),
-      other('review', '7d'),
-      other('disqualified', '7d'),
+      other('matches', 'recent'),
+      other('matches', 'top'),
+      other('review', 'recent'),
+      other('disqualified', 'recent'),
     ];
     for (const p of keys)
       qc.setQueryData<Pages>(listKey(p), {
@@ -1139,7 +1200,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expired' }));
     await waitFor(() => expect(h.invalidate).toHaveBeenCalledTimes(1));
     expect(h.ids()).toEqual([['j1'], ['j3', 'j4']]);
-    // Matches (both windows) and Review of the other profile lose it, from page 2 too.
+    // Matches (both sorts) and Review of the other profile lose it, from page 2 too.
     for (const p of o.keys.slice(0, 3))
       expect(o.ids(p)).toEqual([['j0'], ['j9']]);
     // Disqualified keeps decided jobs.
@@ -1163,7 +1224,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       ['j1', 'j2'],
       ['j3', 'j4'],
     ]);
-    expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
+    expect(h.matches()).toEqual(4);
     for (const p of o.keys) expect(o.ids(p)).toEqual([['j0'], ['j2', 'j9']]);
   });
 
@@ -1221,7 +1282,7 @@ describe('MatchDetail with useListDecisions (the list cache)', () => {
       ['j1', 'j2'],
       ['j3', 'j4'],
     ]);
-    expect(h.matches()).toEqual({ '24h': 3, '7d': 4 });
+    expect(h.matches()).toEqual(4);
     expect(h.invalidate).toHaveBeenCalledTimes(1);
     expect(h.openJob).not.toHaveBeenCalled();
   });

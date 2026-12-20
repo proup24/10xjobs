@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { arrangementLine, unitLabel } from '@/lib/matches/facts';
 import { isNew, postedAge } from '@/lib/matches/freshness';
 import type { MatchedJob } from '@/lib/matches/group';
+import { placeLine } from '@/lib/matches/places';
 import { channelBadges } from '@/lib/matches/sources';
 import { inPlace } from '@/lib/lists/plain-click';
 import { cn } from '@/lib/utils';
@@ -53,7 +54,7 @@ export function MatchRowLink({
   techLabel?: (code: string) => string;
 }) {
   const first = job.rows[0];
-  const meta = [first.companyName, first.location, arrangementLine(first.facts)]
+  const meta = [first.companyName, placeLine(job), arrangementLine(first.facts)]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -84,8 +85,7 @@ export function MatchRowLink({
           </Badge>
         ))}
         {job.tierLabel && (
-          // The label can be long ("probably US only (401(k) match), the form may ask for work
-          // authorization"): let it wrap on a narrow screen instead of clipping.
+          // The label can be long ("Likely United States or Canada", or "hires only in A, B or C; not where you live or can work"): let it wrap on a narrow screen instead of clipping.
           <Badge
             variant="warning"
             className="h-auto max-w-full whitespace-normal py-0.5"

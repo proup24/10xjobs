@@ -155,7 +155,9 @@ describe('useJobDetail', () => {
     );
     await waitFor(() => expect(result.current).not.toBeNull());
     expect(result.current.selected?.map((r) => r.matchId)).toHaveLength(1);
-    expect(result.current.postings).toEqual(postings);
+    expect(result.current.postings).toEqual([
+      { ...postings[0], applyUrl: null, closed: false, fits: false },
+    ]);
     expect(rpc.mock.calls.map(([fn]) => fn).sort()).toEqual([
       'job_postings',
       'match_details',

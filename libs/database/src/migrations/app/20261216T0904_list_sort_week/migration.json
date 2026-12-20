@@ -1,0 +1,9 @@
+{
+  "from": "14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9",
+  "to": "14fc5b9a4ef2273bd8449645d180e330fce694e08e79865a81f0bfcbcdd292b9",
+  "providedInvariants": [
+    "list-sort-week-page"
+  ],
+  "createdAt": "2026-12-16T09:04:01.877Z",
+  "migrationHash": "b040cc6a78f68771ab7c88c03a67f83e2585749d52d599ca43aba28567953ab0"
+}

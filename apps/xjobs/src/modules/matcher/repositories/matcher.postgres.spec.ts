@@ -311,7 +311,11 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     unverified: false,
     review: null,
     locationTier: null,
+    locationRank: null,
     stackMissing: null,
+    fitSources: null,
+    placePostedAt: null,
+    placeFirstSeenAt: null,
     checks: [
       {
         rule: 'position',
@@ -538,8 +542,34 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         extractionId: j.extractionId,
         kind: 'job',
         post: null,
+        places: null,
       });
       expect(await repo.listMatchableJobs()).toContain(j.id);
+    });
+
+    it("reads the job's places list", async () => {
+      const j = await job();
+      const places = [
+        {
+          rawItemId: randomUUID(),
+          channel: Channel.LINKEDIN_JOB_BOARD,
+          location: 'Toronto, Canada',
+          city: 'Toronto',
+          state: null,
+          countryCode: 'CA',
+          regionCode: null,
+          geoId: null,
+          applyUrl: null,
+          postingUrl: 'https://www.linkedin.com/jobs/view/1',
+          closed: false,
+          postedAt: '2026-12-16T08:00:00.000Z',
+          firstSeenAt: '2026-12-16T09:00:00.000Z',
+        },
+      ];
+      await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+        places,
+      } as never);
+      expect((await repo.loadCandidate(j.id))?.places).toEqual(places);
     });
 
     it.each([
@@ -1075,6 +1105,74 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       ).rejects.toThrow();
     });
 
+    it('stores the location rank of a decision and reads it back; null stays null; a later decision updates it', async () => {
+      const p = await profile();
+      const j = await job();
+      const other = await profile();
+      await repo.upsertMatches([
+        row(p, j, { locationTier: 2, locationRank: 1 }),
+        row(other, j, { locationTier: 2, locationRank: null }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationRank: 1 });
+      expect(await matchRow(other.id, j.id)).toMatchObject({
+        locationRank: null,
+      });
+      const stored = await repo.matchesForJob(j.id);
+      expect(stored.map((m) => m.locationRank).sort()).toEqual([1, null]);
+      await repo.upsertMatches([
+        row(p, j, { locationTier: 2, locationRank: 2 }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({ locationRank: 2 });
+      await expect(
+        repo.upsertMatches([row(p, j, { locationRank: 3 as unknown as 1 })]),
+      ).rejects.toThrow();
+    });
+
+    it("stores the fitting places' times and reads them back; a later decision clears them", async () => {
+      const p = await profile();
+      const j = await job();
+      const sources = [randomUUID(), randomUUID()];
+      const postedAt = new Date('2026-12-16T08:00:00.000Z');
+      const firstSeenAt = new Date('2026-12-16T09:00:00.000Z');
+      await repo.upsertMatches([
+        row(p, j, {
+          fitSources: sources,
+          placePostedAt: postedAt,
+          placeFirstSeenAt: firstSeenAt,
+        }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        fitSources: sources,
+        placePostedAt: postedAt,
+        placeFirstSeenAt: firstSeenAt,
+      });
+      expect((await repo.matchesForJob(j.id))[0]).toMatchObject({
+        fitSources: sources,
+        placePostedAt: postedAt,
+        placeFirstSeenAt: firstSeenAt,
+      });
+      // A rematch changes them; one with no posted time stores null.
+      await repo.upsertMatches([
+        row(p, j, {
+          fitSources: sources.slice(1),
+          placePostedAt: null,
+          placeFirstSeenAt: postedAt,
+        }),
+      ]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        fitSources: sources.slice(1),
+        placePostedAt: null,
+        placeFirstSeenAt: postedAt,
+      });
+      // A rejection (the job's own times) clears them.
+      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        fitSources: null,
+        placePostedAt: null,
+        placeFirstSeenAt: null,
+      });
+    });
+
     it('stores the missing technologies count and reads it back; null stays null', async () => {
       const p = await profile();
       const j = await job();
@@ -1288,6 +1386,117 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     });
   });
 
+  describe('upsertMatches and location dismissals', () => {
+    /**
+     * A profile with a webhook on, a Kenya-only job its user dismissed for `reason`, then a
+     * Canada copy folded in (a second source).
+     */
+    async function dismissedThenFolded(reason: string) {
+      const p = await profile();
+      await db.execute(
+        db.raw
+          .sql`INSERT INTO webhooks (id, "userId", url, enabled, "enabledSince")
+            VALUES (${randomUUID()}::uuid, ${p.userId}::uuid, 'https://hook.example.com/x', true, now() - interval '1 day')`
+          .affectedCount()
+          .build(),
+      );
+      const j = await job();
+      await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+      });
+      const [kenya] = await db.orm.public.NormalizedJobSource.where({
+        jobId: j.id,
+      }).all();
+      await db.orm.public.JobDecision.create({
+        userId: p.userId,
+        jobId: j.id,
+        status: 'dismissed',
+        reason,
+      } as never);
+      await source(j.id, Channel.LINKEDIN_JOB_BOARD);
+      const canada = (
+        await db.orm.public.NormalizedJobSource.where({ jobId: j.id }).all()
+      ).find((s) => s.rawItemId !== kenya!.rawItemId)!;
+      // Canada is a fold copy: its own key names a job the role fold merged into this one.
+      const version = await db.orm.public.NormalizedVersion.where({
+        id: canada.normalizedVersionId,
+      }).first();
+      await db.orm.public.NormalizedJob.create({
+        jobKey: version!.jobKey,
+        kind: 'job',
+        status: 'merged',
+        mergedIntoId: j.id,
+        mergeReason: 'fold',
+        postingUrl: `https://example.com/${randomUUID()}`,
+        closed: false,
+        fieldSources: {},
+        firstSeenAt: t0,
+        lastSeenAt: t0,
+        normalizerVersion: 1,
+      } as never);
+      return { p, j, kenya: kenya!.rawItemId, canada: canada.rawItemId };
+    }
+    const decisionsOn = (jobId: string) =>
+      db.orm.public.JobDecision.where({ jobId }).all();
+    const fitting = (fitSources: string[]) => ({
+      fitSources,
+      placePostedAt: null,
+      placeFirstSeenAt: new Date(),
+    });
+
+    it('qualifying through the unseen Canada place drops the dismissal and notifies', async () => {
+      const { p, j, canada } = await dismissedThenFolded('location');
+      const { deliveryIds } = await repo.upsertMatches([
+        row(p, j, fitting([canada])),
+      ]);
+      expect(await decisionsOn(j.id)).toEqual([]);
+      expect(deliveryIds).toHaveLength(1);
+    });
+
+    it('every place fitting (no fitSources) counts the unseen Canada place too', async () => {
+      const { p, j } = await dismissedThenFolded('location');
+      await repo.upsertMatches([row(p, j)]);
+      expect(await decisionsOn(j.id)).toEqual([]);
+    });
+
+    it('a source joined by a key merge (not a fold copy) keeps it', async () => {
+      const { p, j, canada } = await dismissedThenFolded('location');
+      await db.execute(
+        db.raw.sql`UPDATE normalized_jobs SET "mergeReason" = NULL
+            WHERE "mergedIntoId" = ${j.id}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      await repo.upsertMatches([row(p, j, fitting([canada]))]);
+      expect(await decisionsOn(j.id)).toHaveLength(1);
+    });
+
+    it('a dismissal for another reason stays', async () => {
+      const { p, j, canada } = await dismissedThenFolded('salary');
+      await repo.upsertMatches([row(p, j, fitting([canada]))]);
+      expect(await decisionsOn(j.id)).toHaveLength(1);
+    });
+
+    it('qualifying only through the Kenya place the user saw keeps it', async () => {
+      const { p, j, kenya } = await dismissedThenFolded('location');
+      await repo.upsertMatches([row(p, j, fitting([kenya]))]);
+      expect(await decisionsOn(j.id)).toHaveLength(1);
+    });
+
+    it('a review keeps it', async () => {
+      const { p, j, canada } = await dismissedThenFolded('location');
+      await repo.upsertMatches([
+        row(p, j, {
+          ...fitting([canada]),
+          outcome: 'review',
+          review: { rule: 'location', field: 'places' },
+        }),
+      ]);
+      expect(await decisionsOn(j.id)).toHaveLength(1);
+    });
+  });
+
   describe('upsertMatches and email rows', () => {
     // email_runtime is one row: switched on once (firstOnAt) but off now, so a new row is held
     // (sending_off) and nothing in this file could send.
@@ -1442,6 +1651,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           ],
           postedAt,
         },
+        places: null,
       });
     });
 

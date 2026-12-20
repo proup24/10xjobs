@@ -12,7 +12,7 @@ import {
   type DecideJob,
 } from '@/components/matches/match-detail';
 import { DecidedNotice, isDecided } from '@/components/matches/decided-notice';
-import { MatchEmpty, type EmptyKind } from '@/components/matches/match-empty';
+import { MatchEmpty } from '@/components/matches/match-empty';
 import { MatchFilters } from '@/components/matches/match-filters';
 import { SourceSwitch } from '@/components/matches/source-switch';
 import { emailEnvKey, listKey, type ListParams } from '@/lib/lists/keys';
@@ -42,6 +42,7 @@ import { handEmailText, type HandEmail } from '@/lib/posts/hand-send';
 import type { PostDetails, RescueRow } from '@/lib/posts/load';
 import { pickFailedReason, reviewDestination } from '@/lib/posts/lists';
 import {
+  postsListParams,
   postsViewStateHref,
   readPostsView,
   type PostList,
@@ -65,20 +66,15 @@ const LISTS: { value: PostList; label: string }[] = [
   { value: 'junk', label: 'Junk' },
 ];
 
-type DayKind = Extract<EmptyKind, { weekHref: string }>['kind'];
-type WeekKind =
-  | 'no-matches-7d'
-  | 'no-held-7d'
-  | 'no-review-7d'
-  | 'no-disqualified-7d'
-  | 'no-junk-7d';
-
-const EMPTY: Record<PostList, { day: DayKind; week: WeekKind }> = {
-  matches: { day: 'no-matches-24h', week: 'no-matches-7d' },
-  held: { day: 'no-held-24h', week: 'no-held-7d' },
-  review: { day: 'no-review-24h', week: 'no-review-7d' },
-  disqualified: { day: 'no-disqualified-24h', week: 'no-disqualified-7d' },
-  junk: { day: 'no-junk-24h', week: 'no-junk-7d' },
+const EMPTY: Record<
+  PostList,
+  'no-matches' | 'no-held' | 'no-review' | 'no-disqualified' | 'no-junk'
+> = {
+  matches: 'no-matches',
+  held: 'no-held',
+  review: 'no-review',
+  disqualified: 'no-disqualified',
+  junk: 'no-junk',
 };
 
 const hasFailed = (checks: unknown, rule: string) =>
@@ -229,7 +225,6 @@ function PostListPane({
   state,
   href,
   onOpen,
-  onWeek,
   now,
   emailEnv,
   profileLabels,
@@ -240,7 +235,6 @@ function PostListPane({
   state: PostsViewState;
   href: (next: PostsViewState) => string;
   onOpen: (job: string) => void;
-  onWeek: () => void;
   now: Date;
   emailEnv?: EmailEnv;
   profileLabels: Record<string, string>;
@@ -257,16 +251,7 @@ function PostListPane({
     loadingMore,
     fetching,
   } = usePagedList(params);
-  if (items.length === 0) {
-    const empty: EmptyKind =
-      state.tab === '24h'
-        ? {
-            kind: EMPTY[state.list].day,
-            weekHref: href({ ...state, tab: '7d', job: null }),
-          }
-        : { kind: EMPTY[state.list].week };
-    return <MatchEmpty {...empty} onWeek={onWeek} />;
-  }
+  if (items.length === 0) return <MatchEmpty kind={EMPTY[state.list]} />;
   return (
     <>
       <ul
@@ -529,18 +514,12 @@ export function PostsView({
   tabs: { indeed: boolean; posts: boolean };
 }) {
   const now = useNow(nowIso);
-  const defaults = { tab: '24h', profile: defaultProfile(profiles) } as const;
+  const defaults = { profile: defaultProfile(profiles) } as const;
   // The profile falls back to the default one (readPostsView) before the key is built.
   const view = useListView({
     read: (q) => readPostsView(q, profiles),
     href: (next: PostsViewState) => postsViewStateHref(next, defaults),
-    toParams: (s) => ({
-      scope: 'posts',
-      list: s.list,
-      window: s.tab,
-      profile: s.profile,
-      source: 'all',
-    }),
+    toParams: postsListParams,
     profiles,
   });
   const { state, params, href, go, counts, isDraft } = view;
@@ -578,7 +557,7 @@ export function PostsView({
           <MatchFilters
             lists={LISTS.map((l) => ({
               ...l,
-              count: countText(counts.data?.[l.value]['7d']),
+              count: countText(counts.data?.[l.value]),
             }))}
             list={state.list}
             onList={(v) => {
@@ -591,12 +570,8 @@ export function PostsView({
             sourceItems={isDraft ? null : []}
             source="all"
             onSource={() => undefined}
-            tab={state.tab}
-            counts={{
-              '24h': countText(counts.data?.[state.list]['24h']),
-              '7d': countText(counts.data?.[state.list]['7d']),
-            }}
-            onTab={(tab) => go({ tab })}
+            sort={state.list === 'matches' ? state.sort : null}
+            onSort={(sort) => go({ sort })}
           />
         }
         list={
@@ -605,7 +580,6 @@ export function PostsView({
             state={state}
             href={href}
             onOpen={(job) => go({ job })}
-            onWeek={() => go({ tab: '7d', job: null })}
             now={now}
             emailEnv={emailEnv}
             profileLabels={profileLabels}

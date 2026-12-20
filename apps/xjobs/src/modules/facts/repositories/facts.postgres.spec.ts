@@ -126,6 +126,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
           experienceLevel: null,
           contractType: null,
           expiresAt: null,
+          places: null,
         },
         vocab,
       ),
@@ -206,6 +207,44 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
         .build(),
     );
     expect(inputs?.extractedAt).toEqual(createdAt);
+  });
+
+  it('loadInputs reads the places list, null when the row has none', async () => {
+    const j = await job();
+    expect((await repo.loadInputs(j.jobId))?.listing.places).toBeNull();
+    const places = [
+      { rawItemId: 'r1', countryCode: 'FR', location: 'Paris, France' },
+      { rawItemId: 'r2', countryCode: 'DE', location: 'Berlin, Germany' },
+    ];
+    await db.execute(
+      db.raw
+        .sql`UPDATE normalized_jobs SET places = ${JSON.stringify(places)}::jsonb WHERE id = ${j.jobId}::uuid`
+        .affectedCount()
+        .build(),
+    );
+    expect((await repo.loadInputs(j.jobId))?.listing.places).toEqual(places);
+  });
+
+  it('markStale also marks a job one of whose places is in the country', async () => {
+    const listed = await job({ countryCode: 'DE' });
+    const elsewhere = await job({ countryCode: 'DE' });
+    for (const j of [listed, elsewhere]) await repo.save(saved(j));
+    const setPlaces = (j: { jobId: string }, codes: string[]) =>
+      db.execute(
+        db.raw
+          .sql`UPDATE normalized_jobs SET places = ${JSON.stringify(codes.map((countryCode, i) => ({ rawItemId: `r${i}`, countryCode })))}::jsonb WHERE id = ${j.jobId}::uuid`
+          .affectedCount()
+          .build(),
+      );
+    await setPlaces(listed, ['DE', 'FR']);
+    await setPlaces(elsewhere, ['DE', 'US']);
+    expect(await repo.markStale({ countryCode: 'FR' })).toBe(1);
+    const stale = await db.query(
+      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
+        .returnsRow({ jobId: 'pg/uuid@1' })
+        .build(),
+    );
+    expect(stale.map((r) => r.jobId)).toEqual([listed.jobId]);
   });
 
   it('save stores the given builtAt, not the time of the save', async () => {

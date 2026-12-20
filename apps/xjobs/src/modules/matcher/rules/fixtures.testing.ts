@@ -35,6 +35,18 @@ export const tierIdx: PlaceIndex = {
     [CASABLANCA, 'Casablanca'],
     [PARIS, 'Paris'],
   ]),
+  labelOf: new Map([
+    ['US', 'United States'],
+    ['IE', 'Ireland'],
+    ['IN', 'India'],
+    ['GB', 'United Kingdom'],
+    ['NO', 'Norway'],
+    ['CA', 'Canada'],
+    ['EMEA', 'EMEA'],
+    ['AFRICA', 'Africa'],
+    ['EUROPE', 'Europe'],
+    ['LATAM', 'Latin America'],
+  ]),
 };
 
 /** The owner's migrated "OK too" places. */
@@ -147,6 +159,7 @@ const EMPTY_LISTING: ListingRow = {
   experienceLevel: null,
   contractType: null,
   expiresAt: null,
+  places: null,
 };
 
 /** The facts of the fixture extraction with an empty listing, with `edit` applied. */

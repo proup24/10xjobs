@@ -19,8 +19,14 @@
           }
         ],
         "scope": {
-          "kind": "unstated",
-          "places": []
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Cologne",
+              "countryCode": "DE"
+            }
+          ]
         }
       }
     ],

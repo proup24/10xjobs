@@ -1,6 +1,5 @@
-import type { ListParams } from '@/lib/lists/keys';
+import type { ListParams, ListSort } from '@/lib/lists/keys';
 import type { ProfileListItem } from '@/lib/preferences/profiles';
-import type { Tab } from './group';
 import { sourceOf } from './sources';
 
 /** Which list the page shows: the matches, or the jobs the matcher sent to review. */
@@ -8,20 +7,20 @@ export type List = 'matches' | 'review';
 
 export type ViewState = {
   list: List;
-  tab: Tab;
   profile: string | 'all';
   source: string | 'all';
   job: string | null;
+  sort: ListSort;
 };
 
 type Defaults = Partial<ViewState>;
 
 const baseDefaults: ViewState = {
   list: 'matches',
-  tab: '24h',
   profile: 'all',
   source: 'all',
   job: null,
+  sort: 'recent',
 };
 
 export function readViewState(
@@ -29,14 +28,14 @@ export function readViewState(
   defaults: Defaults = {},
 ): ViewState {
   const d = { ...baseDefaults, ...defaults };
-  const tab = params.get('tab');
   const list = params.get('list');
+  const sort = params.get('sort');
   return {
     list: list === 'matches' || list === 'review' ? list : d.list,
-    tab: tab === '24h' || tab === '7d' ? tab : d.tab,
     profile: params.get('profile') || d.profile,
     source: params.get('source') || d.source,
     job: params.get('job') || null,
+    sort: sort === 'top' || sort === 'recent' ? sort : d.sort,
   };
 }
 
@@ -49,10 +48,10 @@ export function viewStateHref(
   const d = { ...baseDefaults, ...defaults };
   const q = new URLSearchParams();
   if (state.list !== d.list) q.set('list', state.list);
-  if (state.tab !== d.tab) q.set('tab', state.tab);
   if (state.profile !== d.profile) q.set('profile', state.profile);
   if (state.source !== 'all') q.set('source', state.source);
   if (state.job) q.set('job', state.job);
+  if (state.sort !== d.sort) q.set('sort', state.sort);
   const s = q.toString();
   return s ? `${basePath}?${s}` : basePath;
 }
@@ -84,18 +83,14 @@ export function knownProfile(
 }
 
 /**
- * A matches tab's view from its URL: the defaults applied (the last 24 hours, the default
- * profile), and a stale or foreign profile (a draft deleted since, another user's id) read as
+ * A matches tab's view from its URL: the defaults applied (the default profile), and a stale or foreign profile (a draft deleted since, another user's id) read as
  * the default one, so a list is never read for a profile the page does not offer.
  */
 export function readMatchesView(
   params: URLSearchParams,
   profiles: Pick<ProfileListItem, 'id' | 'state'>[],
 ): ViewState {
-  const read = readViewState(params, {
-    tab: '24h',
-    profile: defaultProfile(profiles),
-  });
+  const read = readViewState(params, { profile: defaultProfile(profiles) });
   return { ...read, profile: knownProfile(read.profile, profiles) };
 }
 
@@ -106,7 +101,7 @@ export const matchesListParams = (
 ): ListParams => ({
   scope,
   list: s.list,
-  window: s.tab,
   profile: s.profile,
   source: s.source === 'all' ? 'all' : sourceOf(s.source),
+  sort: s.list === 'matches' ? s.sort : 'recent',
 });

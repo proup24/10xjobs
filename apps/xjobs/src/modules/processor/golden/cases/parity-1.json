@@ -1,0 +1,49 @@
+{
+  "id": "parity-1",
+  "input": {
+    "title": "Full Stack Engineer",
+    "description": "We're Hiring: Full Stack Engineer\nLocation: Kochi, Kerala / Remote\nExperience: 3–5 Years\nWork Timings: 1 PM – 10 PM\nEmployment Type: Full-Time\nWe're looking for a talented Full Stack Engineer with hands-on experience in modern frontend and backend development.\nKey Skills Required:\nPython and/or JavaScript / TypeScript\nReact.js\nREST API Development\nFastAPI / Express / Spring Boot\nSQL / PostgreSQL\nDocker & Microservices\nGoogle Cloud Platform (GCP)\nCI/CD Pipelines & Git\nGood to Have:\nKafka / Pub/Sub\nLLMs, AI APIs & Prompt Engineering\nRAG, MCP & Agentic AI exposure\nWhat We're Looking For:\nStrong problem-solving and development skills.\nExcellent English communication.\nAbility to work independently and collaboratively.\nCandidates from Kerala / Malayali candidates preferred.\nInterested candidates: Share your updated CV via DM or email.\nKnow someone who would be a great fit? Tag them or share this opportunity!\nHiring FullStackDeveloper FullStackEngineer PythonDeveloper ReactDeveloper JavaScriptDeveloper SoftwareJobs KochiJobs KeralaJobs RemoteJobs TechHiring ITJobs"
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["onsite", "remote"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Kochi",
+            "countryCode": "IN"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Kochi",
+              "countryCode": "IN"
+            }
+          ]
+        },
+        "timezones": []
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "onsite",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

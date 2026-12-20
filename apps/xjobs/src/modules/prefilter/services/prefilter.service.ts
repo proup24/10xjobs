@@ -70,7 +70,7 @@ export class PrefilterService {
       const result = checkBeforeProcessing(job, demand);
       if (
         !result.process &&
-        (await this.repo.markSkipped(job.id, result.reason))
+        (await this.repo.markSkipped(job.id, result.reason, job.countryCodes))
       )
         skipped++;
     }
@@ -90,7 +90,11 @@ export class PrefilterService {
     if (!job || passesWithoutDemand(job)) return false;
     const result = checkBeforeProcessing(job, await this.repo.loadDemand());
     if (result.process) return false;
-    const skipped = await this.repo.markSkipped(job.id, result.reason);
+    const skipped = await this.repo.markSkipped(
+      job.id,
+      result.reason,
+      job.countryCodes,
+    );
     if (skipped)
       this.logger.log(
         `Prefilter skipped job ${jobId} (${result.reason.tag} in ${result.reason.country})`,

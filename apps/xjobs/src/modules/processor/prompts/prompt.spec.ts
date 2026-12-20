@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seedOptions } from '../rules/options.testing';
 import { modelOutputSchema } from '../schema';
 import {
@@ -100,10 +100,21 @@ describe('systemPrompt field paths', () => {
 describe('postSystemPrompt', () => {
   const text = postSystemPrompt();
 
-  it('pins the listing prompt hash (update it with every prompt edit)', () => {
+  it('pins the prompt hashes (update them with every prompt edit)', () => {
+    // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '1102f5766a028bd88877c4319c2d54b5fc4dda9eebcefd34f9ece50f1327583a',
+      '2fe6fbd2824665ca56993cf2835be852aede4d6b8284ea1ac5c4a7f48da1e196',
     );
+    // A new post hash turns automatic email off until a post eval passes.
+    expect(postPromptHash()).toBe(
+      '2b3b194aa0fcc7fb913b560709ca192095eb55b030ed45bb200f8c5bd34a09ee',
+    );
+  });
+
+  it('only the listing prompt asks for the facts wrapper', () => {
+    expect(systemPrompt()).toContain('The answer is `{ "facts": { … } }`');
+    expect(systemPrompt()).not.toContain('The top-level keys are');
+    expect(postSystemPrompt()).not.toContain('"facts"');
   });
 
   it('is the post head followed by the listing prompt', () => {
@@ -179,7 +190,7 @@ describe('hiring scope (schema v5)', () => {
         expect(text).toContain(`"${kind}"`);
       expect(text).toContain('companyLocation');
       expect(text).toMatch(
-        /"Hybrid or remote, Paris" -> [^\n]*\[city Paris, FR\][^\n]*scope unstated/,
+        /"Hybrid or remote, Paris" -> [^\n]*\[city Paris, FR\][^\n]*scope stated \[city Paris, FR\]/,
       );
       expect(text).not.toContain('placeStrictness');
     },
@@ -195,6 +206,113 @@ describe('hiring scope (schema v5)', () => {
     },
   );
 
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a place preference as a clue, never as stated',
+    (_, text) => {
+      expect(text).toContain('preferably US-based');
+      expect(text).toMatch(/preferred[^\n]*hinted/);
+      expect(text).toContain('US location is preferred but not mandatory');
+      expect(text).toContain('EU is a priority');
+      expect(text).toContain(
+        'A country or region the posting only prefers is never `"stated"`, even in a location line',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads C2C or W2 and pay across one country as clues',
+    (_, text) => {
+      expect(text).toContain('("C2C or W2", "W2 / C2C") -> US');
+      expect(text).toContain(
+        '("base pay range that applies consistently across Spain") -> that country',
+      );
+      expect(text).not.toContain('is neither a stated scope nor a hint');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads one preference for several places as one clue',
+    (_, text) => {
+      expect(text).toContain(
+        '"US or Canada preferred" -> `"hinted"` [country US, country CA]',
+      );
+      expect(text).toContain(
+        'Apart from a preference, clues naming two different countries set none',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a preference that welcomes people from elsewhere as anywhere',
+    (_, text) => {
+      const line = (start: string) =>
+        text.split('\n').find((l) => l.startsWith(start));
+      expect(line('- `"anywhere"`:')).toContain(
+        '"candidates elsewhere are welcome"',
+      );
+      const preference = line('- A place that is only preferred');
+      expect(preference).toContain(
+        'the preference sets nothing and the scope is `"anywhere"`',
+      );
+      expect(preference).toContain('"Not mandatory" alone welcomes nobody');
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never lets welcoming words undo a stated place',
+    (_, text) => {
+      const anywhere = text
+        .split('\n')
+        .find((l) => l.startsWith('- `"anywhere"`:'));
+      expect(anywhere).toContain(
+        'only when the posting states no place; they never undo a stated one: "Remote (US)" with "all candidates are welcome" -> `scope stated [country US]`',
+      );
+      expect(text).toContain(
+        'A stated place or an `"anywhere"` scope always wins over a clue',
+      );
+    },
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never takes a country from the currency of a pay range',
+    (_, text) =>
+      expect(text).toMatch(
+        /- Pay or a pay range stated across[^\n]*a currency is not a named country: "PLN 20K - 25K" sets no place/,
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never makes a preferred place the office',
+    (_, text) =>
+      expect(text).toContain(
+        '"Hybrid, London preferred" -> `{ ["hybrid"], [], scope unstated }`',
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt sets no place from a clue that names two countries',
+    (_, text) =>
+      expect(text).toContain(
+        '"401(k) or RRSP programs with Company Match" names the US and Canada',
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt reads a city next to Remote as stated',
+    (_, text) =>
+      expect(text).toMatch(
+        /- `"stated"`:[^\n]*"Remote - Bengaluru", "Chicago \(remote\)"/,
+      ),
+  );
+
+  it.each(Object.entries(prompts))(
+    'the %s prompt never sets a hinted scope without its words',
+    (_, text) =>
+      expect(text).toContain(
+        'A clue always carries its words in `scope.quote`',
+      ),
+  );
+
   it('teaches the listing hints in the shared prompt', () => {
     for (const clue of ['401(k)', 'LPA', 'IR35', 'in person'])
       expect(SYSTEM_PROMPT).toContain(clue);
@@ -204,7 +322,7 @@ describe('hiring scope (schema v5)', () => {
     expect(SYSTEM_PROMPT).toContain('and so does "CTC" on its own');
     expect(SYSTEM_PROMPT).toContain('Nor is a salary in dollars');
     expect(SYSTEM_PROMPT).toContain(
-      'A single pay range for one country, such as a US pay-transparency range, is neither a stated scope nor a hint.',
+      'a pay-transparency line that names no country',
     );
     expect(SYSTEM_PROMPT).toContain(
       'Any other currency, US dollars and euros included, sets no place',
@@ -214,11 +332,165 @@ describe('hiring scope (schema v5)', () => {
   it('keeps an authorization line out of the scope', () => {
     expect(SYSTEM_PROMPT).toContain('An authorization line is not a place');
   });
+});
 
-  it('keeps the sibling-borrow rule in the post prompt only', () => {
-    expect(POST_PROMPT_HEAD).toContain('Remote / Bengaluru (Hybrid)');
-    expect(POST_PROMPT_HEAD).toMatch(/scope hinted \[country IN\]/);
-    expect(SYSTEM_PROMPT).not.toContain('Remote / Bengaluru (Hybrid)');
+describe('one place rule', () => {
+  it('limits remote by the role place, whatever the arrangement', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"Hybrid or remote, Paris" -> `{ ["hybrid", "remote"], [city Paris, FR], scope stated [city Paris, FR] }`',
+    );
+    expect(SYSTEM_PROMPT).toContain('"Location: Kochi, Kerala / Remote"');
+    expect(SYSTEM_PROMPT).not.toContain(
+      'a place given with them is the office, and the scope stays',
+    );
+    expect(SYSTEM_PROMPT).not.toMatch(
+      /Toronto, Ontario \(Hybrid\/Remote\)"[^\n]*scope unstated/,
+    );
+  });
+
+  it('lets remote terms of its own set the scope', () => {
+    for (const s of [
+      'Remote applicants across India welcome',
+      'overlap with Dubai hours',
+      'Portuguese timezone-friendly',
+      'Hybrid in Toronto or remote within Canada',
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
+  });
+
+  it('tells company offices across countries from offices in one', () => {
+    expect(SYSTEM_PROMPT).toContain('our offices in Milan and London');
+    expect(SYSTEM_PROMPT).toContain('across our Czech offices');
+  });
+
+  it('reads a preferred city as a limit, a preferred country as a clue', () => {
+    expect(SYSTEM_PROMPT).toContain('"New York preferred"');
+    expect(SYSTEM_PROMPT).toContain('Remote, preferably US-based');
+    expect(SYSTEM_PROMPT).toContain(
+      '"Hybrid, London preferred" -> `{ ["hybrid"], [], scope unstated }`',
+    );
+    expect(SYSTEM_PROMPT).toContain('Interview Location: Pune'); // still a hinted clue
+    expect(SYSTEM_PROMPT).toContain(
+      'an interview city is not a preferred city',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '`"hinted"` (except a preferred city, which is `"stated"`, below)',
+    );
+  });
+
+  it('sets nothing from a preferred time zone and no place from a time zone', () => {
+    expect(SYSTEM_PROMPT).toContain('EU timezone overlap is preferred');
+    expect(SYSTEM_PROMPT).toContain('U.S.-hours escalation point');
+    expect(SYSTEM_PROMPT).toContain('Shift: 2:00 PM – 11:00 PM IST');
+    expect(SYSTEM_PROMPT).toContain(
+      'A preferred one: "Fully remote ... EU timezone overlap is preferred"',
+    );
+    expect(SYSTEM_PROMPT).not.toContain('so it is required: "Fully remote');
+    expect(SYSTEM_PROMPT).toContain(
+      '"flexibility to shift hours toward US CST" set neither a time zone nor a place',
+    );
+    expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"');
+  });
+
+  it('places a role by offices in two countries on its location line', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"Remote, Koblenz oder Wecker (Luxemburg)" -> scope stated [city Koblenz, DE, city Wecker, LU]',
+    );
+  });
+
+  it('does not narrow remote by a perk office, a candidate office option or a narrower location line', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'An office named only among the benefits ("Oficinas pet-friendly en el centro de Barcelona y Madrid") is not a place named for the role and never limits the remote hire',
+    );
+    expect(SYSTEM_PROMPT).not.toContain('perk or benefit');
+    expect(SYSTEM_PROMPT).toContain(
+      'Below country level (a city, a metro area, "local to" a named office) a place the employer prefers limits the remote hire',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'an office the candidate may use "if preferred" is not one (see "scope")',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'so does the employer preferring candidates willing to work at an office ("Strong preference for candidates willing to work a hybrid schedule on-site at the client’s McLean, VA office")',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'only an office offered as the candidate\'s own option ("office if preferred", "if you prefer") limits nothing',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'A list of places the hire may work from, wider than a country location line,',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Such a list is never an authorization line: "authorized to work in India" sets no scope (see "Authorization lines").',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Pay "for any location" in each country counts; pay ranges for named cities, or a city location line, set no wider place.',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '"Location: could be fully remote (Central London office if preferred)" -> `{ ["remote"], [], scope unstated }`, London in `companyLocation`',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'Who prefers decides: a place the employer prefers ("New York preferred", "Our ideal applicant is based in Seattle") limits the remote hire, and so does',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '"Location: France" with "You must be legally eligible to work from France, Belgium or Spain" -> `{ ["unstated"], [country FR, country BE, country ES], scope stated [country FR, country BE, country ES] }`',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      '"Location: Canada" with pay for "US employees (any location)" and "Canadian employees (any location)" -> `{ ["unstated"], [country CA, country US], scope stated [country CA, country US] }`',
+    );
+  });
+
+  it('keeps remote beside a commuting distance', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"primarily remote; must live within commuting distance to Scott AFB, IL or Ft. Meade, MD" -> remote is kept',
+    );
+  });
+
+  it('gives conflicting places, not a time-zone welcome, as the unsure example', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'a "Location: Remote, Germany" line and a later "candidates must be based in Poland"',
+    );
+    expect(SYSTEM_PROMPT).not.toContain('a templated "based in <place>" intro');
+  });
+
+  it('reads staffing hashtags as tags, even run together', () => {
+    expect(SYSTEM_PROMPT).toContain('#c2c, #w2');
+    expect(SYSTEM_PROMPT).toContain('"W2Jobs C2CJobs"');
+  });
+
+  it('holds the rules moved from the post head', () => {
+    for (const s of [
+      'Remote / Bengaluru (Hybrid)',
+      'US Team Shift Overlap',
+      'US -> -8...-5',
+      'UAE timings (GST)',
+      'Company: X (Country)',
+      'phone number',
+      '.pk',
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
+    expect(SYSTEM_PROMPT).toMatch(
+      /[Hh]ashtags[^\n]*no place[^\n]*no `workAuthorization` requirement[^\n]*no `sponsorship`/,
+    );
+  });
+
+  it('keeps a role place limited when remote is only considered', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '"Riyadh (On-site preferred; remote candidates considered)" -> `{ ["onsite", "remote"], [city Riyadh, SA], scope stated [city Riyadh, SA] }`',
+    );
+  });
+
+  it('lets only a preferred place give way to a welcome', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      'The one exception is a place that is only preferred: a preferred city or country followed by words welcoming people from elsewhere is `"anywhere"` (see "Hints")',
+    );
+  });
+
+  it('reads "ideally" as a preference only when said of the time zone', () => {
+    expect(SYSTEM_PROMPT).toContain('said of the time zone itself');
+    expect(SYSTEM_PROMPT).toContain('"ideally" is said of the place');
+  });
+
+  it('keeps a place given for another role on that role', () => {
+    expect(SYSTEM_PROMPT).toContain('belongs to that role only');
   });
 });
 
@@ -257,9 +529,7 @@ describe('post place inference', () => {
     expect(POST_PROMPT_HEAD).toContain(
       'Nothing is guessed, inferred from a name or a domain, or composed',
     );
-    expect(POST_PROMPT_HEAD).toContain(
-      "Where a post's role is, when it does not say",
-    );
+    expect(POST_PROMPT_HEAD).toContain('"Hints"');
   });
 
   it('closes the pay clues to the named terms', () => {
@@ -270,41 +540,80 @@ describe('post place inference', () => {
     expect(POST_PROMPT_HEAD).not.toContain('placeHint');
   });
 
-  it("gives a country's hours its span", () => {
-    expect(POST_PROMPT_HEAD).toContain('US Team Shift Overlap');
-    expect(POST_PROMPT_HEAD).toContain('US -> -8...-5');
-    expect(POST_PROMPT_HEAD).toContain('sets no time zone');
-    expect(POST_PROMPT_HEAD).toContain(
-      '"label": "US Team Shift Overlap" }`) and sets no place',
-    );
-    expect(POST_PROMPT_HEAD).not.toContain('US shift overlap');
-  });
-
-  it('says hashtags arrive without their # and set nothing for location', () => {
+  it('says hashtags arrive without their #', () => {
     expect(POST_PROMPT_HEAD).toContain(
       "Hashtags reach you with their '#' removed",
     );
     expect(POST_PROMPT_HEAD).not.toMatch(/#[A-Za-z]/);
-    expect(POST_PROMPT_HEAD).toContain('Hashtags are ignored for location');
     expect(POST_PROMPT_HEAD).toContain(
       'They still count for the verdict rules',
     );
-  });
-
-  it('names the weak clues that set no place', () => {
-    for (const s of ['phone number', 'Company: X (Country)', 'domain'])
-      expect(POST_PROMPT_HEAD).toContain(s);
   });
 
   it('keeps the post-only clues out of the listing prompt', () => {
     expect(SYSTEM_PROMPT).not.toContain('"implied"');
     expect(SYSTEM_PROMPT).not.toContain('`implied`');
     expect(SYSTEM_PROMPT).not.toContain('placeHint');
-    expect(SYSTEM_PROMPT).not.toContain('US Team Shift Overlap');
   });
 
   it('maps stated US statuses to a US work permit', () => {
     for (const s of ['Work Authorization: OPT', 'USC/GC/H1B', 'Non-H1B'])
       expect(SYSTEM_PROMPT).toContain(s);
+  });
+});
+
+describe('the listing prompt swap', () => {
+  afterEach(() => {
+    vi.doUnmock('./system.prompt');
+    vi.resetModules();
+  });
+
+  const KEYS = 'The top-level keys are `position`, `openings`.';
+
+  it.each([
+    ['reworded', 'The keys are `position`, `openings`.'],
+    ['repeated', `${KEYS}\n${KEYS}`],
+  ])('fails at load when the keys sentence is %s', async (_, text) => {
+    vi.resetModules();
+    vi.doMock('./system.prompt', () => ({ SYSTEM_PROMPT: text }));
+    await expect(import('./prompt.js')).rejects.toThrow(/exactly once/);
+  });
+});
+
+describe('one location rulebook', () => {
+  it('keeps no location rule in the post head', () => {
+    for (const s of [
+      'scope',
+      'timezones',
+      'companyLocation',
+      '"hinted"',
+      '"stated"',
+      'US Team Shift Overlap',
+      'Remote / Bengaluru',
+    ])
+      expect(POST_PROMPT_HEAD).not.toContain(s);
+    expect(POST_PROMPT_HEAD).not.toMatch(/^#+ .*(where|location|place)/im);
+    expect(POST_PROMPT_HEAD).toContain(
+      "Hashtags reach you with their '#' removed",
+    );
+    expect(POST_PROMPT_HEAD).toContain(
+      'They still count for the verdict rules',
+    );
+  });
+  it('has each moved rule once in the shared prompt', () => {
+    for (const s of [
+      'US Team Shift Overlap',
+      'UAE timings (GST)',
+      'Company: X (Country)',
+    ])
+      expect(SYSTEM_PROMPT.split(s).length - 1).toBeGreaterThanOrEqual(1);
+    expect(
+      postSystemPrompt().split('"label": "US Team Shift Overlap"').length - 1,
+    ).toBe(1);
+  });
+  it('keeps the post facts-for-all-roles rule', () => {
+    expect(POST_PROMPT_HEAD).toContain(
+      'Facts the post states for all roles go on every role',
+    );
   });
 });

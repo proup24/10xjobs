@@ -15,11 +15,13 @@ const source = (
   record: Partial<NormalizedRecord>,
   lastSeenAt = t(1),
   createdAt = t(1),
+  firstSeenAt = t(1),
 ): MergeSource => ({
   rawItemId,
   channel,
   lastSeenAt,
   createdAt,
+  firstSeenAt,
   record: emptyRecord({
     kind: channel === Channel.LINKEDIN_POSTS ? 'post' : 'job',
     postingUrl: `https://example.com/${rawItemId}`,
@@ -325,5 +327,68 @@ describe('mergePostSources', () => {
     expect(merged.postSources).toBeNull();
     expect(merged.record.post).toBeNull();
     expect(mergePostSources([old])).toBeNull();
+  });
+});
+
+describe('mergeSources places', () => {
+  it('lists every source place in first-seen order with its own apply url', () => {
+    const merged = mergeSources([
+      source(
+        'in-1',
+        Channel.INDEED,
+        {
+          location: 'Toronto',
+          countryCode: 'CA',
+          applyUrl: 'https://in/apply',
+        },
+        t(5),
+        t(5),
+        t(3),
+      ),
+      source(
+        'li-1',
+        Channel.LINKEDIN_JOB_BOARD,
+        {
+          location: 'Nairobi',
+          countryCode: 'KE',
+          applyUrl: 'https://li/apply',
+        },
+        t(5),
+        t(5),
+        t(2),
+      ),
+    ]);
+    expect(merged.places?.map((p) => p.rawItemId)).toEqual(['li-1', 'in-1']);
+    expect(merged.places?.[0]).toMatchObject({
+      channel: Channel.LINKEDIN_JOB_BOARD,
+      countryCode: 'KE',
+      applyUrl: 'https://li/apply',
+      postingUrl: 'https://example.com/li-1',
+      closed: false,
+      firstSeenAt: t(2).toISOString(),
+    });
+    expect(merged.places?.[1]?.applyUrl).toBe('https://in/apply');
+  });
+
+  it('is null when the merged record is a post', () => {
+    const merged = mergeSources([source('post-1', Channel.LINKEDIN_POSTS, {})]);
+    expect(merged.places).toBeNull();
+  });
+
+  it('leaves a post source out of a listing job', () => {
+    const merged = mergeSources([
+      source('li-1', Channel.LINKEDIN_JOB_BOARD, {}),
+      source('post-1', Channel.LINKEDIN_POSTS, { kind: 'post' }),
+    ]);
+    expect(merged.record.kind).toBe('job');
+    expect(merged.places?.map((p) => p.rawItemId)).toEqual(['li-1']);
+  });
+
+  it('leaves a trial source out next to a harvestapi one', () => {
+    const merged = mergeSources([
+      source('li-1', Channel.LINKEDIN_JOB_BOARD, {}),
+      source('cheap-1', Channel.LINKEDIN_JOB_BOARD_CHEAP, {}),
+    ]);
+    expect(merged.places?.map((p) => p.rawItemId)).toEqual(['li-1']);
   });
 });

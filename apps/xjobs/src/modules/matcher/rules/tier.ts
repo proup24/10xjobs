@@ -1,5 +1,4 @@
 import type { HiringScope } from 'src/modules/facts/schema/facts';
-import type { Place } from 'src/modules/users/types/place.types';
 import { countriesOf, intersects, type PlaceIndex } from './places';
 import type { CheckOutcome, LocationTier } from './types';
 
@@ -19,6 +18,29 @@ function workCountries(code: string, idx: PlaceIndex): Set<string> | null {
       ? { kind: 'country' as const, code }
       : null;
   return place ? countriesOf(place, idx) : null;
+}
+
+/** A scope place's name for a reason: a country or region by label, a city by its name. */
+export function placeName(place: ScopePlace, idx: PlaceIndex): string {
+  switch (place.kind) {
+    case 'worldwide':
+      return 'worldwide';
+    case 'city':
+      return (
+        (place.cityId ? idx.nameOfCity?.get(place.cityId) : undefined) ??
+        place.name
+      );
+    default:
+      return idx.labelOf?.get(place.code) ?? place.code;
+  }
+}
+
+/** Names joined as "A, B or C". */
+export function namesText(places: ScopePlace[], idx: PlaceIndex): string {
+  const names = places.map((p) => placeName(p, idx));
+  return names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
 }
 
 /** A scope place for a reason: a region or country by code, a city as "IN (Bengaluru)". */
@@ -45,31 +67,25 @@ const subset = (a: Set<string>, b: Set<string>) => {
 /**
  * The tier of a remote opening's hiring scope (time zones are checked by the caller):
  * anywhere or a scope sharing a country with a work place is tier 1, an unstated scope
- * tier 2, a scope sharing a country with an "OK too" place tier 3, anything else a tier-4
- * failure. A scope place the index cannot place never rejects: `unknown`, tier 2.
+ * tier 2, a hint (a clue, not a statement) tier 3, and a stated place outside where
+ * the user can work a tier-4 failure. A scope place the index cannot place never
+ * rejects: `unknown`, tier 2.
  */
 export function remoteTier(
   scope: HiringScope,
   workPlaces: string[],
-  alsoOk: Place[],
   idx: PlaceIndex,
 ): RemoteTier {
   if (scope.kind === 'anywhere')
     return { outcome: 'pass', tier: 1, label: 'open anywhere' };
   if (scope.kind === 'unstated' || scope.places.length === 0)
-    return { outcome: 'pass', tier: 2, label: 'region not stated' };
+    return { outcome: 'pass', tier: 2, label: 'Region not stated' };
 
   const works = workPlaces.flatMap((code) => {
     const countries = workCountries(code, idx);
     return countries ? [{ code, countries }] : [];
   });
-  const okCountries = alsoOk.flatMap((p) => {
-    const countries = countriesOf(p, idx);
-    return countries ? [countries] : [];
-  });
-  const text = (p: ScopePlace) => scopePlaceText(p, idx);
   const unplaced: ScopePlace[] = [];
-  let alsoOkFits = false;
   for (const place of scope.places) {
     const job = countriesOf(place, idx);
     if (!job) {
@@ -87,31 +103,22 @@ export function remoteTier(
       return {
         outcome: 'pass',
         tier: 1,
-        label: `hires in ${text(place)}, ${how} you live or can work (${fits.map((w) => w.code).join(', ')})`,
+        label: `hires in ${placeName(place, idx)}, ${how} you live or can work (${fits.map((w) => w.code).join(', ')})`,
       };
     }
-    if (okCountries.some((c) => intersects(job, c))) alsoOkFits = true;
   }
 
-  const hinted = scope.kind === 'hinted';
-  const probably = hinted ? 'probably ' : '';
-  const clue = hinted && scope.quote ? ` (${scope.quote})` : '';
-  const placesText = scope.places.map(text).join(', ');
-  if (alsoOkFits)
+  if (unplaced.length > 0)
+    return { outcome: 'unknown', tier: 2, label: 'Region unclear' };
+  if (scope.kind === 'hinted')
     return {
       outcome: 'pass',
       tier: 3,
-      label: `${probably}${placesText} only${clue}, the form may ask for work authorization`,
-    };
-  if (unplaced.length > 0)
-    return {
-      outcome: 'unknown',
-      tier: 2,
-      label: `region not recognised: ${unplaced.map(text).join(', ')}`,
+      label: `Likely ${namesText(scope.places, idx)}`,
     };
   return {
     outcome: 'fail',
     tier: 4,
-    label: `${probably}hires only in ${placesText}${clue}; not where you live or can work, and not in your OK-too places`,
+    label: `hires only in ${namesText(scope.places, idx)}; not where you live or can work`,
   };
 }

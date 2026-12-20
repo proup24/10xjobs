@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { FactsService } from 'src/modules/facts/services/facts.service';
 import { decide, type MatchContext } from '../rules/decide';
+import { fitArrangements, fitPlaces } from '../rules/fit-places';
 import type { MatchJob, PostContext } from '../rules/types';
 import {
   type CandidatePost,
@@ -83,16 +84,34 @@ export class MatcherService {
         emailIds: [],
       };
     const ctx = await this.loadContext();
-    const rows: StoredMatch[] = profiles.map((profile) => ({
-      ...decide(job, profile, ctx),
-      profileId: profile.id,
-      userId: profile.userId,
-      jobId,
-      extractionId: job.extractionId,
-      factsHash: job.factsHash,
-      profileVersion: profile.matchVersion,
-      eligibilityVersion: profile.eligibilityVersion,
-    }));
+    const rows: StoredMatch[] = profiles.map((profile) => {
+      const decision = decide(job, profile, ctx);
+      // A job posted in several places reads, per profile, the times of the places that
+      // fit it; only a row the user may see (qualified or review) needs them.
+      const times =
+        decision.outcome === 'rejected' || !candidate.places
+          ? null
+          : fitPlaces(
+              job.facts.listingPlaces,
+              candidate.places,
+              profile,
+              ctx.places,
+              fitArrangements(decision.checks, job.facts.openings),
+            );
+      return {
+        ...decision,
+        profileId: profile.id,
+        userId: profile.userId,
+        jobId,
+        extractionId: job.extractionId,
+        factsHash: job.factsHash,
+        profileVersion: profile.matchVersion,
+        eligibilityVersion: profile.eligibilityVersion,
+        fitSources: times?.fitSources ?? null,
+        placePostedAt: times?.placePostedAt ?? null,
+        placeFirstSeenAt: times?.placeFirstSeenAt ?? null,
+      };
+    });
     const { deliveryIds, emailIds } = await this.repo.upsertMatches(rows);
     return {
       status: 'matched',

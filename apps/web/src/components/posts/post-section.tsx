@@ -128,9 +128,9 @@ function PersonLink({ p }: { p: Person | null }) {
 
 const DEFAULT_STATE: PostsViewState = {
   list: 'matches',
-  tab: '24h',
   profile: 'all',
   job: null,
+  sort: 'recent',
 };
 
 type EmailChecks = { checks: unknown; reviewedRule: string | null };

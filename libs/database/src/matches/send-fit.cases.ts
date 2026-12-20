@@ -43,18 +43,18 @@ export const locationCheck = (
   ...(reason === undefined ? {} : { reason }),
 });
 
-/** A tier-3 pass: remote, hiring only in the US, an "OK too" place. */
-export const TIER3_REASON = 'US only, the form may ask for work authorization';
+/** A tier-3 pass: remote, and only a clue (a hinted scope) says where: Likely United States. */
+export const TIER3_REASON = 'Likely United States';
 export const tier3Check = locationCheck(
   'pass',
   locationDetail(3, [
-    remoteOpening({ kind: 'stated', places: [US], quote: 'Remote (US)' }),
+    remoteOpening({ kind: 'hinted', places: [US], quote: '401(k) match' }),
   ]),
   TIER3_REASON,
 );
 
-/** A hiring region the matcher could not place: unknown at tier 2. */
-export const UNRECOGNISED_REASON = 'region not recognised: XX';
+/** A hiring region the matcher could not read: unknown at tier 2. */
+export const UNRECOGNISED_REASON = 'Region unclear';
 export const unrecognisedCheck = locationCheck(
   'unknown',
   locationDetail(2, [
@@ -141,7 +141,7 @@ export const SEND_FIT_CASES: readonly SendFitCase[] = [
     code: 'location_unconfirmed',
   },
   {
-    name: 'location unknown, region not recognised, is not confirmed',
+    name: 'location unknown, Region unclear, is not confirmed',
     checks: [unrecognisedCheck, stackCheck('pass', covered)],
     reviewedRule: null,
     code: 'location_unconfirmed',

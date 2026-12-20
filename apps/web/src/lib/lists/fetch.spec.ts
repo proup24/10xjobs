@@ -49,9 +49,9 @@ function stub(
 const board: ListParams = {
   scope: 'board',
   list: 'matches',
-  window: '24h',
   profile: 'all',
   source: 'all',
+  sort: 'recent',
 };
 const posts = (list: ListParams['list']): ListParams => ({
   ...board,
@@ -70,6 +70,32 @@ const page = (ids: string[]) =>
   }));
 
 describe('fetchListPage', () => {
+  it('always sends the week window, on a first page and a cursor page', async () => {
+    const { supabase, calls } = stub({});
+    await fetchListPage(supabase, board, null);
+    await fetchListPage(supabase, board, {
+      tier: 9,
+      k1: 'a',
+      k2: 'b',
+      jobId: 'c',
+    });
+    const pages = calls.filter((c) => c.fn === 'match_list_page');
+    expect(pages.map((c) => c.args.p_window)).toEqual(['7d', '7d']);
+  });
+
+  it('sends p_sort only for top', async () => {
+    const run = async (sort: 'recent' | 'top') => {
+      const { supabase, calls } = stub({});
+      await fetchListPage(supabase, { ...board, sort }, null);
+      return calls.find((c) => c.fn === 'match_list_page')?.args as Record<
+        string,
+        unknown
+      >;
+    };
+    expect((await run('top')).p_sort).toBe('top');
+    expect('p_sort' in (await run('recent'))).toBe(false);
+  });
+
   it('first page asks for 20, later pages for 10', async () => {
     const { supabase, calls } = stub({});
     await fetchListPage(supabase, board, null);
@@ -166,6 +192,33 @@ describe('fetchListPage', () => {
     expect(r.jobs.map((j) => j.jobId)).toEqual(['A', 'B', 'C']);
   });
 
+  it("a job is timed by the page's posted key: its earliest fitting place's time when that differs", async () => {
+    const own = hoursAgo(21 * 24);
+    // The job's own effective posted time: its published date at 00:00 UTC.
+    const ownDay = `${own.slice(0, 10)}T00:00:00.000Z`;
+    const place = hoursAgo(1);
+    const { supabase } = stub({
+      match_list_page: () =>
+        page(['A', 'B']).map((r) => ({
+          ...r,
+          // A: a place posted an hour ago fits; B: no place times, the job's own time.
+          k1: r.jobId === 'A' ? place : ownDay,
+          k2: r.jobId === 'A' ? place : ownDay,
+        })),
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) =>
+          matchRow({ jobId, postedAt: null, publishedAt: own.slice(0, 10) }),
+        ),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    const [a, b] = r.jobs;
+    expect(a.postedAt.toISOString()).toBe(place);
+    expect(a.postedExact).toBe(true);
+    // B keeps the job's own (date-only) time, and is never "New".
+    expect(b.postedAt.toISOString()).toBe(ownDay);
+    expect(b.postedExact).toBe(false);
+  });
+
   it('the cursor passes k1 and k2 through as the strings the rpc returned', async () => {
     const after = {
       tier: 2,
@@ -184,9 +237,9 @@ describe('fetchListPage', () => {
 
   it('labels a job on location tier 2 or 3 with its location reason, none on tier 1 or without a tier', async () => {
     const reasons: Record<string, [number, string | null]> = {
-      A: [3, 'US only, the form may ask for work authorization'],
+      A: [3, 'Likely United States'],
       B: [1, 'in your places'],
-      C: [2, 'region not stated'],
+      C: [2, 'Region not stated'],
       D: [9, null],
     };
     const { supabase } = stub({
@@ -201,18 +254,42 @@ describe('fetchListPage', () => {
     });
     const r = await fetchListPage(supabase, board, null);
     expect(r.jobs.map((j) => j.tierLabel ?? null)).toEqual([
-      'US only, the form may ask for work authorization',
+      'Likely United States',
       null,
-      'region not stated',
+      'Region not stated',
+      null,
+    ]);
+  });
+
+  it('under the recent sort (tier 9) a row with a reason keeps its label; a tier 1 row with a reason does not', async () => {
+    const reasons: Record<string, [number, string | null]> = {
+      A: [9, 'Likely United States'],
+      B: [1, 'in your places'],
+      C: [9, null],
+    };
+    const { supabase } = stub({
+      match_list_page: () =>
+        page(['A', 'B', 'C']).map((r) => ({
+          ...r,
+          tier: reasons[r.jobId][0],
+          tierReason: reasons[r.jobId][1],
+        })),
+      match_details: (a) =>
+        (a.p_job_ids as string[]).map((jobId) => matchRow({ jobId })),
+    });
+    const r = await fetchListPage(supabase, board, null);
+    expect(r.jobs.map((j) => j.tierLabel ?? null)).toEqual([
+      'Likely United States',
+      null,
       null,
     ]);
   });
 
   it('labels a post role on location tier 2 or 3 with its location reason, as the job path does', async () => {
     const reasons: Record<string, [number, string | null]> = {
-      A: [3, 'US only, the form may ask for work authorization'],
+      A: [3, 'Likely United States'],
       B: [1, 'open anywhere'],
-      C: [2, 'region not stated'],
+      C: [2, 'Region not stated'],
     };
     const { supabase } = stub({
       match_list_page: () =>
@@ -228,9 +305,9 @@ describe('fetchListPage', () => {
     });
     const r = await fetchListPage(supabase, posts('matches'), null);
     expect(r.items.map((i) => i.job?.tierLabel ?? null)).toEqual([
-      'US only, the form may ask for work authorization',
+      'Likely United States',
       null,
-      'region not stated',
+      'Region not stated',
     ]);
   });
 
@@ -372,19 +449,29 @@ describe('fetchCounts and fetchSources', () => {
       match_list_counts: () => [{ list: 'matches', count24h: 2, count7d: 5 }],
     });
     const c = await fetchCounts(supabase, board);
-    expect(c.matches).toEqual({ '24h': 2, '7d': 5 });
-    expect(c.junk).toEqual({ '24h': 0, '7d': 0 });
-    expect(c.held).toEqual({ '24h': 0, '7d': 0 });
+    expect(c.matches).toBe(5);
+    expect(c.junk).toBe(0);
+    expect(c.held).toBe(0);
+  });
+
+  it('counts are the week counts', async () => {
+    const { supabase } = stub({
+      match_list_counts: () => [{ list: 'matches', count24h: 3, count7d: 9 }],
+    });
+    expect(await fetchCounts(supabase, board)).toEqual({
+      matches: 9,
+      held: 0,
+      review: 0,
+      disqualified: 0,
+      junk: 0,
+    });
   });
 
   it('counts the held list', async () => {
     const { supabase } = stub({
       match_list_counts: () => [{ list: 'held', count24h: 3, count7d: 108 }],
     });
-    expect((await fetchCounts(supabase, board)).held).toEqual({
-      '24h': 3,
-      '7d': 108,
-    });
+    expect((await fetchCounts(supabase, board)).held).toBe(108);
   });
 
   it('sources are labelled and sorted by label', async () => {

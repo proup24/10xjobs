@@ -1,0 +1,58 @@
+{
+  "id": "01a284f4-d5d8-76cf-b84e-d0759018e6d6",
+  "input": {
+    "title": "Software Developer",
+    "description": "The Digital Sector has a career opportunity for a DevSecOps Engineer supporting the Global Solutions Management – Operations II (GSM-O II) contract at DISA. This contract includes the Operations, Sustainment, Maintenance, Repair, and Defense of the Defense Information System Network (DISN) within the DOD Information Network (DODIN) in support of the Defense Information Systems Agency (DISA). It also includes support to other key tasks for DISA, including the transformation of DISA’s operational mission through innovation, and support to DISA’s mission partners.\n\n\n\nWhile this role is primarily remote one must live within commuting distance to Scott AFB, IL or Ft. Meade, MD for on-site support. A Secret clearance is required upon the start of employment and within 14 days following the start date the employee must obtain their Security + certification.\n\n\n\nPrimary Responsibilities\n\n\n\n\n * Develop automated CI/CD build/deployment pipelines using Jenkins (CloudBees), Artifactory, Kubernetes (OpenShift), Docker, Ansible and Bitbucket.\n * Assist with the deployment, configuration, testing, troubleshooting, maintenance, updates/upgrades of Kafka and Elastic clusters and environments.\n * Configure applications to integrate network data into an Elastic (ELK) stack hosted in an AWS cloud environment.\n * Configure applications in accordance to meet DoD security standards, including DoD Security Technical Implementation Guides (STIGs).\n * Develop, and maintain centralized dashboards and observability solutions to monitor application health, performance, availability, security posture, infrastructure utilization, and cloud spend across environments.\n * Implement proactive monitoring, alerting, and automation using metrics, logs, traces to improve incident detection, operational visibility, root cause analysis, and system reliability.\n * Implement cloud and infrastructure cost optimizations through resource utilization analysis, rightsizing, idle resource identification, storage and compute optimization, and FinOps best practices.\n * Manage enterprise certificate lifecycle operations, including certificate provisioning, renewal, rotation, expiration monitoring, and automation to ensure secure and uninterrupted service delivery.\n * Collaborate with DevOps, Security, Cloud, and Application Engineering teams to integrate security controls, compliance monitoring, automation, and operational standards into CI/CD pipelines and production environments.\n * Work with an Agile team, attend daily scrums and demonstrate working software while collaborating with a geographically distributed (remote) team.\n * Frequently communicate and collaborate with other team members and stakeholders to ensure successful completion of project objectives.\n * Develop automated tests using Ansible, Selenium, JMeter, JUnit and/or other applicable tools.\n * Troubleshoot and resolve installation, infrastructure and system issues.\n * Proactively and independently identify, report, monitor and mitigate technical risks.\n   \n   \n   \n   \n\nBasic Qualifications\n\n\n\n\n * Bachelor’s degree in a relevant technical discipline, plus 4-8 years of prior relevant experience or Masters with 2-6 years of prior relevant experience.\n * Experience developing software in an Agile environment, including the ability to quickly learn new technologies on a rapidly growing project.\n * Ability to multi-task, self-assign work, and work in a geographically distributed team in a dynamic, fast-paced environment.\n * Experience with distributed version control software such as Git and Bitbucket.\n * Experience developing software on a Linux platform.\n * Knowledge of and ability to apply principles, theories, and concepts of Software Engineering.\n * Strong communication skills that enable proactive and effective collaboration with a virtual team, including the ability to clearly articulate status and present to both customers and program leadership.\n * Demonstrated leadership skills and attention to detail, including excellent organizational and documentation skills.\n * Ability to obtain an interim DoD Secret security clearance prior to start date.\n * Ability to obtain a security certification that meets DOD 8570 IAT level II or higher, such as Security+ CE or CISSP, within 60 days of start date.\n   \n   \n   \n   \n\nPreferred Qualifications\n\n\n\n\n * Full software lifecycle experience (design, development, test, deployment), including deployment to a production environment.\n * Experience developing software in an Agile environment, including the ability to quickly learn new technologies on a rapidly growing project.\n * Software development experience with Python and Java and SQL, including integration experience with JSON/REST web services, as well as the parsing, generation and validation of JSON. Working knowledge of JavaScript.\n * Experience designing, developing and deploying software in a cloud environment (AWS is a plus).\n * Experience designing, building and deploying DevOps pipelines with Bitbucket, Git, Jenkins, Artifactory and Ansible (or equivalent tools).\n * Experience designing and implementing application deployment pipelines and developing software in a containerized environment with Kubernetes and Docker.\n * Working knowledge of Git and experience with development workflows in GitHub, Bitbucket or an equivalent tool.\n * Experience with Atlassian tools, including Bitbucket integrations with JIRA and Confluence.\n * Experience working remotely with a geographically dispersed team.\n * Experience working as part of an Agile software development team. Formal Agile methodology certification (e.g., SCRUM) is a plus.\n * Software analysis and design experience, including the ability to research, analyze, select and design integrations for APIs, as well as develop extensions/plugins for existing tools/components.\n * Experience creating software design artifacts, including the creation of functional, technical, and architectural design documentation as well as test cases and installation, deployment and configuration documentation.\n * Experience leading code, document and other artifact reviews.\n * Experience developing and deploying software in a DoD environment (DISA experience is a plus), including experience building and deploying software applications that meet DoD security standards, including updating applications and code to meet security scans and meeting security implementation guidelines (e.g. STIGs).\n * Currently possess an active DoD Secret or higher security clearance.\n * Hold an active security certification that meets DOD 8570 IAT level II or higher, such as Security+ CE or CISSP.\n   \n   \n   \n   \n\nIf you're looking for comfort, keep scrolling. At Leidos, we outthink, outbuild, and outpace the status quo — because the mission demands it. We're not hiring followers. We're recruiting the ones who disrupt, provoke, and refuse to fail. Step 10 is ancient history. We're already at step 30 — and moving faster than anyone else dares.\n\n\n\nOriginal Posting\n\n\n\nOctober 15, 2026\n\n\n\nFor U.S. Positions: While subject to change based on business needs, Leidos reasonably anticipates that this job requisition will remain open for at least 3 days with an anticipated close date of no earlier than 3 days after the original posting date as listed above.\n\n\n\nPay Range\n\n\n\nPay Range $89,700.00 - $162,150.00\n\n\n\nThe Leidos pay range for this job level is a general guideline only and not a guarantee of compensation or salary. Additional factors considered in extending an offer include (but are not limited to) responsibilities of the job, education, experience, knowledge, skills, and abilities, as well as internal equity, alignment with market data, applicable bargaining agreement (if any), or other law."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["remote", "hybrid"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Scott AFB",
+            "countryCode": "US"
+          },
+          {
+            "kind": "city",
+            "name": "Fort Meade",
+            "countryCode": "US"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Scott AFB",
+              "countryCode": "US"
+            },
+            {
+              "kind": "city",
+              "name": "Fort Meade",
+              "countryCode": "US"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "hybrid",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

@@ -19,6 +19,7 @@ const listing = (countryCode: string | null): ListingRow => ({
   experienceLevel: null,
   contractType: null,
   expiresAt: null,
+  places: null,
 });
 
 /** A facts row for `jobId`, listed in `country`, whose openings name `places`. */

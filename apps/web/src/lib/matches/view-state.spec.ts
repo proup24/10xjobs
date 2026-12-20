@@ -2,33 +2,34 @@ import { describe, expect, it } from 'vitest';
 import {
   defaultProfile,
   knownProfile,
+  matchesListParams,
   readViewState,
   viewStateHref,
   type ViewState,
 } from './view-state';
 
-const defaults = { tab: '24h', profile: 'all' } as const;
+const defaults = { profile: 'all' } as const;
 
 describe('readViewState', () => {
   it('falls back to the defaults', () => {
     expect(readViewState(new URLSearchParams(), defaults)).toEqual({
       list: 'matches',
-      tab: '24h',
       profile: 'all',
       source: 'all',
       job: null,
+      sort: 'recent',
     });
   });
   it('round-trips through viewStateHref', () => {
     const state: ViewState = {
       list: 'review',
-      tab: '7d',
       profile: 'p1',
       source: 'ASHBY',
       job: 'j1',
+      sort: 'top',
     };
     const href = viewStateHref(state, defaults);
-    expect(href).toBe('/?list=review&tab=7d&profile=p1&source=ASHBY&job=j1');
+    expect(href).toBe('/?list=review&profile=p1&source=ASHBY&job=j1&sort=top');
     expect(
       readViewState(new URLSearchParams(href.split('?')[1]), defaults),
     ).toEqual(state);
@@ -36,9 +37,9 @@ describe('readViewState', () => {
   it('builds the href on a base path', () => {
     const base = {
       list: 'matches',
-      tab: '24h',
       profile: 'all',
       source: 'all',
+      sort: 'recent',
     } as const;
     expect(viewStateHref({ ...base, job: null }, defaults, '/indeed')).toBe(
       '/indeed',
@@ -52,10 +53,10 @@ describe('readViewState', () => {
       viewStateHref(
         {
           list: 'matches',
-          tab: '24h',
           profile: 'all',
           source: 'all',
           job: null,
+          sort: 'recent',
         },
         defaults,
       ),
@@ -70,9 +71,48 @@ describe('readViewState', () => {
       'matches',
     );
   });
-  it('ignores a bad tab', () => {
-    expect(readViewState(new URLSearchParams('tab=x'), defaults).tab).toBe(
-      '24h',
+  it('ignores a stale tab and keeps the rest', () => {
+    const read = readViewState(new URLSearchParams('tab=7d&job=j1'), defaults);
+    expect(read.job).toBe('j1');
+    expect(read).not.toHaveProperty('tab');
+  });
+  it('never writes a tab', () => {
+    const read = readViewState(new URLSearchParams('tab=7d&job=j1'), defaults);
+    expect(viewStateHref(read, defaults)).toBe('/?job=j1');
+  });
+});
+
+describe('sort', () => {
+  const read = (q: string) => readViewState(new URLSearchParams(q), defaults);
+  it('reads top, and falls back to recent', () => {
+    expect(read('sort=top').sort).toBe('top');
+    expect(read('').sort).toBe('recent');
+    expect(read('sort=bogus').sort).toBe('recent');
+  });
+  it('writes sort only when it is top', () => {
+    const base: ViewState = {
+      list: 'matches',
+      profile: 'all',
+      source: 'all',
+      job: null,
+      sort: 'recent',
+    };
+    expect(viewStateHref(base, defaults)).toBe('/');
+    expect(viewStateHref({ ...base, sort: 'top' }, defaults)).toBe(
+      '/?sort=top',
+    );
+  });
+  it('keeps the matches list sort and resets it on the others', () => {
+    const s: ViewState = {
+      list: 'review',
+      profile: 'all',
+      source: 'all',
+      job: null,
+      sort: 'top',
+    };
+    expect(matchesListParams('board', s).sort).toBe('recent');
+    expect(matchesListParams('board', { ...s, list: 'matches' }).sort).toBe(
+      'top',
     );
   });
 });

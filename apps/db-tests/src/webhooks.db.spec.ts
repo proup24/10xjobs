@@ -21,6 +21,7 @@ import {
   addExtraction,
   cleanupDetailedJobs,
   detailedDocument,
+  jobSourceIds,
   postDetail,
   publishProfile,
   seedDetailedJob,
@@ -30,6 +31,8 @@ import {
   seedPost,
   seedPostRole,
   seedProfile,
+  setPlaceTimes,
+  setRawFirstSeen,
   type SeededJob,
 } from './support/fixtures.js';
 import {
@@ -840,5 +843,87 @@ describe('webhooks, webhook_deliveries and webhook_enqueue_match', () => {
         [b.id, webhookA],
       ),
     ).toBe('23503');
+  });
+});
+
+/**
+ * Same role, other places (spec 2026-12-16-same-role-other-places-design, "Time and recency"):
+ * a folded job's webhook gates read, per profile, the first sighting of its earliest place that
+ * fits that profile (the match's placeFirstSeenAt and fitSources).
+ */
+describe('webhook_enqueue_match on a job with places', () => {
+  const ago = (hours: number) =>
+    new Date(Date.now() - hours * 3600_000).toISOString();
+
+  it('a place first seen after the webhook and board switch went on delivers to the profile it fits only', async () => {
+    const user = await createTestUser();
+    const canadaOnly = await seedProfile(user.id);
+    const usOnly = await seedProfile(user.id);
+    await publishProfile(canadaOnly);
+    await publishProfile(usOnly);
+    const webhook = randomUUID();
+    await withCatalog(async (c) => {
+      // Published 4 days ago; the board switch and the webhook on since 2 days ago.
+      await c.query(
+        `UPDATE public.profiles
+            SET "publishedAt" = now() - interval '4 days', "boardSearchOnAt" = now() - interval '2 days'
+          WHERE id = ANY ($1)`,
+        [[canadaOnly, usOnly]],
+      );
+      await c.query(
+        `INSERT INTO public.webhooks (id, "userId", url, enabled, "enabledSince")
+         VALUES ($1, $2, 'https://hook.example.com/places', true, now() - interval '2 days')`,
+        [webhook, user.id],
+      );
+    });
+    // The US place first seen 3 days ago (before both), the Canada place an hour ago.
+    const job = await seedDetailedJob({ noFacts: true });
+    await seedJobSource(job.jobId);
+    const [us, canada] = await jobSourceIds(job.jobId);
+    await setRawFirstSeen(us, ago(72));
+    await setRawFirstSeen(canada, ago(1));
+    await withCatalog((c) =>
+      c.query(
+        `UPDATE public.normalized_jobs SET "firstSeenAt" = $2, "lastSeenAt" = now() WHERE id = $1`,
+        [job.jobId, ago(72)],
+      ),
+    );
+
+    const canadaMatch = await seedMatchOn(user.id, canadaOnly, job);
+    await setPlaceTimes(canadaMatch, {
+      fitSources: [canada],
+      placePostedAt: ago(1),
+      placeFirstSeenAt: ago(1),
+    });
+    const usMatch = await seedMatchOn(user.id, usOnly, job);
+    await setPlaceTimes(usMatch, {
+      fitSources: [us],
+      placePostedAt: ago(72),
+      placeFirstSeenAt: ago(72),
+    });
+
+    const enqueue = (matchId: string) =>
+      withCatalog(async (c) => {
+        const { rows } = await c.query<{ id: string | null }>(
+          `SELECT public.webhook_enqueue_match($1, 'decision') AS id`,
+          [matchId],
+        );
+        return rows[0]?.id ?? null;
+      });
+    expect(await enqueue(canadaMatch)).not.toBeNull();
+    expect(await enqueue(usMatch)).toBeNull();
+
+    // The switch gate alone: the Canada place's sighting counts only through fitSources.
+    const mayAct = (profileId: string, sources: string[] | null) =>
+      withCatalog(async (c) => {
+        const { rows } = await c.query<{ v: boolean }>(
+          `SELECT public.profile_job_may_act($1, $2, $3::uuid[]) AS v`,
+          [profileId, job.jobId, sources],
+        );
+        return rows[0].v;
+      });
+    expect(await mayAct(canadaOnly, [canada])).toBe(true);
+    expect(await mayAct(canadaOnly, null)).toBe(false);
+    expect(await mayAct(canadaOnly, [us])).toBe(false);
   });
 });

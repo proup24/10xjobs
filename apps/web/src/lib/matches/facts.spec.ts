@@ -3,6 +3,7 @@ import {
   arrangementLine,
   conflictLines,
   factQuotes,
+  scopeQuotes,
   factLines,
   salaryLine,
   stackLines,
@@ -256,7 +257,7 @@ describe('factLines', () => {
     it('marks a hinted scope as probable', () => {
       expect(
         placesOf(remote({ kind: 'hinted', places: [US], quote: '401(k)' })),
-      ).toEqual({ text: 'probably United States', source: 'description' });
+      ).toEqual({ text: 'Likely United States', source: 'description' });
     });
     it('says nothing for an unstated scope, and only the time zones with them', () => {
       expect(
@@ -435,5 +436,26 @@ describe('factQuotes', () => {
     expect(factQuotes(facts, 'salary')).toEqual([]);
     expect(factQuotes(facts, 'isSoftwareEngineeringRole')).toEqual([]);
     expect(factQuotes(null, 'seniority')).toEqual([]);
+  });
+});
+
+describe('scopeQuotes', () => {
+  const open = (kind: string, quote: string | null) => ({
+    scope: { kind, places: [], quote },
+  });
+  it("reads the quote of a stated or hinted scope, once each, and no other scope's", () => {
+    const facts = {
+      openings: [
+        open('hinted', '401(k)'),
+        open('stated', 'Remote (US)'),
+        open('hinted', '401(k)'),
+        open('anywhere', 'anywhere'),
+        open('unstated', 'some words'),
+        open('stated', null),
+        { scope: null },
+      ],
+    };
+    expect(scopeQuotes(facts)).toEqual(['401(k)', 'Remote (US)']);
+    expect(scopeQuotes(null)).toEqual([]);
   });
 });

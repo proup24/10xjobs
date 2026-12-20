@@ -1,0 +1,48 @@
+{
+  "id": "01a27a11-00c7-76d9-8817-9226409dbded",
+  "input": {
+    "title": "Senior Software Engineer, Exchange Core",
+    "description": "Company: Initiativ\n\nManagement: Head of Technology\n\nLocation: Paris 9e, France (hybrid/remote possible)\n\nStart: January 2027\n\nContract: CDI (permanent, full-time)\n\nCompensation: Base salary + equity\n\n\nABOUT INITIATIV\n\nModern trading for commodities markets. Initiativ (InEx) is a high-performance exchange for institutional commodities trading, built on digital settlement rails. The platform, currently pending regulatory authorisation, enables spot and derivatives trading for corporate end-users who currently trade through intermediaries, and lowers fees and optimises collateral for institutional traders looking for best execution. Together, these two structural inefficiencies (intermediation and inefficient collateral use) represent an estimated €1 trillion opportunity.\n\n\nABOUT THE ROLE\n\nAs Senior Software Engineer, Exchange Core, you will build the core of a regulated exchange: the matching engine, its order gateway and the APIs around it, solving for sequencing, determinism, latency and recovery. You’ll join a team with deep expertise in derivatives, commodities and DLT settlement; we need your engineering depth on the engine. Settlement is handled separately, so DLT knowledge is a plus, not a requirement. If you come from a digital asset exchange or a legacy venue, know what happens between order entry and a cleared trade, and take ownership of what you build, you’re the right fit.\n\n\nWHAT YOU’LL BE DOING\n\n * Building and hardening our matching and pre-trade risk engine in Rust: a deterministic state machine replicated with Aeron Cluster, processing one ordered log of commands per product, with risk checks in the same sequence. You’ll work on order books with price-time priority, the opening auction, implied pricing across calendar spreads, self-match prevention and market-maker protections.\n * Developing member connectivity: FIX and REST/WebSocket gateways, and the market data feeds that go with them.\n * Building the services around the engine in TypeScript, from read models and records to the APIs behind trader-facing features designed with Product, and reviewing the AI-generated front-end code that uses them.\n * Building the test harness that proves it works: golden and replay tests against the deterministic engine, fault injection and failover/recovery drills, and latency and throughput benchmarks.\n * Operating within regulatory requirements (order records, audit trails, venue testing), working with compliance and our clearing partner.\n\n\nWHAT YOU’LL NEED\n\n * 6+ years in software engineering, including at least 3 years building matching engines or other sequenced, deterministic trading systems in production at an exchange, MTF or crypto exchange, running in the cloud (ideally AWS)\n * Production Rust, including performance-sensitive code\n * Comfortable writing and debugging Java, including the boundary with native code (FFM). Hands-on Aeron experience is a strong plus; otherwise, experience with another replicated-log or Raft-based system is strongly preferred\n * Ability to read and review TypeScript services and AI-generated React code for correctness, security and fit with the API contract\n * A disciplined practice of AI-assisted development, including critical review of AI output\n * Proficient English\n * Team spirit and ownership mindset, thoroughness and attention to detail, curiosity about market infrastructure with strong follow-through\n\n\nNICE TO HAVE\n\n * Performance engineering: zero-allocation hot paths, cache-friendly data structures, and profiling and reducing tail latency (p99/p99.9).\n * Experience running JVM services in production (GC tuning, memory, diagnosis).\n * Experience operating a trading venue in production: failover drills, observability, incident handling.\n * Experience with deterministic simulation testing (e.g. Antithesis) or property-based testing.\n * Knowledge of derivatives or commodities markets: futures, implied pricing, clearing.\n * Comfort in a regulated environment (MiFID II, DORA).\n * Hands-on work with DLT-based settlement or on-chain exchange infrastructure.\n\n\nWHAT WE OFFER\n\n * A front-row seat at a fast-growing fintech replacing a €1 trillion legacy market.\n * Real ownership: the freedom to shape an exchange core built from scratch and owned in-house, with substantial growth opportunities as the team scales.\n * A competitive package with equity, a Paris 9e office, and hybrid or remote work under consideration."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["hybrid", "remote"],
+        "places": [
+          {
+            "kind": "city",
+            "name": "Paris",
+            "countryCode": "FR"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "city",
+              "name": "Paris",
+              "countryCode": "FR"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "hybrid",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    }
+  },
+  "locationCheck": {
+    "requireSure": false
+  }
+}

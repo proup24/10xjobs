@@ -1,0 +1,144 @@
+{
+  "id": "01a27f65-7062-771e-ae16-59cf0f715a16",
+  "input": {
+    "title": "Senior Growth Engineer, Acquisitions",
+    "description": "At Sanity, we’re building the future of AI content operations. Our AI Content Operating System gives teams the freedom to model, create, and automate content the way their business works, accelerating digital development and supercharging content operations efficiency. Companies like SKIMS, Figma, Riot Games, Anthropic, COMPLEX, Nordstrom, and Morning Brew use Sanity to power and automate their content operations.\n\n\n\nThis is a unique opportunity to take agentic advertising into production on real budget, alongside a small, AI-native team that already builds its own agents on Sanity, including an ads-as-code renderer, a brief-to-campaign app and a campaign orchestration layer that agents use through MCP. You’ll sit in Systems Engineering with a dotted line to Growth Marketing, and your job is to take our agentic ads workflow into production across ten channels, where we run 300+ campaigns and to 100+ million impressions a month.\n\n\n\nYou’ll model briefs, creative, and brand guidance in Content Lake and use Sanity Studio and the App SDK to give marketers control over what agents launch. Some of these agents spend real budget, which is what makes this hard and interesting: you’ll decide what they can do on their own and what needs a marketer’s approval. We’re working toward a 2x return on ad spend through the agentic workflow and 500+ structured experiments a quarter across paid and web. You’ll also grow Sanity’s visibility in AI answers and measure how often buyer visits turn into marketing-qualified leads and developer visits turn into signups. The best way to stand out: show us an agent you’ve built.\n\n\n\nWhat You Would Do\n\n\n\n\n * Build agents that tailor ads by persona, recommend bid and budget changes, and launch approved campaigns, using Content Lake as their shared context. Evaluate their outputs, log what they change, and have them review their runs each week and propose fixes.\n * Build tailored ads and landing pages for target accounts. For accounts outside the account-based program, use paid signals and account scores to trigger timely, AI-assisted outreach by sales development reps.\n * Extend our answer engine optimization (AEO) and SEO tooling to find content gaps, support creator and referral programs, and track where Sanity appears and is cited in AI answers.\n * Build a shared experimentation framework for ads, landing pages, and signup flows, with an owner, primary metric, and stopping rule for each test.\n * Work with Web, Data Engineering, and the Marketing Systems engineer to send sales meetings and later-stage conversion events back to ad platforms.\n * Ship and operate full-stack Sanity apps and backend integrations. Set up monitoring so marketers and engineers can see when a campaign workflow fails.\n   \n   \n   \n   \n\nAbout You\n\n\n\n\n * Based in: Norway, UK, Ireland, US, or Canada\n * You’ve shipped and run production software in TypeScript, React, Node.js, or a comparable stack, as an engineer or as a founder building your own product.\n * You’ve shipped multiple agentic workflows in production and can explain how you evaluated them and handled failures.\n * You’ve built software for paid acquisition or web growth and understand how SEO and AEO contribute to acquisition.\n * You’ve built experiments and can use A/B tests, holdouts, or other methods to measure lift.\n * You’re comfortable with high-volume event data, tracking, and identity.\n * You’ve built with Sanity Studio, Content Lake, or the Sanity SDK, or you can show us something you built on a similar composable platform and how quickly you learned it.\n * You work directly with marketers and move quickly from an open-ended problem to a tool they can use.\n * You explain tradeoffs clearly and document what you build.\n * You can point us to an agent or workflow you built: a repo, a demo, or a write-up of how you evaluated it.\n   \n   \n   \n   \n\nNice to have\n\n\n\n\n * Experience with paid media APIs, technical SEO or AEO tooling, or account-based growth in B2B SaaS.\n   \n   \n   \n   \n\nWhat We Can Offer\n\n\n\n\n * A small, senior team that ships agents to production every week on our own platform, with real budget and real users from day one.\n * A positive, flexible, and trust-based work environment that encourages long-term professional and personal growth.\n * A global, multiculturally diverse group of colleagues and customers.\n * Comprehensive health plans and perks.\n * A healthy work-life balance that accommodates individual and family needs.\n * Competitive stock options program and location-based salary.\n   \n   \n   \n   \n\nWhat We Can Offer:\n\n\n\n\n * A highly-skilled, inspiring, and supportive team\n * Positive, flexible, and trust-based work environment that encourages long-term professional and personal growth\n * A global, multi-culturally diverse group of colleagues and customers\n * Comprehensive health plans and perks\n * A healthy work-life balance that accommodates individual and family needs\n * Competitive salary and stock options program\n   \n   \n   \n   \n\nWho We Are:\n\n\n\nSanity.io is a modern, flexible content operating system that replaces rigid legacy content management systems. One of our big differentiators is treating content as data so that it can be stored in a single source of truth, but seamlessly adapted and personalized for any channel without extra effort. Forward-thinking companies choose Sanity because they can create tailored content authoring experiences, customized workflows, and content models that reflect their business.\n\n\n\nSanity recently raised a $85m Series C led by GP Bullhound and is also backed by leading investors like ICONIQ Growth, Threshold Ventures, Heavybit and Shopify, as well as founders of companies like Vercel, WPEngine, Twitter, Mux, Netlify and Heroku. This funding round has put Sanity in a strong position for accelerated growth in the coming years.\n\n\n\nYou can only build a great company with a great culture. Sanity is a 300+ person company with highly committed and ambitious people. We are pioneers, we exist for our customers, we are hel ved, and we love type two fun! Read more about our values here!\n\n\n\nSanity.io pledges to be an organization that reflects the globally diverse audience that our product serves. We believe that in addition to hiring the best talent, a diversity of perspectives, ideas, and cultures leads to the creation of better products and services. We are committed to equal employment opportunity regardless of race, color, ancestry, religion, sex, national origin, sexual orientation, age, marital status, disability, or gender identity."
+  },
+  "expected": {
+    "openings": [
+      {
+        "arrangements": ["unstated"],
+        "places": [
+          {
+            "kind": "country",
+            "code": "NO"
+          },
+          {
+            "kind": "country",
+            "code": "GB"
+          },
+          {
+            "kind": "country",
+            "code": "IE"
+          },
+          {
+            "kind": "country",
+            "code": "US"
+          },
+          {
+            "kind": "country",
+            "code": "CA"
+          }
+        ],
+        "scope": {
+          "kind": "stated",
+          "places": [
+            {
+              "kind": "country",
+              "code": "NO"
+            },
+            {
+              "kind": "country",
+              "code": "GB"
+            },
+            {
+              "kind": "country",
+              "code": "IE"
+            },
+            {
+              "kind": "country",
+              "code": "US"
+            },
+            {
+              "kind": "country",
+              "code": "CA"
+            }
+          ]
+        }
+      }
+    ],
+    "yearsRequired": null,
+    "requirements": [
+      {
+        "text": "TypeScript",
+        "code": "typescript",
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "React",
+        "code": "react",
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "Node.js",
+        "code": "nodejs",
+        "kind": "main",
+        "domain": null,
+        "years": null,
+        "group": "g1"
+      },
+      {
+        "text": "agentic workflows",
+        "code": "agents",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "SEO",
+        "code": "seo",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "A/B tests",
+        "code": "ab_testing",
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      },
+      {
+        "text": "Sanity",
+        "code": null,
+        "kind": "must",
+        "domain": null,
+        "years": null,
+        "group": null
+      }
+    ],
+    "groups": [
+      {
+        "id": "g1",
+        "min": 1
+      }
+    ]
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "unstated",
+      "reviewed": true
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": false
+    },
+    "requirements": {
+      "value": null,
+      "reviewed": true
+    }
+  }
+}

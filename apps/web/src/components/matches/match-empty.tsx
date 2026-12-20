@@ -12,17 +12,12 @@ import {
 export type EmptyKind =
   | { kind: 'no-profile' }
   | { kind: 'draft'; finishHref: string }
-  | { kind: 'no-matches-24h'; weekHref: string }
-  | { kind: 'no-matches-7d' }
-  | { kind: 'no-held-24h'; weekHref: string }
-  | { kind: 'no-held-7d' }
+  | { kind: 'no-matches' }
+  | { kind: 'no-held' }
   | { kind: 'no-listing-search' }
-  | { kind: 'no-review-24h'; weekHref: string }
-  | { kind: 'no-review-7d' }
-  | { kind: 'no-disqualified-24h'; weekHref: string }
-  | { kind: 'no-disqualified-7d' }
-  | { kind: 'no-junk-24h'; weekHref: string }
-  | { kind: 'no-junk-7d' }
+  | { kind: 'no-review' }
+  | { kind: 'no-disqualified' }
+  | { kind: 'no-junk' }
   | { kind: 'filtered'; clearHref: string }
   | { kind: 'not-found' }
   | { kind: 'pick' };
@@ -53,8 +48,6 @@ function Action({
 /** Every "nothing to show" state of the matches and social posts pages. */
 export function MatchEmpty(
   props: EmptyKind & {
-    /** "Last 7 days" in place, instead of a navigation to `weekHref`. */
-    onWeek?: () => void;
     /** "Clear filters" in place, instead of a navigation to `clearHref`. */
     onClear?: () => void;
   },
@@ -68,11 +61,6 @@ export function MatchEmpty(
       </EmptyHeader>
       {props.kind === 'no-profile' && (
         <Action href="/setup">Set up your profile</Action>
-      )}
-      {'weekHref' in props && (
-        <Action href={props.weekHref} onGo={props.onWeek}>
-          Last 7 days
-        </Action>
       )}
       {props.kind === 'draft' && (
         <Action href={props.finishHref}>Finish setup</Action>
@@ -95,48 +83,28 @@ const TEXT: Record<EmptyKind['kind'], [string, string | null]> = {
     "This profile isn't live yet",
     'Finish setting it up to start matching.',
   ],
-  'no-matches-24h': [
-    'No matches in the last 24 hours',
+  'no-matches': [
+    'No matches in the last 7 days',
     'Matches appear here as new jobs are collected.',
   ],
-  'no-matches-7d': [
-    'No matches yet',
-    "New jobs are matched as they're collected.",
-  ],
-  'no-held-24h': [
-    'Nothing held in the last 24 hours',
-    'Posts that match you but were not emailed show here, with why.',
-  ],
-  'no-held-7d': [
-    'Nothing held',
+  'no-held': [
+    'Nothing held in the last 7 days',
     'Posts that match you but were not emailed show here, with why.',
   ],
   'no-listing-search': [
     'No job board search is on',
     'Turn on LinkedIn or Indeed for a profile in Preferences.',
   ],
-  'no-review-24h': [
-    'Nothing to review from the last 24 hours',
+  'no-review': [
+    'Nothing to review from the last 7 days',
     "Jobs show here when a check failed on a fact the job wasn't clear about.",
   ],
-  'no-review-7d': [
-    'Nothing to review',
-    "Jobs show here when a check failed on a fact the job wasn't clear about.",
-  ],
-  'no-disqualified-24h': [
-    'Nothing disqualified in the last 24 hours',
+  'no-disqualified': [
+    'Nothing disqualified in the last 7 days',
     'Posts that failed a check show here, with the check that failed.',
   ],
-  'no-disqualified-7d': [
-    'Nothing disqualified',
-    'Posts that failed a check show here, with the check that failed.',
-  ],
-  'no-junk-24h': [
-    'No junk in the last 24 hours',
-    "Posts your searches found that aren't hiring show here, so you can check nothing valuable was thrown out.",
-  ],
-  'no-junk-7d': [
-    'No junk',
+  'no-junk': [
+    'No junk in the last 7 days',
     "Posts your searches found that aren't hiring show here, so you can check nothing valuable was thrown out.",
   ],
   filtered: ['No matches for this filter', null],

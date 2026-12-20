@@ -3421,6 +3421,16 @@
                   "kind": "scalar"
                 }
               },
+              "placeSources": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "reason": {
                 "nullable": true,
                 "type": {
@@ -3513,6 +3523,9 @@
                 },
                 "note": {
                   "column": "note"
+                },
+                "placeSources": {
+                  "column": "placeSources"
                 },
                 "reason": {
                   "column": "reason"
@@ -4416,6 +4429,16 @@
                   "kind": "scalar"
                 }
               },
+              "fitSources": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -4427,6 +4450,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "locationRank": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int2@1",
                   "kind": "scalar"
                 }
               },
@@ -4449,6 +4479,26 @@
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
+                }
+              },
+              "placeFirstSeenAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "placePostedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
                 }
               },
               "profileId": {
@@ -4644,11 +4694,17 @@
                 "factsHash": {
                   "column": "factsHash"
                 },
+                "fitSources": {
+                  "column": "fitSources"
+                },
                 "id": {
                   "column": "id"
                 },
                 "jobId": {
                   "column": "jobId"
+                },
+                "locationRank": {
+                  "column": "locationRank"
                 },
                 "locationTier": {
                   "column": "locationTier"
@@ -4658,6 +4714,12 @@
                 },
                 "outcome": {
                   "column": "outcome"
+                },
+                "placeFirstSeenAt": {
+                  "column": "placeFirstSeenAt"
+                },
+                "placePostedAt": {
+                  "column": "placePostedAt"
                 },
                 "profileId": {
                   "column": "profileId"
@@ -5311,6 +5373,13 @@
                   "kind": "scalar"
                 }
               },
+              "mergeReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "mergedIntoId": {
                 "nullable": true,
                 "type": {
@@ -5329,6 +5398,13 @@
                 "nullable": true,
                 "type": {
                   "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "places": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
                   "kind": "scalar"
                 }
               },
@@ -5918,6 +5994,9 @@
                 "location": {
                   "column": "location"
                 },
+                "mergeReason": {
+                  "column": "mergeReason"
+                },
                 "mergedIntoId": {
                   "column": "mergedIntoId"
                 },
@@ -5926,6 +6005,9 @@
                 },
                 "parentJobId": {
                   "column": "parentJobId"
+                },
+                "places": {
+                  "column": "places"
                 },
                 "postSources": {
                   "column": "postSources"
@@ -6147,6 +6229,13 @@
                   }
                 }
               },
+              "foldBlockKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -6219,6 +6308,9 @@
               "fields": {
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "foldBlockKey": {
+                  "column": "foldBlockKey"
                 },
                 "id": {
                   "column": "id"
@@ -13744,6 +13836,11 @@
                   "prefix": "job_decisions_note_length"
                 },
                 {
+                  "expression": "array_position(\"placeSources\", NULL) IS NULL",
+                  "name": "job_decisions_placeSources_elem_not_null_4b91a97c",
+                  "prefix": "job_decisions_placeSources_elem_not_null"
+                },
+                {
                   "expression": "reason IS NULL OR reason IN ('role','seniority','location','stack','salary','contract','languages','work_authorization','company','other','blocked_author')",
                   "name": "job_decisions_reason_4667154e",
                   "prefix": "job_decisions_reason"
@@ -13806,6 +13903,14 @@
                 "note": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": true
+                },
+                "placeSources": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "many": {
+                    "elementNullable": false
+                  },
                   "nullable": true
                 },
                 "reason": {
@@ -14702,6 +14807,16 @@
             "job_matches": {
               "checks": [
                 {
+                  "expression": "array_position(\"fitSources\", NULL) IS NULL",
+                  "name": "job_matches_fitSources_elem_not_null_47121b62",
+                  "prefix": "job_matches_fitSources_elem_not_null"
+                },
+                {
+                  "expression": "\"locationRank\" IS NULL OR \"locationRank\" BETWEEN 1 AND 2",
+                  "name": "job_matches_location_rank_ff0a8bc6",
+                  "prefix": "job_matches_location_rank"
+                },
+                {
                   "expression": "\"locationTier\" IS NULL OR \"locationTier\" BETWEEN 1 AND 4",
                   "name": "job_matches_location_tier_d84b8c76",
                   "prefix": "job_matches_location_tier"
@@ -14768,6 +14883,14 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "fitSources": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -14777,6 +14900,11 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "locationRank": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": true
                 },
                 "locationTier": {
                   "codecId": "pg/int2@1",
@@ -14792,6 +14920,22 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "placeFirstSeenAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "placePostedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
                 },
                 "profileId": {
                   "codecId": "pg/uuid@1",
@@ -15528,6 +15672,11 @@
                   "prefix": "normalized_jobs_linkKeys_elem_not_null"
                 },
                 {
+                  "expression": "\"mergeReason\" IS NULL OR (\"mergeReason\" IN ('fold') AND status = 'merged')",
+                  "name": "normalized_jobs_merge_reason_e41a349f",
+                  "prefix": "normalized_jobs_merge_reason"
+                },
+                {
                   "expression": "(status = 'merged') = (\"mergedIntoId\" IS NOT NULL)",
                   "name": "normalized_jobs_merged_into_49ee8511",
                   "prefix": "normalized_jobs_merged_into"
@@ -15543,8 +15692,8 @@
                   "prefix": "normalized_jobs_processing_attempts"
                 },
                 {
-                  "expression": "\"processingReason\" IS NULL OR \"processingReason\" IN ('new', 'reopened', 'joined')",
-                  "name": "normalized_jobs_processing_reason_e7149f39",
+                  "expression": "\"processingReason\" IS NULL OR \"processingReason\" IN ('new', 'reopened', 'joined', 'folded')",
+                  "name": "normalized_jobs_processing_reason_4ee8fa71",
                   "prefix": "normalized_jobs_processing_reason"
                 },
                 {
@@ -15727,6 +15876,11 @@
                   "dataType": "pg/text",
                   "nullable": true
                 },
+                "mergeReason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "mergedIntoId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -15740,6 +15894,11 @@
                 "parentJobId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "places": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
                   "nullable": true
                 },
                 "postSources": {
@@ -16103,6 +16262,11 @@
                     "precision": 3
                   }
                 },
+                "foldBlockKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -16162,6 +16326,15 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "foldBlockKey"
+                  ],
+                  "name": "normalized_versions_fold_block_4bf10376",
+                  "prefix": "normalized_versions_fold_block",
+                  "unique": false,
+                  "where": "\"foldBlockKey\" IS NOT NULL"
+                },
                 {
                   "columns": [
                     "rawVersionId"
@@ -19636,7 +19809,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c308242543f05660cea57485425317f7d1033b3ce78c0d44e9d571fb10ec7f9a"
+    "storageHash": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5"
   },
   "execution": {
     "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",

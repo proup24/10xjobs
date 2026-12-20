@@ -13,6 +13,27 @@ export interface MergeSource {
   /** Of the raw version the record came from. */
   lastSeenAt: Date;
   createdAt: Date;
+  /** Of the raw item. */
+  firstSeenAt: Date;
+}
+
+/** One place a job is posted: a source record's own location and links. */
+export interface PlaceEntry {
+  rawItemId: string;
+  channel: Channel;
+  location: string | null;
+  city: string | null;
+  state: string | null;
+  countryCode: string | null;
+  regionCode: string | null;
+  geoId: string | null;
+  applyUrl: string | null;
+  postingUrl: string;
+  closed: boolean;
+  /** ISO, the source record's postedAt. */
+  postedAt: string | null;
+  /** ISO, the raw item's firstSeenAt. */
+  firstSeenAt: string;
 }
 
 export interface MergedJob {
@@ -21,6 +42,8 @@ export interface MergedJob {
   fieldSources: Partial<Record<keyof NormalizedRecord, string>>;
   /** Every post source's details, originals first; null when no source is a post. */
   postSources: { sources: PostDetail[] } | null;
+  /** Every counted listing source's place (posts left out), first seen first; null when the job is a post. */
+  places: PlaceEntry[] | null;
 }
 
 /**
@@ -154,9 +177,41 @@ export function mergeSources(sources: MergeSource[]): MergedJob {
       if (from) fieldSources[field] = from.rawItemId;
     }
   }
+  const places =
+    record.kind === 'job'
+      ? ordered
+          .filter((s) => s.record.kind === 'job')
+          .sort(
+            (a, b) =>
+              a.firstSeenAt.getTime() - b.firstSeenAt.getTime() ||
+              (a.rawItemId < b.rawItemId
+                ? -1
+                : a.rawItemId > b.rawItemId
+                  ? 1
+                  : 0),
+          )
+          .map(
+            (s): PlaceEntry => ({
+              rawItemId: s.rawItemId,
+              channel: s.channel,
+              location: s.record.location ?? null,
+              city: s.record.city ?? null,
+              state: s.record.state ?? null,
+              countryCode: s.record.countryCode ?? null,
+              regionCode: s.record.regionCode ?? null,
+              geoId: s.record.geoId ?? null,
+              applyUrl: s.record.applyUrl ?? null,
+              postingUrl: s.record.postingUrl,
+              closed: s.record.closed,
+              postedAt: s.record.postedAt ?? null,
+              firstSeenAt: s.firstSeenAt.toISOString(),
+            }),
+          )
+      : null;
   return {
     record: record as NormalizedRecord,
     fieldSources,
     postSources: mergePostSources(sources),
+    places,
   };
 }

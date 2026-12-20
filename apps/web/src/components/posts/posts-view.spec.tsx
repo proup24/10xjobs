@@ -236,9 +236,9 @@ const render = (ui: ReactElement) =>
 const params = (over: Partial<ListParams> = {}): ListParams => ({
   scope: 'posts',
   list: 'matches',
-  window: '24h',
   profile: P1,
   source: 'all',
+  sort: 'recent',
   ...over,
 });
 
@@ -259,11 +259,11 @@ const FAILED = {
   d1: { [P1]: 'job seniority intern is below yours' },
 };
 const COUNTS = {
-  matches: { '24h': 2, '7d': 2 },
-  held: { '24h': 3, '7d': 108 },
-  review: { '24h': 1, '7d': 1 },
-  disqualified: { '24h': 1, '7d': 1 },
-  junk: { '24h': 1, '7d': 1 },
+  matches: 2,
+  held: 108,
+  review: 1,
+  disqualified: 1,
+  junk: 1,
 };
 
 /** One cached first page, as the server prefetch or an earlier visit leaves it. */
@@ -309,17 +309,17 @@ function renderView(
 ) {
   const state: PostsViewState = {
     list: 'matches',
-    tab: '24h',
     profile: P1,
     job: null,
+    sort: 'recent',
     ...initial,
   };
   window.history.replaceState(
     null,
     '',
-    postsViewStateHref(state, { tab: '24h', profile: P1 }),
+    postsViewStateHref(state, { profile: P1 }),
   );
-  const p = params({ list: state.list, window: state.tab });
+  const p = params({ list: state.list });
   if (!open.unseeded?.includes('list'))
     seedList(
       p,
@@ -494,7 +494,7 @@ describe('PostsView on the query layer', () => {
     expect(reads).toHaveLength(1);
     expect(reads[0][1]).toMatchObject({
       p_list: 'disqualified',
-      p_window: '24h',
+      p_window: '7d',
       p_profile_id: P1,
     });
   });
@@ -523,7 +523,7 @@ describe('PostsView on the query layer', () => {
     for (const [, args] of rpc.mock.calls)
       expect(args?.p_profile_id).not.toBe(P2);
     await waitFor(() =>
-      expect(screen.getByText('No matches in the last 24 hours')).toBeTruthy(),
+      expect(screen.getByText('No matches in the last 7 days')).toBeTruthy(),
     );
   });
 
@@ -540,23 +540,22 @@ describe('PostsView on the query layer', () => {
       'Disqualified (–)',
       'Junk (–)',
     ]);
-    expect(screen.getByRole('tab', { name: 'Last 24 hours (–)' })).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Last 7 days (–)' })).toBeTruthy();
+    expect(screen.queryByRole('tablist', { name: 'Posted' })).toBeNull();
     await act(async () =>
       counts.resolve({
-        data: [{ list: 'matches', count24h: 2, count7d: 5 }],
+        data: [{ list: 'matches', count24h: 2, count7d: 9 }],
         error: null,
       }),
     );
     await waitFor(() =>
       expect(
         screen.getByRole('combobox', { name: 'List' }).textContent,
-      ).toContain('Matches (5)'),
+      ).toContain('Matches (9)'),
     );
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toContain(
       'Junk (0)',
     );
-    expect(screen.getByRole('tab', { name: 'Last 24 hours (2)' })).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
   it('the email env does not refetch on window focus', async () => {
@@ -1218,18 +1217,23 @@ describe('PostsView', () => {
 
   it('shows the Held empty states', () => {
     renderView({ list: 'held' });
-    expect(screen.getByText('Nothing held in the last 24 hours')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Last 7 days' })).toBeTruthy();
+    expect(screen.getByText('Nothing held in the last 7 days')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '1–7 days ago' })).toBeNull();
   });
 
-  it('shows the Held week empty state', () => {
-    renderView({ list: 'held', tab: '7d' });
-    expect(screen.getByText('Nothing held')).toBeTruthy();
+  it('has a sort select on Matches only', () => {
+    renderView({ list: 'matches' });
+    expect(
+      screen.getByRole('combobox', { name: 'Sort' }).textContent,
+    ).toContain('Recent');
+    cleanup();
+    renderView({ list: 'junk' });
+    expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull();
   });
 
-  it('shows the Junk empty state for a quiet day', () => {
+  it('shows the Junk empty state for a quiet week', () => {
     renderView({ list: 'junk' }, { junk: [] });
-    expect(screen.getByText('No junk in the last 24 hours')).toBeTruthy();
+    expect(screen.getByText('No junk in the last 7 days')).toBeTruthy();
   });
 
   const detailsOf = (over: Partial<PostDetails>): PostDetails =>

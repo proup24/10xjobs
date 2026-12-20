@@ -1,0 +1,9 @@
+{
+  "from": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5",
+  "to": "b39a4a1ba3568f1b1dba8f77231d2e589b8e79730dae739400665f3fc21078f5",
+  "providedInvariants": [
+    "one-week-list-page"
+  ],
+  "createdAt": "2026-12-17T07:44:08.538Z",
+  "migrationHash": "686d2305e65d528178acb5bc7789c5db786ad6fcd9fe6b05040e0af8c28d5de2"
+}
