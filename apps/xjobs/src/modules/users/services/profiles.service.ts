@@ -61,6 +61,7 @@ export function toProfileView(profile: ProfileWithSkills): ProfileView {
     languages,
     contractTypes,
     salaryMin,
+    salaryMax,
     salaryCurrency,
     salaryPeriod,
     // Engine-only switches: not part of the API shape.
@@ -85,11 +86,13 @@ export function toProfileView(profile: ProfileWithSkills): ProfileView {
     remoteAlsoOk: remoteAlsoOk as CodePlace[],
     languages: languages as SpokenLanguage[],
     contractTypes: [...contractTypes],
-    // All three or none (profiles_salary_all_or_none).
+    // Currency and period are set exactly when a minimum or maximum is
+    // (profiles_salary_range_all_or_none).
     salary:
-      salaryMin !== null && salaryCurrency !== null && salaryPeriod !== null
+      salaryCurrency !== null && salaryPeriod !== null
         ? {
             min: salaryMin,
+            max: salaryMax,
             currency: salaryCurrency,
             period: salaryPeriod as Salary['period'],
           }

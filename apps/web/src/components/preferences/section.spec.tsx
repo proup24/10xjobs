@@ -235,7 +235,7 @@ const TERMS: TermsAnswers = {
   contractTypes: ['contract', 'full_time'],
   engagements: ['contractor', 'employee'],
   noticePeriodDays: 30,
-  salary: { min: 85000, currency: 'EUR', period: 'year' },
+  salary: { min: 85000, max: null, currency: 'EUR', period: 'year' },
   acceptsAnyCurrency: false,
   acceptedCurrencies: ['EUR', 'USD'],
 };

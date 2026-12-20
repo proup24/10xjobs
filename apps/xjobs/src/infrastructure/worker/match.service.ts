@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { RATES_MAX_AGE_DAYS } from 'src/modules/rates/config/rates.config';
 import type { Redis } from 'ioredis';
 import {
   MATCH_QUEUE,
@@ -137,7 +138,9 @@ export class MatchWorkerService {
     try {
       if (await this.rates.hasRates()) return;
       const { updated } = await this.rates.refresh();
-      this.logger.log(`Rates table was empty; refreshed ${updated} rates`);
+      this.logger.log(
+        `No exchange rate newer than ${RATES_MAX_AGE_DAYS} days; refreshed ${updated} rates`,
+      );
     } catch (error) {
       this.logger.warn(
         `Rates check before matching failed, matching starts anyway: ${error instanceof Error ? error.message : String(error)}`,
