@@ -66,6 +66,7 @@ export function resolveFacts(args: {
     isSoftwareEngineeringRole: generated(output.isSoftwareEngineeringRole),
     seniority: generated(output.seniority),
     yearsRequired: generated(output.yearsRequired),
+    // Provisional: FactAssembler recomputes the arrangement after the quote check.
     arrangement: deriveArrangement(openings, generatorModel),
     openings,
     companyLocation: {

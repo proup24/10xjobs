@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '70f2b6a2dd7f9cb54dc9f3105e520a57de3dbf88db849cdc7b0c3d21c2420d4d',
+      '361c119a302e97a82b507f1feb71fcdddc495c3123c2725a663f99e8c51851ec',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'd92e5cb4f13a5d331ce14651265aa26641c28ff908324d87daf2d2bf27874338',
+      '42c0b9e0d8796aee8af77f8d69a8375d00aded74ee86d7c695da995078ffd8ec',
     );
   });
 
@@ -395,6 +395,13 @@ describe('one place rule', () => {
   it('reads a required flexibility as a time zone condition', () => {
     expect(SYSTEM_PROMPT).toContain('a flexibility the role offers');
     expect(SYSTEM_PROMPT).toContain('"must be flexible to work US hours"');
+    expect(SYSTEM_PROMPT).toContain(
+      '"flexibility to shift some hours toward US Central time for more overlap"',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'disagree (except for the role kind, which `position` settles),',
+    );
+    expect(SYSTEM_PROMPT).toContain('name no zone, country or city');
     expect(SYSTEM_PROMPT).not.toContain(
       'A duty or a flexibility is not a condition',
     );
@@ -667,8 +674,8 @@ describe('one role-kind rule', () => {
       'a kind word in the title decides',
       'a lead whose duties are mostly leading engineers is `tech_lead`',
       'These kinds have their own rule; when the posting describes the work, the duties still decide:',
-      "When the duties decide against the title's kind, the role kind is still `sure`.",
-      'A "QA Engineer" title ("Software QA Engineer") is `qa_engineer`, a software engineering role, even when the posting names no test automation and its duties are manual or exploratory testing: here the title decides.',
+      "the role kind stays `sure` when they decide against the title's kind. A title such as",
+      'A "QA Engineer" title ("QA Engineer (Manual)") is `qa_engineer`, a software engineering role, even when the posting names no test automation and its duties are manual or exploratory testing: here the title decides.',
       '("Web App Tester")',
     ])
       expect(SYSTEM_PROMPT).toContain(s);

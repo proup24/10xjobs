@@ -16,9 +16,7 @@ export function deriveArrangement(
     o.arrangements.filter((a) => a !== 'unstated'),
   );
   const value =
-    LEAST_FLEXIBLE_FIRST.find((a) => stated.includes(a)) ??
-    stated[0] ??
-    'unstated';
+    LEAST_FLEXIBLE_FIRST.find((a) => stated.includes(a)) ?? 'unstated';
   const source =
     value === 'unstated'
       ? undefined
