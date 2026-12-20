@@ -883,6 +883,93 @@ describe('the post eval', () => {
       });
     });
 
+    it('keeps a borderline post role-kind and location checks gating roleFacts.pass', async () => {
+      const got = await assembled('hiring', 'sure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const kind = scorePost(
+        borderline(
+          goldenCase('hiring', [
+            labelRole('Backend Engineer', 'jobs@acme.com', {
+              facts: { roleKind: 'tech_lead' },
+              roleKindCheck: true,
+            }),
+          ]),
+        ),
+        got,
+        { index: 10 },
+      );
+      const kindReport = summarizePosts([kind]);
+      expect(kindReport.roleFacts.roleKindCheck).toMatchObject({
+        checked: 1,
+        pass: false,
+      });
+      expect(kindReport.roleFacts.pass).toBe(false);
+
+      const location = scorePost(
+        borderline(
+          goldenCase('hiring', [
+            labelRole('Backend Engineer', 'jobs@acme.com', {
+              facts: {
+                openings: [
+                  {
+                    arrangements: ['remote'],
+                    places: [],
+                    scope: {
+                      kind: 'hinted',
+                      places: [{ kind: 'region', code: 'EMEA' }],
+                    },
+                  },
+                ],
+              },
+              locationCheck: { requireSure: false },
+            }),
+          ]),
+        ),
+        got,
+        { index: 11 },
+      );
+      const locationReport = summarizePosts([location]);
+      expect(locationReport.roleFacts.locationCheck).toMatchObject({
+        checked: 1,
+        pass: false,
+      });
+      expect(locationReport.roleFacts.pass).toBe(false);
+    });
+
+    it('still counts a borderline owner-reviewed post in the owner wrongSends and contactEmailExact bars', async () => {
+      const sent = await assembled('hiring', 'sure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      const noEmail = await assembled('hiring', 'sure', [
+        role('Backend Engineer', null),
+      ]);
+      const report = summarizePosts([
+        scorePost(borderline(goldenCase('junk')), sent, { index: 1 }),
+        scorePost(
+          borderline(
+            goldenCase('hiring', [
+              labelRole('Backend Engineer', 'jobs@acme.com'),
+            ]),
+          ),
+          noEmail,
+          { index: 2 },
+        ),
+      ]);
+
+      expect(report.ownerCases).toBe(2);
+      expect(report.ownerBars.wrongSends).toMatchObject({
+        value: 1,
+        scored: 1,
+        pass: false,
+      });
+      expect(report.ownerBars.contactEmailExact).toMatchObject({
+        value: 0,
+        scored: 1,
+        pass: false,
+      });
+    });
+
     it('reports a borderline post apart, with what it would have failed', async () => {
       const got = await assembled('hiring', 'unsure', [
         role('Backend Engineer', 'jobs@acme.com'),

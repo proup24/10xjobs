@@ -165,6 +165,9 @@ describe('the post golden set', () => {
 
   it('keeps the role-kind check on borderline post 42', () => {
     expect(cases[42].roles.every((r) => r.roleKindCheck)).toBe(true);
+  });
+
+  it('takes borderline post 177 out of the location check', () => {
     expect(cases[177].roles.some((r) => r.locationCheck)).toBe(false);
   });
 });
