@@ -24,6 +24,7 @@ import type {
   SourcedFact,
 } from '../schema/facts';
 import { cleanCurrency } from './currency';
+import { hasBareDollar, namesPlaceOutsideUsOnly } from './dollar';
 import type { ListingFacts } from './listing';
 import { detectPostingLanguages } from './posting-language';
 import { translateOpening } from './scope';
@@ -543,13 +544,20 @@ function salariesDisagree(a: FactSalary, b: FactSalary): boolean {
 function combineSalary(
   extraction: ReadableExtraction,
   listing: ListingFacts,
+  openings: FactOpening[],
 ): { fact: SourcedFact<FactSalary>; conflict: FactConflict | null } {
   const described = extraction.salary;
   const listed = listing.salary ? cleanSalary(listing.salary) : null;
   if (described.value !== null) {
     const value = cleanSalary(described.value);
+    // A bare "$" read as USD on a job placed only outside the US is a guess.
+    const bareDollar =
+      value.currency === 'USD' &&
+      hasBareDollar(described.quote) &&
+      namesPlaceOutsideUsOnly(openings);
+    const fact = { ...fromDescription(described), value };
     return {
-      fact: { ...fromDescription(described), value },
+      fact: bareDollar ? { ...fact, confidence: 'unsure' } : fact,
       conflict:
         listed && salariesDisagree(value, listed)
           ? {
@@ -621,7 +629,13 @@ export function combineFacts(args: {
   };
   const description = describe(extraction, vocab);
   const described = description.openings;
-  const salary = combineSalary(extraction, listing);
+  const openings = combineOpenings(
+    described,
+    listing,
+    statedArrangement(extraction),
+    vocab,
+  );
+  const salary = combineSalary(extraction, listing, openings);
 
   const facts: JobFactsDocument = {
     version: FACTS_VERSION,
@@ -638,12 +652,7 @@ export function combineFacts(args: {
     workAuthorization: fromDescription(extraction.workAuthorization),
     techStack: fromDescription(extraction.techStack),
     arrangement: combineArrangement(extraction, listing),
-    openings: combineOpenings(
-      described,
-      listing,
-      statedArrangement(extraction),
-      vocab,
-    ),
+    openings,
     salary: salary.fact,
     closed: listing.expiresAt !== null && listing.expiresAt <= now,
     listingPlaces: listing.listingPlaces,

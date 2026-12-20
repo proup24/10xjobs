@@ -951,6 +951,80 @@ describe('combineFacts', () => {
     expect(otherPeriod.conflicts).toEqual([]);
   });
 
+  describe('bare $ in a description salary', () => {
+    const toronto: Opening['places'][number] = {
+      kind: 'city',
+      name: 'Toronto',
+      countryCode: 'CA',
+      cityId: null,
+    };
+    const withSalary = (currency: string, places: Opening['places']) => {
+      const base = doc();
+      return doc({
+        openings: [
+          opening({
+            arrangements: ['onsite'],
+            places,
+            placeStrictness: places.length ? 'limit' : 'unstated',
+            quote: 'in office',
+          }),
+        ],
+        salary: {
+          ...base.salary,
+          value: { min: 100000, max: 120000, currency, period: 'year' },
+          quote: '$100k-$120k',
+        },
+      });
+    };
+
+    it('bare $ on a Toronto job read as USD becomes unsure', () => {
+      const { facts } = combine(withSalary('USD', [toronto]), listing());
+      expect(facts.salary).toMatchObject({
+        confidence: 'unsure',
+        source: 'description',
+      });
+    });
+    it('bare $ read as CAD stays sure', () => {
+      const { facts } = combine(withSalary('CAD', [toronto]), listing());
+      expect(facts.salary.confidence).toBe('sure');
+    });
+    it('bare $ on a US job stays sure', () => {
+      const us: Opening['places'][number] = {
+        kind: 'country',
+        code: 'US',
+      };
+      const { facts } = combine(withSalary('USD', [us]), listing());
+      expect(facts.salary.confidence).toBe('sure');
+    });
+    it('bare $ with no place stays sure', () => {
+      const { facts } = combine(withSalary('USD', []), listing());
+      expect(facts.salary.confidence).toBe('sure');
+    });
+    it('listing salary (LinkedIn) is never changed by the $ rule', () => {
+      const base = doc();
+      const { facts } = combine(
+        doc({
+          openings: [
+            opening({
+              arrangements: ['onsite'],
+              places: [toronto],
+              placeStrictness: 'limit',
+              quote: 'in office',
+            }),
+          ],
+          salary: { ...base.salary, value: null },
+        }),
+        listing({
+          salary: { min: 90000, max: 100000, currency: 'USD', period: 'year' },
+        }),
+      );
+      expect(facts.salary).toMatchObject({
+        source: 'linkedin',
+        confidence: 'sure',
+      });
+    });
+  });
+
   it('closed when expiresAt is before now', () => {
     const d = doc();
     expect(
@@ -999,7 +1073,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(15);
+    expect(facts.version).toBe(16);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',

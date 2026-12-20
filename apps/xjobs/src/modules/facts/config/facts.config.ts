@@ -7,4 +7,4 @@
  * opening no longer takes the listing place as scope, `listedPlaces`, quoteless clues dropped). Stored with each
  * `job_facts` row.
  */
-export const FACTS_VERSION = 15;
+export const FACTS_VERSION = 16;
