@@ -1,5 +1,6 @@
 /**
  * Bump when a rule changes, so stored decisions can be told apart.
+ * 22: salary range on the job's average pay (min and/or max, margin on both edges).
  * 21: a stated place outside where you can work rejects; short location labels; tier-2 rank.
  */
 export const MATCHER_VERSION = 22;

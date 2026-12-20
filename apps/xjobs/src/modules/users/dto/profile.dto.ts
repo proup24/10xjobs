@@ -7,7 +7,7 @@ import {
   type SpokenLanguage,
 } from '../types/place.types';
 
-/** The largest salary bound: `salaryMin` and `salaryMax` are an int4 column. */
+/** The largest salary bound: `salaryMin` and `salaryMax` are int4 columns. */
 const MAX_SALARY = 2_147_483_647;
 
 export class SpokenLanguageDto implements SpokenLanguage {

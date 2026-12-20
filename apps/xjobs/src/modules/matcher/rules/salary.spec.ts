@@ -152,7 +152,7 @@ describe('checkSalary range', () => {
     const c = checkSalary(doc({ min: 170000, max: 190000 }), p, rates);
     expect(c.outcome).toBe('fail');
     expect(c.reason).toContain(
-      'more than 10% above your maximum 150000 USD per year',
+      'more than 10% above your maximum 150,000 USD per year',
     );
   });
 
@@ -171,6 +171,7 @@ describe('checkSalary range', () => {
     const p = range({ salaryCurrency: 'EUR' });
     const c = checkSalary(doc({ max: 50, period: 'hour' }), p, rates);
     expect(c.reason).toContain('(50 USD per hour on average)');
+    expect(c.reason).toMatch(/^job pays about [\d,]+ EUR per year \(/);
     expect(c.detail).toMatchObject({ average: 50 });
     // 50/hour is about 104000 USD a year, 93600 EUR: within 10% below the minimum.
     expect(c.outcome).toBe('unknown');
@@ -179,6 +180,19 @@ describe('checkSalary range', () => {
   it('does not show the original pay when nothing converts', () => {
     const c = checkSalary(doc({ max: 120000 }), range(), rates);
     expect(c.reason).not.toContain('on average)');
+    expect(c.reason).toContain(
+      'job pays about 120,000 USD per year on average',
+    );
+  });
+
+  it('with no rates, same-currency pay still decides; other currencies are unknown', () => {
+    const none = new Map<string, number>();
+    const low = checkSalary(doc({ max: 50000, period: 'year' }), range(), none);
+    expect(low.outcome).toBe('fail');
+    expect(low.reason).toContain('more than 10% below your minimum 100,000');
+    expect(
+      checkSalary(doc({ max: 90000, currency: 'EUR' }), range(), none).outcome,
+    ).toBe('unknown');
   });
 
   it('unsure salary fail rests on salary', () => {

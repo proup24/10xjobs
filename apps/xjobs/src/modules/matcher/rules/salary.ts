@@ -3,6 +3,8 @@ import { convertPay } from './convert';
 import { restsOn, type Check, type MatchProfile, type RuleName } from './types';
 import type { JobFactsDocument } from 'src/modules/facts/schema/facts';
 
+const amount = (n: number): string => n.toLocaleString('en-US');
+
 const unsureOf = (facts: JobFactsDocument): string | null =>
   facts.salary.confidence === 'unsure' ? 'salary' : null;
 
@@ -67,17 +69,17 @@ export function checkSalary(
     );
   const rounded = Math.round(converted);
   const unit = `${profile.salaryCurrency} per ${profile.salaryPeriod}`;
-  const original =
+  const differs =
     salary.currency !== profile.salaryCurrency ||
-    salary.period !== profile.salaryPeriod
-      ? ` (${average} ${salary.currency} per ${salary.period} on average)`
-      : '';
-  const pays = `job pays about ${rounded}${original}`;
+    salary.period !== profile.salaryPeriod;
+  const pays = differs
+    ? `job pays about ${amount(rounded)} ${unit} (${amount(average)} ${salary.currency} per ${salary.period} on average)`
+    : `job pays about ${amount(rounded)} ${unit} on average`;
   const percent = SALARY_MARGIN * 100;
   const detail = { average, converted: rounded };
   const unsure = unsureOf(facts);
   if (min !== null && converted < min) {
-    const wanted = `your minimum ${min} ${unit}`;
+    const wanted = `your minimum ${amount(min)} ${unit}`;
     if (converted < min * (1 - SALARY_MARGIN))
       return check(
         'fail',
@@ -93,7 +95,7 @@ export function checkSalary(
     );
   }
   if (max !== null && converted > max) {
-    const wanted = `your maximum ${max} ${unit}`;
+    const wanted = `your maximum ${amount(max)} ${unit}`;
     if (converted > max * (1 + SALARY_MARGIN))
       return check(
         'fail',
@@ -110,10 +112,10 @@ export function checkSalary(
   }
   const range =
     min !== null && max !== null
-      ? `your range ${min} to ${max} ${unit}`
+      ? `your range ${amount(min)} to ${amount(max)} ${unit}`
       : min !== null
-        ? `your minimum ${min} ${unit}`
-        : `your maximum ${max} ${unit}`;
+        ? `your minimum ${amount(min)} ${unit}`
+        : `your maximum ${amount(max ?? 0)} ${unit}`;
   return check(
     'pass',
     `${pays}, ${min !== null && max === null ? 'at or above' : max !== null && min === null ? 'at or below' : 'inside'} ${range}`,
