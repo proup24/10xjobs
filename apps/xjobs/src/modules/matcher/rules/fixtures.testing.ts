@@ -95,6 +95,7 @@ export function exampleProfile(): MatchProfile {
       skill('aws', false),
     ],
     salaryMin: null,
+    salaryMax: null,
     salaryCurrency: null,
     salaryPeriod: null,
     acceptsAnyCurrency: true,

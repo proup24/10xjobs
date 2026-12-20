@@ -70,7 +70,7 @@ const terms: TermsAnswers = {
   contractTypes: ['permanent'],
   engagements: ['employee'],
   noticePeriodDays: 30,
-  salary: { min: 90000, currency: 'EUR', period: 'year' },
+  salary: { min: 90000, max: null, currency: 'EUR', period: 'year' },
   acceptsAnyCurrency: true,
   acceptedCurrencies: [],
 };
@@ -408,23 +408,33 @@ describe('termsSchema', () => {
   it.each([
     [
       'a zero amount',
-      { min: 0, currency: 'EUR', period: 'year' },
+      { min: 0, max: null, currency: 'EUR', period: 'year' },
       'salary.min',
     ],
     [
       'a fractional amount',
-      { min: 10.5, currency: 'EUR', period: 'year' },
+      { min: 10.5, max: null, currency: 'EUR', period: 'year' },
       'salary.min',
     ],
     [
       'a bad currency',
-      { min: 10, currency: 'euro', period: 'year' },
+      { min: 10, max: null, currency: 'euro', period: 'year' },
       'salary.currency',
     ],
     [
       'a bad period',
-      { min: 10, currency: 'EUR', period: 'week' },
+      { min: 10, max: null, currency: 'EUR', period: 'week' },
       'salary.period',
+    ],
+    [
+      'neither amount',
+      { min: null, max: null, currency: 'EUR', period: 'year' },
+      'salary.min',
+    ],
+    [
+      'a maximum below the minimum',
+      { min: 100000, max: 90000, currency: 'EUR', period: 'year' },
+      'salary.max',
     ],
   ])('refuses a salary with %s', (_, salary, path) => {
     expect(paths(termsSchema, { ...terms, salary })).toEqual([path]);
@@ -451,6 +461,14 @@ describe('termsSchema', () => {
 });
 
 describe('parseDraft', () => {
+  it('reads a salary saved before the range as a minimum only', () => {
+    const { max: _, ...oldSalary } = terms.salary!;
+    expect(
+      parseDraft({ version: 1, terms: { ...terms, salary: oldSalary } })?.terms
+        ?.salary,
+    ).toEqual({ ...oldSalary, max: null });
+  });
+
   it('reads a draft saved with remote rows: the flag goes, remote-only rows too', () => {
     const old = {
       ...terms,
@@ -551,6 +569,17 @@ describe('parseDraft', () => {
 
 describe('parseNewProfileDraft', () => {
   const ids = { newProfileId: BERLIN, copyFrom: null };
+
+  it('reads a salary saved before the range as a minimum only', () => {
+    const { max: _, ...oldSalary } = terms.salary!;
+    expect(
+      parseNewProfileDraft({
+        version: 2,
+        ...ids,
+        terms: { ...terms, salary: oldSalary },
+      })?.terms?.salary,
+    ).toEqual({ ...oldSalary, max: null });
+  });
 
   it('reads a version 2 draft', () => {
     expect(

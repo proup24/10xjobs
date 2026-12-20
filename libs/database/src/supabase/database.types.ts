@@ -2165,6 +2165,7 @@ export type Database = {
           resumeSizeBytes: number | null;
           resumeUploadedAt: string | null;
           salaryCurrency: string | null;
+          salaryMax: number | null;
           salaryMin: number | null;
           salaryPeriod: string | null;
           searchesVersion: number | null;
@@ -2206,6 +2207,7 @@ export type Database = {
           resumeSizeBytes?: number | null;
           resumeUploadedAt?: string | null;
           salaryCurrency?: string | null;
+          salaryMax?: number | null;
           salaryMin?: number | null;
           salaryPeriod?: string | null;
           searchesVersion?: number | null;
@@ -2246,6 +2248,7 @@ export type Database = {
           resumeSizeBytes?: number | null;
           resumeUploadedAt?: string | null;
           salaryCurrency?: string | null;
+          salaryMax?: number | null;
           salaryMin?: number | null;
           salaryPeriod?: string | null;
           searchesVersion?: number | null;

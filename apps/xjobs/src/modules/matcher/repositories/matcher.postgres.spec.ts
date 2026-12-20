@@ -148,6 +148,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     channels?: Channel[];
     closed?: boolean;
     lastSeenAt?: Date;
+    firstSeenAt?: Date;
     processingStatus?: string | null;
     schemaVersion?: number;
     expiresAt?: Date | null;
@@ -177,9 +178,9 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       postingUrl: `https://example.com/${randomUUID()}`,
       closed: spec.closed ?? false,
       fieldSources: {},
-      firstSeenAt: new Date(
-        Math.min(t0.getTime(), (spec.lastSeenAt ?? t0).getTime()),
-      ),
+      firstSeenAt:
+        spec.firstSeenAt ??
+        new Date(Math.min(t0.getTime(), (spec.lastSeenAt ?? t0).getTime())),
       lastSeenAt: spec.lastSeenAt ?? new Date(),
       processingStatus:
         spec.processingStatus === undefined
@@ -609,6 +610,15 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         });
         expect(await repo.listMatchableJobs()).toContain(j.id);
       }
+    });
+
+    it('lists only jobs first seen within the last n days when given n', async () => {
+      const recent = await job({ firstSeenAt: new Date(Date.now() - 2 * DAY) });
+      const old = await job({ firstSeenAt: new Date(Date.now() - 8 * DAY) });
+      const ids = await repo.listMatchableJobs(7);
+      expect(ids).toContain(recent.id);
+      expect(ids).not.toContain(old.id);
+      expect(await repo.listMatchableJobs()).toContain(old.id);
     });
 
     it('returns null for an unknown job', async () => {

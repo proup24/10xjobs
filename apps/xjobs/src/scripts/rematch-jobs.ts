@@ -4,9 +4,11 @@
  * `MATCHER_VERSION` (so the sweep also covers anything this misses):
  *
  *   pnpm --filter @xjobs/xjobs db:rematch -- --all
+ *   ... --days <n>
  *   ... --job <id> [--job <id> ...]
  *
- * `--all` is every matchable job. Opens the client and the queue directly,
+ * `--all` is every matchable job; `--days <n>` (1–30) those first seen in the
+ * last n days. Opens the client and the queue directly,
  * like `reprocess-jobs.ts`; needs the match worker running to do the work.
  */
 import { Logger } from '@nestjs/common';
@@ -54,7 +56,11 @@ async function main(): Promise<void> {
       new PrismaRatesRepository({ db } as DatabaseService),
     );
     const jobIds =
-      'all' in selector ? await repo.listMatchableJobs() : selector.jobIds;
+      'all' in selector
+        ? await repo.listMatchableJobs()
+        : 'days' in selector
+          ? await repo.listMatchableJobs(selector.days)
+          : selector.jobIds;
     for (const jobId of jobIds) await queue.enqueue(jobId, { force: true });
     logger.log(`Enqueued ${jobIds.length} jobs to match`);
   } finally {

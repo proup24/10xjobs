@@ -7,7 +7,7 @@ import {
   type SpokenLanguage,
 } from '../types/place.types';
 
-/** The largest salary minimum: `salaryMin` is an int4 column. */
+/** The largest salary bound: `salaryMin` and `salaryMax` are int4 columns. */
 const MAX_SALARY = 2_147_483_647;
 
 export class SpokenLanguageDto implements SpokenLanguage {
@@ -20,11 +20,20 @@ export class SpokenLanguageDto implements SpokenLanguage {
 
 export class SalaryDto {
   @ApiProperty({
+    nullable: true,
     minimum: 1,
     maximum: MAX_SALARY,
     description: 'Whole currency units',
   })
-  min!: number;
+  min!: number | null;
+
+  @ApiProperty({
+    nullable: true,
+    minimum: 1,
+    maximum: MAX_SALARY,
+    description: 'Whole currency units',
+  })
+  max!: number | null;
 
   @ApiProperty({ example: 'EUR', description: 'ISO 4217, uppercase' })
   currency!: string;
