@@ -10218,5 +10218,397 @@
     ],
     "borderline": true,
     "note": "parity 5 with cases/parity-5.json | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
+  },
+  {
+    "rawItemId": "01a2543d-5f4f-72a2-86dd-d6c26e403513",
+    "sources": [
+      {
+        "id": "7535939927730073600",
+        "url": "https://www.linkedin.com/posts/sachin-gaur-46899927a_hiring-aiengineer-generativeai-activity-7535939927730073600-wMbs",
+        "author": {
+          "key": "profile:sachin-gaur-46899927a",
+          "name": "Sachin Gaur",
+          "profileUrl": "https://www.linkedin.com/in/sachin-gaur-46899927a?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAEQiJFAB6XkuKnd8tlyqdfjP9WpSqgbiA8o",
+          "headline": "Business Development | Staff Augmentation | IT Staffing Manager",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | AI ENGINEER (FULL STACK SOFTWARE ENGINEER)\nWork Mode: Remote\nExperience: 5+ Years\nJoining: Immediate Joiners Only\nWe are looking for highly skilled AI Engineers with strong hands-on experience in Generative AI, LLMs, RAG, Agentic AI, and Full Stack Development to build and deploy next-generation enterprise AI solutions.\nKey Skills Required:\nGenerative AI, LLM Fine-Tuning (SFT, DPO, PEFT, RLHF)\nRAG, LangChain, DSPy, Hugging Face, PyTorch\nAWS Bedrock, SageMaker & AWS Services\nNLP, Computer Vision, OCR & Speech AI\nAgentic AI, LLaMA, Claude, Mistral, Qwen\nPython, FastAPI, ReactJS, Node.js, TypeScript\nMicroservices, Docker, CI/CD & PostgreSQL\nBanking & Insurance domain experience will be an added advantage.\nInterested candidates can share their updated resumes at:\nsachinsingh@northcorp.tech\nFeel free to share or refer suitable candidates from your network!\nHiring AIEngineer GenerativeAI LLM RAG AgenticAI FullStackDeveloper RemoteHiring ImmediateJoiners Northcorp",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-08T05:34:49.764Z",
+        "original": null,
+        "links": {
+          "emails": ["sachinsingh@northcorp.tech"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI Engineer (Full Stack Software Engineer)",
+        "employer": "Northcorp",
+        "applyKinds": ["email"],
+        "contactEmail": "sachinsingh@northcorp.tech",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ai_engineer (role job 01a2543d-ea78-73c4-a43b-e8b05d28526c; post job 01a2543d-610f-7538-b33b-c199ef0bd10e)"
+  },
+  {
+    "rawItemId": "01a255bd-e553-738e-8840-5ae1d70f0148",
+    "sources": [
+      {
+        "id": "7536049045924950016",
+        "url": "https://www.linkedin.com/posts/inab-iftikhar_were-hiring-ai-engineer-ai-forward-activity-7536049045924950016-7nmr",
+        "author": {
+          "key": "profile:inab-iftikhar",
+          "name": "Inab Iftikhar",
+          "profileUrl": "https://www.linkedin.com/in/inab-iftikhar?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAEXCGzQBROposLx5MK52dVKxMhwNSCpwTIU",
+          "headline": "Recruitment & Client Acquisition | Management Trainee at Fourways Consulting LLC",
+          "type": "person"
+        },
+        "text": "WE’RE HIRING | AI ENGINEER – AI FORWARD DEPLOYED ENGINEER (FDE)\nAre you passionate about Generative AI, LLMs and building real-world AI solutions? Fourways Consulting is looking for an experienced AI Engineer / AI FDE to work on innovative, customer-facing AI and Machine Learning projects.\n\nWork Mode: Remote\nExperience: 5+ Years in Data Science / Machine Learning\n\nKEY SKILLS & REQUIREMENTS:\n• Hands-on experience building Generative AI applications using RAG, AI Agents, Text-to-SQL, LLM fine-tuning and deployment.\n• Experience with frameworks and tools such as Hugging Face, LangChain and OpenAI.\n• Strong knowledge of Machine Learning and Data Science using Python, Pandas, Scikit-learn, MLflow and PyTorch.\n• Experience building and deploying production-grade ML / GenAI solutions on AWS, Azure or GCP.\n• Understanding of MLOps practices and productionizing machine learning workloads.\n• Ability to design and optimize scalable AI solutions for real-world business problems.\n• Strong communication skills, with the ability to explain technical concepts to technical and non-technical stakeholders.\n• Graduate degree in Computer Science, Engineering, Statistics or another quantitative discipline, or equivalent practical experience.\n\nINTERESTED IN THIS OPPORTUNITY?\nShare your updated resume at inab@fourwaysconsulting.com or DM me directly on LinkedIn.\n\nKnow someone with strong AI, GenAI or LLM expertise? Tag them or share this opportunity!\n\nHiring AIEngineer ForwardDeployedEngineer GenerativeAI GenAI LLM RAG LangChain MachineLearning MLOps Databricks RemoteJobs TechHiring",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-08T12:48:25.569Z",
+        "original": null,
+        "links": {
+          "emails": ["inab@fourwaysconsulting.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI Engineer – AI Forward Deployed Engineer (FDE)",
+        "employer": "Fourways Consulting",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "inab@fourwaysconsulting.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ai_engineer (role job 01a255be-3d74-719a-94ff-67e01c710d3b; post job 01a255bd-e711-71bf-a988-3081dd5cfed7)"
+  },
+  {
+    "rawItemId": "01a25b25-d27f-775a-9011-f1e0ab5f02aa",
+    "sources": [
+      {
+        "id": "7536426743885348864",
+        "url": "https://www.linkedin.com/feed/update/urn:li:groupPost:12561411-7536426743403003905",
+        "author": {
+          "key": "profile:joel-raj-004387219",
+          "name": "Joel Raj",
+          "profileUrl": "https://www.linkedin.com/in/joel-raj-004387219?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAADcM60QBFqY9-sdLoRVcEErOI-a-WQGzhZs",
+          "headline": "US IT Recruiter at Reveille Technologies | Technical Recruitment | Talent Sourcing | IT Staffing | Connecting Skilled Professionals with Career Opportunities",
+          "type": "person"
+        },
+        "text": "Hiring: AI Engineer | Remote (USA)\nWe are looking for a strong hands-on AI / Machine Learning Engineer to develop, optimize, and deploy ML models into production environments.\nLocation: Remote\n\n**Required Experience: 8+ years**\n\nKey Skills:\nStrong Python programming\nMachine Learning & Deep Learning\nTensorFlow / PyTorch\nAWS / Azure / GCP\nDocker & Kubernetes\nModel Development & Production Deployment\n\nInterested candidates, please share your updated resume via joelraj@reveilletechnologies.com\n\nHiring AIEngineer MachineLearning Python DeepLearning RemoteJobs MLEngineer c2cjobs C2Chotlist",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-09T13:49:15.780Z",
+        "original": null,
+        "links": {
+          "emails": ["joelraj@reveilletechnologies.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI Engineer",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "joelraj@reveilletechnologies.com",
+        "facts": {
+          "roleKind": "ml_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ml_engineer (role job 01a25b26-5b33-70a8-8dba-79f6e7c74c3e; post job 01a25b25-d44b-7373-ac8c-711802d41742)"
+  },
+  {
+    "rawItemId": "01a25b5b-b8c2-711c-a942-6ce05faa3d1e",
+    "sources": [
+      {
+        "id": "7536439186451697664",
+        "url": "https://www.linkedin.com/posts/tekcog_tekcog-hiring-aijobs-activity-7536439186451697664-bNAo",
+        "author": {
+          "key": "company:tekcog",
+          "name": "TEKCOG",
+          "profileUrl": "https://www.linkedin.com/company/tekcog/posts",
+          "headline": "14,653 followers",
+          "type": "company"
+        },
+        "text": "WE'RE HIRING | AI / ML ENGINEER – AGENTIC AI\nLocation: 100% Remote\nExperience: 8+ Years Overall | 3+ Years in Production AI/ML\nWe are looking for an experienced AI/ML Engineer – Agentic AI with strong hands-on expertise in designing, developing, and deploying enterprise-grade AI/ML and Agentic AI solutions in production environments.\n\nMandatory Skills & Expertise:\nStrong Python programming skills and production AI/ML deployment experience.\nAgentic AI frameworks: LangGraph, LangChain.\nLLM development and deployment: Hugging Face, OpenAI API.\nStrong knowledge of Supervised Learning, Unsupervised Learning, Reinforcement Learning, Deep Learning, and NLP.\nAzure/AWS AI/ML services: Azure Databricks, AKS/EKS, Azure Data Factory, Cognitive Services, Logic Apps, and Power Automate.\nModel testing, validation, performance optimization, and monitoring.\nDocker, Kubernetes, and container orchestration.\nCI/CD pipeline implementation using GitHub Actions.\nAI/ML security, vulnerability remediation, governance, ethics, and Responsible AI practices.\nExperience handling large-scale datasets, infrastructure planning, and production migrations.\n\nGood to Have:\nRAG architectures and Vector Databases.\nLLM Prompt Engineering and Fine-tuning.\nMulti-agent frameworks: AutoGen, CrewAI.\nInfrastructure as Code: Terraform, Bicep, ARM.\nMonitoring tools: Prometheus, Grafana, Azure Monitor.\nHealthcare / Health Insurance domain experience.\nKnowledge of HIPAA, PHI, data privacy, and regulatory compliance.\nAzure AI Engineer / AWS ML certifications.\n\nPreferred Background:\nExperience delivering enterprise-scale AI solutions in healthcare, insurance, finance, or other regulated industries.\nCandidates should have exposure to production SLAs, monitoring, incident response, and cross-functional stakeholder collaboration.\nInterested candidates can share their updated resumes at:\nPrava@tekcog.com\n\nTekcog Hiring AIJobs MachineLearning AIEngineer AgenticAI PythonDeveloper LangChain LangGraph GenerativeAI LLM OpenAI HuggingFace RAG DeepLearning NLP AzureAI AWS Kubernetes Docker RemoteJobs ITstaffing ITrecruitment",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-09T14:38:42.319Z",
+        "original": null,
+        "links": {
+          "emails": ["prava@tekcog.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI / ML Engineer – Agentic AI",
+        "employer": "TEKCOG",
+        "applyKinds": ["email"],
+        "contactEmail": "prava@tekcog.com",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ai_engineer (role job 01a25b5e-d068-7568-a79d-ebd17db5d72b; post job 01a25b5b-ba80-75ee-bb68-41431b9307b9)"
+  },
+  {
+    "rawItemId": "01a25b61-2cad-76f6-920a-92e47b14cdc6",
+    "sources": [
+      {
+        "id": "7536434281292890112",
+        "url": "https://www.linkedin.com/posts/youkesh-r-3543a0423_generativeai-aiengineer-pythondeveloper-activity-7536434281292890112-m19n",
+        "author": {
+          "key": "profile:youkesh-r-3543a0423",
+          "name": "Youkesh R",
+          "profileUrl": "https://www.linkedin.com/in/youkesh-r-3543a0423?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAGtgv_ABh288q95bMGIEVUdf5vlV0F_vfhA",
+          "headline": "Recruiting Practice Head at Prognity Technologies",
+          "type": "person"
+        },
+        "text": "Now Hiring: AI Engineer\nDevelop innovative prototypes using emerging technologies and Generative AI to address business challenges and add value to CVS.\nEvaluate stakeholder use cases and identify creative, technology-driven solutions with potential for production adoption.\nDemonstrate strong critical thinking, problem-solving, creativity, and a passion for exploring the latest AI and technology trends.\nIndependently manage assigned use cases, proactively research new technologies, and deliver working prototypes with minimal supervision.\nPresent prototype demonstrations to the Innovation Team, showcasing solutions, technical capabilities, and business value.\nJob Requirements:\nSkill sets: Ability to develop prototypes, PoCs, MVPs using one or more of the following,AI, Python\nAI/ML Knowledge: Strong foundation in AI, deep learning, and machine learning principles.\nProgramming Skills: Expertise in Python and tools like Hugging Face, Langchain, and OpenAI API.\nDeep Learning Frameworks: Experience with TensorFlow, Keras, and PyTorch.\nCloud Platforms: Familiar with Google Model Garden, Amazon Bedrock, and Nvidia Nim.\nMulti-Modal Data and AI Tools: Experience with multi-modal data and intelligent agent-based tools.\nRemote working | virtual Interview | Any visa is fine\nInterested? DM me or contact reach@prognity.org\nGenerativeAI AIEngineer PythonDeveloper MachineLearning DeepLearning LangChain HuggingFace PyTorch AgenticAI AIInnovation",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-09T14:19:12.838Z",
+        "original": null,
+        "links": {
+          "emails": ["reach@prognity.org"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI Engineer",
+        "employer": "Prognity Technologies",
+        "applyKinds": ["email", "connect_dm_comment"],
+        "contactEmail": "reach@prognity.org",
+        "facts": {
+          "roleKind": "ai_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ai_engineer (role job 01a25b61-63dd-7438-9b7a-3d409225fa34; post job 01a25b61-2e6a-71ca-bdcd-3c5b608f7ebb)"
+  },
+  {
+    "rawItemId": "01a27400-9635-74fe-b5b0-8e5437725dea",
+    "sources": [
+      {
+        "id": "7538181231197175808",
+        "url": "https://www.linkedin.com/posts/gauri-naik-453656213_genai-llm-activity-7538181231197175808-fYtR",
+        "author": {
+          "key": "profile:gauri-naik-453656213",
+          "name": "Gauri Naik",
+          "profileUrl": "https://www.linkedin.com/in/gauri-naik-453656213?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAADYF9_8BG7hmF-MLgQpJI5-q7dJBR453fZc",
+          "headline": "Talent Acquisition Executive@ReferCircle",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | AI/ML & GENERATIVE AI ENGINEER\n\nWork Mode: Remote\nEmployment Type: Contract\n\nWe are looking for an experienced AI/ML & Generative AI Engineer with strong hands-on expertise in Machine Learning, GenAI, LLMs, NLP and intelligent AI solutions.\n\nKey Skills Required:\n✦ Python – 3+ Years\n✦ AI/ML & Predictive Modelling – 5+ Years\n✦ Generative AI / LLMs – 2+ Years\n✦ NLP, Transformers, GANs & Deep Learning\n✦ RAG, LangChain & LlamaIndex\n✦ Vector Databases – FAISS / Milvus\n✦ TensorFlow, PyTorch, Keras & Scikit-learn\n✦ Flask / Django / FastAPI\n✦ Azure OpenAI, Google Vertex AI & AWS Bedrock\n\nGood to Have:\n✦ Private AI & Smart Agent Solutions\n✦ Recommendation Engines & Predictive Analytics\n✦ MLOps / AI Infrastructure\n✦ Hugging Face & LLM Integration\n\nInterested candidates can share their updated CV at career@refercircle.in\n\nFeel free to share this opportunity with your network!\n\nHiring AIEngineer MLEngineer GenerativeAI GenAI Python LLM NLP RAG LangChain MachineLearning RemoteJobs ContractJobs",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-14T10:00:58.152Z",
+        "original": null,
+        "links": {
+          "emails": ["career@refercircle.in"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI/ML & Generative AI Engineer",
+        "employer": "ReferCircle",
+        "applyKinds": ["email"],
+        "contactEmail": "career@refercircle.in",
+        "facts": {
+          "roleKind": "ml_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ml_engineer (role job 01a27401-f908-74ae-b721-46b6f5ebc534; post job 01a27400-9800-74ba-bc09-bd4035ec230d)"
+  },
+  {
+    "rawItemId": "01a27512-a902-70bc-8bb8-f63f60996385",
+    "sources": [
+      {
+        "id": "7538247540345827329",
+        "url": "https://www.linkedin.com/posts/hema-sai-vineeth-verona-88a02b365_hiring-aijobs-machinelearning-activity-7538247540345827329-9-nP",
+        "author": {
+          "key": "profile:hema-sai-vineeth-verona-88a02b365",
+          "name": "Hema Sai Vineeth (VERONA)",
+          "profileUrl": "https://www.linkedin.com/in/hema-sai-vineeth-verona-88a02b365?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAFqYQSoBg_Z17EdMfg6eCyhVhglLua2RLJc",
+          "headline": "Lead Talent Acquisition Specialist",
+          "type": "person"
+        },
+        "text": "WE ARE HIRING | AI/ML ENGINEERS\nAre you passionate about Artificial Intelligence, Machine Learning, and building next-generation intelligent solutions?\nWe are expanding our team and looking for talented AI/ML Engineers who are excited to work on innovative AI-driven projects.\nPosition: AI/ML Engineer\nExperience: 3–8 Years\nEmployment Type: Full-Time / Contract\nLocation: Remote / Hybrid / Onsite\nJob Type: Immediate Openings\nKey Skills & Requirements:\nStrong experience in Python programming.\nHands-on experience with Machine Learning and Deep Learning.\nKnowledge of Generative AI, LLMs, and NLP.\nExperience with TensorFlow, PyTorch, or Scikit-learn.\nFamiliarity with LangChain, RAG, and AI frameworks.\nKnowledge of cloud platforms (AWS, Azure, or GCP).\nExperience in developing, training, and deploying ML models.\nStrong problem-solving and analytical skills.\nWhy Join Us?\nWork on cutting-edge AI technologies.\nOpportunity to build real-world AI solutions.\nCollaborate with innovative technology teams.\nGrow your career in the evolving AI ecosystem.\nInterested candidates can share their updated resumes at:\nverona@driftaitalent.com\nKnow someone who would be a great fit? Tag them or share this opportunity!\nHiring AIJobs MachineLearning AIEngineer GenerativeAI LLM PythonDeveloper DeepLearning NLP LangChain RAG TechJobs ITJobs NowHiring DriftAITalent",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-14T14:24:27.485Z",
+        "original": null,
+        "links": {
+          "emails": ["verona@driftaitalent.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI/ML Engineer",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "verona@driftaitalent.com",
+        "facts": {
+          "roleKind": "ml_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ml_engineer (role job 01a27513-8dc5-717f-bef9-c5a0397c4422; post job 01a27512-aae9-7635-92a1-b1f7419e5863)"
+  },
+  {
+    "rawItemId": "01a27c28-2641-75fe-8f0f-5eb76febfdef",
+    "sources": [
+      {
+        "id": "7538612951574831104",
+        "url": "https://www.linkedin.com/posts/rajat-chaudhary-39809a356_hiring-pythondeveloper-aiengineer-activity-7538612951574831104-z1uj",
+        "author": {
+          "key": "profile:rajat-chaudhary-39809a356",
+          "name": "Rajat Chaudhary",
+          "profileUrl": "https://www.linkedin.com/in/rajat-chaudhary-39809a356?miniProfileUrn=urn%3Ali%3Afsd_profile%3AACoAAFilPqQB_3EuNV7l29gun1G8zHIN-KQMAJE",
+          "headline": "Recruiter",
+          "type": "person"
+        },
+        "text": "Hi,\nI am hiring a AI / Computer Vision Engineer (Python). Please share me resume at Rajat@consultan2.com\n\nWe're Hiring | AI / Computer Vision Engineer (Python)\nExperience: 2–5 Years\nLocation- Hybrid (Faridabad) or Remote (Optional)\nRole: AI / Computer Vision Engineer\nProject: AI-Based CCTV Monitoring System\n\nWe are looking for a skilled Python AI / Computer Vision Engineer with hands-on experience in developing and deploying real-time computer vision and object detection solutions.\n\nKey Skills Required:\nStrong Python 3 and OpenCV skills.\nHands-on experience with PyTorch and YOLO-based models.\nObject Detection and Multi-Object Tracking (ByteTrack).\nReal-time video processing and CCTV/RTSP streams.\nBasic knowledge of Pose Estimation and Deep Learning.\nREST APIs, RabbitMQ, Linux and Git.\nBasic knowledge of Docker, NVIDIA GPU and CUDA.\n\nKey Responsibilities:\nDevelop real-time AI-based video analytics solutions.\nBuild and deploy object detection models.\nImplement detection for helmets, safety boots, mobile phones and unauthorized personnel.\nDevelop tracking and automated alert-generation systems.\n\nQualification: B.E./B.Tech or equivalent in a relevant technical field.\n\nHiring PythonDeveloper AIEngineer ComputerVision MachineLearning DeepLearning PyTorch YOLO OpenCV WomenInTech",
+        "truncated": false,
+        "attachedUrls": [],
+        "postedAt": "2026-12-15T14:36:28.311Z",
+        "original": null,
+        "links": {
+          "emails": ["rajat@consultan2.com"],
+          "linkedinJobIds": [],
+          "atsPostings": [],
+          "other": []
+        }
+      }
+    ],
+    "verdict": {
+      "value": "hiring",
+      "reason": "hiring",
+      "reviewed": true,
+      "reviewedBy": "owner"
+    },
+    "roles": [
+      {
+        "title": "AI / Computer Vision Engineer (Python)",
+        "employer": null,
+        "applyKinds": ["email"],
+        "contactEmail": "rajat@consultan2.com",
+        "facts": {
+          "roleKind": "ml_engineer",
+          "isSoftwareEngineeringRole": true
+        },
+        "reviewed": true,
+        "reviewedBy": "owner",
+        "roleKindCheck": true
+      }
+    ],
+    "note": "ML vs AI label sheet, 2026-12-20: ml_engineer (role job 01a27c2a-3579-70fe-9a8f-10011dd8b89d; post job 01a27c28-280c-7450-a935-adc813ddb23f)"
   }
 ]

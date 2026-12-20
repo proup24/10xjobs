@@ -119,8 +119,9 @@ describe('golden set', () => {
     const kinds = SEED.roleKinds.map((t) => t.code);
     const checked = cases.filter((c) => c.roleKindCheck);
     // 9 role-kind slots of the one place follow-ups spec, section 4; the owner
-    // accepts other answers on the AI-training and support cases (2026-12-20)
-    expect(checked.length).toBe(7);
+    // accepts other answers on the AI-training and support cases (2026-12-20);
+    // 13 from the owner's ML vs AI label sheet (2026-12-20)
+    expect(checked.length).toBe(20);
     for (const c of checked) expect(kinds, c.id).toContain(c.expected.roleKind);
   });
 
@@ -265,8 +266,8 @@ describe('convertGoldenCase', () => {
       expect(convertGoldenCase(structuredClone(c))).toEqual(c);
   });
 
-  it('holds all 128 cases in the converted shape', () => {
-    expect(cases).toHaveLength(128);
+  it('holds all 141 cases in the converted shape', () => {
+    expect(cases).toHaveLength(141);
     for (const c of cases) {
       expect(c.expected).not.toHaveProperty('mainStack');
       // The one place rule's location cases label only openings; nothing scores their stack.

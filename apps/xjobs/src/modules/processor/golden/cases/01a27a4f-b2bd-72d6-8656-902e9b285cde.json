@@ -1,0 +1,25 @@
+{
+  "id": "01a27a4f-b2bd-72d6-8656-902e9b285cde",
+  "input": {
+    "title": "AI Engineer",
+    "description": "Title: AI Engineer\n\nLocation: Remote, United States\n\nCompensation: Up to $250,000 + Equity\n\nWe're partnered with a mission-driven healthcare technology company working at the intersection of clinical data and AI. They're reimagining how complex clinical workflows are automated, with a focus on making high-quality healthcare data more accessible, structured, and actionable. This is a company building something genuinely novel in a space where the stakes are high and the impact is real.\n\nThis is a high-impact role where you will lead AI innovation from the ground up. You won't just be implementing models, you'll own the full lifecycle of production AI systems, define how clinical data is extracted and structured at scale, and influence the company's long-term AI direction. The work spans LLMs, computer vision, and mixed-modal approaches in a domain where rigor and accuracy are non-negotiable.\n\nWhat You'll Do\n\n * Design, develop, and deploy novel AI/ML systems - with a focus on LLMs and computer vision - to recover, extract, and automate clinical data tasks across diverse data types including medical records, imaging, and clinical reports\n * Build robust prototypes and transition them to scalable, near-production-ready code, applying strong software engineering fundamentals throughout\n * Design and execute rigorous statistical validation and evaluation frameworks, defining performance metrics and ensuring models meet stakeholder-defined accuracy thresholds\n * Own the human-in-the-loop (HITL) lifecycle, ensuring deployed models can continuously improve over time through structured feedback capture\n * Partner closely with software engineering to bring proof-of-concept solutions into production, contributing to key architectural decisions along the way\n * Proactively identify high-impact AI opportunities across the business and define how advanced capabilities can address them\n * Champion best practices for documentation, experimentation, and code quality across the model development lifecycle - and potentially mentor others in doing the same\n * Actively evaluate state-of-the-art approaches, bringing innovative ideas and methods to the team\n * Apply and uphold healthcare data privacy regulations and ethical standards in all AI development work\n\nRequirements\n\n * MSc or PhD in computer science, engineering, applied mathematics, statistics, or a related field; BSc with equivalent demonstrated experience also considered\n * 2-5+ years of relevant experience in AI/ML engineering or data science, with increasing scope and responsibility over time\n * Deep hands-on Python expertise; polyglot coder comfortable across modern programming languages\n * Significant experience with at least one deep learning framework (PyTorch, TensorFlow, etc.) applied to LLMs or computer vision in production contexts\n * Proven knowledge of the healthcare data domain in at least one area: EHR/EMR, clinical imaging, clinical workflows, or clinical research\n * Extensive experience with modern cloud compute and storage platforms (AWS, Azure, Databricks, Snowflake, etc.)\n * Solid understanding of database technologies (SQL, NoSQL, etc.)\n * Strong familiarity with SDLC and agile methodologies\n * Ability to independently architect end-to-end solutions and clearly communicate how they deliver business value\n * Excellent written and verbal communication skills - including the ability to present complex technical concepts to non-technical stakeholders\n\nNice to Have\n\n * Experience with computer vision or multimodal model development\n * Background in clinical research, regulated healthcare environments, or medical data pipelines\n * Familiarity with EDC systems or clinical trial data infrastructure\n * Experience designing or improving HITL feedback systems in production\n * Exposure to AI evaluation frameworks or quality assessment tooling\n\nIf you're interested in shaping how AI systems are built, evaluated, and deployed in high-trust environments, this is an opportunity to have direct influence on both technical direction and real-world impact at a fast-growing company."
+  },
+  "expected": {
+    "roleKind": "ml_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}

@@ -1,0 +1,25 @@
+{
+  "id": "01a27fbb-6cea-71cf-9e4a-a644a4bc8839",
+  "input": {
+    "title": "Senior Artificial Intelligence Engineer - Remote Work | REF#308258",
+    "description": "At BairesDev®, we've been leading the way in technology projects for over 15 years. We deliver cutting-edge solutions to giants like Google and the most innovative startups in Silicon Valley.\n\n\n\nOur diverse 4,000+ team, composed of the world's Top 1% of tech talent, works remotely on roles that drive significant impact worldwide.\n\n\n\nWhen you apply for this position, you're taking the first step in a process that goes beyond the ordinary. We aim to align your passions and skills with our vacancies, setting you on a path to exceptional career development and success.\n\n\n\nAs a Senior Artificial Intelligence Engineer, you'll lead AI initiatives and build advanced machine learning systems that drive business innovation. You'll design sophisticated models, mentor engineering teams, and collaborate with product and data teams to bring AI models to production.\n\n\n\nWhat You'll Do\n\n\n\n\n * Design and develop advanced machine learning models and AI systems with focus on scalability and performance.\n * Lead technical decisions and provide guidance for AI development initiatives.\n * Mentor junior and mid-level engineers in AI best practices and machine learning methodologies.\n * Collaborate with data scientists and product teams to translate business requirements into AI solutions.\n * Drive model optimization, evaluation, and deployment to production environments.\n * Evaluate and implement cutting-edge AI technologies and frameworks to enhance capabilities.\n   \n   \n   \n   \n\nWhat We Are Looking For\n\n\n\n\n * 4+ years of experience in AI, machine learning, or related fields.\n * Strong expertise in machine learning frameworks such as TensorFlow, PyTorch, or similar tools.\n * Extensive experience with deep learning, NLP, computer vision, or related AI domains.\n * Proven ability to lead AI projects and mentor engineering teams.\n * Deep understanding of MLOps, model deployment, and cloud-based AI platforms.\n * Advanced level of English.\n   \n   \n   \n   \n\nHow we do make your work (and your life) easier:\n\n\n\n\n * 100% remote work (from anywhere).\n * Excellent compensation in USD or your local currency if preferred\n * Hardware and software setup for you to work from home.\n * Flexible hours: create your own schedule.\n * Paid parental leaves, vacations, and national holidays.\n * Innovative and multicultural work environment: collaborate and learn from the global Top 1% of talent.\n * Supportive environment with mentorship, promotions, skill development, and diverse growth opportunities.\n   \n   \n   \n   \n\nJoin a global team where your unique talents can truly thrive and make a significant impact!\n\n\n\nApply now!\n\n\n\n#BD-PRIO-2026"
+  },
+  "expected": {
+    "roleKind": "ml_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}

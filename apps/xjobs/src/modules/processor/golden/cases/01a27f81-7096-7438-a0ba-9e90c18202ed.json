@@ -1,0 +1,25 @@
+{
+  "id": "01a27f81-7096-7438-a0ba-9e90c18202ed",
+  "input": {
+    "title": "Coding Agent Research Scientist (Remote | $600K–$1.3M/year)",
+    "description": "Member of Technical Staff – Coding Agent Research & Evaluations | Frontier AI, LLM Evaluation, Python & Benchmark Design (Remote | $600,000–$1,300,000/year)\n\n\nPosition: Member of Technical Staff – Coding Agent Research & Evaluations\n\n\nOrganization: Synthires\n\n\nType: Full-Time\n\n\nPay: $600,000–$1,300,000/year\n\n\nLocation: Remote\n\n\nAbout the Opportunity\n\nSynthires is seeking an experienced Member of Technical Staff – Coding Agent Research & Evaluations to advance the evaluation and development of frontier coding agents. This role sits at the intersection of AI research, software engineering, machine learning, and large language model (LLM) evaluation.\n\nYou will design benchmarks, evaluation methodologies, datasets, and technical systems that measure and improve the capabilities of next-generation coding models. The position requires strong programming expertise, analytical thinking, and the ability to investigate complex model behavior through rigorous experimentation.\n\nKey Responsibilities\n\n * Design and own coding-agent evaluation frameworks, including benchmark specifications, scoring methodologies, evaluation rubrics, and quality standards.\n * Lead end-to-end research initiatives focused on measuring and improving coding model performance across diverse software engineering tasks.\n * Develop high-quality datasets, golden examples, coding tasks, and evaluation protocols for reliable assessment of frontier coding systems.\n * Analyze LLM and coding-agent behavior, identify systematic failure modes, and translate research findings into actionable improvements for model training and evaluation.\n * Build tooling and infrastructure for large-scale experimentation, data generation, review workflows, and automated evaluation pipelines.\n * Establish best practices for coding-agent assessment, ensuring methodological rigor, reproducibility, and measurement quality.\n * Collaborate with AI researchers, software engineers, and applied AI teams to design experiments and evaluate emerging model capabilities.\n * Contribute to technical reports, benchmark studies, and research initiatives communicating model performance and insights.\n\nRequired Qualifications\n\n * Strong software engineering background with proficiency in Python, C++, or comparable programming languages.\n * 3+ years of experience in software engineering, machine learning, AI research, model evaluation, or related technical disciplines.\n * Experience designing, reviewing, or validating technical assessments, benchmarks, coding tasks, or evaluation methodologies.\n * Familiarity with large language models (LLMs), coding agents, reinforcement learning, model evaluation, or related AI systems.\n * Demonstrated ability to build technical tooling, automate workflows, and improve processes through systematic experimentation.\n * Strong analytical and problem-solving skills, including the ability to investigate model behavior and derive insights from complex technical systems.\n * Excellent written and verbal communication skills, with the ability to clearly explain technical findings to diverse audiences.\n * Ability to work effectively in fast-moving research environments with ambiguity and evolving priorities.\n\nPreferred Qualifications\n\n * Experience working on frontier AI systems, coding agents, or model evaluation research.\n * Strong interest in understanding how training data, evaluation frameworks, and feedback mechanisms influence model capabilities.\n * Track record of independently driving ambiguous technical or research projects from conception through execution.\n * Experience designing benchmarks or datasets for machine learning systems at scale.\n * Familiarity with agentic workflows, tool use, reinforcement learning, and post-training methodologies.\n * Publications, open-source contributions, or demonstrated technical leadership in AI, machine learning, or software engineering.\n\nCompensation & Engagement\n\n * Annual Compensation: $600,000–$1,300,000.\n * Employment Type: Full-time.\n * Work Arrangement: Fully remote.\n * Focus Areas: Frontier AI research, coding-agent evaluation, LLM benchmarks, Python engineering, model failure analysis, and research experimentation."
+  },
+  "expected": {
+    "roleKind": "ai_training"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}

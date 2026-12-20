@@ -1,0 +1,25 @@
+{
+  "id": "01a284bd-a6ce-70ac-9790-0a14749bffd8",
+  "input": {
+    "title": "Forward Deployed Engineer",
+    "description": "Forward Deployed Engineer (FDE)\n\nRemote - Up to 25% travel to Atlanta yearly\n\nFull-Time Employment - Permanent\n\n\n$140k-$250k - Based on experience\n\n\nRequirements:\n\n● 5+ years of hands-on software engineering experience\n\nwith a track record of shipping production systems\n\n● System design depth: strong databases and data\n\nmodeling, plus fluent general-purpose programming (data\n\nstructures, algorithms, APIs, testing)\n\n● Traditional AI/ML understanding: how transformers,\n\nCNNs, and RNNs work, and a deep working grasp of\n\nembedding spaces\n\n● Hands-on experience building production-grade agentic\n\nAI systems, not just prototypes or demos\n\n● Deep expertise in at least one specialization: ML/AI, Data\n\nEngineering, Full Stack, Analytics/BI, or DevOps\n\n● Demonstrated ability to work directly with clients or\n\nexternal stakeholders\n\n● Experience operating in ambiguous environments:\n\nconsulting, professional services, or startups\n\n● Strong written and verbal communication, and experience\n\nmentoring junior engineers\n\n\nPreferred Qualifications:\n\n● Experience with RAG architectures, LLM orchestration,\n\nevaluation harnesses, and agent observability\n\n● Familiarity with MCP (Model Context Protocol)\n\n● Experience fine-tuning or adapting models, and\n\nreasoning about embedding/vector stores at scale\n\n● Background in professional services, systems integration,\n\nor technology consulting\n\n● Experience with distributed or offshore delivery teams\n\n● Prior experience contributing to an IP library or\n\naccelerator repository\n\n● Experience in regulated industries: financial services,\n\nhealthcare, or insurance\n\n● Familiarity with cloud platforms (AWS, Azure, GCP)\n\n\nExact compensation may vary based on several factors, including skills, experience, and education. Benefit packages for this role may include healthcare insurance offerings and paid leave as provided by applicable law."
+  },
+  "expected": {
+    "roleKind": "ai_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}
