@@ -144,6 +144,7 @@ describe('the post golden set', () => {
     const checked = cases.flatMap((c) =>
       c.roles.filter((r) => r.roleKindCheck),
     );
+    expect(checked.length).toBe(18); // owner list of 2026-12-20
     for (const r of checked) {
       expect(r.facts.roleKind, r.title).toEqual(expect.any(String));
       expect(r.reviewed, r.title).toBe(true);

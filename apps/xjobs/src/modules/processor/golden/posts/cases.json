@@ -428,7 +428,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
     "note": "company relays SAP Basis Administrator role, send resumes to careers@ email"
@@ -1758,7 +1759,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Tech Lead Fullstack – Agentic AI",
@@ -1832,7 +1834,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "AI Engineering Backend Senior & Mobile Lead",
@@ -2045,7 +2048,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       }
     ],
     "note": "'We're Hiring: Technical Lead' at U DEVS, remote paid in USD | pre-label: unsure because the poster (Smart Hiring HR) also plugs \"Daily Jobs | ATS Resume Tips\" and a WhatsApp group; the apply path is a link"
@@ -3057,7 +3061,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       },
       {
         "title": "Network Storage Administrator",
@@ -3865,7 +3870,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Web App Tester",
@@ -3878,7 +3884,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "QA / Software Testing Intern",
@@ -3891,7 +3898,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Content Creator Intern",
@@ -5652,7 +5660,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       }
     ],
     "note": "recruiter 'We're Hiring' 4 roles incl. Python Full Stack Developer, Dallas. Owner ruled 2026-11-24 (role facts, Extract's reading): Full Stack Tech Lead: roleKind fullstack_engineer."
@@ -5842,7 +5851,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "UI/UX Designer (Freelance)",
@@ -6910,7 +6920,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "IBM Sterling B2B Integrator Consultant",
@@ -6923,7 +6934,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "IBM Aspera Consultant",
@@ -6936,7 +6948,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Denodo Consultant / Administrator",
@@ -6949,7 +6962,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Infrastructure Generalist – File Transfer & Production Support",
@@ -8694,7 +8708,7 @@
         "applyKinds": ["external_link"],
         "contactEmail": null,
         "facts": {
-          "roleKind": "tech_lead",
+          "roleKind": "fullstack_engineer",
           "arrangement": "remote",
           "openings": [
             {
@@ -8714,10 +8728,11 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
-    "note": "location inference (owner ruling 12-09): \"401k with 4% match\" implies US for the remote opening. (post job 01a23e62-5e5f-75e7-8e8b-0c1672484dab)"
+    "note": "location inference (owner ruling 12-09): \"401k with 4% match\" implies US for the remote opening. (post job 01a23e62-5e5f-75e7-8e8b-0c1672484dab) owner 2026-12-20: duties given (full stack), so the duties decide over the lead title."
   },
   {
     "rawItemId": "01a23934-ecdd-7702-8cc9-6313c9d1f853",
@@ -8806,7 +8821,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
     "note": "location inference (owner ruling 12-09), restated by the one place rule (owner, 2026-12-19): \"Remote / Bengaluru (Hybrid)\": the remote opening is limited to Bengaluru (stated [city Bengaluru, IN]), hybrid Bengaluru is the office; \"US Team Shift Overlap\" takes the US span, UTC-8..-5, on both openings. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
@@ -8870,7 +8886,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
     "note": "location inference (owner ruling 12-09): a stated place wins over a pay clue: \"Location: Remote (India)\" is IN as label, not implied, despite \"Up to ₹35 LPA\". (post job 01a255fb-0a90-753f-b106-0e11fa189c72)"
@@ -9477,7 +9494,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       },
       {
         "title": "Data Analyst",
@@ -10109,7 +10127,7 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "one place rule (owner labels 2026-12-19): \"[Remote or Canberra; NV1]\" and \"[Remote or Canberra; Baseline]\": office Canberra, the remote hire limited to Canberra (stated); \"[Canberra only; NV1]\" states no arrangement, so Canberra is both place and stated scope. (post job 01a20d01-6a02-718d-aec4-12b38e1c96ec) \"[Canberra only]\" next to \"[Remote or Canberra]\" means no remote: onsite Canberra, scope unstated (owner approved 2026-12-20)."
+    "note": "one place rule (owner labels 2026-12-19): \"[Remote or Canberra; NV1]\" and \"[Remote or Canberra; Baseline]\": office Canberra, the remote hire limited to Canberra (stated). (post job 01a20d01-6a02-718d-aec4-12b38e1c96ec) \"[Canberra only]\" next to \"[Remote or Canberra]\" means no remote: onsite Canberra, scope unstated (owner approved 2026-12-20)."
   },
   {
     "rawItemId": "01a283a9-5a63-7449-b615-8c45882fd92a",

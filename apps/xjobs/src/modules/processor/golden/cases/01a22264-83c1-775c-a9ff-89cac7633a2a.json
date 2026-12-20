@@ -18,7 +18,7 @@
     },
     "isSoftwareEngineeringRole": {
       "value": false,
-      "reviewed": false
+      "reviewed": true
     }
   },
   "roleKindCheck": true
