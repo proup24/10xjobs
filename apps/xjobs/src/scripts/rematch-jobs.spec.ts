@@ -12,7 +12,9 @@ describe('parseRematchArgs', () => {
   });
 
   it('needs a selector', () => {
-    expect(() => parseRematchArgs([])).toThrow(/--all or --days or at least one --job/);
+    expect(() => parseRematchArgs([])).toThrow(
+      /--all or --days or at least one --job/,
+    );
   });
 
   it('needs an id after --job', () => {
