@@ -12,11 +12,13 @@ export function checkSalary(
   rates: Map<string, number>,
 ): Check {
   const salary = facts.salary.value;
+  const { salaryMin: min, salaryMax: max } = profile;
   const profileValue =
-    profile.salaryMin === null
+    min === null && max === null
       ? null
       : {
-          min: profile.salaryMin,
+          min,
+          max,
           currency: profile.salaryCurrency,
           period: profile.salaryPeriod,
         };
@@ -36,20 +38,24 @@ export function checkSalary(
   });
 
   if (
-    profile.salaryMin === null ||
+    (min === null && max === null) ||
     profile.salaryCurrency === null ||
     profile.salaryPeriod === null
   )
     // Nothing to check: a pass, so it does not mark the match unverified.
-    return check('pass', 'you set no minimum salary');
+    return check('pass', 'you set no salary range');
   if (!salary) return check('unknown', 'job states no salary');
-  const best = salary.max ?? salary.min;
-  if (best === null) return check('unknown', 'job states no salary amount');
-  if (best <= 0) return check('unknown', 'the job states no usable amount');
+  // The job's pay is the midpoint of a stated range, else whichever edge it states.
+  const average =
+    salary.min !== null && salary.max !== null
+      ? (salary.min + salary.max) / 2
+      : (salary.max ?? salary.min);
+  if (average === null) return check('unknown', 'job states no salary amount');
+  if (average <= 0) return check('unknown', 'the job states no usable amount');
   if (salary.currency === null)
     return check('unknown', 'job salary has no known currency');
   const converted = convertPay(
-    best,
+    average,
     { currency: salary.currency, period: salary.period },
     { currency: profile.salaryCurrency, period: profile.salaryPeriod },
     rates,
@@ -60,27 +66,58 @@ export function checkSalary(
       `cannot convert ${salary.currency} to ${profile.salaryCurrency}`,
     );
   const rounded = Math.round(converted);
-  const wanted = `${profile.salaryMin} ${profile.salaryCurrency} per ${profile.salaryPeriod}`;
-  const detail = { converted: rounded };
+  const unit = `${profile.salaryCurrency} per ${profile.salaryPeriod}`;
+  const original =
+    salary.currency !== profile.salaryCurrency ||
+    salary.period !== profile.salaryPeriod
+      ? ` (${average} ${salary.currency} per ${salary.period} on average)`
+      : '';
+  const pays = `job pays about ${rounded}${original}`;
+  const percent = SALARY_MARGIN * 100;
+  const detail = { average, converted: rounded };
   const unsure = unsureOf(facts);
-  if (converted >= profile.salaryMin)
+  if (min !== null && converted < min) {
+    const wanted = `your minimum ${min} ${unit}`;
+    if (converted < min * (1 - SALARY_MARGIN))
+      return check(
+        'fail',
+        `${pays}, more than ${percent}% below ${wanted}`,
+        unsure,
+        detail,
+      );
     return check(
-      'pass',
-      `job pays about ${rounded}, at or above your minimum ${wanted}`,
-      unsure,
+      'unknown',
+      `${pays}, within ${percent}% below ${wanted}`,
+      null,
       detail,
     );
-  if (converted < profile.salaryMin * (1 - SALARY_MARGIN))
+  }
+  if (max !== null && converted > max) {
+    const wanted = `your maximum ${max} ${unit}`;
+    if (converted > max * (1 + SALARY_MARGIN))
+      return check(
+        'fail',
+        `${pays}, more than ${percent}% above ${wanted}`,
+        unsure,
+        detail,
+      );
     return check(
-      'fail',
-      `job pays about ${rounded}, more than ${SALARY_MARGIN * 100}% below your minimum ${wanted}`,
-      unsure,
+      'unknown',
+      `${pays}, within ${percent}% above ${wanted}`,
+      null,
       detail,
     );
+  }
+  const range =
+    min !== null && max !== null
+      ? `your range ${min} to ${max} ${unit}`
+      : min !== null
+        ? `your minimum ${min} ${unit}`
+        : `your maximum ${max} ${unit}`;
   return check(
-    'unknown',
-    `job pays about ${rounded}, within ${SALARY_MARGIN * 100}% below your minimum ${wanted}`,
-    null,
+    'pass',
+    `${pays}, ${min !== null && max === null ? 'at or above' : max !== null && min === null ? 'at or below' : 'inside'} ${range}`,
+    unsure,
     detail,
   );
 }

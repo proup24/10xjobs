@@ -94,8 +94,9 @@ export interface MatchProfile {
   /** Where the user lives and can legally work, as upper-cased region or country codes (`workPlaceCodes`). */
   workPlaces: string[];
   skills: MatchSkill[];
-  /** Minimum pay: all three set, or none. */
+  /** Pay range edges, either or both may be null; currency and period are set whenever one is. */
   salaryMin: number | null;
+  salaryMax: number | null;
   salaryCurrency: string | null;
   salaryPeriod: 'hour' | 'day' | 'month' | 'year' | null;
   acceptsAnyCurrency: boolean;

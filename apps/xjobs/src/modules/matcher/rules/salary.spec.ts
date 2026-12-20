@@ -53,9 +53,9 @@ describe('checkSalary', () => {
     expect(c.outcome).toBe('unknown');
   });
 
-  it('uses max, else min', () => {
+  it('uses the midpoint of a stated range, else min', () => {
     expect(
-      checkSalary(doc({ min: 50000, max: 120000 }), profile(), rates).outcome,
+      checkSalary(doc({ min: 80000, max: 140000 }), profile(), rates).outcome,
     ).toBe('pass');
     expect(checkSalary(doc({ min: 50000 }), profile(), rates).outcome).toBe(
       'fail',
@@ -96,7 +96,7 @@ describe('checkSalary', () => {
       expect(checkSalary(d, p, rates)).toMatchObject({
         outcome: 'pass',
         unsure: false,
-        reason: 'you set no minimum salary',
+        reason: 'you set no salary range',
       });
     // Even on an unsure salary: the pass does not rest on it.
     expect(checkSalary(doc({ max: 1 }, 'unsure'), p, rates)).toMatchObject({
@@ -112,6 +112,94 @@ describe('checkSalary', () => {
       unsure: true,
       unsureField: 'salary',
     });
+  });
+});
+
+describe('checkSalary range', () => {
+  const range = (p: Partial<MatchProfile> = {}) =>
+    profile({ salaryMax: null, ...p });
+
+  it('passes when no range is set', () => {
+    const p = range({
+      salaryMin: null,
+      salaryCurrency: null,
+      salaryPeriod: null,
+    });
+    expect(checkSalary(doc({ max: 1 }), p, rates)).toMatchObject({
+      outcome: 'pass',
+      reason: 'you set no salary range',
+    });
+  });
+
+  it('uses the midpoint', () => {
+    const c = checkSalary(doc({ min: 60000, max: 100000 }), range(), rates);
+    expect(c.outcome).toBe('fail');
+    expect(c.reason).toContain('more than 10% below your minimum');
+    expect(c.detail).toMatchObject({ average: 80000, converted: 80000 });
+  });
+
+  it('uses a lone max or a lone min as the average', () => {
+    expect(
+      checkSalary(doc({ min: null, max: 95000 }), range(), rates).outcome,
+    ).toBe('unknown');
+    expect(
+      checkSalary(doc({ min: 95000, max: null }), range(), rates).outcome,
+    ).toBe('unknown');
+  });
+
+  it('max only: fails above 110%', () => {
+    const p = range({ salaryMin: null, salaryMax: 150000 });
+    const c = checkSalary(doc({ min: 170000, max: 190000 }), p, rates);
+    expect(c.outcome).toBe('fail');
+    expect(c.reason).toContain(
+      'more than 10% above your maximum 150000 USD per year',
+    );
+  });
+
+  it('max only: unknown between 100% and 110%', () => {
+    const p = range({ salaryMin: null, salaryMax: 150000 });
+    expect(checkSalary(doc({ max: 160000 }), p, rates).outcome).toBe('unknown');
+  });
+
+  it('inside the range passes, edges included', () => {
+    const p = range({ salaryMax: 150000 });
+    for (const max of [100000, 120000, 150000])
+      expect(checkSalary(doc({ max }), p, rates).outcome).toBe('pass');
+  });
+
+  it('shows the original pay when converting', () => {
+    const p = range({ salaryCurrency: 'EUR' });
+    const c = checkSalary(doc({ max: 50, period: 'hour' }), p, rates);
+    expect(c.reason).toContain('(50 USD per hour on average)');
+    expect(c.detail).toMatchObject({ average: 50 });
+    // 50/hour is about 104000 USD a year, 93600 EUR: within 10% below the minimum.
+    expect(c.outcome).toBe('unknown');
+  });
+
+  it('does not show the original pay when nothing converts', () => {
+    const c = checkSalary(doc({ max: 120000 }), range(), rates);
+    expect(c.reason).not.toContain('on average)');
+  });
+
+  it('unsure salary fail rests on salary', () => {
+    const c = checkSalary(doc({ max: 10 }, 'unsure'), range(), rates);
+    expect(c).toMatchObject({
+      outcome: 'fail',
+      unsure: true,
+      unsureField: 'salary',
+    });
+  });
+
+  it('keeps the unknown cases with a maximum set', () => {
+    const p = range({ salaryMax: 150000 });
+    for (const d of [
+      doc(null),
+      doc({}),
+      doc({ max: 0 }),
+      doc({ max: 1, currency: null }),
+      doc({ max: 1, currency: 'XXX' }),
+    ])
+      expect(checkSalary(d, p, rates).outcome).toBe('unknown');
   });
 });
 

@@ -342,6 +342,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
       ),
       skills: skills.get(p.id) ?? [],
       salaryMin: p.salaryMin,
+      salaryMax: p.salaryMax,
       salaryCurrency: p.salaryCurrency,
       salaryPeriod: p.salaryPeriod as MatchProfile['salaryPeriod'],
       acceptsAnyCurrency: p.acceptsAnyCurrency,
