@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '361c119a302e97a82b507f1feb71fcdddc495c3123c2725a663f99e8c51851ec',
+      '5e30113b9f34bf18f006931389f1df3040363ea784a1c410d801d92006e8ce30',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'd2c0683a66a49e3a43e3e189ba15ed97a453c2a4690fe099ab5df77eafa617f1',
+      'a02c166aa58d45df90ebc96bfd80f497bd21d14311be7528591252771275f150',
     );
   });
 
@@ -158,7 +158,8 @@ describe('postSystemPrompt', () => {
       'list of titles at one named employer',
       'not a funnel',
       'Never record a sure `junk`',
-      'A company the post describes but does not name ("a multinational e-commerce company headquartered in the UK") is no employer.',
+      'When the way to apply is such a mailbox, a company the post describes but does not name ("a multinational e-commerce company headquartered in the UK") counts as no employer.',
+      'A recruiter, job board or job platform that describes its client without naming it and gives an apply link or an address at its own domain stays `hiring`, as the third-party recruiter rule below says.',
     ])
       expect(head).toContain(sign);
     expect(head).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/);
@@ -676,8 +677,8 @@ describe('one role-kind rule', () => {
       'a lead whose duties are mostly leading engineers is `tech_lead`',
       'These kinds have their own rule; when the posting describes the work, the duties still decide:',
       "the role kind stays `sure` when they decide against the title's kind. A title such as",
-      'A "QA Engineer" title ("QA Engineer (Manual)") is `qa_engineer`, a software engineering role, even when the posting names no test automation and its duties are manual or exploratory testing: here the title decides.',
-      '("Web App Tester")',
+      'A tester or testing title without the word "Engineer" ("QA Tester", "QA / Software Testing Intern", "Web App Tester") whose posting names no test automation is `qa_manual`, not a software engineering role.',
+      'Only a title with the word "Engineer" ("QA Engineer (Manual)") is `qa_engineer` this way, a software engineering role, even when the posting names no test automation and its duties are manual or exploratory testing: here the title decides.',
     ])
       expect(SYSTEM_PROMPT).toContain(s);
   });
