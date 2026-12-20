@@ -187,7 +187,7 @@ These kinds have their own rule; when the posting describes the work, the duties
 
 - \`tech_lead\` is for a lead title with no kind word ("Technical Lead"); a lead title with a kind word takes that kind, as "Full Stack Tech Lead" does; but a lead whose duties are mostly leading engineers is \`tech_lead\`, even with a kind word in the title.
 - A title joining "AI/ML" is \`ai_engineer\`, unless its work or skills are training models (PyTorch, TensorFlow, MLOps): then \`ml_engineer\`.
-- A tester or "QA / Software Testing" role that names no test automation is \`qa_manual\`, not a software engineering role.
+- A tester or "QA / Software Testing" title that names no test automation is \`qa_manual\`, not a software engineering role ("Web App Tester"). A "QA Engineer" title ("Software QA Engineer") is \`qa_engineer\`, a software engineering role, even when the posting names no test automation and its duties are manual or exploratory testing: here the title decides.
 - A consultant or administrator of a product (Denodo, IBM MQ) is \`other\`, not a software engineering role, unless the posting says they build software.
 
 Hesitating between kinds of building software (backend, frontend, fullstack, mobile, AI, platform) is not unsure: pick the closest one, \`sure\`. A product role that also builds AI features, touches infrastructure or talks to customers keeps its main kind. Mark the role kind unsure only when the duties split between building software and a different kind of work and neither is clearly the larger share.
