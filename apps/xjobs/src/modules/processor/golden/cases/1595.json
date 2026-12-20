@@ -7,7 +7,9 @@
   "expected": {
     "openings": [
       {
-        "arrangements": ["onsite"],
+        "arrangements": [
+          "onsite"
+        ],
         "places": [
           {
             "kind": "city",
@@ -21,7 +23,9 @@
         }
       },
       {
-        "arrangements": ["remote"],
+        "arrangements": [
+          "remote"
+        ],
         "places": [],
         "scope": {
           "kind": "stated",
