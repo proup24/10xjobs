@@ -135,7 +135,7 @@ describe('the post golden set', () => {
     const checked = cases.flatMap((c) =>
       c.roles.filter((r) => r.locationCheck),
     );
-    expect(checked.length).toBe(15); // 11 table rows minus #168 (junk) + 5 parity
+    expect(checked.length).toBe(14); // 11 table rows minus #168 and #172 (junk) + 5 parity
     expect(checked.every((r) => r.reviewed === true)).toBe(true);
     expect(checked.filter((r) => r.locationCheck!.requireSure)).toHaveLength(2); // Kochi, and its parity twin
   });
@@ -144,7 +144,7 @@ describe('the post golden set', () => {
     const checked = cases.flatMap((c) =>
       c.roles.filter((r) => r.roleKindCheck),
     );
-    expect(checked.length).toBe(18); // owner list of 2026-12-20
+    expect(checked.length).toBe(17); // owner list of 2026-12-20, minus #172 (junk)
     for (const r of checked) {
       expect(r.facts.roleKind, r.title).toEqual(expect.any(String));
       expect(r.reviewed, r.title).toBe(true);
