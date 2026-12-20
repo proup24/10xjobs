@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '413b7bb4dfb565baedc2308e20b09593aa40070326d8cb7c217b5986c13b0286',
+      '657bf2d4de8ac5e43b1f615dcc780d1ae9cda3dc6af995346c66a858ebe898a8',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '6d8de1cae05eeb85251f3fac5a9c0f5fd797695727967131ada6360258dc08ac',
+      '26f73d7206e7d893450c6a4292c40c7b62592866b42af74c62d03622a8a925ea',
     );
   });
 
@@ -403,6 +403,12 @@ describe('one place rule', () => {
   it("reads hours named after a city as that city's offset", () => {
     expect(SYSTEM_PROMPT).toContain('"Dubai hours"');
     expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"'); // still sets nothing
+    expect(SYSTEM_PROMPT).toContain(
+      "take that city's offset and set no place",
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'A line that names no zone, country or city ("overlap with the client\'s team") sets no time zone',
+    );
   });
 
   it('places a role by offices in two or more countries', () => {
@@ -656,6 +662,14 @@ describe('one role-kind rule', () => {
     expect(SYSTEM_PROMPT).toContain('"Forward Deployed Engineer"');
     expect(SYSTEM_PROMPT).toContain('"AI Engineering Backend Senior"');
     expect(SYSTEM_PROMPT).toContain('"Full Stack Tech Lead"');
+    for (const s of [
+      'the duties decide, not the title',
+      'a kind word in the title decides',
+      'a lead whose duties are mostly leading engineers is `tech_lead`',
+      'These kinds have their own rule; when the posting describes the work, the duties still decide:',
+      "When the duties decide against the title's kind, the role kind is still `sure`.",
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
   });
   it.each([
     ['tech lead', '"Technical Lead"'],
