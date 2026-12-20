@@ -47,6 +47,7 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 23  | [Dismissal report](23-dismissal-report.md)                                     | Ops     | Idea                                                                                  |
 | 24  | [Pause after ticks](24-pause-after-ticks.md)                                   | Harvest | Building                                                                              |
 | 25  | [Stack reading](25-stack-reading.md)                                           | Enrich  | Building: matcher PR #254, reading PR #255                                            |
+| 27  | [Listing facts wrapper checks](27-listing-facts-wrapper-checks.md)             | Ops     | Planned for Monday 2026-12-21 (PR 266)                                                |
 
 ## Follow-ups from slice 02
 
