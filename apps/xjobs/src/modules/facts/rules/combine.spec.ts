@@ -988,6 +988,12 @@ describe('combineFacts', () => {
       const { facts } = combine(withSalary('CAD', [toronto]), listing());
       expect(facts.salary.confidence).toBe('sure');
     });
+    it('a marker in the quote keeps the salary sure', () => {
+      const d = withSalary('USD', [toronto]);
+      d.salary.quote = 'C$100k';
+      const { facts } = combine(d, listing());
+      expect(facts.salary.confidence).toBe('sure');
+    });
     it('bare $ on a US job stays sure', () => {
       const us: Opening['places'][number] = {
         kind: 'country',

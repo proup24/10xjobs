@@ -25,7 +25,18 @@ const city = (countryCode: string | null): Place => ({
 });
 
 describe('hasBareDollar', () => {
-  it.each(['$120k–$150k', '$50/hr'])('is true for %s', (q) => {
+  it.each([
+    '$120k–$150k',
+    '$50/hr',
+    '$100k all-inclusive',
+    '$150k, top of range',
+    '$105–$114/hr on W2, All-Inclusive',
+    'Expected Salary (all locations): $134,700',
+    '120k$',
+    '80K$–100K$',
+    // Suffix form "$US" is deliberately bare: it errs toward review.
+    '$US 120k',
+  ])('is true for %s', (q) => {
     expect(hasBareDollar(q)).toBe(true);
   });
   it.each([
@@ -39,6 +50,7 @@ describe('hasBareDollar', () => {
     'HK$',
     'MX$',
     '$120k CAD',
+    '$120k cad',
     '120,000 USD ($)',
     '€70k',
     '',

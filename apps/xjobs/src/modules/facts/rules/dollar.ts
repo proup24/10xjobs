@@ -1,9 +1,15 @@
 import type { FactOpening } from '../schema/facts';
 import { ISO_4217 } from './currency';
 
-/** A letter run directly before `$`: US$, C$, CA$, A$, AU$, NZ$, S$, HK$, MX$. */
-const PREFIXED_DOLLAR = /\p{L}\$/u;
-const CODE_WORD = /\b[A-Za-z]{3}\b/g;
+/**
+ * A letter run directly before `$`: US$, C$, CA$, A$, AU$, NZ$, S$, HK$, MX$.
+ * It must not follow a digit or a letter: "120k$" is an amount suffix.
+ */
+const PREFIXED_DOLLAR = /(?:^|[^\p{L}\d])\p{L}{1,3}\$/u;
+/** ISO codes count in upper case only: "all" and "top" are words, ALL and TOP are codes. */
+const CODE_WORD = /\b[A-Z]{3}\b/g;
+/** Codes people write in lower case after an amount. */
+const LOWER_CODE = /\b(?:usd|cad|aud|nzd|sgd|hkd|mxn)\b/i;
 
 /**
  * True when the quote holds a `$` and no currency marker: no ISO 4217 code as a
@@ -13,8 +19,9 @@ const CODE_WORD = /\b[A-Za-z]{3}\b/g;
 export function hasBareDollar(quote: string): boolean {
   if (!quote.includes('$')) return false;
   if (PREFIXED_DOLLAR.test(quote)) return false;
+  if (LOWER_CODE.test(quote)) return false;
   for (const word of quote.match(CODE_WORD) ?? [])
-    if (ISO_4217.has(word.toUpperCase())) return false;
+    if (ISO_4217.has(word)) return false;
   return true;
 }
 
