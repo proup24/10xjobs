@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database';
+import { RATES_MAX_AGE_DAYS } from './config/rates.config';
 
 const TEXT = 'pg/text@1';
 const NUM = 'pg/float8@1';
 
 /** Every read and write of the exchange rates table. */
 export abstract class RatesRepository {
-  /** Per-USD rates by currency code. */
+  /** Per-USD rates by currency code, leaving out rates older than the max age. */
   abstract all(): Promise<Map<string, number>>;
   /** Inserts or replaces the given per-USD rates and stamps them fetched now. */
   abstract upsertMany(rates: ReadonlyMap<string, number>): Promise<void>;
@@ -21,7 +22,8 @@ export class PrismaRatesRepository extends RatesRepository {
   async all(): Promise<Map<string, number>> {
     const { raw } = this.database.db;
     const rows = await this.database.db.query(
-      raw.sql`SELECT currency, "perUsd"::float8 AS "perUsd" FROM exchange_rates`
+      raw.sql`SELECT currency, "perUsd"::float8 AS "perUsd" FROM exchange_rates
+            WHERE "fetchedAt" > now() - make_interval(days => ${RATES_MAX_AGE_DAYS}::int)`
         .returnsRow({ currency: TEXT, perUsd: NUM })
         .build(),
     );

@@ -58,6 +58,14 @@ export class RatesService {
       this.logger.warn(
         `Rates refresh failed, keeping the last rates: ${error instanceof Error ? error.message : String(error)}`,
       );
+      try {
+        if ((await this.repo.all()).size === 0)
+          this.logger.warn(
+            'Rates refresh failed and no exchange rate is newer than 7 days: salary checks across currencies stay unknown',
+          );
+      } catch {
+        // the refresh never throws, even when the table cannot be read
+      }
       return { updated: 0 };
     }
   }
