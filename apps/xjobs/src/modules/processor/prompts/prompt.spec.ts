@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      'cb13ffc901a11b0a138cc781e02799a076a77c334a134af04f44e744713e912e',
+      '4eeb20e73ddf6055d480fdd3f2c8e769ef7a7c854617f5b1cde3707e8be11804',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '5d92ec3fe9d80881775d98e6d9b893fff4994adf2e303304e898d3d37d518b41',
+      '143b11e16f074aa189d0f48dd7eb5917bd09ff3ecb88c852d29877c8c0d58a0f',
     );
   });
 
@@ -696,6 +696,9 @@ describe('one role-kind rule', () => {
       '"Machine Learning Engineer"',
       '"Generative AI Engineer"',
       'names neither model-training nor LLM skills stays `ai_engineer`',
+      'the larger share of the skills decides: mostly model-training skills make it `ml_engineer`, mostly LLM-application skills `ai_engineer`',
+      'OpenAI or Anthropic APIs, LangChain, LangGraph, vector stores',
+      'An even split between `ml_engineer` and `ai_engineer` is still `sure`',
     ])
       expect(SYSTEM_PROMPT).toContain(s);
     expect(SYSTEM_PROMPT).not.toContain(
