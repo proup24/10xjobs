@@ -3,7 +3,12 @@
 import { useId } from 'react';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import {
+  Field,
+  FieldError,
+  FieldDescription,
+  FieldLabel,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Picker, type PickerOption } from '@/components/ui/picker';
 import {
@@ -17,9 +22,10 @@ import type { TermsAnswers } from '@/lib/setup/answers';
 
 export type SalaryPeriod = NonNullable<TermsAnswers['salary']>['period'];
 
-/** The salary as the form holds it; null while collapsed (no minimum salary). */
+/** The salary as the form holds it; null while collapsed (no salary range). */
 export type SalaryDraft = {
   min: string;
+  max: string;
   currency: string | null;
   period: SalaryPeriod | null;
 } | null;
@@ -39,7 +45,7 @@ type Props = {
   errors?: Record<string, string>;
 };
 
-/** Optional minimum salary: collapsed under a button; open, an amount, a currency and a period. */
+/** Optional salary range: collapsed under a button; open, a minimum and a maximum, a currency and a period. */
 export function SalaryFields({
   value,
   onChange,
@@ -53,22 +59,24 @@ export function SalaryFields({
         type="button"
         variant="dashed"
         className="self-start"
-        onClick={() => onChange({ min: '', currency: null, period: null })}
+        onClick={() =>
+          onChange({ max: '', min: '', currency: null, period: null })
+        }
       >
         <PlusIcon />
-        Add a minimum salary
+        Add a salary range
       </Button>
     );
   }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">Minimum salary</span>
+        <span className="text-sm font-medium">Salary range</span>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          aria-label="Remove minimum salary"
+          aria-label="Remove salary range"
           onClick={() => onChange(null)}
         >
           <XIcon />
@@ -76,7 +84,7 @@ export function SalaryFields({
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <Field invalid={Boolean(errors['salary.min'])} className="sm:w-40">
-          <FieldLabel htmlFor={`${ids}-min`}>Amount</FieldLabel>
+          <FieldLabel htmlFor={`${ids}-min`}>Minimum</FieldLabel>
           <Input
             id={`${ids}-min`}
             type="number"
@@ -87,6 +95,23 @@ export function SalaryFields({
             onChange={(e) => onChange({ ...value, min: e.target.value })}
           />
           <FieldError>{errors['salary.min']}</FieldError>
+        </Field>
+        <Field invalid={Boolean(errors['salary.max'])} className="sm:w-40">
+          <FieldLabel htmlFor={`${ids}-max`}>Maximum</FieldLabel>
+          <Input
+            id={`${ids}-max`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={value.max}
+            onChange={(e) => onChange({ ...value, max: e.target.value })}
+          />
+          <FieldDescription>
+            Jobs paying well above this are left out. Leave it empty for no
+            limit.
+          </FieldDescription>
+          <FieldError>{errors['salary.max']}</FieldError>
         </Field>
         <Field
           invalid={Boolean(errors['salary.currency'])}

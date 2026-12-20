@@ -197,7 +197,8 @@ function livingLine(
 
 const toSalaryDraft = (salary: TermsAnswers['salary']): SalaryDraft =>
   salary && {
-    min: String(salary.min),
+    min: salary.min === null ? '' : String(salary.min),
+    max: salary.max === null ? '' : String(salary.max),
     currency: salary.currency,
     period: salary.period,
   };
@@ -290,7 +291,8 @@ export function TermsForm({
       engagements,
       noticePeriodDays: notice ?? -1,
       salary: salary && {
-        min: salary.min.trim() === '' ? 0 : Number(salary.min),
+        min: salary.min.trim() === '' ? null : Number(salary.min),
+        max: salary.max.trim() === '' ? null : Number(salary.max),
         currency: salary.currency ?? '',
         period: salary.period ?? 'year',
       },
@@ -303,7 +305,6 @@ export function TermsForm({
     if (tz.min === null) found.timezoneMin = 'Pick a UTC offset';
     if (tz.max === null) found.timezoneMax = 'Pick a UTC offset';
     if (salary) {
-      if (salary.min.trim() === '') found['salary.min'] = 'Enter an amount';
       if (salary.currency === null)
         found['salary.currency'] = 'Pick a currency';
       if (salary.period === null) found['salary.period'] = 'Pick a period';

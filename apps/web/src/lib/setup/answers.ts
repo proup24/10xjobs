@@ -244,6 +244,12 @@ export const remoteAlsoOkPlaceSchema = z.object({
 
 export const MAX_REMOTE_ALSO_OK = 20;
 
+const salaryAmount = z
+  .number()
+  .int('Use a whole amount')
+  .positive('Use an amount above 0')
+  .nullable();
+
 /** Step 4's shape alone; `termsSchema` adds the rules. */
 export const termsShape = z.object({
   places: z.array(placeRowShape),
@@ -256,10 +262,8 @@ export const termsShape = z.object({
   noticePeriodDays: z.number().int(),
   salary: z
     .object({
-      min: z
-        .number()
-        .int('Use a whole amount')
-        .positive('Use an amount above 0'),
+      min: salaryAmount,
+      max: salaryAmount,
       currency,
       period: z.enum(['hour', 'day', 'month', 'year']),
     })
@@ -271,6 +275,22 @@ export const termsShape = z.object({
 export type TermsAnswers = z.infer<typeof termsShape>;
 
 export const termsSchema = termsShape.superRefine((t, ctx) => {
+  if (t.salary) {
+    const { min, max } = t.salary;
+    if (min === null && max === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['salary', 'min'],
+        message: 'Enter a minimum, a maximum or both',
+      });
+    } else if (min !== null && max !== null && max < min) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['salary', 'max'],
+        message: "The maximum can't be below the minimum",
+      });
+    }
+  }
   const dupes = new Set(repeats(t.places, (r) => placeKey(r.place)));
   t.places.forEach((row, i) => {
     if (!row.hybrid && !row.onsite) {

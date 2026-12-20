@@ -98,7 +98,7 @@ const terms: TermsAnswers = {
   contractTypes: ['full_time'],
   engagements: ['employee'],
   noticePeriodDays: 30,
-  salary: { min: 80_000, currency: 'EUR', period: 'year' },
+  salary: { min: 80_000, max: null, currency: 'EUR', period: 'year' },
   acceptsAnyCurrency: false,
   acceptedCurrencies: ['EUR'],
 };
@@ -216,7 +216,7 @@ describe('Review', () => {
     expect(t.getByText('Full Time')).toBeTruthy();
     expect(t.getByText('Employee')).toBeTruthy();
     expect(t.getByText('1 month')).toBeTruthy();
-    expect(t.getByText('€80,000 per year')).toBeTruthy();
+    expect(t.getByText('At least €80,000 per year')).toBeTruthy();
     expect(t.getByText('Euro')).toBeTruthy();
 
     const r = within(card('Resume'));
@@ -225,6 +225,17 @@ describe('Review', () => {
     for (const code of ['backend_engineer', 'full_time', 'FR', CITY]) {
       expect(screen.queryByText(new RegExp(code))).toBeNull();
     }
+  });
+
+  it.each([
+    [{ min: 100_000, max: null }, 'At least €100,000 per year'],
+    [{ min: null, max: 150_000 }, 'At most €150,000 per year'],
+    [{ min: 100_000, max: 150_000 }, '€100,000–€150,000 per year'],
+  ])('shows the salary range %j', (amounts, text) => {
+    setup({ salary: { ...amounts, currency: 'EUR', period: 'year' } });
+    const t = within(card('Location and terms'));
+    expect(t.getByText('Salary range')).toBeTruthy();
+    expect(t.getByText(text)).toBeTruthy();
   });
 
   it('lists posts in other languages', () => {
@@ -300,7 +311,7 @@ describe('Review', () => {
       ),
     ).toBeTruthy();
     const t = within(card('Location and terms'));
-    expect(t.getByText('No minimum')).toBeTruthy();
+    expect(t.getByText('No range')).toBeTruthy();
     expect(t.getByText('Any currency')).toBeTruthy();
     expect(within(card('About you')).queryByText('Phone')).toBeNull();
   });
