@@ -1,6 +1,6 @@
 /**
  * Checks that no stored match decision is out of date or wrong without an
- * explanation. Read-only: its database connection refuses writes.
+ * explanation. Runs in one READ ONLY transaction.
  *
  *   pnpm --filter @xjobs/xjobs db:match-check -- [--recompute <n>]
  *
@@ -18,7 +18,8 @@ import { Logger } from '@nestjs/common';
 import { assertLocalDatabase, captureRemoteOptIn } from '@xjobs/database/env';
 import { loadDatabaseEnvironment, toDatabaseConfig } from 'src/config';
 import {
-  createReadOnlyDatabaseClient,
+  createDatabaseClient,
+  type DatabaseClient,
   type DatabaseService,
 } from 'src/database';
 import { PrismaPlaceVocabularyRepository } from 'src/modules/facts/places/place-vocabulary.repository';
@@ -30,6 +31,7 @@ import {
   MatchCheckService,
   type CheckReport,
 } from 'src/modules/matcher/check/match-check.service';
+import { inReadOnlyTransaction } from 'src/modules/matcher/check/read-only';
 import { PrismaMatcherRepository } from 'src/modules/matcher/repositories/matcher.repository';
 import { MatcherService } from 'src/modules/matcher/services/matcher.service';
 import { PrismaRatesRepository } from 'src/modules/rates/rates.repository';
@@ -41,21 +43,37 @@ const MAX_LINES = 50;
 const matcherRepository = (database: DatabaseService) =>
   new PrismaMatcherRepository(database, new PrismaRatesRepository(database));
 
-export const createMatcher = (database: DatabaseService): MatcherService =>
+/** A matcher that reads the time from `now` everywhere. */
+export const createMatcher = (
+  database: DatabaseService,
+  now: () => Date,
+): MatcherService =>
   new MatcherService(
     matcherRepository(database),
     new FactsService(
       new PrismaFactsRepository(database),
       new PrismaPlaceVocabularyRepository(database),
+      now,
     ),
+    () => now().getTime(),
   );
 
+/** `now`: the time SQL's `now()` gives on `database`, so both agree on what has expired. */
 export const createMatchCheck = (
   database: DatabaseService,
+  now: Date,
 ): MatchCheckService =>
   new MatchCheckService(
     new PrismaMatchCheckRepository(database, matcherRepository(database)),
-    () => createMatcher(database),
+    () => createMatcher(database, () => now),
+  );
+
+export const checkMatches = (
+  db: DatabaseClient,
+  opts: { recompute: number },
+): Promise<CheckReport> =>
+  inReadOnlyTransaction(db, (database, now) =>
+    createMatchCheck(database, now).run(opts),
   );
 
 /** One line per finding, then the summary. `asked`: the `--recompute` number. */
@@ -116,14 +134,9 @@ async function main(): Promise<void> {
   }
   const databaseEnv = loadDatabaseEnvironment();
   assertLocalDatabase({ DATABASE_URL: databaseEnv.DATABASE_URL }, optIn);
-  const db = createReadOnlyDatabaseClient(
-    toDatabaseConfig(databaseEnv),
-    logger,
-  );
+  const db = createDatabaseClient(toDatabaseConfig(databaseEnv), logger);
   try {
-    // The services only read `db` from the database service.
-    const check = createMatchCheck({ db } as DatabaseService);
-    const report = await check.run({ recompute });
+    const report = await checkMatches(db, { recompute });
     for (const line of formatReport(report, recompute)) logger.log(line);
     if (!isClean(report)) process.exitCode = 1;
   } finally {

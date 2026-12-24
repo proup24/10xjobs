@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   createDatabaseClient,
-  createReadOnlyDatabaseClient,
   type DatabaseClient,
   processorListsSeed,
 } from '@xjobs/database';
@@ -10,8 +9,16 @@ import type { SeedEnvironmentVariables } from 'src/config';
 import type { DatabaseService } from 'src/database';
 import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
-import { createMatchCheck, createMatcher } from 'src/scripts/match-check';
-import { isClean, type MatchCheckService } from './match-check.service';
+import { PrismaRatesRepository } from 'src/modules/rates/rates.repository';
+import {
+  checkMatches,
+  createMatchCheck,
+  createMatcher,
+} from 'src/scripts/match-check';
+import { PrismaMatcherRepository } from '../repositories/matcher.repository';
+import { PrismaMatchCheckRepository } from './match-check.repository';
+import { isClean, MatchCheckService } from './match-check.service';
+import { inReadOnlyTransaction } from './read-only';
 
 /**
  * Needs PROCESSOR_TEST_DATABASE_URL: a disposable `processor_test` database on
@@ -22,8 +29,20 @@ const t0 = new Date('2026-11-01T08:00:00Z');
 
 describe.skipIf(!url)('match check in PostgreSQL', () => {
   let db: DatabaseClient;
-  let readOnly: DatabaseClient;
-  let check: MatchCheckService;
+  const config = {
+    url: url!,
+    connectionTimeoutMs: 3000,
+    idleTimeoutMs: 1000,
+    slowQueryMs: 60000,
+    logQueries: false,
+  };
+  /** The command, on `db`. */
+  const check = {
+    run: (opts: { recompute: number }) => checkMatches(db, opts),
+  };
+  /** The engine's matcher, on the real clock. */
+  const engine = () =>
+    createMatcher({ db } as DatabaseService, () => new Date());
 
   /** Runs statements in one transaction; with `quietly`, no trigger sees them. */
   async function run(statements: string[], quietly = false): Promise<void> {
@@ -199,7 +218,7 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
   async function decided() {
     const p = await profile();
     const jobId = await job();
-    await createMatcher({ db } as DatabaseService).matchJob(jobId);
+    await engine().matchJob(jobId);
     await settle();
     return { p, jobId };
   }
@@ -233,16 +252,7 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
       target.pathname !== '/processor_test'
     )
       throw new Error('Use a disposable localhost processor_test database');
-    const config = {
-      url: url!,
-      connectionTimeoutMs: 3000,
-      idleTimeoutMs: 1000,
-      slowQueryMs: 60000,
-      logQueries: false,
-    };
     db = createDatabaseClient(config);
-    readOnly = createReadOnlyDatabaseClient(config);
-    check = createMatchCheck({ db: readOnly } as DatabaseService);
     await run([
       `TRUNCATE processing_attempts, job_extractions, cities, region_countries, tech_tags, regions, countries, role_kinds, seniorities, arrangements, contract_types, engagements, junk_flags CASCADE`,
     ]);
@@ -254,7 +264,6 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
     ]);
   }, 120_000);
   afterAll(async () => {
-    await readOnly?.close();
     await db?.close();
   });
   beforeEach(async () => {
@@ -395,7 +404,7 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
     it('takes at most n jobs', async () => {
       await decided();
       const second = await job();
-      await createMatcher({ db } as DatabaseService).matchJob(second);
+      await engine().matchJob(second);
       await settle();
       expect((await check.run({ recompute: 1 })).recomputed).toBe(1);
       expect((await check.run({ recompute: 10 })).recomputed).toBe(2);
@@ -469,26 +478,105 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
     expect(await state()).toEqual(before);
   });
 
-  it("refuses a write through the command's client, on every connection it opens", async () => {
-    const write = () =>
-      readOnly.execute(
-        readOnly.raw.sql`DELETE FROM match_requests`.affectedCount().build(),
+  describe('its transaction', () => {
+    const write = async (database: DatabaseService) =>
+      await database.db.query(
+        database.db.raw.sql`DELETE FROM match_requests RETURNING id`
+          .returnsRow({ id: 'pg/uuid@1' })
+          .build(),
       );
-    await expect(write()).rejects.toThrow(/read-only/);
-    await expect(
-      readOnly.transaction((tx) =>
-        tx.execute(
-          tx.raw.sql`DELETE FROM match_requests`.affectedCount().build(),
-        ),
-      ),
-    ).rejects.toThrow(/read-only/);
-    // The server drops the connection; the next one is read-only too.
-    const [backend] = await readOnly.query(
-      readOnly.raw.sql`SELECT pg_backend_pid()::text AS v`
-        .returnsRow({ v: 'pg/text@1' })
-        .build(),
-    );
-    await run([`SELECT pg_terminate_backend(${String(backend.v)})`]);
-    await expect(write()).rejects.toThrow(/read-only/);
+    const flip = `UPDATE job_matches SET outcome = CASE outcome WHEN 'rejected' THEN 'qualified' ELSE 'rejected' END, "decidedAt" = now()`;
+
+    it('refuses a write', async () => {
+      await expect(inReadOnlyTransaction(db, write)).rejects.toThrow(
+        /read-only/,
+      );
+    });
+
+    it('leaves the connection writable after it ends or fails halfway', async () => {
+      const single = createDatabaseClient(config);
+      const state = async () => {
+        const [row] = await single.query(
+          single.raw.sql`SELECT pg_backend_pid()::text AS pid,
+              current_setting('default_transaction_read_only') AS ro`
+            .returnsRow({ pid: 'pg/text@1', ro: 'pg/text@1' })
+            .build(),
+        );
+        return row;
+      };
+      try {
+        const before = await state();
+        expect(before.ro).toBe('off');
+        await checkMatches(single, { recompute: 5 });
+        // The same connection (pid) as the check used, writable.
+        expect(await state()).toEqual(before);
+        await expect(inReadOnlyTransaction(single, write)).rejects.toThrow();
+        expect(await state()).toEqual(before);
+      } finally {
+        await single.close();
+      }
+    });
+
+    it('sees a decision the engine saved during the run', async () => {
+      await decided();
+      await run([flip]);
+      const report = await inReadOnlyTransaction(db, (database, now) => {
+        const real = createMatcher(database, () => now);
+        return new MatchCheckService(
+          new PrismaMatchCheckRepository(
+            database,
+            new PrismaMatcherRepository(
+              database,
+              new PrismaRatesRepository(database),
+            ),
+          ),
+          () => ({
+            preview: async (id) => {
+              await engine().matchJob(id, { force: true });
+              return real.preview(id);
+            },
+          }),
+        ).run({ recompute: 5 });
+      });
+      expect(report).toMatchObject({ recomputed: 1, differences: [] });
+    });
+
+    it('counts a change made during the run as recent', async () => {
+      const { jobId } = await decided();
+      const report = await inReadOnlyTransaction(db, async (database, now) => {
+        await run([
+          `UPDATE normalized_jobs SET location = 'Paris, France', "updatedAt" = now() WHERE id = '${jobId}'`,
+          `DELETE FROM match_requests`,
+        ]);
+        return createMatchCheck(database, now).run({ recompute: 5 });
+      });
+      expect(report).toMatchObject({ stale: [], recomputed: 0 });
+    });
+
+    it('is quiet for a listing that expires during the run', async () => {
+      const { jobId } = await decided();
+      await run([
+        `UPDATE normalized_jobs SET "expiresAt" = clock_timestamp() + interval '1 second'`,
+      ]);
+      const [preview, report] = await inReadOnlyTransaction(
+        db,
+        async (database, now) => {
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          const open = await createMatcher(database, () => now).preview(jobId);
+          // Matched once more by hand, its facts now say closed.
+          await engine().matchJob(jobId, { force: true });
+          return [
+            open,
+            await createMatchCheck(database, now).run({ recompute: 5 }),
+          ] as const;
+        },
+      );
+      expect(preview).not.toBeNull();
+      expect(report).toMatchObject({
+        stale: [],
+        recomputed: 0,
+        differences: [],
+      });
+    });
   });
 });

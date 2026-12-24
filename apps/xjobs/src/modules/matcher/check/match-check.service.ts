@@ -61,7 +61,7 @@ export class MatchCheckService {
   }
 
   /**
-   * The engine keeps working meanwhile. So a difference is reported only when a matcher with a
+   * The engine keeps working meanwhile, and each read sees what it has saved by then. So a difference is reported only when a matcher with a
    * fresh vocabulary finds it too, and the stored job is still current and the same after it.
    */
   private async compare(

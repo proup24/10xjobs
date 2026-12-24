@@ -59,7 +59,10 @@ const JSONB = 'pg/jsonb@1';
 
 type Raw = DatabaseTransaction['raw'];
 
-/** The moment before which a change is no longer recent. */
+/**
+ * The moment before which a change is no longer recent. `now()` is when the check's transaction
+ * started, so every change made while it runs is recent.
+ */
 const graceStart = (raw: Raw) =>
   raw.sql`(now() - make_interval(mins => ${GRACE_MINUTES}::int))`.returns(
     'pg/timestamptz-date@1',
@@ -71,10 +74,18 @@ const UNEXPLAINED = (raw: Raw) =>
     SELECT 1 FROM match_requests r WHERE r."failedAt" IS NULL
       AND (r."jobId" = j.id OR r.kind = 'all')))`.returns(BOOL);
 
-/** The job `j`, joined with its extraction `e` and facts `f`, can be computed again and compared. */
+/**
+ * The job `j`, joined with its extraction `e` and facts `f`, can be computed again and compared.
+ * A post's new verdict or author does not make its roles stale; it asks for them with "force".
+ * A job that expired since the transaction started is left out by the real clock: the engine
+ * may have stored it as closed by now.
+ *
+ * A CASE, not NOT: from a NOT over these ORs Postgres expects one row, and then reads every
+ * extraction for each job (50 times slower on 11,000 jobs). It does not look into a CASE.
+ */
 const COMPARABLE = (raw: Raw) =>
-  // A post's new verdict or author does not make its roles stale; it asks for them with "force".
-  raw.sql`(${matchable(raw)} AND ${notExpired(raw)} AND NOT ${OUT_OF_DATE(raw)}
+  raw.sql`(${matchable(raw)} AND ${notExpired(raw)} AND CASE WHEN ${OUT_OF_DATE(raw)} THEN false ELSE true END
+    AND (j."expiresAt" IS NULL OR j."expiresAt" > clock_timestamp())
     AND NOT EXISTS (
       SELECT 1 FROM match_requests r WHERE r."jobId" = j.id AND r.force
         AND r."failedAt" IS NULL AND r."updatedAt" >= ${graceStart(raw)}))`.returns(
