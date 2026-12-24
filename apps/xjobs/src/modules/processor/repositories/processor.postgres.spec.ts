@@ -2048,9 +2048,13 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
         { name: 'Paris', countryCode: 'FR' },
       ]);
       expect(await vocab.listProposedCities()).toHaveLength(2);
-      expect(await vocab.approveCity(ids.get('Berlin|DE')!)).toBe(true);
-      expect(await vocab.rejectCity(ids.get('Berlin|DE')!)).toBe(false);
-      expect(await vocab.rejectCity(ids.get('Paris|FR')!)).toBe(true);
+      const done = { changed: true, affectedJobs: 0 };
+      expect(await vocab.approveCity(ids.get('Berlin|DE')!)).toEqual(done);
+      expect(await vocab.rejectCity(ids.get('Berlin|DE')!)).toEqual({
+        changed: false,
+        affectedJobs: 0,
+      });
+      expect(await vocab.rejectCity(ids.get('Paris|FR')!)).toEqual(done);
       expect(await vocab.listProposedCities()).toHaveLength(0);
       const berlin = await db.orm.public.City.where({
         id: ids.get('Berlin|DE')!,
@@ -2071,10 +2075,103 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
         ...extraction(jobId),
         cityIds: [lyon],
       });
-      expect(await vocab.rejectCity(lyon)).toBe(false);
+      expect(await vocab.rejectCity(lyon)).toEqual({
+        changed: false,
+        affectedJobs: 0,
+      });
       expect(
         await db.orm.public.City.where({ id: lyon }).first(),
       ).not.toBeNull();
+    });
+
+    describe('a city change and the jobs of its country', () => {
+      /** A job in the matched set, listed in France, with facts and no request. */
+      async function matchedJob(): Promise<string> {
+        const jobId = await job({
+          countryCode: 'FR',
+          processingStatus: 'processed',
+          firstSeenAt: new Date(),
+        });
+        const id = await repo.saveExtraction(extraction(jobId));
+        await db.orm.public.NormalizedJob.where({ id: jobId }).updateAll({
+          currentExtractionId: id,
+        });
+        await db.execute(
+          db.raw.sql`INSERT INTO job_facts
+              ("jobId", "extractionId", "factsVersion", "factsHash", facts, closed,
+               "builtAt", "createdAt", "updatedAt")
+            VALUES (${jobId}::uuid, ${id}::uuid, 1, 'h', '{"openings":[]}'::jsonb, false,
+              now(), now(), now())`
+            .affectedCount()
+            .build(),
+        );
+        await sql`DELETE FROM match_requests`;
+        return jobId;
+      }
+
+      async function lyon(): Promise<string> {
+        const ids = await vocab.upsertCities([
+          { name: 'Lyon', countryCode: 'FR' },
+        ]);
+        return ids.get('Lyon|FR')!;
+      }
+
+      const requests = () =>
+        db.query(
+          db.raw.sql`SELECT "jobId", reason FROM match_requests`
+            .returnsRow({ jobId: 'pg/uuid@1', reason: 'pg/text@1' })
+            .build(),
+        );
+
+      it('approve, alias and reject each raise them, and a job in the set gets a line', async () => {
+        const jobId = await matchedJob();
+        const city = await lyon();
+        const other = (
+          await vocab.upsertCities([{ name: 'Nice', countryCode: 'FR' }])
+        ).get('Nice|FR')!;
+        for (const [n, change] of [
+          () => vocab.approveCity(city),
+          () => vocab.aliasCity(city, 'Lion'),
+          () => vocab.rejectCity(other),
+        ].entries()) {
+          await sql`DELETE FROM match_requests`;
+          expect(await change()).toEqual({ changed: true, affectedJobs: 1 });
+          expect((await jobRow(jobId)).factsInputVersion).toBe(n + 1);
+          expect(await requests()).toEqual([{ jobId, reason: 'job_changed' }]);
+        }
+      });
+
+      it('an alias that adds nothing touches no job', async () => {
+        const jobId = await matchedJob();
+        const city = await lyon();
+        await vocab.approveCity(city);
+        const before = (await jobRow(jobId)).factsInputVersion;
+        await sql`DELETE FROM match_requests`;
+        expect(await vocab.aliasCity(city, 'LYON')).toEqual({
+          changed: true,
+          affectedJobs: 0,
+        });
+        expect((await jobRow(jobId)).factsInputVersion).toBe(before);
+        expect(await requests()).toEqual([]);
+      });
+
+      it("approving a city raises its country's jobs in the same transaction", async () => {
+        const jobId = await matchedJob();
+        const city = await lyon();
+        await sql`CREATE FUNCTION public.fail_bump() RETURNS trigger LANGUAGE plpgsql
+          AS $$ BEGIN RAISE EXCEPTION 'bump failed'; END $$`;
+        try {
+          await sql`CREATE TRIGGER fail_bump BEFORE UPDATE ON public.normalized_jobs
+            FOR EACH ROW EXECUTE FUNCTION public.fail_bump()`;
+          await expect(vocab.approveCity(city)).rejects.toThrow('bump failed');
+        } finally {
+          await sql`DROP FUNCTION public.fail_bump() CASCADE`;
+        }
+        expect(
+          await db.orm.public.City.where({ id: city }).first(),
+        ).toMatchObject({ status: 'proposed', approvedAt: null });
+        expect((await jobRow(jobId)).factsInputVersion).toBe(0);
+      });
     });
   });
 });

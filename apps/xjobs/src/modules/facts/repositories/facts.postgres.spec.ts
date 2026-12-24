@@ -12,6 +12,7 @@ import { listingFacts } from '../rules/listing';
 import { hashFacts } from '../services/facts.service';
 import { FACTS_VERSION } from '../config/facts.config';
 import { PrismaFactsRepository, type SavedFacts } from './facts.repository';
+import { bumpCountryJobs } from './country-jobs';
 import { STALE_FACTS } from 'src/modules/matcher/repositories/staleness.sql';
 
 /**
@@ -153,6 +154,36 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     };
   }
 
+  async function counters(): Promise<
+    Map<string, { version: number; updatedAt: Date }>
+  > {
+    const rows = await db.orm.public.NormalizedJob.all();
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        { version: r.factsInputVersion, updatedAt: r.updatedAt },
+      ]),
+    );
+  }
+
+  /** Runs the bump: the jobs whose counter rose by one, and how many it says it raised. */
+  async function bump(countryCode: string) {
+    const before = await counters();
+    const count = await db.transaction((tx) =>
+      bumpCountryJobs(tx, countryCode),
+    );
+    const after = await counters();
+    const raised: string[] = [];
+    for (const [id, row] of after) {
+      const old = before.get(id)!;
+      expect(row.updatedAt).toEqual(old.updatedAt);
+      if (row.version === old.version) continue;
+      expect(row.version).toBe(old.version + 1);
+      raised.push(id);
+    }
+    return { count, raised: raised.sort() };
+  }
+
   beforeAll(async () => {
     const target = new URL(url!);
     if (
@@ -227,7 +258,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect((await repo.loadInputs(j.jobId))?.listing.places).toEqual(places);
   });
 
-  it('markStale also marks a job one of whose places is in the country', async () => {
+  it('bumpCountryJobs also raises a job one of whose places is in the country', async () => {
     const listed = await job({ countryCode: 'DE' });
     const elsewhere = await job({ countryCode: 'DE' });
     for (const j of [listed, elsewhere]) await repo.save(saved(j));
@@ -240,13 +271,10 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       );
     await setPlaces(listed, ['DE', 'FR']);
     await setPlaces(elsewhere, ['DE', 'US']);
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(1);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId)).toEqual([listed.jobId]);
+    expect(await bump('FR')).toEqual({
+      count: 1,
+      raised: [listed.jobId],
+    });
   });
 
   it('save stores the given builtAt, not the time of the save', async () => {
@@ -343,7 +371,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect(rows.map((r) => r.field)).toEqual(['salary']);
   });
 
-  it('markStale also marks a job whose country appears only in its description places', async () => {
+  it('bumpCountryJobs also raises a job whose country appears only in its description places', async () => {
     const city = await job({ countryCode: 'DE' });
     const country = await job({ countryCode: 'DE' });
     const elsewhere = await job({ countryCode: 'DE' });
@@ -367,18 +395,13 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       { kind: 'city', name: 'Berlin', countryCode: 'DE', cityId: null },
       { kind: 'region', code: 'EMEA' },
     ]);
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(2);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId).sort()).toEqual(
-      [city.jobId, country.jobId].sort(),
-    );
+    expect(await bump('FR')).toEqual({
+      count: 2,
+      raised: [city.jobId, country.jobId].sort(),
+    });
   });
 
-  it('markStale also marks a job whose country appears only in its hiring scope or company places', async () => {
+  it('bumpCountryJobs also raises a job whose country appears only in its hiring scope or company places', async () => {
     const scoped = await job({ countryCode: 'DE' });
     const company = await job({ countryCode: 'DE' });
     const elsewhere = await job({ countryCode: 'DE' });
@@ -405,28 +428,20 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       places: [{ kind: 'country', code: 'DE' }],
       quote: 'Remote (DE)',
     });
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(2);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId).sort()).toEqual(
-      [scoped.jobId, company.jobId].sort(),
-    );
+    expect(await bump('FR')).toEqual({
+      count: 2,
+      raised: [scoped.jobId, company.jobId].sort(),
+    });
   });
 
-  it('markStale sets builtAt to -infinity for the country only', async () => {
+  it('bumpCountryJobs raises the country only', async () => {
     const fr = await job({ countryCode: 'FR' });
     const de = await job({ countryCode: 'DE' });
     await repo.save(saved(fr));
     await repo.save(saved(de));
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(1);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId)).toEqual([fr.jobId]);
+    expect(await bump('FR')).toEqual({
+      count: 1,
+      raised: [fr.jobId],
+    });
   });
 });

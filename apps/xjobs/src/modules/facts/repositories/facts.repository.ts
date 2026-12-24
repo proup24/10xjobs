@@ -61,11 +61,6 @@ export abstract class FactsRepository {
   ): Promise<{ factsHash: string; factsVersion: number } | null>;
   /** Upserts the facts row (always setting `builtAt`) and replaces the job's conflicts in one transaction. */
   abstract save(row: SavedFacts): Promise<void>;
-  /**
-   * Marks stale (`builtAt = '-infinity'`) the facts of jobs listed in a country (their
-   * country column or any entry of their `places`), or whose openings name it (a country place, or a city place in it); returns how many.
-   */
-  abstract markStale(where: { countryCode: string }): Promise<number>;
 }
 
 const UUID = 'pg/uuid@1';
@@ -212,42 +207,5 @@ export class PrismaFactsRepository extends FactsRepository {
             .build(),
         );
     });
-  }
-
-  async markStale(where: { countryCode: string }): Promise<number> {
-    const { raw } = this.db;
-    const rows = await this.db.query(
-      raw.sql`UPDATE job_facts f SET "builtAt" = '-infinity', "updatedAt" = now()
-        FROM normalized_jobs j
-        WHERE j.id = f."jobId"
-          AND (j."countryCode" = ${where.countryCode}::text
-            OR (jsonb_typeof(j.places) = 'array' AND EXISTS (
-              SELECT 1 FROM jsonb_array_elements(j.places) e
-              WHERE e->>'countryCode' = ${where.countryCode}::text))
-            -- Every place the vocabulary resolved: office places, hiring scope places (facts
-            -- built before scopes have none) and the company's places.
-            OR EXISTS (
-              SELECT 1
-              FROM (
-                SELECT pl
-                  FROM jsonb_array_elements(f.facts->'openings') o,
-                    jsonb_array_elements(COALESCE(o->'places', '[]'::jsonb)) pl
-                UNION ALL
-                SELECT pl
-                  FROM jsonb_array_elements(f.facts->'openings') o,
-                    jsonb_array_elements(COALESCE(o->'scope'->'places', '[]'::jsonb)) pl
-                UNION ALL
-                SELECT pl
-                  FROM jsonb_array_elements(COALESCE(f.facts->'companyLocation'->'places', '[]'::jsonb)) pl
-              ) x(pl)
-              WHERE CASE pl->>'kind'
-                WHEN 'country' THEN pl->>'code'
-                WHEN 'city' THEN pl->>'countryCode'
-              END = ${where.countryCode}::text))
-        RETURNING f."jobId"`
-        .returnsRow({ jobId: UUID })
-        .build(),
-    );
-    return rows.length;
   }
 }
