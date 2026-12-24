@@ -33,6 +33,12 @@ export interface RoleEmail {
   got: string | null;
 }
 
+/** One way a hiring case's contact addresses are wrong (see `emailMissesOf`). */
+export type EmailMiss =
+  | { kind: 'wrong'; roleKey: string; want: string; got: string }
+  | { kind: 'lost'; address: string; roleKeys: string[] } // labelled role keys carrying it
+  | { kind: 'new'; address: string; roleKeys: string[] }; // extracted role keys carrying it
+
 export interface PostScore {
   /** The case's position in `cases.json` (0-based, as the owner numbers posts). */
   index: number | null;
@@ -55,14 +61,16 @@ export interface PostScore {
   gotEmails: string[];
   /** Labelled hiring only: every role, paired by role key (`pairRoles`); null otherwise. */
   emails: RoleEmail[] | null;
+  /** Labelled hiring only: the wrong, lost and new addresses; empty otherwise. */
+  emailMisses: EmailMiss[];
   /**
-   * False on a reviewed hiring case whose extracted role count differs from
-   * the labelled one (a send goes to every role), even when no role has an
-   * email; otherwise null when no role on either side has an email (nothing
-   * to send to).
+   * Address-level: false when `emailMisses` is not empty (a wrong address on a
+   * paired role, a labelled address no extracted role carries, or an extracted
+   * address no labelled role has); null when no labelled and no extracted role
+   * has an address (nothing to send to). The role count does not matter.
    */
   emailExact: boolean | null;
-  /** Whether the labelled and extracted role counts differ, on a reviewed hiring case. */
+  /** Whether the labelled and extracted role counts differ, on a reviewed hiring case: a warning only. */
   roleCountMiss: boolean;
   roleCount: { want: number; got: number };
   /** Pairs whose labelled and extracted role keys differ: a warning, not a miss. */
@@ -73,8 +81,25 @@ export interface PostScore {
   costUsd: number;
 }
 
+const normEmail = (a: string | null): string | null =>
+  a?.trim().toLowerCase() ?? null;
+
 const sameEmail = (a: string | null, b: string | null): boolean =>
-  (a?.trim().toLowerCase() ?? null) === (b?.trim().toLowerCase() ?? null);
+  normEmail(a) === normEmail(b);
+
+/** Role keys by normalised address, for the roles that have one. */
+function keysByAddress<T>(
+  roles: Keyed<T>[],
+  emailOf: (item: T) => string | null,
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { key, item } of roles) {
+    const address = normEmail(emailOf(item));
+    if (address === null) continue;
+    out.set(address, [...(out.get(address) ?? []), key]);
+  }
+  return out;
+}
 
 const byKey = <T>(items: T[], keys: string[]): { key: string; item: T }[] =>
   items
@@ -196,16 +221,33 @@ export function scorePost(
     label === 'hiring' && rolesReviewed && c.roles.length !== extracted.length;
   let emails: RoleEmail[] | null = null;
   let emailExact: boolean | null = null;
+  const emailMisses: EmailMiss[] = [];
   if (label === 'hiring') {
     emails = pairs.map(({ key, want, got: g }) => ({
       roleKey: key,
       want: want?.item.contactEmail ?? null,
       got: g?.item.howToApply.email ?? null,
     }));
-    emailExact = emails.some((e) => e.want !== null || e.got !== null)
-      ? emails.every((e) => sameEmail(e.want, e.got))
-      : null;
-    if (roleCountMiss) emailExact = false;
+    for (const e of emails)
+      if (e.want !== null && e.got !== null && !sameEmail(e.want, e.got))
+        emailMisses.push({
+          kind: 'wrong',
+          roleKey: e.roleKey,
+          want: e.want,
+          got: e.got,
+        });
+    const labelled = keysByAddress(wantRoles, (r) => r.contactEmail);
+    const extractedBy = keysByAddress(gotRoles, (r) => r.howToApply.email);
+    for (const [address, roleKeys] of labelled)
+      if (!extractedBy.has(address))
+        emailMisses.push({ kind: 'lost', address, roleKeys });
+    for (const [address, roleKeys] of extractedBy)
+      if (!labelled.has(address))
+        emailMisses.push({ kind: 'new', address, roleKeys });
+    emailExact =
+      labelled.size === 0 && extractedBy.size === 0
+        ? null
+        : emailMisses.length === 0;
   }
   const keyMismatches = pairs.flatMap(({ want, got: g }) =>
     want && g && want.key !== g.key ? [{ want: want.key, got: g.key }] : [],
@@ -260,6 +302,7 @@ export function scorePost(
     sendsEmail: sureHiring && gotEmails.length > 0,
     gotEmails,
     emails,
+    emailMisses,
     emailExact,
     roleCountMiss,
     roleCount: { want: c.roles.length, got: extracted.length },
@@ -285,7 +328,7 @@ export interface PostBar {
 export interface PostFailure {
   index: number | string;
   /** `roleKey` is a warning: titles vary, so another key in a pair is not a miss. */
-  bar: PostBarName | 'generation' | 'roleKey' | 'roleFacts';
+  bar: PostBarName | 'generation' | 'roleKey' | 'roleFacts' | 'roleCount';
   reason: string;
 }
 
@@ -327,7 +370,6 @@ export interface PostEvalReport {
 const BORDERLINE_BARS: PostFailure['bar'][] = ['hiringKept', 'roleFacts'];
 
 const idOf = (s: PostScore): number | string => s.index ?? s.rawItemId;
-const show = (email: string | null): string => email ?? 'no email';
 const outcome = (s: PostScore): string =>
   s.got ? `${s.got.value} (${s.got.confidence})` : 'nothing (failed)';
 
@@ -532,18 +574,22 @@ function failuresOf(s: PostScore): PostFailure[] {
       bar: 'hiringKept',
       reason: `labelled hiring, came out ${outcome(s)}`,
     });
-  for (const e of s.emails ?? [])
-    if (!sameEmail(e.want, e.got))
-      out.push({
-        index,
-        bar: 'contactEmailExact',
-        reason: `role ${e.roleKey}: want ${show(e.want)}, got ${show(e.got)}`,
-      });
-  if (s.roleCountMiss)
+  for (const m of s.emailMisses)
     out.push({
       index,
       bar: 'contactEmailExact',
-      reason: `${s.roleCount.want} roles labelled, ${s.roleCount.got} extracted`,
+      reason:
+        m.kind === 'wrong'
+          ? `role ${m.roleKey}: want ${m.want}, got ${m.got}`
+          : m.kind === 'lost'
+            ? `lost application: ${m.address} (labelled on ${m.roleKeys.join(', ')}) is on no extracted role`
+            : `new recipient: ${m.address} (extracted on ${m.roleKeys.join(', ')}) is on no labelled role`,
+    });
+  if (s.roleCountMiss)
+    out.push({
+      index,
+      bar: 'roleCount',
+      reason: `warning: ${s.roleCount.want} roles labelled, ${s.roleCount.got} extracted`,
     });
   for (const k of s.keyMismatches)
     out.push({

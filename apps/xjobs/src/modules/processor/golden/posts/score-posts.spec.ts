@@ -266,6 +266,12 @@ describe('the post eval', () => {
     expect(report.confusion.hiring.failed).toBe(1);
     expect(report.failures).toContainEqual({
       index: 4,
+      bar: 'contactEmailExact',
+      reason:
+        'lost application: jobs@acme.com (labelled on backend-engineer) is on no extracted role',
+    });
+    expect(report.failures).toContainEqual({
+      index: 4,
       bar: 'generation',
       reason: 'failed: verdict.quote: not found in the post',
     });
@@ -293,11 +299,12 @@ describe('the post eval', () => {
     expect(report.failures).toContainEqual({
       index: 5,
       bar: 'contactEmailExact',
-      reason: 'role backend-engineer: want no email, got jobs@acme.com',
+      reason:
+        'new recipient: jobs@acme.com (extracted on backend-engineer) is on no labelled role',
     });
   });
 
-  it('pairs roles by role key order and counts a missing or extra role email as a miss', async () => {
+  it('pairs roles by role key order, and an extra role at a labelled address is not a miss', async () => {
     // Extracted in the other order; the keys sort them back into pairs.
     const got = await assembled('hiring', 'sure', [
       role('Frontend Engineer', 'cv@acme.com'),
@@ -322,7 +329,144 @@ describe('the post eval', () => {
       { roleKey: 'frontend-engineer', want: 'cv@acme.com', got: 'cv@acme.com' },
       { roleKey: 'qa-engineer', want: null, got: 'jobs@acme.com' },
     ]);
+    expect(score.emailExact).toBe(true);
+  });
+
+  it('passes #128: one labelled role, 17 extracted at the same address', async () => {
+    const got = await assembled(
+      'hiring',
+      'sure',
+      Array.from({ length: 17 }, (_, i) =>
+        role(`Backend Engineer ${i + 1}`, 'jobs@acme.com'),
+      ),
+    );
+    const score = scorePost(
+      goldenCase('hiring', [labelRole('Backend Engineer', 'jobs@acme.com')]),
+      got,
+      { index: 128 },
+    );
+    const report = summarizePosts([...(await passingSet()), score]);
+    expect(score.emailExact).toBe(true);
+    expect(report.bars.contactEmailExact.pass).toBe(true);
+    expect(report.failures).toContainEqual({
+      index: 128,
+      bar: 'roleCount',
+      reason: 'warning: 1 roles labelled, 17 extracted',
+    });
+    expect(
+      report.failures.filter((f) => f.bar === 'contactEmailExact'),
+    ).toEqual([]);
+  });
+
+  it('does not score #102: one labelled role, two extracted, no email anywhere', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', null),
+      role('Frontend Engineer', null),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [labelRole('Backend Engineer', null)]),
+      got,
+      { index: 102 },
+    );
+    const report = summarizePosts([...(await passingSet()), score]);
+    expect(score.emailExact).toBeNull();
+    expect(report.bars.contactEmailExact).toMatchObject({
+      scored: 1,
+      pass: true,
+    });
+    expect(report.failures).toContainEqual({
+      index: 102,
+      bar: 'roleCount',
+      reason: 'warning: 1 roles labelled, 2 extracted',
+    });
+  });
+
+  it('fails a wrong address on a paired role (#151)', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'cv@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [labelRole('Backend Engineer', 'jobs@acme.com')]),
+      got,
+      { index: 151 },
+    );
+    const report = summarizePosts([...(await passingSet()), score]);
     expect(score.emailExact).toBe(false);
+    expect(report.failures).toContainEqual({
+      index: 151,
+      bar: 'contactEmailExact',
+      reason: 'role backend-engineer: want jobs@acme.com, got cv@acme.com',
+    });
+  });
+
+  it('fails a labelled address no extracted role carries (#77)', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [
+        labelRole('Backend Engineer', 'jobs@acme.com'),
+        labelRole('Frontend Engineer', 'cv@acme.com'),
+      ]),
+      got,
+      { index: 77 },
+    );
+    const report = summarizePosts([...(await passingSet()), score]);
+    expect(score.emailExact).toBe(false);
+    expect(report.failures).toContainEqual({
+      index: 77,
+      bar: 'contactEmailExact',
+      reason:
+        'lost application: cv@acme.com (labelled on frontend-engineer) is on no extracted role',
+    });
+  });
+
+  it('fails an extracted role with an address no labelled role has', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+      role('QA Engineer', 'cv@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [labelRole('Backend Engineer', 'jobs@acme.com')]),
+      got,
+      { index: 9 },
+    );
+    const report = summarizePosts([...(await passingSet()), score]);
+    expect(score.emailExact).toBe(false);
+    expect(report.failures).toContainEqual({
+      index: 9,
+      bar: 'contactEmailExact',
+      reason:
+        'new recipient: cv@acme.com (extracted on qa-engineer) is on no labelled role',
+    });
+  });
+
+  it('does not fail a paired role with no email when its labelled address is on another extracted role', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', null),
+      role('Backend Developer', 'jobs@acme.com'),
+    ]);
+    const score = scorePost(
+      goldenCase('hiring', [labelRole('Backend Engineer', 'jobs@acme.com')]),
+      got,
+      { index: 10 },
+    );
+    expect(score.emailExact).toBe(true);
+  });
+
+  it('compares addresses trimmed and case-insensitively', async () => {
+    const got = await assembled('hiring', 'sure', [
+      role('Backend Engineer', 'jobs@acme.com'),
+    ]);
+    if (!('doc' in got)) throw new Error('expected a document');
+    got.doc.roles[0].howToApply.email = ' JOBS@acme.com ';
+    const score = scorePost(
+      goldenCase('hiring', [labelRole('Backend Engineer', 'jobs@acme.com')]),
+      got,
+      { index: 11 },
+    );
+    expect(score.emailExact).toBe(true);
+    expect(score.emailMisses).toEqual([]);
   });
 
   it('pairs a role whose key differs slightly with its closest label, not by shifted order', async () => {
@@ -626,7 +770,7 @@ describe('the post eval', () => {
     });
   });
 
-  it('counts a missing role on a reviewed hiring case as an email miss', async () => {
+  it('warns on a missing role with no email anywhere, without scoring it', async () => {
     const got = await assembled('hiring', 'sure', [
       role('Backend Engineer', null),
     ]);
@@ -640,18 +784,15 @@ describe('the post eval', () => {
     );
     const report = summarizePosts([score]);
 
-    expect(score.emailExact).toBe(false);
-    expect(report.bars.contactEmailExact).toMatchObject({
-      value: 0,
-      scored: 1,
-      pass: false,
-    });
+    expect(score.emailExact).toBeNull();
     expect(report.failures).toContainEqual({
       index: 4,
-      bar: 'contactEmailExact',
-      reason: '2 roles labelled, 1 extracted',
+      bar: 'roleCount',
+      reason: 'warning: 2 roles labelled, 1 extracted',
     });
-    expect(report.pass).toBe(false);
+    expect(
+      report.failures.filter((f) => f.bar === 'contactEmailExact'),
+    ).toEqual([]);
   });
 
   it('reports calls and cost per post', async () => {
@@ -879,7 +1020,8 @@ describe('the post eval', () => {
       expect(report.failures).toContainEqual({
         index: 5,
         bar: 'contactEmailExact',
-        reason: 'role backend-engineer: want jobs@acme.com, got no email',
+        reason:
+          'lost application: jobs@acme.com (labelled on backend-engineer) is on no extracted role',
       });
     });
 
