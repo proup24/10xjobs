@@ -9,7 +9,9 @@
  * `golden/posts/last-report.<generator>.json`. `--case n` (repeatable, 0-based
  * indices as the owner numbers posts) runs only those post cases, prints each
  * result in full, computes no bars and writes `last-report.<generator>.cases.json`
- * instead. Calls `claude -p`
+ * instead. A full run re-reads a post whose checked role kind missed, twice
+ * in the same run; the role passes only if both retries are right. A subset
+ * run gets no retries. Calls `claude -p`
  * (uses the Claude subscription's limits); never run in CI. Uses the same
  * generator as the worker, with in-memory repositories seeded from `seed-data.ts`,
  * so the database is not touched. Attempts are recorded with `eval: true`.
@@ -45,12 +47,14 @@ import {
   postRunPasses,
   runPostEval,
   subsetRunOk,
+  type PostEvalRun,
 } from 'src/modules/processor/golden/posts/run-posts';
 import type { PostDocument } from 'src/modules/processor/schema/post-extraction';
 import {
   type PostEvalReport,
   summarizePosts,
 } from 'src/modules/processor/golden/posts/score-posts';
+import type { RoleKindRetry } from 'src/modules/processor/golden/posts/role-kind-retry';
 import { emailGateEvalLine } from 'src/modules/processor/services/email-gate';
 import { createClaudeExtractionModel } from 'src/modules/processor/models/claude-extraction.model';
 import {
@@ -156,9 +160,10 @@ function printLocationCheck(
 function printRoleKindCheck(
   rc: EvalReport['roleKindCheck'],
   indent = '',
+  retried?: number,
 ): void {
   console.log(
-    `${indent}roleKindCheck: ${rc.pass ? 'PASS' : 'FAIL'} (${rc.checked} cases)`,
+    `${indent}roleKindCheck: ${rc.pass ? 'PASS' : 'FAIL'} (${rc.checked} cases${retried === undefined ? '' : `, ${retried} retried`})`,
   );
   for (const f of rc.failed)
     console.log(`${indent}  ${f.caseId} ${f.want} → ${f.got ?? 'not read'}`);
@@ -207,7 +212,26 @@ function claudeModel(env: Env, config: ProcessorConfig, guard: ProcessorGuard) {
   });
 }
 
-function printPosts(report: PostEvalReport): void {
+/** The post path's extra role-kind lines: one per retried role. */
+function printRoleKindRetries(retried: RoleKindRetry[]): void {
+  for (const r of retried) {
+    const reads = r.reads
+      .map((x) =>
+        x.failed
+          ? 'failed ✗'
+          : `${x.got ?? 'not read'} ${x.pass ? '✓' : '✗'} ${x.confidence ?? ''}`.trim(),
+      )
+      .join(', ');
+    console.log(
+      `   ${r.caseId} want ${r.want}: ${reads} → ${r.pass ? 'pass' : r.notRun ? 'fail (retry not run)' : 'fail'}`,
+    );
+  }
+}
+
+function printPosts(
+  report: PostEvalReport,
+  retryCost: PostEvalRun['retryCost'],
+): void {
   console.log(`\nposts: ${report.cases}`);
   console.log(
     '\nlabel \\ got     hiring sure/unsure  not_hiring sure/unsure  junk sure/unsure  failed',
@@ -224,6 +248,9 @@ function printPosts(report: PostEvalReport): void {
   );
   console.log(
     `per post: ${report.generatorCallsPerPost.toFixed(2)} generator calls, ${report.costPerPost.toFixed(4)} USD`,
+  );
+  console.log(
+    `retries: ${retryCost.reads} reads, ${retryCost.generatorCalls} generator calls, ${retryCost.costUsd.toFixed(4)} USD`,
   );
   const rf = report.roleFacts;
   console.log(
@@ -262,7 +289,12 @@ function printPosts(report: PostEvalReport): void {
       `  ${scoredFor(name) === 0 ? 'n/a ' : ok ? 'PASS' : 'FAIL'} roleFacts.${name} (${name === 'sureContradicted' ? '<=' : '>='} ${BARS[name as keyof typeof BARS]})`,
     );
   printLocationCheck(rf.locationCheck, '  roleFacts.');
-  printRoleKindCheck(rf.roleKindCheck, '  roleFacts.');
+  printRoleKindCheck(
+    rf.roleKindCheck,
+    '  roleFacts.',
+    rf.roleKindCheck.retried.length,
+  );
+  printRoleKindRetries(rf.roleKindCheck.retried);
   if (rf.blockedBy.length)
     console.log(`  FAIL roleFacts${blocked(rf.blockedBy)}`);
   if (report.failures.length) {
@@ -326,6 +358,13 @@ async function runPosts(
     vocabulary: await new MemoryVocabRepository().snapshot(),
     concurrency: CONCURRENCY,
     maxTries: MAX_TRIES,
+    retryRoleKind: !selected,
+    onRetryRead: (index, read, results) => {
+      for (const { caseId, got, pass, confidence } of results)
+        console.log(
+          `  #${index} retry ${read - 1}: ${caseId} ${got ?? 'not read'} ${pass ? '✓' : '✗'} ${confidence ?? ''}`,
+        );
+    },
     onScore: (s, doc) => {
       console.log(
         `  #${s.index}: ${s.got ? `${s.got.value} (${s.got.confidence})` : 'failed'}`,
@@ -336,11 +375,11 @@ async function runPosts(
       }
     },
   });
-  const report = summarizePosts(run.scores);
+  const report = summarizePosts(run.scores, run.retries);
   // A case that did not generate, or did not run, proves nothing, so it fails the run.
   const pass = selected ? subsetRunOk(run) : postRunPasses(report, run);
   if (selected) console.log('\nsubset run: bars not computed');
-  else printPosts({ ...report, pass });
+  else printPosts({ ...report, pass }, run.retryCost);
   console.log(
     `\n${emailGateEvalLine({ pass, subset: Boolean(selected) }, config.extractionModel)}`,
   );
@@ -348,9 +387,10 @@ async function runPosts(
   if (failed)
     console.log(`\n${failed} posts failed to generate (see failures)`);
   const limit = run.limitStop;
+  const notRunRetries = run.retries.filter((r) => r.notRun).length;
   if (limit)
     console.log(
-      `\n${limit.reason === 'auth' ? 'STOPPED: provider unavailable' : `STOPPED ON A LIMIT (${limit.reason}, until ${limit.until.toISOString()})`}: ${limit.detail}\n${run.notRun.length} posts not run; the scores above cover only the ${run.scores.length} that ran. Re-run after ${limit.reason === 'auth' ? 'fixing the provider' : 'the reset'}.`,
+      `\n${limit.reason === 'auth' ? 'STOPPED: provider unavailable' : `STOPPED ON A LIMIT (${limit.reason}, until ${limit.until.toISOString()})`}: ${limit.detail}\n${run.notRun.length} posts not run; the scores above cover only the ${run.scores.length} that ran. Re-run after ${limit.reason === 'auth' ? 'fixing the provider' : 'the reset'}.${notRunRetries ? `; ${notRunRetries} role-kind retries not run` : ''}`,
     );
   // A subset proves no bar, so its file carries no bars to misread.
   // (JSON.stringify drops the undefined keys.)
@@ -364,7 +404,7 @@ async function runPosts(
     : report;
   writeFileSync(
     (selected ? postCasesReportFile : postReportFile)(config.extractionModel),
-    `${JSON.stringify({ ...written, pass, ...(selected ? { selectedCases: selected } : {}), stoppedOnLimit: limit, notRun: run.notRun, config, scores: run.scores }, null, 2)}\n`,
+    `${JSON.stringify({ ...written, pass, ...(selected ? { selectedCases: selected } : { retryCost: run.retryCost }), stoppedOnLimit: limit, notRun: run.notRun, config, scores: run.scores }, null, 2)}\n`,
   );
   return pass;
 }
