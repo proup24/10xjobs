@@ -20,7 +20,7 @@
 - Don't change `link_group_all_blocked`, `link_group_has_author`, `job_link_group`, `post_author_keys` or the matcher.
 - Both functions keep `LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''` and `REVOKE EXECUTE … FROM PUBLIC, anon, authenticated`.
 - Migrations: create with `pnpm --filter @xjobs/database exec prisma migration new --name <slug>`, edit only the `operations` getter, self-emit with `node <dir>/migration.ts`.
-- Local database commands need the prefix `XJOBS_SKIP_ENV_FILES=1 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres` (called `$LOCAL` below). Without it they target the shared dev database. The local stack is shared with other sessions: migrate it, don't reset it.
+- Local database commands need the prefix `env XJOBS_SKIP_ENV_FILES=1 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres` (written `$LOCAL` below; set it with `LOCAL='env …'`). Without it they target the shared dev database. The local stack is shared with other sessions: migrate it, don't reset it.
 
 ## Review Focus
 
