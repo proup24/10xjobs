@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlaceVocabularyRepository } from 'src/modules/facts/places/place-vocabulary.repository';
 import type { PlaceVocabulary } from 'src/modules/facts/places/resolver';
 import type { ListingRow } from 'src/modules/facts/rules/listing';
@@ -23,6 +23,10 @@ const vocab: PlaceVocabulary = {
 };
 
 class StubVocabulary extends PlaceVocabularyRepository {
+  signature = 's1';
+  citiesSignature(): Promise<string> {
+    return Promise.resolve(this.signature);
+  }
   load(): Promise<PlaceVocabulary> {
     return Promise.resolve(vocab);
   }
@@ -74,6 +78,7 @@ function setup(
     schemaVersion: over.schemaVersion ?? 3,
     extractedAt: NOW,
     jobUpdatedAt: NOW,
+    inputVersion: 0,
     descriptionText: null,
     listing: over.listing ?? listing(),
   });
@@ -98,12 +103,14 @@ function setup(
     schemaVersion: 3,
     extractedAt: NOW,
     jobUpdatedAt: NOW,
+    inputVersion: 0,
     descriptionText: null,
     listing: listing(),
   });
-  const facts = new FactsService(factsRepo, new StubVocabulary(), () => NOW);
+  const vocabulary = new StubVocabulary();
+  const facts = new FactsService(factsRepo, vocabulary, () => NOW);
   let now = START;
-  const service = new MatcherService(repo, facts, () => now);
+  const service = new MatcherService(repo, facts, vocabulary, () => now);
   const input = factsRepo.inputs.get('job-1');
   if (!input) throw new Error('no inputs');
   return {
@@ -111,6 +118,7 @@ function setup(
     factsRepo,
     input,
     service,
+    vocabulary,
     advance: (ms: number) => (now += ms),
   };
 }
@@ -371,6 +379,51 @@ describe('MatcherService', () => {
     });
   });
 
+  describe('preview', () => {
+    it('saves nothing and returns one row per published profile, also when the stored rows are current', async () => {
+      const { repo, factsRepo, service } = setup();
+      await service.matchJob('job-1');
+      const stored = await repo.matchesForJob('job-1');
+      const saves = factsRepo.saves;
+      repo.upserts.length = 0;
+      const preview = await service.preview('job-1');
+      expect(preview?.rows.map((r) => r.profileId)).toEqual([
+        'profile-1',
+        'profile-2',
+      ]);
+      expect(factsRepo.saves).toBe(saves);
+      expect(repo.upserts).toEqual([]);
+      expect(await repo.matchesForJob('job-1')).toEqual(stored);
+    });
+
+    it.each(['job-1', 'role-1'])(
+      'equals what a forced matchJob stores (%s)',
+      async (jobId) => {
+        const { repo, factsRepo, service } = setup();
+        const preview = await service.preview(jobId);
+        expect(factsRepo.saves).toBe(0);
+        expect(repo.upserts).toEqual([]);
+        await service.matchJob(jobId, { force: true });
+        expect(preview?.rows).toEqual(repo.upserts[0]);
+        expect(preview?.factsHash).toBe(factsRepo.rows.get(jobId)?.factsHash);
+      },
+    );
+
+    it('is null for a closed job', async () => {
+      const { repo, factsRepo, input, service } = setup();
+      input.listing.expiresAt = new Date(NOW.getTime() - 1);
+      expect(await service.preview('job-1')).toBeNull();
+      expect(factsRepo.saves).toBe(0);
+      expect(repo.upserts).toEqual([]);
+    });
+
+    it('is null for a job that is not matchable', async () => {
+      const { service } = setup({ schemaVersion: 2 });
+      expect(await service.preview('job-1')).toBeNull();
+      expect(await service.preview('missing')).toBeNull();
+    });
+  });
+
   it('returns the delivery ids the repository reports', async () => {
     const { repo, service } = setup();
     repo.deliveryIds = ['d1'];
@@ -391,6 +444,29 @@ describe('MatcherService', () => {
     advance(2 * 60_000);
     await service.matchJob('job-1', { force: true });
     expect(repo.contextLoads).toBe(2);
+  });
+
+  it('reads the context again as soon as the cities changed', async () => {
+    const { repo, service, vocabulary } = setup();
+    repo.context.rates = new Map([['USD', 1]]);
+    await service.matchJob('job-1', { force: true });
+    vocabulary.signature = 's2';
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+  });
+
+  it('a city changed while the context loads is read by the next job', async () => {
+    const { repo, service, vocabulary } = setup();
+    repo.context.rates = new Map([['USD', 1]]);
+    const load = vi.spyOn(repo, 'loadContext').mockImplementationOnce(() => {
+      vocabulary.signature = 's2';
+      return Promise.resolve(repo.context);
+    });
+    await service.matchJob('job-1', { force: true });
+    await service.matchJob('job-1', { force: true });
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it('does not cache a context without rates, so the next job loads them fresh', async () => {

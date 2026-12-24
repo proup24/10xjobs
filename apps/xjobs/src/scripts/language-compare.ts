@@ -70,7 +70,7 @@ async function main(): Promise<void> {
           FROM job_facts f JOIN normalized_jobs n ON n.id = f."jobId"
           WHERE n.kind IN ('job', 'post_role')
             AND f."factsVersion" < ${FACTS_VERSION}::int
-            AND f."builtAt" >= n."updatedAt"
+            AND f."inputVersion" = n."factsInputVersion"
             AND f."updatedAt" >= now() - make_interval(days => ${args.days}::int)
             AND f."jobId" > ${after}::uuid
           ORDER BY f."jobId"

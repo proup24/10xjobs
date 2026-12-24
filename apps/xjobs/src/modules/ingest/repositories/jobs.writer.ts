@@ -6,6 +6,7 @@ import {
 } from 'src/common/enums';
 import type { NormalizedJobRow, RawItemVersionRow } from 'src/database';
 import type { DatabaseTransaction } from '@xjobs/database';
+import { deleteJobMatches } from 'src/database/job-matches';
 import { archivePostRoleJobs } from 'src/database/role-jobs';
 import {
   boardSources,
@@ -631,8 +632,9 @@ export async function effectiveKey(
 /**
  * Moves one source row from its job to `toJobId`, then settles the job it
  * left: re-merged when other sources remain, else merged into `toJobId` with
- * every user's decisions and views (a post job's role jobs are archived), and
- * `mergeReason` recorded (null for a key merge, 'fold' for the role fold).
+ * every user's decisions and views (its matches are deleted, and a post job's
+ * role jobs are archived), and `mergeReason` recorded (null for a key merge,
+ * 'fold' for the role fold).
  * Returns the left job's processing state when it was `pending`, for the
  * caller to carry over; the target is not re-merged here.
  */
@@ -681,6 +683,7 @@ export async function leaveJob(
   );
   await moveDecisions(tx, old.id, input.toJobId, moved.rawItemId);
   await moveViews(tx, old.id, input.toJobId);
+  await deleteJobMatches(tx, [old.id]);
   const oldState = processingOf(old);
   return oldState.status === 'pending' ? oldState : null;
 }

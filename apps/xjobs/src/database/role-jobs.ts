@@ -1,11 +1,13 @@
 import type { DatabaseTransaction } from '@xjobs/database';
+import { deleteJobMatches } from './job-matches';
 
 /**
  * Archives the role jobs (`kind = 'post_role'`) read from these post jobs:
  * `processingStatus = 'archived'`, `status` left `active`, the same as Process
- * does for a role its post no longer lists. Shared by every path that retires
- * a post job (ingest's drop and merge, `db:archive-actor`), so slice 04 never
- * matches the roles of a post that is gone. Runs in the caller's transaction.
+ * does for a role its post no longer lists, and deletes their matches. Shared
+ * by every path that retires a post job (ingest's drop and merge,
+ * `db:archive-actor`), so slice 04 never matches the roles of a post that is
+ * gone. Runs in the caller's transaction.
  * Returns how many role jobs it archived.
  */
 export async function archivePostRoleJobs(
@@ -22,6 +24,10 @@ export async function archivePostRoleJobs(
       RETURNING id`
       .returnsRow({ id: 'pg/uuid@1' })
       .build(),
+  );
+  await deleteJobMatches(
+    tx,
+    rows.map((r) => r.id as string),
   );
   return rows.length;
 }

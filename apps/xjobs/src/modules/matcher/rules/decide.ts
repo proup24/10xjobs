@@ -113,6 +113,19 @@ export function decide(
       checkBlockedAuthor(job.post, profile.blockedAuthors),
       checkPostAge(job.post),
     );
+  return {
+    ...verdictOf(checks),
+    stackMissing: stack.missing,
+    locationTier,
+    locationRank,
+    checks,
+  };
+}
+
+/** What the checks add up to: the part of a decision that follows from them alone. */
+export function verdictOf(
+  checks: Check[],
+): Pick<Decision, 'outcome' | 'unverified' | 'review'> {
   const fails = checks.filter((c) => c.outcome === 'fail');
   const rejected = fails.some((c) => !c.unsure);
   const doubt = fails.find(
@@ -131,9 +144,5 @@ export function decide(
       outcome === 'review' && doubt
         ? { rule: doubt.rule, field: doubt.unsureField }
         : null,
-    stackMissing: stack.missing,
-    locationTier,
-    locationRank,
-    checks,
   };
 }
