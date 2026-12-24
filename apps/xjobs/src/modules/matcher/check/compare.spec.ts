@@ -236,6 +236,14 @@ describe('compareJob', () => {
     ]);
   });
 
+  it('reports stored facts that say closed where computing finds the job open', () => {
+    expect(
+      compareJob('j1', { ...stored, closed: true, rows: [] }, fresh),
+    ).toEqual([
+      { jobId: 'j1', profileId: null, kind: 'facts', fields: ['closed'] },
+    ]);
+  });
+
   it('compares no rows of a job whose stored facts are closed: they are kept as they were', () => {
     expect(
       compareJob(

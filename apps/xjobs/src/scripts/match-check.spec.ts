@@ -9,6 +9,7 @@ const empty: CheckReport = {
   sampled: 0,
   recomputed: 0,
   dropped: 0,
+  notComputed: 0,
   differences: [],
 };
 
@@ -19,6 +20,7 @@ describe('formatReport', () => {
         asked: 10,
         sampled: 9,
         dropped: 0,
+        notComputed: 0,
         stale: [{ jobId: 'j1', test: 'facts_inputs' }],
         searchesBehind: ['p1'],
         failed: [{ kind: 'job', target: 'j2', lastError: 'Acme Corp' }],
@@ -52,7 +54,7 @@ describe('formatReport', () => {
       'difference job=j3 profile=p1 kind=decision fields=outcome,rule:location',
       'difference job=j4 kind=facts fields=factsHash',
       'exchange rates job=j5 profile=p1 fields=rule:salary',
-      'Not clean: 1 stale, 1 with searches behind, 1 failed lines, 2 differences, 1 more from exchange rates only, recomputed 9 of the 10 jobs asked for (9 sampled, 0 dropped because they changed during the run)',
+      'Not clean: 1 stale, 1 with searches behind, 1 failed lines, 2 differences, 1 more from exchange rates only, recomputed 9 of the 10 jobs asked for (9 sampled, 0 dropped because they changed during the run, 0 could not be computed)',
     ]);
   });
 
@@ -87,15 +89,17 @@ describe('formatReport', () => {
   });
 
   it('makes a partial recompute plain, and stays clean', () => {
-    expect(recompute({ sampled: 40, recomputed: 38, dropped: 2 })).toEqual([
-      'Clean: 0 stale, 0 with searches behind, 0 failed lines, 0 differences, 0 more from exchange rates only, recomputed 38 of the 500 jobs asked for (40 sampled, 2 dropped because they changed during the run)',
+    expect(
+      recompute({ sampled: 41, recomputed: 38, dropped: 2, notComputed: 1 }),
+    ).toEqual([
+      'Clean: 0 stale, 0 with searches behind, 0 failed lines, 0 differences, 0 more from exchange rates only, recomputed 38 of the 500 jobs asked for (41 sampled, 2 dropped because they changed during the run, 1 could not be computed)',
     ]);
   });
 
   it('is not clean when no job was compared, and says why', () => {
     expect(recompute({ sampled: 0 })).toEqual([
       'no job was compared: the recompute check says nothing about the stored decisions',
-      'Not clean: 0 stale, 0 with searches behind, 0 failed lines, 0 differences, 0 more from exchange rates only, recomputed 0 of the 500 jobs asked for (0 sampled, 0 dropped because they changed during the run)',
+      'Not clean: 0 stale, 0 with searches behind, 0 failed lines, 0 differences, 0 more from exchange rates only, recomputed 0 of the 500 jobs asked for (0 sampled, 0 dropped because they changed during the run, 0 could not be computed)',
     ]);
   });
 });

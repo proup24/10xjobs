@@ -83,6 +83,7 @@ describe('MatchCheckService', () => {
       sampled: 0,
       recomputed: 0,
       dropped: 0,
+      notComputed: 0,
       differences: [],
     });
   });
@@ -172,7 +173,12 @@ describe('MatchCheckService', () => {
   it('reports a job that cannot be computed, and does not count it', async () => {
     const { service } = setup([stored()], [null]);
     const report = await service.run({ recompute: 1 });
-    expect(report.recomputed).toBe(0);
+    expect(report).toMatchObject({
+      sampled: 1,
+      recomputed: 0,
+      dropped: 0,
+      notComputed: 1,
+    });
     expect(report.differences).toEqual([
       { jobId: 'j1', profileId: null, kind: 'facts', fields: ['not_computed'] },
     ]);
@@ -188,6 +194,7 @@ describe('isClean', () => {
     sampled: 3,
     recomputed: 3,
     dropped: 0,
+    notComputed: 0,
     differences: [],
   };
   const difference = { jobId: 'j1', profileId: 'p1', fields: ['outcome'] };

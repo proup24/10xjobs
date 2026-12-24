@@ -20,6 +20,8 @@ export interface CheckReport {
   recomputed: number;
   /** Sampled jobs left out because they changed, or went out of date, during the run. */
   dropped: number;
+  /** Sampled jobs that could not be computed; each is also a difference. */
+  notComputed: number;
   differences: Difference[];
 }
 
@@ -61,6 +63,7 @@ export class MatchCheckService {
       sampled: 0,
       recomputed: 0,
       dropped: 0,
+      notComputed: 0,
       differences: [],
     };
     if (opts.recompute === 0) return report;
@@ -72,15 +75,17 @@ export class MatchCheckService {
       matcher = result.matcher;
       if (result.computed) report.recomputed += 1;
       // One that cannot be computed is a difference, not dropped.
-      else if (result.differences.length === 0) report.dropped += 1;
+      else if (result.differences.length > 0) report.notComputed += 1;
+      else report.dropped += 1;
       report.differences.push(...result.differences);
     }
     return report;
   }
 
   /**
-   * The engine keeps working meanwhile, and each read sees what it has saved by then. So a difference is reported only when a matcher with a
-   * fresh vocabulary finds it too, and the stored job is still current and the same after it.
+   * The engine keeps working meanwhile, and each read sees what it has saved by
+   * then. So a difference is reported only when a matcher with a fresh vocabulary
+   * finds it too, and the stored job is still current and the same after it.
    */
   private async compare(
     jobId: string,

@@ -126,7 +126,8 @@ export function compareJob(
   if (!fresh) return [facts('not_computed')];
   const out: Difference[] = [];
   if (stored.factsHash !== fresh.factsHash) out.push(facts('factsHash'));
-  if (stored.closed) return out;
+  // "fresh" is only there for an open job. With other facts, factsHash says it already.
+  if (stored.closed) return out.length > 0 ? out : [facts('closed')];
   const missing = (profileId: string, field: string): Difference => ({
     jobId,
     profileId,

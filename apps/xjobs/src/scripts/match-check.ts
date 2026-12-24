@@ -13,6 +13,10 @@
  * again and could compare none. Refuses a remote database unless
  * `XJOBS_ALLOW_REMOTE_DB=1`.
  *
+ * A post's age is read at the time of the run. A role decided just before its
+ * post turned 30 days old would differ in `postAge`; a job is only checked while
+ * seen within the last 7 days, which makes that very unlikely.
+ *
  * It builds its services by hand, as `publish-drafts.ts` does.
  */
 import { Logger } from '@nestjs/common';
@@ -98,7 +102,7 @@ export function formatReport(report: CheckReport): string[] {
     ),
     rates.map((d) => `exchange rates ${at(d)} fields=${d.fields.join(',')}`),
   ];
-  const { asked, sampled, recomputed, dropped } = report;
+  const { asked, sampled, recomputed, dropped, notComputed } = report;
   const summary = [
     `${stale.length} stale`,
     `${searchesBehind.length} with searches behind`,
@@ -109,7 +113,7 @@ export function formatReport(report: CheckReport): string[] {
           `${rates.length} more from exchange rates only`,
           recomputed === asked
             ? `recomputed ${recomputed} jobs`
-            : `recomputed ${recomputed} of the ${asked} jobs asked for (${sampled} sampled, ${dropped} dropped because they changed during the run)`,
+            : `recomputed ${recomputed} of the ${asked} jobs asked for (${sampled} sampled, ${dropped} dropped because they changed during the run, ${notComputed} could not be computed)`,
         ]
       : []),
   ].join(', ');
