@@ -48,7 +48,7 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 24  | [Pause after ticks](24-pause-after-ticks.md)                                   | Harvest | Building                                                                              |
 | 25  | [Stack reading](25-stack-reading.md)                                           | Enrich  | Building: matcher PR #254, reading PR #255                                            |
 | 27  | [Monday checks for PRs 266, 267 and 269](27-listing-facts-wrapper-checks.md)   | Ops     | Planned for Monday 2026-12-21                                                         |
-| 28  | [Match sweep disk IO](28-match-sweep-disk-io.md)                               | Ops     | Design approved 2026-12-24; plan next                                                 |
+| 28  | [Match sweep disk IO](28-match-sweep-disk-io.md)                               | Ops     | Design approved 2026-12-24; PR 1 plan written, waiting for review                     |
 
 ## Follow-ups from slice 02
 
