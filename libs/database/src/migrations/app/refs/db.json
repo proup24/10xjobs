@@ -123,6 +123,7 @@
     "one-week-list-page",
     "profile-salary-max-grants",
     "create-profile-salary-max",
-    "match-requests"
+    "match-requests",
+    "input-trigger-columns"
   ]
 }

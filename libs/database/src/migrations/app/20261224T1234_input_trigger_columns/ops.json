@@ -1,0 +1,24 @@
+[
+  {
+    "id": "triggers.normalized_jobs_input_version_columns",
+    "invariantId": "input-trigger-columns",
+    "label": "normalized_jobs_input_version runs only when an input column is named",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "normalized_jobs"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "normalized_jobs_input_version runs only when an input column is named",
+        "sql": "DROP TRIGGER IF EXISTS normalized_jobs_input_version ON public.normalized_jobs;\nCREATE TRIGGER normalized_jobs_input_version\n  BEFORE UPDATE OF \"workplaceType\", \"countryCode\", \"regionCode\", \"city\", \"geoId\", \"location\",\n    \"salaryMin\", \"salaryMax\", \"salaryCurrency\", \"salaryPeriod\", \"salaryProvidedByEmployer\",\n    \"experienceLevel\", \"contractType\", \"descriptionText\", \"places\", \"expiresAt\", \"factsInputVersion\"\n  ON public.normalized_jobs\n  FOR EACH ROW EXECUTE FUNCTION public.normalized_jobs_input_version();"
+      }
+    ],
+    "postcheck": []
+  }
+]

@@ -130,6 +130,43 @@ describe('the job input counter and its match request', () => {
     expect(await linesOf(jobId)).toEqual([line('job_changed')]);
   });
 
+  it('the input trigger lists every input column and only those', async () => {
+    const columns = await withCatalog(async (client) => {
+      const { rows } = await client.query(
+        `SELECT a.attname FROM pg_trigger t
+           JOIN pg_attribute a ON a.attrelid = t.tgrelid AND a.attnum = ANY (t.tgattr)
+          WHERE t.tgname = 'normalized_jobs_input_version'`,
+      );
+      return rows.map((r) => r.attname as string);
+    });
+
+    expect([...columns].sort()).toEqual(
+      [
+        ...JOB_FACT_INPUT_COLUMNS,
+        'places',
+        'expiresAt',
+        'factsInputVersion',
+      ].sort(),
+    );
+  });
+
+  it('an update naming an input with the same value leaves the counter', async () => {
+    const { jobId } = await seedMatchableJob();
+    const city = await withCatalog(async (client) => {
+      const { rows } = await client.query(
+        `SELECT city FROM public.normalized_jobs WHERE id = $1`,
+        [jobId],
+      );
+      return rows[0].city;
+    });
+    const before = await counterOf(jobId);
+
+    await set(jobId, { city });
+
+    expect(await counterOf(jobId)).toBe(before);
+    expect(await linesOf(jobId)).toEqual([]);
+  });
+
   it('an ordinary sighting writes nothing', async () => {
     const { jobId } = await seedMatchableJob();
     await set(jobId, { expiresAt: ahead(DAY) });
