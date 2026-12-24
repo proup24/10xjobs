@@ -94,6 +94,26 @@ describe('FactsService', () => {
     ]);
   });
 
+  it('compute saves nothing', async () => {
+    const { service, repo } = setup();
+    expect(await service.compute(JOB)).toMatchObject({
+      status: 'computed',
+      row: { jobId: JOB, extractionId: 'e1', inputVersion: 3 },
+    });
+    expect(repo.saves).toBe(0);
+    expect(repo.rows.size).toBe(0);
+    expect(repo.conflictsByJob.size).toBe(0);
+  });
+
+  it('build saves exactly what compute returns', async () => {
+    const { service, repo } = setup();
+    const save = vi.spyOn(repo, 'save');
+    const computed = await service.compute(JOB);
+    if (computed.status !== 'computed') throw new Error(computed.reason);
+    await service.build(JOB);
+    expect(save.mock.calls).toEqual([[computed.row]]);
+  });
+
   it('skips a job whose extraction is v2', async () => {
     const { service, repo } = setup({ schemaVersion: 2 });
     expect(await service.build(JOB)).toEqual({

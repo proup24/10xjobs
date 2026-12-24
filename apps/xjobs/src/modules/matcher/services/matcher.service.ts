@@ -2,9 +2,10 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { FactsService } from 'src/modules/facts/services/facts.service';
 import { decide, type MatchContext } from '../rules/decide';
 import { fitArrangements, fitPlaces } from '../rules/fit-places';
-import type { MatchJob, PostContext } from '../rules/types';
+import type { MatchJob, MatchProfile, PostContext } from '../rules/types';
 import {
   type CandidatePost,
+  type MatchCandidate,
   MatcherRepository,
   type StoredMatch,
 } from '../repositories/matcher.repository';
@@ -57,21 +58,14 @@ export class MatcherService {
     const built = await this.facts.build(jobId);
     if (built.status === 'skipped') return { status: 'not_matchable' };
     if (built.facts.closed) return { status: 'closed' };
-    const job: MatchJob = {
-      jobId,
-      extractionId: built.extractionId,
-      factsHash: built.factsHash,
-      facts: built.facts,
-      post: candidate.post ? this.postContext(candidate.post) : null,
-    };
     const profiles = await this.repo.listPublishedProfiles(
       opts.force
         ? {}
         : {
             onlyStaleFor: {
               jobId,
-              factsHash: job.factsHash,
-              extractionId: job.extractionId,
+              factsHash: built.factsHash,
+              extractionId: built.extractionId,
             },
           },
     );
@@ -83,8 +77,54 @@ export class MatcherService {
         deliveryIds: [],
         emailIds: [],
       };
+    const rows = await this.decideRows(
+      { ...built, jobId },
+      candidate,
+      profiles,
+    );
+    const { deliveryIds, emailIds } = await this.repo.upsertMatches(rows);
+    return {
+      status: 'matched',
+      profiles: rows.length,
+      qualified: rows.filter((r) => r.outcome === 'qualified').length,
+      deliveryIds,
+      emailIds,
+    };
+  }
+
+  /**
+   * What a forced `matchJob` would store, for every published profile; writes
+   * nothing. Null when the job is not matchable or is closed.
+   */
+  async preview(
+    jobId: string,
+  ): Promise<{ factsHash: string; rows: StoredMatch[] } | null> {
+    const candidate = await this.repo.loadCandidate(jobId);
+    if (!candidate) return null;
+    const computed = await this.facts.compute(jobId);
+    if (computed.status === 'skipped' || computed.row.closed) return null;
+    const profiles = await this.repo.listPublishedProfiles();
+    return {
+      factsHash: computed.row.factsHash,
+      rows: await this.decideRows(computed.row, candidate, profiles),
+    };
+  }
+
+  /** Decides the job for each profile: the rows as stored. */
+  private async decideRows(
+    input: Pick<MatchJob, 'jobId' | 'extractionId' | 'factsHash' | 'facts'>,
+    candidate: MatchCandidate,
+    profiles: MatchProfile[],
+  ): Promise<StoredMatch[]> {
+    const job: MatchJob = {
+      jobId: input.jobId,
+      extractionId: input.extractionId,
+      factsHash: input.factsHash,
+      facts: input.facts,
+      post: candidate.post ? this.postContext(candidate.post) : null,
+    };
     const ctx = await this.loadContext();
-    const rows: StoredMatch[] = profiles.map((profile) => {
+    return profiles.map((profile) => {
       const decision = decide(job, profile, ctx);
       // A job posted in several places reads, per profile, the times of the places that
       // fit it; only a row the user may see (qualified or review) needs them.
@@ -102,7 +142,7 @@ export class MatcherService {
         ...decision,
         profileId: profile.id,
         userId: profile.userId,
-        jobId,
+        jobId: job.jobId,
         extractionId: job.extractionId,
         factsHash: job.factsHash,
         profileVersion: profile.matchVersion,
@@ -112,14 +152,6 @@ export class MatcherService {
         placeFirstSeenAt: times?.placeFirstSeenAt ?? null,
       };
     });
-    const { deliveryIds, emailIds } = await this.repo.upsertMatches(rows);
-    return {
-      status: 'matched',
-      profiles: rows.length,
-      qualified: rows.filter((r) => r.outcome === 'qualified').length,
-      deliveryIds,
-      emailIds,
-    };
   }
 
   /** The post's age is read on the matcher clock, at decision time. */

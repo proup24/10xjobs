@@ -373,6 +373,51 @@ describe('MatcherService', () => {
     });
   });
 
+  describe('preview', () => {
+    it('saves nothing and returns one row per published profile, also when the stored rows are current', async () => {
+      const { repo, factsRepo, service } = setup();
+      await service.matchJob('job-1');
+      const stored = await repo.matchesForJob('job-1');
+      const saves = factsRepo.saves;
+      repo.upserts.length = 0;
+      const preview = await service.preview('job-1');
+      expect(preview?.rows.map((r) => r.profileId)).toEqual([
+        'profile-1',
+        'profile-2',
+      ]);
+      expect(factsRepo.saves).toBe(saves);
+      expect(repo.upserts).toEqual([]);
+      expect(await repo.matchesForJob('job-1')).toEqual(stored);
+    });
+
+    it.each(['job-1', 'role-1'])(
+      'equals what a forced matchJob stores (%s)',
+      async (jobId) => {
+        const { repo, factsRepo, service } = setup();
+        const preview = await service.preview(jobId);
+        expect(factsRepo.saves).toBe(0);
+        expect(repo.upserts).toEqual([]);
+        await service.matchJob(jobId, { force: true });
+        expect(preview?.rows).toEqual(repo.upserts[0]);
+        expect(preview?.factsHash).toBe(factsRepo.rows.get(jobId)?.factsHash);
+      },
+    );
+
+    it('is null for a closed job', async () => {
+      const { repo, factsRepo, input, service } = setup();
+      input.listing.expiresAt = new Date(NOW.getTime() - 1);
+      expect(await service.preview('job-1')).toBeNull();
+      expect(factsRepo.saves).toBe(0);
+      expect(repo.upserts).toEqual([]);
+    });
+
+    it('is null for a job that is not matchable', async () => {
+      const { service } = setup({ schemaVersion: 2 });
+      expect(await service.preview('job-1')).toBeNull();
+      expect(await service.preview('missing')).toBeNull();
+    });
+  });
+
   it('returns the delivery ids the repository reports', async () => {
     const { repo, service } = setup();
     repo.deliveryIds = ['d1'];
