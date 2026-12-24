@@ -81,7 +81,6 @@ export function buildModelOutput(options: ListOptions) {
     isSoftwareEngineeringRole: modelFact(z.boolean()),
     seniority: modelFact(codeEnum('seniorities', options.seniorities)),
     yearsRequired: modelFact(rangeSchema),
-    arrangement: modelFact(codeEnum('arrangements', options.arrangements)),
     openings: z.array(opening).min(1),
     companyLocation: z.strictObject({
       places: z.array(place),
@@ -115,7 +114,7 @@ export function modelOutputSchema(options: ListOptions) {
 
 /**
  * What the model answers for a listing: the document under one field, which
- * the engine unwraps. With the 15 fields at the top level, the model broke the
+ * the engine unwraps. With every field at the top level, the model broke the
  * JSON after `techStack` in about a fifth of calls and wrote it all again
  * (docs/superpowers/specs/2026-12-17-listing-single-field-design.md).
  */

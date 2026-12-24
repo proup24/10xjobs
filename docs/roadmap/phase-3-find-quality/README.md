@@ -48,6 +48,8 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 24  | [Pause after ticks](24-pause-after-ticks.md)                                   | Harvest | Building                                                                              |
 | 25  | [Stack reading](25-stack-reading.md)                                           | Enrich  | Built (PRs 254, 255); checks in 26                                                    |
 | 26  | [Rollout checks, week of 12-15](26-friday-rollout-checks.md)                   | Ops     | Part 1 done 2026-12-20; part 2 waits for Apify (collection down since 12-17)          |
+| 27  | [Monday checks for PRs 266, 267 and 269](27-listing-facts-wrapper-checks.md)   | Ops     | Planned for Monday 2026-12-21                                                         |
+| 28  | [Match sweep disk IO](28-match-sweep-disk-io.md)                               | Ops     | PR 1 live on dev, rollout checks pending                                              |
 
 ## Follow-ups from slice 02
 
@@ -60,7 +62,7 @@ Small items the slice 02 reviews left open. None of them blocks slice 03.
 - **Matching.**
   - The "closed" check uses the engine's clock, while the sweep uses the database's `now()`. Clock skew causes repeated rebuilds.
   - There is no end-to-end sweep test.
-  - `markStale`'s description-place branch is unindexed.
+  - `bumpCountryJobs`'s description-place branch is unindexed.
 - **Review list.**
   - A decision on rule A, then on rule B, then back to A on the same outcome brings the old A decision back. Two code comments say it doesn't.
   - A user calling PostgREST directly can set `match_reviews."createdAt"`, and can insert `fact_reports` with arbitrary copied values and no length limits.

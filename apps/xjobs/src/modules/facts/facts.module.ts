@@ -22,6 +22,6 @@ import { FACTS_CLOCK, FactsService } from './services/facts.service';
     },
     { provide: FACTS_CLOCK, useValue: () => new Date() },
   ],
-  exports: [FactsService],
+  exports: [FactsService, PlaceVocabularyRepository],
 })
 export class FactsModule {}

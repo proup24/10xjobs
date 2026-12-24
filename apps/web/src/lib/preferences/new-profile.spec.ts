@@ -59,7 +59,7 @@ const terms: TermsAnswers = {
   contractTypes: ['permanent', 'contract'],
   engagements: ['employee'],
   noticePeriodDays: 30,
-  salary: { min: 90000, currency: 'EUR', period: 'year' },
+  salary: { min: 90000, max: null, currency: 'EUR', period: 'year' },
   acceptsAnyCurrency: false,
   acceptedCurrencies: ['EUR', 'USD'],
 };

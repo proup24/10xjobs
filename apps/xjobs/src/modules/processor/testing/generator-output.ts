@@ -22,7 +22,6 @@ export function generatorOutput(patch: Record<string, unknown> = {}) {
     isSoftwareEngineeringRole: mf(true, 'Backend Engineer'),
     seniority: mf('senior', 'Senior'),
     yearsRequired: mf(null),
-    arrangement: mf('remote', 'remote in EMEA'),
     openings: [
       {
         arrangements: ['remote'],

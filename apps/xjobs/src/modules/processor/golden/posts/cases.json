@@ -428,7 +428,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
     "note": "company relays SAP Basis Administrator role, send resumes to careers@ email"
@@ -1758,7 +1759,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Tech Lead Fullstack – Agentic AI",
@@ -1832,7 +1834,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "AI Engineering Backend Senior & Mobile Lead",
@@ -2045,10 +2048,12 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       }
     ],
-    "note": "'We're Hiring: Technical Lead' at U DEVS, remote paid in USD | pre-label: unsure because the poster (Smart Hiring HR) also plugs \"Daily Jobs | ATS Resume Tips\" and a WhatsApp group; the apply path is a link"
+    "borderline": true,
+    "note": "'We're Hiring: Technical Lead' at U DEVS, remote paid in USD | pre-label: unsure because the poster (Smart Hiring HR) also plugs \"Daily Jobs | ATS Resume Tips\" and a WhatsApp group; the apply path is a link | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "01a1fd5a-dd9b-7548-a302-fb4353686f91",
@@ -3057,7 +3062,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       },
       {
         "title": "Network Storage Administrator",
@@ -3865,7 +3871,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Web App Tester",
@@ -3878,7 +3885,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "QA / Software Testing Intern",
@@ -3891,7 +3899,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Content Creator Intern",
@@ -4142,7 +4151,8 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "relays Forward Deployed Engineer contract (Joblet-AI/micro1), remote, apply link. Owner ruled 2026-11-24 (role facts, Extract's reading): Forward Deployed Engineer (FDE): roleKind backend_engineer. Owner relabelled 2026-11-27: roleKind ai_training (slice 03 definition: the work trains or evaluates AI coding models)."
+    "borderline": true,
+    "note": "relays Forward Deployed Engineer contract (Joblet-AI/micro1), remote, apply link. Owner ruled 2026-11-24 (role facts, Extract's reading): Forward Deployed Engineer (FDE): roleKind backend_engineer. Owner relabelled 2026-11-27: roleKind ai_training (slice 03 definition: the work trains or evaluates AI coding models). | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "01a1fd5a-67bf-733e-9475-b115a9ec9eb8",
@@ -4944,7 +4954,8 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "'Hiring Alert! Full Stack Engineer' contract remote (LLM evaluation)"
+    "borderline": true,
+    "note": "'Hiring Alert! Full Stack Engineer' contract remote (LLM evaluation) | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "01a201d8-7797-744e-8733-870397eb6edc",
@@ -5078,7 +5089,8 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "relays Embedded Software Engineer, send resume to email"
+    "borderline": true,
+    "note": "relays Embedded Software Engineer, send resume to email | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "01a1ff45-8ae8-7794-9a36-9953684695b9",
@@ -5566,7 +5578,8 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "owner: They are hiring though this is for students, but I'd label it as hiring though these isnt engineering role | pre-label: edutech (Corizo) 'internship and hiring programme' with live training, stipend; may be course funnel | pre-label: unsure because roles are one programme entry covering eight internship domains; split into 8 roles if preferred"
+    "borderline": true,
+    "note": "owner: They are hiring though this is for students, but I'd label it as hiring though these isnt engineering role | pre-label: edutech (Corizo) 'internship and hiring programme' with live training, stipend; may be course funnel | pre-label: unsure because roles are one programme entry covering eight internship domains; split into 8 roles if preferred | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "01a1fd5a-ea9a-72bb-8a48-cd5863c9db81",
@@ -5652,7 +5665,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       }
     ],
     "note": "recruiter 'We're Hiring' 4 roles incl. Python Full Stack Developer, Dallas. Owner ruled 2026-11-24 (role facts, Extract's reading): Full Stack Tech Lead: roleKind fullstack_engineer."
@@ -5842,7 +5856,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "UI/UX Designer (Freelance)",
@@ -6448,7 +6463,8 @@
         "reviewedBy": "agreement"
       }
     ],
-    "note": "'WE ARE HIRING - SOFTWARE TRAINERS' for a training programme (trainer is the job) | pre-label: unsure because a 3-follower training company hiring freelance trainers for a student \"training & project internship programme\"; could front a course funnel"
+    "borderline": true,
+    "note": "'WE ARE HIRING - SOFTWARE TRAINERS' for a training programme (trainer is the job) | pre-label: unsure because a 3-follower training company hiring freelance trainers for a student \"training & project internship programme\"; could front a course funnel | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "01a1fd5a-cb56-7119-b280-e04cdea86460",
@@ -6910,7 +6926,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "IBM Sterling B2B Integrator Consultant",
@@ -6923,7 +6940,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "IBM Aspera Consultant",
@@ -6936,7 +6954,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Denodo Consultant / Administrator",
@@ -6949,7 +6968,8 @@
           "isSoftwareEngineeringRole": false
         },
         "reviewed": true,
-        "reviewedBy": "agreement"
+        "reviewedBy": "agreement",
+        "roleKindCheck": true
       },
       {
         "title": "Infrastructure Generalist – File Transfer & Production Support",
@@ -8694,7 +8714,7 @@
         "applyKinds": ["external_link"],
         "contactEmail": null,
         "facts": {
-          "roleKind": "tech_lead",
+          "roleKind": "fullstack_engineer",
           "arrangement": "remote",
           "openings": [
             {
@@ -8714,10 +8734,11 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
-    "note": "location inference (owner ruling 12-09): \"401k with 4% match\" implies US for the remote opening. (post job 01a23e62-5e5f-75e7-8e8b-0c1672484dab)"
+    "note": "location inference (owner ruling 12-09): \"401k with 4% match\" implies US for the remote opening. (post job 01a23e62-5e5f-75e7-8e8b-0c1672484dab) owner 2026-12-20: duties given (full stack), so the duties decide over the lead title."
   },
   {
     "rawItemId": "01a23934-ecdd-7702-8cc9-6313c9d1f853",
@@ -8806,7 +8827,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
     "note": "location inference (owner ruling 12-09), restated by the one place rule (owner, 2026-12-19): \"Remote / Bengaluru (Hybrid)\": the remote opening is limited to Bengaluru (stated [city Bengaluru, IN]), hybrid Bengaluru is the office; \"US Team Shift Overlap\" takes the US span, UTC-8..-5, on both openings. (post job 01a23934-eea4-72bb-a970-850b36483e36)"
@@ -8870,7 +8892,8 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "owner"
+        "reviewedBy": "owner",
+        "roleKindCheck": true
       }
     ],
     "note": "location inference (owner ruling 12-09): a stated place wins over a pay clue: \"Location: Remote (India)\" is IN as label, not implied, despite \"Up to ₹35 LPA\". (post job 01a255fb-0a90-753f-b106-0e11fa189c72)"
@@ -9438,470 +9461,13 @@
       }
     ],
     "verdict": {
-      "value": "hiring",
-      "reason": "hiring",
+      "value": "junk",
+      "reason": "no_clear_employer",
       "reviewed": true,
       "reviewedBy": "owner"
     },
-    "roles": [
-      {
-        "title": "Machine Learning Engineer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "ml_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Data Analyst",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "other",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": false
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Data Engineer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "data_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Business Analyst",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "other",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": false
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Systems Analyst",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "other",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": false
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Software Developer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Full Stack Developer / Software Engineer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "fullstack_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner",
-        "locationCheck": {
-          "requireSure": false
-        }
-      },
-      {
-        "title": "Java Developer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "backend_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Python Developer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "backend_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Cloud Engineer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "cloud_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "DevOps Engineer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "devops_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "Cybersecurity Analyst",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": false
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      },
-      {
-        "title": "QA Engineer",
-        "employer": "PwC",
-        "applyKinds": ["connect_dm_comment"],
-        "contactEmail": null,
-        "facts": {
-          "roleKind": "qa_engineer",
-          "seniority": "junior",
-          "arrangement": "onsite",
-          "openings": [
-            {
-              "arrangements": ["remote", "hybrid", "onsite"],
-              "places": [
-                {
-                  "kind": "country",
-                  "code": "US"
-                }
-              ],
-              "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "country",
-                    "code": "US"
-                  }
-                ]
-              },
-              "timezones": []
-            }
-          ],
-          "isSoftwareEngineeringRole": true
-        },
-        "reviewed": true,
-        "reviewedBy": "owner"
-      }
-    ],
-    "note": "one place rule (owner labels 2026-12-19): \"Remote, Hybrid, and On-Site opportunities are available across the United States\" applies to every listed role: the remote hire limited to the US (stated [country US]), US offices; entry level (0–3 years). (post job 01a25d46-76a6-7786-aeb4-dbb85bd34c7d)"
+    "roles": [],
+    "note": "one place rule (owner labels 2026-12-19): \"Remote, Hybrid, and On-Site opportunities are available across the United States\" applies to every listed role: the remote hire limited to the US (stated [country US]), US offices; entry level (0–3 years). (post job 01a25d46-76a6-7786-aeb4-dbb85bd34c7d) owner 2026-12-20: junk, no_clear_employer: a recruiter's list of 13 generic entry-level titles for a big-name client, no duties, apply by DM (it read junk in 2 of 6 reads on the 12-20 prompt)."
   },
   {
     "rawItemId": "01a20d01-6857-728b-87eb-ea65a6bdbd61",
@@ -9982,10 +9548,10 @@
         "contactEmail": "jobs@adlgroup.com.au",
         "facts": {
           "contractType": "contract",
-          "arrangement": "unstated",
+          "arrangement": "onsite",
           "openings": [
             {
-              "arrangements": ["unstated"],
+              "arrangements": ["onsite"],
               "places": [
                 {
                   "kind": "city",
@@ -9994,14 +9560,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Canberra",
-                    "countryCode": "AU"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               },
               "timezones": []
             }
@@ -10018,10 +9578,10 @@
           "roleKind": "other",
           "seniority": "senior",
           "contractType": "contract",
-          "arrangement": "unstated",
+          "arrangement": "onsite",
           "openings": [
             {
-              "arrangements": ["unstated"],
+              "arrangements": ["onsite"],
               "places": [
                 {
                   "kind": "city",
@@ -10030,14 +9590,8 @@
                 }
               ],
               "scope": {
-                "kind": "stated",
-                "places": [
-                  {
-                    "kind": "city",
-                    "name": "Canberra",
-                    "countryCode": "AU"
-                  }
-                ]
+                "kind": "unstated",
+                "places": []
               },
               "timezones": []
             }
@@ -10121,7 +9675,8 @@
         "reviewedBy": "owner"
       }
     ],
-    "note": "one place rule (owner labels 2026-12-19): \"[Remote or Canberra; NV1]\" and \"[Remote or Canberra; Baseline]\": office Canberra, the remote hire limited to Canberra (stated); \"[Canberra only; NV1]\" states no arrangement, so Canberra is both place and stated scope. (post job 01a20d01-6a02-718d-aec4-12b38e1c96ec)"
+    "borderline": true,
+    "note": "one place rule (owner labels 2026-12-19): \"[Remote or Canberra; NV1]\" and \"[Remote or Canberra; Baseline]\": office Canberra, the remote hire limited to Canberra (stated). (post job 01a20d01-6a02-718d-aec4-12b38e1c96ec) \"[Canberra only]\" next to \"[Remote or Canberra]\" means no remote: onsite Canberra, scope unstated (owner approved 2026-12-20). | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "01a283a9-5a63-7449-b615-8c45882fd92a",
@@ -10395,13 +9950,11 @@
           ]
         },
         "reviewed": true,
-        "reviewedBy": "owner",
-        "locationCheck": {
-          "requireSure": true
-        }
+        "reviewedBy": "owner"
       }
     ],
-    "note": "parity 1 with cases/parity-1.json"
+    "borderline": true,
+    "note": "parity 1 with cases/parity-1.json | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "parity-2",
@@ -10466,7 +10019,8 @@
         }
       }
     ],
-    "note": "parity 2 with cases/parity-2.json"
+    "borderline": true,
+    "note": "parity 2 with cases/parity-2.json | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   },
   {
     "rawItemId": "parity-3",
@@ -10662,6 +10216,7 @@
         }
       }
     ],
-    "note": "parity 5 with cases/parity-5.json"
+    "borderline": true,
+    "note": "parity 5 with cases/parity-5.json | borderline (owner 2026-12-20): flipped on a gated bar across the five 12-20 post evals; still scored, never excluded from wrongSends or contactEmailExact."
   }
 ]

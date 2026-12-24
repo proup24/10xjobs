@@ -20,7 +20,6 @@ function output(patch: Record<string, unknown> = {}): ModelOutput {
     isSoftwareEngineeringRole: mf(true),
     seniority: mf('mid'),
     yearsRequired: mf(null),
-    arrangement: mf('remote'),
     openings: [
       {
         arrangements: ['remote'],

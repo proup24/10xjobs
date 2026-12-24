@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import type { JOB_FACT_INPUT_COLUMNS } from '@xjobs/database/matches';
 import { DatabaseService } from 'src/database';
 import type { JobFactsDocument } from '../schema/facts';
 import type { FactConflict } from '../rules/combine';
@@ -13,8 +14,10 @@ export interface FactsInputs {
   schemaVersion: number;
   /** The extraction's `createdAt`: which reading of place strictness it had. */
   extractedAt: Date;
-  /** The job row's `updatedAt` as read: the facts are built as of it. */
+  /** The job row's `updatedAt` as read. */
   jobUpdatedAt: Date;
+  /** The job's `factsInputVersion`, read with the other inputs. */
+  inputVersion: number;
   listing: ListingRow;
   /** `normalized_jobs.descriptionText`: the posting's languages are detected from it. */
   descriptionText: string | null;
@@ -23,17 +26,30 @@ export interface FactsInputs {
 export interface SavedFacts {
   jobId: string;
   extractionId: string;
-  /**
-   * The job's `updatedAt` when its inputs were loaded, so an ingest change between the load
-   * and the save leaves the facts stale (`j."updatedAt" > f."builtAt"`).
-   */
+  /** The job's `updatedAt` when its inputs were loaded; information only. */
   builtAt: Date;
+  /**
+   * The job's `factsInputVersion` when its inputs were loaded, so an ingest change between the
+   * load and the save leaves the facts stale.
+   */
+  inputVersion: number;
   factsVersion: number;
   factsHash: string;
   facts: JobFactsDocument;
   closed: boolean;
   conflicts: FactConflict[];
 }
+
+/**
+ * What a listing change must raise `factsInputVersion` on (the triggers): a field added to
+ * the listing fails the build here until they watch it.
+ */
+type Watched = (typeof JOB_FACT_INPUT_COLUMNS)[number] | 'places' | 'expiresAt';
+type Read = keyof ListingRow | 'descriptionText';
+type Assert<T extends true> = T;
+export type ListingInputsAreWatched = Assert<
+  [Read, Watched] extends [Watched, Read] ? true : false
+>;
 
 /** Every read and write the facts build makes. */
 export abstract class FactsRepository {
@@ -45,11 +61,6 @@ export abstract class FactsRepository {
   ): Promise<{ factsHash: string; factsVersion: number } | null>;
   /** Upserts the facts row (always setting `builtAt`) and replaces the job's conflicts in one transaction. */
   abstract save(row: SavedFacts): Promise<void>;
-  /**
-   * Marks stale (`builtAt = '-infinity'`) the facts of jobs listed in a country (their
-   * country column or any entry of their `places`), or whose openings name it (a country place, or a city place in it); returns how many.
-   */
-  abstract markStale(where: { countryCode: string }): Promise<number>;
 }
 
 const UUID = 'pg/uuid@1';
@@ -79,7 +90,8 @@ export class PrismaFactsRepository extends FactsRepository {
           j."workplaceType", j."countryCode", j."regionCode", j.city, j."geoId",
           j.location, j."salaryMin", j."salaryMax", j."salaryCurrency",
           j."salaryPeriod", j."salaryProvidedByEmployer", j."experienceLevel",
-          j."contractType", j."expiresAt", j."updatedAt", j."descriptionText", j.places
+          j."contractType", j."expiresAt", j."updatedAt", j."descriptionText", j.places,
+          j."factsInputVersion"
         FROM normalized_jobs j JOIN job_extractions e ON e.id = j."currentExtractionId"
         WHERE j.id = ${jobId}::uuid`
         .returnsRow({
@@ -104,6 +116,7 @@ export class PrismaFactsRepository extends FactsRepository {
           updatedAt: TIMESTAMP,
           descriptionText: TEXT,
           places: JSONB,
+          factsInputVersion: INT,
         })
         .build(),
     );
@@ -115,6 +128,7 @@ export class PrismaFactsRepository extends FactsRepository {
       schemaVersion: row.schemaVersion as number,
       extractedAt: row.extractedAt as Date,
       jobUpdatedAt: row.updatedAt as Date,
+      inputVersion: row.factsInputVersion as number,
       descriptionText: row.descriptionText as string | null,
       listing: {
         workplaceType:
@@ -163,14 +177,16 @@ export class PrismaFactsRepository extends FactsRepository {
     await this.db.transaction(async (tx) => {
       await tx.execute(
         tx.raw.sql`INSERT INTO job_facts
-            ("jobId", "extractionId", "factsVersion", "factsHash", facts, closed, "builtAt", "createdAt", "updatedAt")
+            ("jobId", "extractionId", "factsVersion", "factsHash", facts, closed, "inputVersion",
+             "builtAt", "createdAt", "updatedAt")
           VALUES (${row.jobId}::uuid, ${row.extractionId}::uuid, ${row.factsVersion}::int,
             ${row.factsHash}::text, ${JSON.stringify(row.facts)}::jsonb, ${row.closed}::boolean,
-            ${row.builtAt.toISOString()}::timestamptz, now(), now())
+            ${row.inputVersion}::int, ${row.builtAt.toISOString()}::timestamptz, now(), now())
           ON CONFLICT ("jobId") DO UPDATE SET
             "extractionId" = EXCLUDED."extractionId", "factsVersion" = EXCLUDED."factsVersion",
             "factsHash" = EXCLUDED."factsHash", facts = EXCLUDED.facts, closed = EXCLUDED.closed,
-            "builtAt" = EXCLUDED."builtAt", "updatedAt" = now()`
+            "inputVersion" = EXCLUDED."inputVersion", "builtAt" = EXCLUDED."builtAt",
+            "updatedAt" = now()`
           .affectedCount()
           .build(),
       );
@@ -191,42 +207,5 @@ export class PrismaFactsRepository extends FactsRepository {
             .build(),
         );
     });
-  }
-
-  async markStale(where: { countryCode: string }): Promise<number> {
-    const { raw } = this.db;
-    const rows = await this.db.query(
-      raw.sql`UPDATE job_facts f SET "builtAt" = '-infinity', "updatedAt" = now()
-        FROM normalized_jobs j
-        WHERE j.id = f."jobId"
-          AND (j."countryCode" = ${where.countryCode}::text
-            OR (jsonb_typeof(j.places) = 'array' AND EXISTS (
-              SELECT 1 FROM jsonb_array_elements(j.places) e
-              WHERE e->>'countryCode' = ${where.countryCode}::text))
-            -- Every place the vocabulary resolved: office places, hiring scope places (facts
-            -- built before scopes have none) and the company's places.
-            OR EXISTS (
-              SELECT 1
-              FROM (
-                SELECT pl
-                  FROM jsonb_array_elements(f.facts->'openings') o,
-                    jsonb_array_elements(COALESCE(o->'places', '[]'::jsonb)) pl
-                UNION ALL
-                SELECT pl
-                  FROM jsonb_array_elements(f.facts->'openings') o,
-                    jsonb_array_elements(COALESCE(o->'scope'->'places', '[]'::jsonb)) pl
-                UNION ALL
-                SELECT pl
-                  FROM jsonb_array_elements(COALESCE(f.facts->'companyLocation'->'places', '[]'::jsonb)) pl
-              ) x(pl)
-              WHERE CASE pl->>'kind'
-                WHEN 'country' THEN pl->>'code'
-                WHEN 'city' THEN pl->>'countryCode'
-              END = ${where.countryCode}::text))
-        RETURNING f."jobId"`
-        .returnsRow({ jobId: UUID })
-        .build(),
-    );
-    return rows.length;
   }
 }

@@ -42,17 +42,25 @@ const PERIOD_WORDS = {
 } as const;
 
 function formatSalary(salary: NonNullable<TermsAnswers['salary']>): string {
-  let amount: string;
-  try {
-    amount = new Intl.NumberFormat('en', {
-      style: 'currency',
-      currency: salary.currency,
-      maximumFractionDigits: 0,
-    }).format(salary.min);
-  } catch {
-    amount = `${salary.min.toLocaleString('en')} ${salary.currency}`;
-  }
-  return `${amount} per ${PERIOD_WORDS[salary.period]}`;
+  const money = (n: number): string => {
+    try {
+      return new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency: salary.currency,
+        maximumFractionDigits: 0,
+      }).format(n);
+    } catch {
+      return `${n.toLocaleString('en')} ${salary.currency}`;
+    }
+  };
+  const { min, max } = salary;
+  const range =
+    min !== null && max !== null
+      ? `${money(min)}–${money(max)}`
+      : min !== null
+        ? `At least ${money(min)}`
+        : `At most ${money(max ?? 0)}`;
+  return `${range} per ${PERIOD_WORDS[salary.period]}`;
 }
 
 type Row = { term: string; values: string[] };
@@ -210,8 +218,8 @@ export function Review({
     { term: 'Hired as', values: terms.engagements.map(engagement) },
     { term: 'Notice period', values: [notice] },
     {
-      term: 'Minimum salary',
-      values: [terms.salary ? formatSalary(terms.salary) : 'No minimum'],
+      term: 'Salary range',
+      values: [terms.salary ? formatSalary(terms.salary) : 'No range'],
     },
     {
       term: 'Accepted currencies',

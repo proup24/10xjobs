@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ExtractionInvalidError } from '../models/errors';
 import type { ModelCallMeta, PostingInput } from '../models/types';
 import type { Vocabulary } from '../repositories/vocab.repository';
+import { deriveArrangement } from '../rules/arrangement';
 import { resolveFacts } from '../rules/resolve-facts';
 import { mergeDuplicateRequirements, stackIssues } from '../rules/stack';
 import { checkConsistency, checkQuotes } from '../rules/validate';
@@ -46,6 +47,8 @@ export class FactAssembler {
       truncated: input.truncated,
     };
     const quoted = checkQuotes(resolved, input);
+    // After the quote check, so the opening's quote is already checked.
+    quoted.doc.arrangement = deriveArrangement(quoted.doc.openings, meta.model);
     const consistent = checkConsistency(
       quoted.doc,
       vocabulary.engineeringRoleKinds,

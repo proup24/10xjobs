@@ -1,4 +1,5 @@
 import type { DatabaseClient } from '@xjobs/database';
+import { deleteJobMatches } from 'src/database/job-matches';
 import { archivePostRoleJobs } from 'src/database/role-jobs';
 
 type Raw = DatabaseClient['raw'];
@@ -10,6 +11,7 @@ export interface ArchiveResult {
   jobs: number;
   /** Jobs by the status they had before; `none` for a null status. */
   byStatus: Record<string, number>;
+  /** Matches of the archived jobs themselves; their role jobs' matches go too, uncounted. */
   matchesDeleted: number;
   /** Role jobs of the archived post jobs, archived with them. */
   roleJobs: number;
@@ -41,9 +43,10 @@ function archivableIds(raw: Raw, actor: string) {
 /**
  * Archives every job whose sources were seen only in batches of `actor`: the
  * job leaves the processor and the matcher, and its `job_matches` rows are
- * deleted; an archived post job's role jobs are archived too. One transaction, so a failure leaves nothing half-archived. With
- * `dryRun` nothing is written and the counts say what would change. Already
- * archived jobs are skipped, so a second run archives nothing.
+ * deleted; an archived post job's role jobs are archived too, and lose theirs.
+ * One transaction, so a failure leaves nothing half-archived. With `dryRun`
+ * nothing is written and the counts say what would change. Already archived
+ * jobs are skipped, so a second run archives nothing.
  */
 export async function archiveActorJobs(
   db: DatabaseClient,
@@ -89,13 +92,8 @@ export async function archiveActorJobs(
       };
     }
 
-    // Matches first, then the status; `currentExtractionId` stays for the record.
-    const deleted = await tx.query(
-      raw.sql`DELETE FROM job_matches
-        WHERE "jobId" IN (${archivableIds(raw, actor)}) RETURNING id`
-        .returnsRow({ id: UUID })
-        .build(),
-    );
+    // The status first, then the matches: a decision the matcher saves meanwhile
+    // is deleted too. `currentExtractionId` stays for the record.
     const archived = await tx.query(
       raw.sql`UPDATE normalized_jobs
         SET "processingStatus" = 'archived', "processingError" = NULL,
@@ -104,12 +102,11 @@ export async function archiveActorJobs(
         .returnsRow({ id: UUID })
         .build(),
     );
+    const ids = archived.map((r) => r.id as string);
+    const matchesDeleted = await deleteJobMatches(tx, ids);
     // Role jobs have no sources, so archivableIds never picks them: they go
     // with their post job. Only post ids have role jobs; the rest match none.
-    const roleJobs = await archivePostRoleJobs(
-      tx,
-      archived.map((r) => r.id as string),
-    );
-    return { jobs, byStatus, matchesDeleted: deleted.length, roleJobs };
+    const roleJobs = await archivePostRoleJobs(tx, ids);
+    return { jobs, byStatus, matchesDeleted, roleJobs };
   });
 }

@@ -63,4 +63,20 @@ describe.skipIf(!url)('rates repository in PostgreSQL', () => {
       ]),
     );
   });
+
+  it('all() leaves out rates fetched more than 7 days ago', async () => {
+    await repo.upsertMany(
+      new Map([
+        ['EUR', 0.9],
+        ['USD', 1],
+      ]),
+    );
+    await db.execute(
+      db.raw
+        .sql`UPDATE exchange_rates SET "fetchedAt" = now() - interval '8 days' WHERE currency = 'EUR'`
+        .affectedCount()
+        .build(),
+    );
+    expect(await repo.all()).toEqual(new Map([['USD', 1]]));
+  });
 });

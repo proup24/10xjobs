@@ -2,7 +2,10 @@ import { Logger } from '@nestjs/common';
 import { RatesService } from './rates.service';
 
 function repo() {
-  return { upsertMany: vi.fn(async () => undefined) };
+  return {
+    upsertMany: vi.fn(async () => undefined),
+    all: vi.fn(async () => new Map([['USD', 1]])),
+  };
 }
 function fetchOf(body: unknown, ok = true) {
   return vi.fn(async () => ({ ok, json: async () => body }) as Response);
@@ -41,6 +44,21 @@ describe('RatesService.refresh', () => {
     expect(await service.refresh()).toEqual({ updated: 0 });
     expect(r.upsertMany).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('warns when a failed refresh leaves no rate newer than 7 days', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    const r = { ...repo(), all: vi.fn(async () => new Map<string, number>()) };
+    const failing = vi.fn(async () => {
+      throw new Error('network down');
+    });
+    const service = new RatesService(r as never, failing);
+    expect(await service.refresh()).toEqual({ updated: 0 });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('no exchange rate is newer than 7 days'),
+    );
   });
 
   it.each([

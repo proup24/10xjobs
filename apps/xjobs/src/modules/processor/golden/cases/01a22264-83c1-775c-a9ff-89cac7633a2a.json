@@ -1,0 +1,25 @@
+{
+  "id": "01a22264-83c1-775c-a9ff-89cac7633a2a",
+  "input": {
+    "title": "Senior SAP LO Consultant",
+    "description": "We are looking for a Senior SAP LO Consultant with expertise in ECC and S4 to join the EPAM team as part of a migration and rollout project. With primary expertise in SAP Logistics (SCM), the consultant should possess strong skills in Retail and SAP Sales and Distribution. The selected consultant will be assigned to a long-term program consisting of several project streams, with the first project assignment requiring good working knowledge of SAP DOX.\n\nResponsibilities\n\nParticipate in the design, build, and rollout phases of the SAP CAR and S4 Retail migration project\nProvide expert guidance and support for the SCM module of the project, especially in Retail and SAP Sales and Distribution\nCollaborate with the project team and other stakeholders to analyze business requirements\nAssist in the delivery of functional and technical specifications as well as test plans, test cases, and test scripts\nWork with end-users during the testing phase to resolve any issues and ensure proper functionality of the system\nProvide regular reporting on project status and problems encountered, as well as proposed solutions\n\nRequirements\n\n3+ years of experience working as an SAP LO Consultant on migration and rollout projects\nExpertise in SAP ECC and S4\nKnowledge of SAP Logistics (SCM), Retail, and SAP Sales and Distribution\nFamiliarity with SAP DOX\nSkills in analyzing business requirements and translating them into functional and technical specifications\nExperience in creating test plans, test cases, and test scripts\nBackground in supporting end-users during testing phases and resolving system issues\nCapability to provide regular reporting on project status, issues, and proposed solutions\nEnglish proficiency at B2 level or higher\n\nWe offer\n\nWe gather like-minded people:\nTop tech minds driving innovation in AI, cloud and digital platform modernization\nSupportive team and agile, startup-like culture\nHybrid by design mode and opportunity to work remotely within Poland\nChance to work abroad for up to 60 days annually\nBusiness-driven relocation opportunities\nWe provide growth opportunities:\nCareer development programs\nThought leadership, mentoring, soft skills and well-being programs\nCertification (Anthropic, Gemini, GCP, Azure, AWS)\nEnglish classes\nWe cover it all:\nStable pay\nParticipation in the Employee Stock Purchase Plan with a 15% discount\nBenefits package (health insurance, multisport, shopping vouchers)\nReferral bonuses up to $2,000\nOffices featuring entertainment and relaxation zones, table tennis and football, free snacks, coffee and more\nCorporate, social and well-being events\nPlease, note:\nBenefits listed above are available to employees only\nWe are open for working with Contractors. Terms of B2B cooperation agreements are agreed individually\nWe will reach out to selected candidates exclusively\n\nEPAM is global leader in AI transformation engineering and integrated consulting, serving Forbes Global 2000 companies and ambitious startups. With over thirty years of expertise in custom software, product and platform engineering, we empower our clients to become AI-Native enterprises, driving measurable value from innovation and digital investments."
+  },
+  "expected": {
+    "roleKind": "other"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "hybrid",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": false,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}

@@ -36,7 +36,10 @@ export type DeliveryRow = {
 export const DELIVERY_LIMIT = 50;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A job is matchable while it was last seen within this many days. */
+/**
+ * How far before the oldest delivery to read jobs: the match window before it
+ * became 7 days, so older deliveries are still named.
+ */
 const MATCHABLE_DAYS = 30;
 
 /**
@@ -45,7 +48,8 @@ const MATCHABLE_DAYS = 30;
  * nav). `normalized_jobs` is engine-only (RLS with no policy), so the job comes from
  * `match_details`, the matches view's read: list reads (no details) of the qualified and the
  * in-review matches whose job was seen since 30 days before the oldest match delivery, which
- * covers every delivered job, since a job is only matched while seen within 30 days.
+ * covers every delivered job: a job is only matched while seen within 7 days (30 before the
+ * window was shortened, so older deliveries need the 30).
  * `qualified` already includes reviews the user approved; `review` adds approved ones whose
  * approval no longer applies (the match was re-decided onto another rule). Otherwise the title
  * and company come from the delivery's stored body (a stand-in send names the job its job

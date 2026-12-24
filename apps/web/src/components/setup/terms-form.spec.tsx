@@ -211,25 +211,25 @@ describe('TermsForm', () => {
 
   it('salary stays collapsed and is omitted until opened', async () => {
     const { onSave } = setup();
-    expect(screen.queryByRole('spinbutton', { name: 'Amount' })).toBeNull();
+    expect(screen.queryByRole('spinbutton', { name: 'Minimum' })).toBeNull();
     submit();
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
     expect(onSave.mock.calls[0][0].salary).toBeNull();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Add a minimum salary' }),
-    );
-    expect(screen.getByRole('spinbutton', { name: 'Amount' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a salary range' }));
+    expect(screen.getByRole('spinbutton', { name: 'Minimum' })).toBeTruthy();
     submit();
-    expect(await screen.findByText('Enter an amount')).toBeTruthy();
+    expect(
+      await screen.findByText('Enter a minimum, a maximum or both'),
+    ).toBeTruthy();
     expect(screen.getByText('Pick a currency')).toBeTruthy();
     expect(screen.getByText('Pick a period')).toBeTruthy();
     expect(onSave).toHaveBeenCalledTimes(1);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Remove minimum salary' }),
+      screen.getByRole('button', { name: 'Remove salary range' }),
     );
-    expect(screen.queryByRole('spinbutton', { name: 'Amount' })).toBeNull();
+    expect(screen.queryByRole('spinbutton', { name: 'Minimum' })).toBeNull();
     submit();
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
     expect(onSave.mock.calls[1][0].salary).toBeNull();
@@ -237,10 +237,8 @@ describe('TermsForm', () => {
 
   it('a filled salary is saved as a whole amount', async () => {
     const { onSave } = setup();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Add a minimum salary' }),
-    );
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Amount' }), {
+    fireEvent.click(screen.getByRole('button', { name: 'Add a salary range' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Minimum' }), {
       target: { value: '90000' },
     });
     await pick('Salary currency', 'eur', 'Euro');
@@ -252,9 +250,47 @@ describe('TermsForm', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].salary).toEqual({
       min: 90000,
+      max: null,
       currency: 'EUR',
       period: 'year',
     });
+  });
+
+  it('a maximum alone is saved with no minimum', async () => {
+    const { onSave } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a salary range' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximum' }), {
+      target: { value: '150000' },
+    });
+    await pick('Salary currency', 'eur', 'Euro');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Per' }));
+    const year = await screen.findByRole('option', { name: 'Year' });
+    fireEvent.pointerDown(year, { pointerType: 'mouse' });
+    fireEvent.click(year);
+    submit();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0].salary).toEqual({
+      min: null,
+      max: 150000,
+      currency: 'EUR',
+      period: 'year',
+    });
+  });
+
+  it('refuses a maximum below the minimum', async () => {
+    const { onSave } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a salary range' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Minimum' }), {
+      target: { value: '100000' },
+    });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximum' }), {
+      target: { value: '90000' },
+    });
+    submit();
+    expect(
+      await screen.findByText("The maximum can't be below the minimum"),
+    ).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it('turning off "Any currency" needs one currency', async () => {

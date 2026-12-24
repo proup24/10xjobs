@@ -23,7 +23,7 @@ const input: ProfileInput = {
   engagements: [Engagement.employee],
   seniorities: [Seniority.senior],
   contractTypes: ['full_time'],
-  salary: { min: 4000, currency: 'EUR', period: 'month' },
+  salary: { min: 4000, max: null, currency: 'EUR', period: 'month' },
   acceptsAnyCurrency: false,
   acceptedCurrencies: ['EUR'],
   noticePeriodDays: 30,

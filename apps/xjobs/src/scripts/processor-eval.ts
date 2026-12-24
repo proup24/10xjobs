@@ -153,6 +153,17 @@ function printLocationCheck(
     );
 }
 
+function printRoleKindCheck(
+  rc: EvalReport['roleKindCheck'],
+  indent = '',
+): void {
+  console.log(
+    `${indent}roleKindCheck: ${rc.pass ? 'PASS' : 'FAIL'} (${rc.checked} cases)`,
+  );
+  for (const f of rc.failed)
+    console.log(`${indent}  ${f.caseId} ${f.want} → ${f.got ?? 'not read'}`);
+}
+
 function print(report: EvalReport, failed: string[]): void {
   console.log(`\ncases: ${report.cases}   failed to process: ${failed.length}`);
   console.log('\nfact                       scored  accuracy');
@@ -179,6 +190,7 @@ function print(report: EvalReport, failed: string[]): void {
       `  ${ok ? 'PASS' : 'FAIL'} ${name} (${name === 'sureContradicted' ? '<=' : '>='} ${BARS[name as keyof typeof BARS]})`,
     );
   printLocationCheck(report.locationCheck);
+  printRoleKindCheck(report.roleKindCheck);
   console.log(`\noverall: ${report.pass ? 'PASS' : 'FAIL'}`);
 }
 
@@ -215,7 +227,7 @@ function printPosts(report: PostEvalReport): void {
   );
   const rf = report.roleFacts;
   console.log(
-    `\nrole facts (reviewed roles only): ${
+    `\nrole facts (reviewed roles only, borderline posts left out): ${
       Object.entries(rf.facts)
         .filter(([, f]) => f.scored > 0)
         .map(([name, f]) => `${name} ${pct(f.accuracy).trim()} of ${f.scored}`)
@@ -250,12 +262,26 @@ function printPosts(report: PostEvalReport): void {
       `  ${scoredFor(name) === 0 ? 'n/a ' : ok ? 'PASS' : 'FAIL'} roleFacts.${name} (${name === 'sureContradicted' ? '<=' : '>='} ${BARS[name as keyof typeof BARS]})`,
     );
   printLocationCheck(rf.locationCheck, '  roleFacts.');
+  printRoleKindCheck(rf.roleKindCheck, '  roleFacts.');
   if (rf.blockedBy.length)
     console.log(`  FAIL roleFacts${blocked(rf.blockedBy)}`);
   if (report.failures.length) {
     console.log('\nfailures (case index, bar: reason):');
     for (const f of report.failures)
       console.log(`  #${String(f.index).padEnd(4)} ${f.bar}: ${f.reason}`);
+  }
+  if (report.borderline.length) {
+    console.log(
+      `\nborderline (not gating; left out of hiringKept and the role fact bars and accuracy line, still in wrongSends and contactEmailExact): ${report.borderline.length} posts`,
+    );
+    for (const b of report.borderline) {
+      if (b.failures.length === 0)
+        console.log(`  #${String(b.index).padEnd(4)} borderline: clean`);
+      for (const f of b.failures)
+        console.log(
+          `  #${String(b.index).padEnd(4)} borderline ${f.bar}: ${f.reason}`,
+        );
+    }
   }
   console.log(`\noverall: ${report.pass ? 'PASS' : 'FAIL'}`);
 }

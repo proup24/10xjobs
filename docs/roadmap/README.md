@@ -102,3 +102,9 @@ Get the LinkedIn job board collecting again on LinkedIn's new job search (24-hou
 Work no phase owns but every phase depends on: the database toolchain, CI and deploys. It runs alongside the phases, each slice briefed, brainstormed and specced on its own.
 
 **Slices:** [platform/](platform/README.md)
+
+## Data optimization
+
+Keep the database small, cheap to read and cheap to write as users and channels grow. It started from Supabase's Disk IO warning on 2026-12-24, whose main cause, the match sweep, is Phase 3 slice 28. It runs alongside the phases like Platform, each slice investigated, brainstormed and specced on its own.
+
+**Slices:** [data-optimization/](data-optimization/README.md)

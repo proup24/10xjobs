@@ -11,12 +11,33 @@ export abstract class PlaceVocabularyRepository {
    * proposed) keyed by country and folded name or alias.
    */
   abstract load(): Promise<PlaceVocabulary>;
+  /**
+   * Changes whenever the cities change in a way that can move a place, and not when they are
+   * only sighted again. Whoever keeps a list built from the cities reads this before the list:
+   * a change in between then costs one reload too many, never a list that stays old.
+   */
+  abstract citiesSignature(): Promise<string>;
 }
 
 @Injectable()
 export class PrismaPlaceVocabularyRepository extends PlaceVocabularyRepository {
   constructor(private readonly database: DatabaseService) {
     super();
+  }
+
+  async citiesSignature(): Promise<string> {
+    const { db } = this.database;
+    // The columns `cityForms`, `load` and the matcher's `loadPlaceIndex` read: a new one there
+    // belongs here too. "firstSeenAt" is among them (it settles a shared spelling) and is
+    // written once. A row's text quotes its values, so two different lists never read the same.
+    const [row] = await db.query(
+      db.raw
+        .sql`SELECT COALESCE(md5(string_agg(ROW(id, name, aliases, "countryCode", status, "firstSeenAt")::text, ',' ORDER BY id)), '') AS signature
+          FROM cities`
+        .returnsRow({ signature: 'pg/text@1' })
+        .build(),
+    );
+    return row.signature as string;
   }
 
   async load(): Promise<PlaceVocabulary> {

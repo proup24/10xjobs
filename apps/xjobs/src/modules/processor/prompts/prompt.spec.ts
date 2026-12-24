@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '2fe6fbd2824665ca56993cf2835be852aede4d6b8284ea1ac5c4a7f48da1e196',
+      '5e30113b9f34bf18f006931389f1df3040363ea784a1c410d801d92006e8ce30',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      '2b3b194aa0fcc7fb913b560709ca192095eb55b030ed45bb200f8c5bd34a09ee',
+      'a02c166aa58d45df90ebc96bfd80f497bd21d14311be7528591252771275f150',
     );
   });
 
@@ -158,6 +158,8 @@ describe('postSystemPrompt', () => {
       'list of titles at one named employer',
       'not a funnel',
       'Never record a sure `junk`',
+      'When the way to apply is such a mailbox, a company the post describes but does not name ("a multinational e-commerce company headquartered in the UK") counts as no employer.',
+      'A recruiter, job board or job platform that describes its client without naming it and gives an apply link or an address at its own domain stays `hiring`, as the third-party recruiter rule below says.',
     ])
       expect(head).toContain(sign);
     expect(head).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/);
@@ -387,14 +389,47 @@ describe('one place rule', () => {
     );
     expect(SYSTEM_PROMPT).not.toContain('so it is required: "Fully remote');
     expect(SYSTEM_PROMPT).toContain(
-      '"flexibility to shift hours toward US CST" set neither a time zone nor a place',
+      '"We offer flexible hours" set neither a time zone nor a place',
     );
     expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"');
   });
 
-  it('places a role by offices in two countries on its location line', () => {
+  it('reads a required flexibility as a time zone condition', () => {
+    expect(SYSTEM_PROMPT).toContain('a flexibility the role offers');
+    expect(SYSTEM_PROMPT).toContain('"must be flexible to work US hours"');
     expect(SYSTEM_PROMPT).toContain(
-      '"Remote, Koblenz oder Wecker (Luxemburg)" -> scope stated [city Koblenz, DE, city Wecker, LU]',
+      '"flexibility to shift some hours toward US Central time for more overlap"',
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'disagree (except for the role kind, which `position` settles),',
+    );
+    expect(SYSTEM_PROMPT).toContain('name no zone, country or city');
+    expect(SYSTEM_PROMPT).not.toContain(
+      'A duty or a flexibility is not a condition',
+    );
+  });
+
+  it("reads hours named after a city as that city's offset", () => {
+    expect(SYSTEM_PROMPT).toContain('"Dubai hours"');
+    expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"'); // still sets nothing
+    expect(SYSTEM_PROMPT).toContain(
+      "take that city's offset and set no place",
+    );
+    expect(SYSTEM_PROMPT).toContain(
+      'A line that names no zone, country or city ("overlap with the client\'s team") sets no time zone',
+    );
+  });
+
+  it('places a role by offices in two or more countries', () => {
+    expect(SYSTEM_PROMPT).toContain('offices in two or more countries');
+    expect(SYSTEM_PROMPT).toContain(
+      '"Remote, Koblenz oder Wecker (Luxemburg)" -> `{ ["remote", "onsite"], [city Koblenz, DE, city Wecker, LU], scope stated [city Koblenz, DE, city Wecker, LU] }`',
+    );
+  });
+
+  it('gives the Leidos example its full opening', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      '-> `{ ["remote", "hybrid"], [city Scott AFB, US, city Fort Meade, US], scope stated [city Scott AFB, US, city Fort Meade, US] }`',
     );
   });
 
@@ -440,7 +475,7 @@ describe('one place rule', () => {
 
   it('keeps remote beside a commuting distance', () => {
     expect(SYSTEM_PROMPT).toContain(
-      '"primarily remote; must live within commuting distance to Scott AFB, IL or Ft. Meade, MD" -> remote is kept',
+      '"primarily remote; must live within commuting distance to Scott AFB, IL or Ft. Meade, MD" -> `{ ["remote", "hybrid"]',
     );
   });
 
@@ -615,5 +650,47 @@ describe('one location rulebook', () => {
     expect(POST_PROMPT_HEAD).toContain(
       'Facts the post states for all roles go on every role',
     );
+  });
+});
+
+describe('one role-kind rule', () => {
+  const ROLE_KIND_WORDS = [
+    'roleKind',
+    'tech_lead',
+    'qa_manual',
+    'ai_engineer',
+    'ml_engineer',
+    'fullstack_engineer',
+    'backend_engineer',
+  ];
+  it('keeps no role-kind rule in the post head', () => {
+    for (const w of ROLE_KIND_WORDS) expect(POST_PROMPT_HEAD).not.toContain(w);
+    expect(POST_PROMPT_HEAD).not.toMatch(/^#+ .*role kind/im);
+  });
+  it('decides by duties when given, else by the title kind word', () => {
+    expect(SYSTEM_PROMPT).toContain('"Forward Deployed Engineer"');
+    expect(SYSTEM_PROMPT).toContain('"AI Engineering Backend Senior"');
+    expect(SYSTEM_PROMPT).toContain('"Full Stack Tech Lead"');
+    for (const s of [
+      'the duties decide, not the title',
+      'a kind word in the title decides',
+      'a lead whose duties are mostly leading engineers is `tech_lead`',
+      'These kinds have their own rule; when the posting describes the work, the duties still decide:',
+      "the role kind stays `sure` when they decide against the title's kind. A title such as",
+      'A tester or testing title without the word "Engineer" ("QA Tester", "QA / Software Testing Intern", "Web App Tester") whose posting names no test automation is `qa_manual`, not a software engineering role.',
+      'Only a title with the word "Engineer" ("QA Engineer (Manual)") is `qa_engineer` this way, a software engineering role, even when the posting names no test automation and its duties are manual or exploratory testing: here the title decides.',
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
+  });
+  it.each([
+    ['tech lead', '"Technical Lead"'],
+    ['AI/ML', '"AI/ML"'],
+    ['manual QA', '`qa_manual`'],
+    ['product consultant', 'Denodo, IBM MQ'],
+  ])('has the %s rule once, in the shared prompt', (_n, s) => {
+    expect(SYSTEM_PROMPT.split(s).length - 1).toBe(1);
+  });
+  it('no longer says "never from the title" without the title fallback', () => {
+    expect(SYSTEM_PROMPT).not.toContain('never from the title');
   });
 });
