@@ -32,6 +32,7 @@ import {
 //   whose searches are behind, and for a user's published profiles when their eligibility changes.
 //   They compare OLD and NEW without a column list: both versions are also raised by other
 //   triggers, which UPDATE OF would miss.
+// - matches of merged and archived jobs are deleted.
 // - job_facts."inputVersion" is -1 for facts already older than their job, so they stay stale.
 
 // The one definition of "matchable" in SQL.
@@ -242,6 +243,13 @@ const staleFacts = String.raw`UPDATE public.job_facts f SET "inputVersion" = -1
   FROM public.normalized_jobs j
  WHERE j.id = f."jobId" AND j."updatedAt" > f."builtAt";`;
 
+// Merged and archived jobs lose their matches when they merge or are archived; this removes the
+// ones left from before.
+const inactiveMatches = String.raw`DELETE FROM public.job_matches m
+ USING public.normalized_jobs j
+ WHERE j.id = m."jobId"
+   AND (j.status <> 'active' OR j."processingStatus" = 'archived');`;
+
 export default class M extends Migration<Start, End> {
   override readonly startContractJson = startContract;
   override readonly endContractJson = endContract;
@@ -412,7 +420,8 @@ export default class M extends Migration<Start, End> {
       rawSql({
         id: 'functions.match_requests',
         invariantId: 'match-requests',
-        label: 'match_requests functions, triggers and stale facts',
+        label:
+          'match_requests functions, triggers, stale facts and old matches',
         operationClass: 'data',
         target: {
           id: 'postgres',
@@ -442,6 +451,10 @@ export default class M extends Migration<Start, End> {
           {
             description: 'users_request_match and its trigger',
             sql: userRequests,
+          },
+          {
+            description: 'delete matches of merged and archived jobs',
+            sql: inactiveMatches,
           },
           { description: 'mark stale job facts', sql: staleFacts },
         ],

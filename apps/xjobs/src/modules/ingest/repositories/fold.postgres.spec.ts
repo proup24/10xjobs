@@ -455,6 +455,39 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
     expect(kenya.factsInputVersion).toBeGreaterThan(inputVersion);
   });
 
+  it("a job merged by leaveJob has no matches, and its user's decision and view are on the target", async () => {
+    await save(copy('4500000001', KENYA), t1);
+    await save(copy('4500000002', CANADA, { language: 'Go' }), t1);
+    const kenya = await jobOf('4500000001');
+    const canada = await jobOf('4500000002');
+    await processWith(kenya.id);
+    const extraction = await processWith(canada.id);
+    const userId = await user();
+    await match(userId, canada.id, extraction.id);
+    await match(await user(), kenya.id, extraction.id);
+    await decide(userId, canada.id, 'dismissed', 'salary', t2);
+    await db.orm.public.JobView.create({
+      userId,
+      jobId: canada.id,
+      viewedAt: t2,
+    });
+
+    await save(copy('4500000002', CANADA), t3);
+
+    expect(await jobOf('4500000002')).toMatchObject({
+      status: 'merged',
+      mergedIntoId: kenya.id,
+    });
+    const matches = await db.orm.public.JobMatch.all();
+    expect(matches.map((m) => m.jobId)).toEqual([kenya.id]);
+    expect(await db.orm.public.JobDecision.all()).toEqual([
+      expect.objectContaining({ userId, jobId: kenya.id, status: 'dismissed' }),
+    ]);
+    expect(await db.orm.public.JobView.all()).toEqual([
+      expect.objectContaining({ userId, jobId: kenya.id }),
+    ]);
+  });
+
   it('groups the same way in the reverse order, around the earliest copy', async () => {
     await save(copy('4500000002', CANADA), t1);
     await save(copy('4500000001', KENYA), t2);

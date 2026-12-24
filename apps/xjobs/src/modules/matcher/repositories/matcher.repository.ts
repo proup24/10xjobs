@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database';
+import { inRetriedTransaction } from 'src/modules/ingest/repositories/raw.repository';
 import { RatesRepository } from 'src/modules/rates';
 import type { Place } from 'src/modules/users/types/place.types';
 import { MATCHER_VERSION } from '../config/matcher.config';
@@ -124,9 +125,10 @@ export abstract class MatcherRepository {
   }): Promise<MatchProfile[]>;
   abstract loadContext(): Promise<MatchContext>;
   /**
-   * Stores the decisions. For each qualified row it also asks the database for an email row
-   * (a post role: email_enqueue_match) and then a webhook delivery, in the same transaction,
-   * and returns the ids of the email rows and deliveries created.
+   * Stores the decisions, except on a job that is merged or archived by then. For each
+   * qualified row it also asks the database for an email row (a post role:
+   * email_enqueue_match) and then a webhook delivery, in the same transaction, and returns the
+   * ids of the email rows and deliveries created.
    */
   abstract upsertMatches(
     rows: StoredMatch[],
@@ -368,11 +370,28 @@ export class PrismaMatcherRepository extends MatcherRepository {
   async upsertMatches(
     rows: StoredMatch[],
   ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
-    const deliveryIds: string[] = [];
-    const emailIds: string[] = [];
-    if (rows.length === 0) return { deliveryIds, emailIds };
-    await this.db.transaction(async (tx) => {
+    if (rows.length === 0) return { deliveryIds: [], emailIds: [] };
+    // Retried: ingest may lock the same jobs in another order.
+    return inRetriedTransaction(this.database, async (tx) => {
+      // Inside the body, so a failed try leaves no ids behind.
+      const deliveryIds: string[] = [];
+      const emailIds: string[] = [];
+      // Every job lock comes before the first insert, in id order. FOR SHARE waits for a merge
+      // or archive in progress (FOR KEY SHARE would not) and holds off a later one.
+      const matched = new Set<string>();
+      for (const jobId of [...new Set(rows.map((r) => r.jobId))].sort()) {
+        const [locked] = await tx.query(
+          tx.raw.sql`SELECT id FROM normalized_jobs
+            WHERE id = ${jobId}::uuid AND status = 'active'
+              AND "processingStatus" IS DISTINCT FROM 'archived'
+            FOR SHARE`
+            .returnsRow({ id: UUID })
+            .build(),
+        );
+        if (locked) matched.add(jobId);
+      }
       for (const r of rows) {
+        if (!matched.has(r.jobId)) continue;
         const [stored] = await tx.query(
           tx.raw.sql`INSERT INTO job_matches
               (id, "userId", "profileId", "jobId", "extractionId", "factsHash", "matcherVersion",
@@ -438,8 +457,8 @@ export class PrismaMatcherRepository extends MatcherRepository {
         );
         if (delivery?.id) deliveryIds.push(delivery.id as string);
       }
+      return { deliveryIds, emailIds };
     });
-    return { deliveryIds, emailIds };
   }
 
   async listStaleJobs(limit: number): Promise<string[]> {

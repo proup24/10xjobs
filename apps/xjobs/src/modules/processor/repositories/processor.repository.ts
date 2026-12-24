@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database';
+import { deleteJobMatches } from 'src/database/job-matches';
 import type { DatabaseTransaction, JobExtractionRow } from '@xjobs/database';
 import { inRetriedTransaction } from 'src/modules/ingest/repositories/raw.repository';
 import { silencedPostJobSql } from 'src/modules/ingest/repositories/silenced-authors.repository';
@@ -243,7 +244,10 @@ export abstract class ProcessorRepository {
    * one comes back); returns its id.
    */
   abstract upsertRoleJob(input: RoleJobInput): Promise<string>;
-  /** Archives the post's role jobs whose `roleKey` is not in `keep`; returns how many. */
+  /**
+   * Archives the post's role jobs whose `roleKey` is not in `keep` and deletes their matches;
+   * returns how many jobs.
+   */
   abstract archiveRoleJobs(postJobId: string, keep: string[]): Promise<number>;
   /** Ids of the post's processed, active role jobs (what matching takes). */
   abstract listRoleJobIds(postJobId: string): Promise<string[]>;
@@ -744,17 +748,23 @@ export class PrismaProcessorRepository extends ProcessorRepository {
   }
 
   async archiveRoleJobs(postJobId: string, keep: string[]): Promise<number> {
-    const { raw } = this.db;
-    const rows = await this.db.query(
-      raw.sql`UPDATE normalized_jobs SET "processingStatus" = 'archived', "updatedAt" = now()
-        WHERE "parentJobId" = ${postJobId}::uuid AND kind = 'post_role'
-          AND NOT coalesce("roleKey" = ANY(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(keep)}::jsonb))), false)
-          AND "processingStatus" IS DISTINCT FROM 'archived'
-        RETURNING id`
-        .returnsRow({ id: UUID })
-        .build(),
-    );
-    return rows.length;
+    return inRetriedTransaction(this.database, async (tx) => {
+      const rows = await tx.query(
+        tx.raw
+          .sql`UPDATE normalized_jobs SET "processingStatus" = 'archived', "updatedAt" = now()
+          WHERE "parentJobId" = ${postJobId}::uuid AND kind = 'post_role'
+            AND NOT coalesce("roleKey" = ANY(ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(keep)}::jsonb))), false)
+            AND "processingStatus" IS DISTINCT FROM 'archived'
+          RETURNING id`
+          .returnsRow({ id: UUID })
+          .build(),
+      );
+      await deleteJobMatches(
+        tx,
+        rows.map((r) => r.id as string),
+      );
+      return rows.length;
+    });
   }
 
   async listRoleJobIds(postJobId: string): Promise<string[]> {

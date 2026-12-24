@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Channel } from 'src/common/enums';
 import type { DatabaseService } from 'src/database';
+import { seedJobMatch } from 'src/database/job-match.testing';
 import {
   createDatabaseClient,
   type DatabaseClient,
@@ -1677,6 +1678,28 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
         expect(counts.posts.pending).toBe(1);
         expect(counts.posts.processed).toBe(0);
         expect(counts.listings.pending).toBe(0);
+      });
+
+      it('a role its post no longer lists has no matches', async () => {
+        const { postId, extractionId } = await roleSetup();
+        const role = (roleKey: string) =>
+          repo.upsertRoleJob({
+            postJobId: postId,
+            roleKey,
+            title: `Role ${roleKey}`,
+            companyName: 'Acme',
+            extractionId,
+            linkKeys: [],
+          });
+        const kept = await role('a');
+        const gone = await role('b');
+        await seedJobMatch(db, kept, extractionId);
+        await seedJobMatch(db, gone, extractionId);
+
+        expect(await repo.archiveRoleJobs(postId, ['a'])).toBe(1);
+
+        const matches = await db.orm.public.JobMatch.all();
+        expect(matches.map((m) => m.jobId)).toEqual([kept]);
       });
 
       it('archives the role jobs not kept, and an upsert reactivates one', async () => {

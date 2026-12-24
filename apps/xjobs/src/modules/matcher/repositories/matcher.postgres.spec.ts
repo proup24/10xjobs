@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { vi } from 'vitest';
 import { Channel } from 'src/common/enums';
 import type { DatabaseService } from 'src/database';
+import { deleteJobMatches } from 'src/database/job-matches';
 import {
   createDatabaseClient,
   type DatabaseClient,
@@ -1421,6 +1423,132 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         emailIds: [],
       });
       expect(await deliveries()).toHaveLength(1);
+    });
+  });
+
+  describe('upsertMatches and jobs that left the matched set', () => {
+    /** A profile with a webhook on, so a saved qualified row would create a delivery. */
+    async function watched() {
+      const p = await profile();
+      await db.execute(
+        db.raw
+          .sql`INSERT INTO webhooks (id, "userId", url, enabled, "enabledSince")
+            VALUES (${randomUUID()}::uuid, ${p.userId}::uuid, 'https://hook.example.com/x', true, now() - interval '1 day')`
+          .affectedCount()
+          .build(),
+      );
+      return p;
+    }
+    /** A job the webhook may tell about: first seen after it went on. */
+    const freshJob = () => job({ firstSeenAt: new Date() });
+
+    it('upsertMatches saves nothing for a merged or archived job', async () => {
+      const p = await watched();
+      const [merged, archived, kept] = [
+        await freshJob(),
+        await freshJob(),
+        await freshJob(),
+      ];
+      await db.orm.public.NormalizedJob.where({ id: merged.id }).updateAll({
+        status: 'merged',
+        mergedIntoId: kept.id,
+      });
+      await db.orm.public.NormalizedJob.where({ id: archived.id }).updateAll({
+        processingStatus: 'archived',
+      });
+
+      expect(
+        await repo.upsertMatches([row(p, merged), row(p, archived)]),
+      ).toEqual({ deliveryIds: [], emailIds: [] });
+      expect(await db.orm.public.JobMatch.all()).toEqual([]);
+      expect(await db.orm.public.WebhookDelivery.all()).toEqual([]);
+
+      // In one batch with a job still matched, only that job is saved.
+      const out = await repo.upsertMatches([
+        row(p, merged),
+        row(p, kept),
+        row(p, archived),
+      ]);
+      expect(out.deliveryIds).toHaveLength(1);
+      expect((await db.orm.public.JobMatch.all()).map((m) => m.jobId)).toEqual([
+        kept.id,
+      ]);
+    });
+
+    it('a merge that commits while the matcher waits leaves no matches', async () => {
+      const p = await watched();
+      const j = await freshJob();
+      const target = await freshJob();
+      let markHeld!: (pid: number) => void;
+      const held = new Promise<number>((resolve) => (markHeld = resolve));
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+
+      const merge = db.transaction(async (tx) => {
+        await tx.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+          status: 'merged',
+          mergedIntoId: target.id,
+        });
+        const [backend] = await tx.query(
+          tx.raw.sql`SELECT pg_backend_pid() AS pid`
+            .returnsRow({ pid: 'pg/int4@1' })
+            .build(),
+        );
+        markHeld(backend!.pid as number);
+        await released;
+        await deleteJobMatches(tx, [j.id]);
+      });
+      const mergePid = await held;
+      const saving = repo.upsertMatches([row(p, j)]);
+      try {
+        // The matcher really waits for the merge: without its lock this times out.
+        await vi.waitFor(
+          async () => {
+            const waiting = await db.query(
+              db.raw.sql`SELECT pid FROM pg_stat_activity
+                WHERE ${mergePid}::int = ANY(pg_blocking_pids(pid))`
+                .returnsRow({ pid: 'pg/int4@1' })
+                .build(),
+            );
+            expect(waiting).toHaveLength(1);
+          },
+          { timeout: 3000, interval: 20 },
+        );
+      } finally {
+        release();
+        await merge;
+      }
+
+      expect(await saving).toEqual({ deliveryIds: [], emailIds: [] });
+      expect(await repo.matchesForJob(j.id)).toEqual([]);
+      expect(await db.orm.public.WebhookDelivery.all()).toEqual([]);
+    });
+
+    it('a try that lost a deadlock leaves no ids behind', async () => {
+      const p = await watched();
+      const j = await freshJob();
+      let tries = 0;
+      const losesOnce = {
+        transaction: (fn: Parameters<DatabaseClient['transaction']>[0]) =>
+          db.transaction(async (tx) => {
+            const out = await fn(tx);
+            if (++tries === 1)
+              throw Object.assign(new Error('deadlock detected'), {
+                sqlState: '40P01',
+              });
+            return out;
+          }),
+      };
+      const database = { db: losesOnce } as unknown as DatabaseService;
+      const { deliveryIds } = await new PrismaMatcherRepository(
+        database,
+        new PrismaRatesRepository({ db } as DatabaseService),
+      ).upsertMatches([row(p, j)]);
+
+      expect(tries).toBe(2);
+      const stored = await db.orm.public.WebhookDelivery.all();
+      expect(deliveryIds).toEqual(stored.map((d) => d.id));
+      expect(stored).toHaveLength(1);
     });
   });
 
