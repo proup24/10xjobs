@@ -410,10 +410,14 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
       expect((await check.run({ recompute: 10 })).recomputed).toBe(2);
     });
 
-    it('the sample leaves out stale jobs', async () => {
+    it('the sample leaves out stale jobs, and an empty sample is not clean', async () => {
       const { jobId } = await decided();
       await changeUnseen(jobId);
-      expect((await check.run({ recompute: 10 })).recomputed).toBe(0);
+      // An open line explains it, so nothing else is found.
+      await request('job', jobId);
+      const report = await check.run({ recompute: 10 });
+      expect(report).toMatchObject({ stale: [], sampled: 0, recomputed: 0 });
+      expect(isClean(report)).toBe(false);
     });
 
     it('the sample leaves out a role its post asked for in the last 5 minutes', async () => {
@@ -435,6 +439,55 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
       expect((await check.run({ recompute: 10 })).differences).toEqual([
         { jobId, profileId: p.id, kind: 'decision', fields: ['outcome'] },
       ]);
+    });
+
+    describe('with pay converted from EUR to USD', () => {
+      const setRates = (perUsd: number) =>
+        run([
+          `INSERT INTO exchange_rates (currency, "perUsd", "fetchedAt") VALUES ('EUR', ${perUsd}, now()), ('USD', 1, now())
+            ON CONFLICT (currency) DO UPDATE SET "perUsd" = EXCLUDED."perUsd", "fetchedAt" = now()`,
+        ]);
+
+      /** Decided at 2 USD per EUR: the fixture's 90,000 EUR passes a minimum of 100,000 USD. */
+      async function decidedOnPay() {
+        const p = await profile();
+        await run([
+          `UPDATE profiles SET "salaryMin" = 100000, "salaryCurrency" = 'USD', "salaryPeriod" = 'year'`,
+        ]);
+        const jobId = await job();
+        await setRates(0.5);
+        await engine().matchJob(jobId);
+        await settle();
+        return { p, jobId };
+      }
+
+      afterEach(() => run([`DELETE FROM exchange_rates`]));
+
+      it('a moved rate is an exchange rates difference, and clean', async () => {
+        const { p, jobId } = await decidedOnPay();
+        await setRates(2);
+        const report = await check.run({ recompute: 10 });
+        expect(report.differences).toEqual([
+          {
+            jobId,
+            profileId: p.id,
+            kind: 'rates',
+            fields: expect.arrayContaining(['rule:salary']),
+          },
+        ]);
+        expect(isClean(report)).toBe(true);
+      });
+
+      it('a changed minimum that no trigger saw is a wrong decision', async () => {
+        const { p, jobId } = await decidedOnPay();
+        await run([`UPDATE profiles SET "salaryMin" = 900000`], true);
+        const report = await check.run({ recompute: 10 });
+        expect(report.stale).toEqual([]);
+        expect(report.differences).toMatchObject([
+          { jobId, profileId: p.id, kind: 'decision' },
+        ]);
+        expect(isClean(report)).toBe(false);
+      });
     });
 
     it("reports a stored factsHash changed by hand together with its row's", async () => {

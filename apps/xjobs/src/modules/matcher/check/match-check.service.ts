@@ -12,14 +12,25 @@ export interface CheckReport {
   /** Published profiles whose searches are behind, with no open line. */
   searchesBehind: string[];
   failed: FailedLine[];
+  /** How many jobs `run` was asked to compute again; 0: none. */
+  asked: number;
+  /** How many it found to compute: fewer when most jobs are out of date or few are matched. */
+  sampled: number;
   /** Sampled jobs computed again and compared. */
   recomputed: number;
+  /** Sampled jobs left out because they changed, or went out of date, during the run. */
+  dropped: number;
   differences: Difference[];
 }
+
+/** Jobs were to be compared and none was, so the comparison says nothing. */
+export const comparedNothing = (report: CheckReport): boolean =>
+  report.asked > 0 && report.recomputed === 0;
 
 /** Differences that only the exchange rates explain do not count. */
 export function isClean(report: CheckReport): boolean {
   return (
+    !comparedNothing(report) &&
     report.stale.length === 0 &&
     report.searchesBehind.length === 0 &&
     report.failed.length === 0 &&
@@ -46,15 +57,22 @@ export class MatchCheckService {
       stale: await this.repo.listStale(),
       searchesBehind: await this.repo.listSearchesBehind(),
       failed: await this.repo.listFailed(),
+      asked: opts.recompute,
+      sampled: 0,
       recomputed: 0,
+      dropped: 0,
       differences: [],
     };
     if (opts.recompute === 0) return report;
     let matcher = this.newMatcher();
-    for (const jobId of await this.repo.sample(opts.recompute)) {
+    const jobIds = await this.repo.sample(opts.recompute);
+    report.sampled = jobIds.length;
+    for (const jobId of jobIds) {
       const result = await this.compare(jobId, matcher);
       matcher = result.matcher;
       if (result.computed) report.recomputed += 1;
+      // One that cannot be computed is a difference, not dropped.
+      else if (result.differences.length === 0) report.dropped += 1;
       report.differences.push(...result.differences);
     }
     return report;

@@ -18,11 +18,34 @@ const check = (
     ...over,
   }) as Check;
 
-/** A salary check that converted the job's EUR to the profile's USD. */
-const salary = (outcome: Check['outcome'], from = 'EUR') =>
+/** A salary check that converted a job's pay to the profile's USD, as `checkSalary` writes it. */
+const salary = (
+  outcome: Check['outcome'],
+  over: {
+    from?: string;
+    profile?: Record<string, unknown>;
+    converted?: number;
+  } = {},
+) =>
   check('salary', outcome, {
-    jobValue: { min: 1, max: 1, currency: from, period: 'year' },
-    profileValue: { min: 1, max: null, currency: 'USD', period: 'year' },
+    jobValue: {
+      min: 60_000,
+      max: 60_000,
+      currency: over.from ?? 'EUR',
+      period: 'year',
+    },
+    profileValue: {
+      min: 50_000,
+      max: null,
+      currency: 'USD',
+      period: 'year',
+      ...over.profile,
+    },
+    detail: {
+      average: 60_000,
+      // The rates moved: another amount for each outcome.
+      converted: over.converted ?? (outcome === 'pass' ? 66_000 : 40_000),
+    },
   });
 
 /** A row whose outcome follows from its checks, as `decide` writes it. */
@@ -108,6 +131,14 @@ describe('compareDecision', () => {
       });
     });
 
+    it('are the cause when one side had no rate to convert with', () => {
+      const unconverted = salary('unknown');
+      delete (unconverted as { detail?: unknown }).detail;
+      expect(
+        compareDecision(match([unconverted]), match([salary('fail')]))?.kind,
+      ).toBe('rates');
+    });
+
     it.each([
       ['the facts differ', { ...passes, factsHash: 'h2' }, fails],
       [
@@ -123,8 +154,28 @@ describe('compareDecision', () => {
       ],
       [
         'nothing was converted',
-        match([salary('pass', 'USD')]),
-        match([salary('fail', 'USD')]),
+        match([salary('pass', { from: 'USD' })]),
+        match([salary('fail', { from: 'USD' })]),
+      ],
+      [
+        "the profile's minimum changed",
+        match([salary('pass')]),
+        match([salary('fail', { profile: { min: 150_000 } })]),
+      ],
+      [
+        "the profile's currency changed",
+        match([salary('pass', { profile: { currency: 'EUR' } })]),
+        match([salary('fail')]),
+      ],
+      [
+        "the job's salary changed",
+        match([salary('pass', { from: 'GBP' })]),
+        match([salary('fail')]),
+      ],
+      [
+        'the converted pay is the same',
+        match([salary('pass', { converted: 45_000 })]),
+        match([salary('fail', { converted: 45_000 })]),
       ],
     ])('are not the cause when %s', (_name, stored, fresh) => {
       expect(compareDecision(stored, fresh)?.kind).toBe('decision');

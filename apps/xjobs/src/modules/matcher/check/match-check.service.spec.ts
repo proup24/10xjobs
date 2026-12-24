@@ -79,7 +79,10 @@ describe('MatchCheckService', () => {
       stale: [],
       searchesBehind: [],
       failed: [],
+      asked: 0,
+      sampled: 0,
       recomputed: 0,
+      dropped: 0,
       differences: [],
     });
   });
@@ -88,7 +91,38 @@ describe('MatchCheckService', () => {
     const { repo, service } = setup([stored()], [fresh]);
     const report = await service.run({ recompute: 20 });
     expect(repo.sampled).toEqual([20]);
-    expect(report).toMatchObject({ recomputed: 1, differences: [] });
+    expect(report).toMatchObject({
+      asked: 20,
+      sampled: 1,
+      recomputed: 1,
+      dropped: 0,
+      differences: [],
+    });
+  });
+
+  it('counts a job that changes during every comparison as dropped', async () => {
+    const { service } = setup(
+      ['rejected', 'review', 'rejected', 'review', 'rejected'].map((outcome) =>
+        stored({ outcome: outcome as StoredMatch['outcome'] }),
+      ),
+      [fresh],
+    );
+    const report = await service.run({ recompute: 1 });
+    expect(report).toMatchObject({
+      sampled: 1,
+      recomputed: 0,
+      dropped: 1,
+      differences: [],
+    });
+    expect(isClean(report)).toBe(false);
+  });
+
+  it('is not clean when the sample is empty', async () => {
+    const { repo, service } = setup([stored()], [fresh]);
+    repo.jobs = [];
+    const report = await service.run({ recompute: 500 });
+    expect(report).toMatchObject({ asked: 500, sampled: 0, recomputed: 0 });
+    expect(isClean(report)).toBe(false);
   });
 
   it('reports a difference once when the job did not change meanwhile', async () => {
@@ -112,7 +146,11 @@ describe('MatchCheckService', () => {
   it('drops a job that went stale or left the set meanwhile', async () => {
     const { service } = setup([stored({ outcome: 'rejected' }), null], [fresh]);
     const report = await service.run({ recompute: 1 });
-    expect(report).toMatchObject({ recomputed: 0, differences: [] });
+    expect(report).toMatchObject({
+      recomputed: 0,
+      dropped: 1,
+      differences: [],
+    });
   });
 
   it('still reports a difference left after a change', async () => {
@@ -146,7 +184,10 @@ describe('isClean', () => {
     stale: [],
     searchesBehind: [],
     failed: [],
+    asked: 3,
+    sampled: 3,
     recomputed: 3,
+    dropped: 0,
     differences: [],
   };
   const difference = { jobId: 'j1', profileId: 'p1', fields: ['outcome'] };
@@ -158,7 +199,20 @@ describe('isClean', () => {
     ).toBe(true);
   });
 
+  it('is true when fewer jobs were compared than asked for', () => {
+    expect(isClean({ ...empty, asked: 500, sampled: 4, dropped: 1 })).toBe(
+      true,
+    );
+  });
+
+  it('is true without a recompute', () => {
+    expect(isClean({ ...empty, asked: 0, sampled: 0, recomputed: 0 })).toBe(
+      true,
+    );
+  });
+
   it.each([
+    { recomputed: 0, dropped: 3 },
     { stale: [{ jobId: 'j1', test: 'decision' as const }] },
     { searchesBehind: ['p1'] },
     { failed: [{ kind: 'job', target: 'j1', lastError: null }] },

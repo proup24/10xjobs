@@ -60,8 +60,8 @@ const ruleOf = (row: StoredMatch, rule: RuleName): Check | undefined =>
   row.checks.find((c) => c.rule === rule);
 
 /**
- * Only the outcome of a salary check that converts between currencies differs, on the same
- * facts, and each row's verdict follows from its own checks: nothing but the rates explains it.
+ * Only the outcome of the salary check differs, on the same facts, and each row's verdict
+ * follows from its own checks: nothing but the rates explains it.
  */
 function isFromRates(
   stored: StoredMatch,
@@ -72,7 +72,7 @@ function isFromRates(
     stored.factsHash === fresh.factsHash &&
     changed.length === 1 &&
     changed[0] === 'salary' &&
-    convertsCurrency(ruleOf(fresh, 'salary')) &&
+    ratesMoved(ruleOf(stored, 'salary'), ruleOf(fresh, 'salary')) &&
     [stored, fresh].every(({ checks, outcome, unverified, review }) =>
       isDeepStrictEqual(verdictOf(checks), { outcome, unverified, review }),
     ) &&
@@ -82,13 +82,34 @@ function isFromRates(
   );
 }
 
-function convertsCurrency(salary: Check | undefined): boolean {
+/**
+ * Both salary checks compared the same pay with the same wish, in two currencies, and did not
+ * get the same converted pay. Other inputs mean a change that did not make the row stale.
+ */
+function ratesMoved(
+  stored: Check | undefined,
+  fresh: Check | undefined,
+): boolean {
+  if (!stored || !fresh) return false;
   const currency = (value: unknown) =>
     (value as { currency?: string | null } | null)?.currency ?? null;
-  const from = currency(salary?.jobValue);
-  const to = currency(salary?.profileValue);
-  return from !== null && to !== null && from !== to;
+  const from = currency(fresh.jobValue);
+  const to = currency(fresh.profileValue);
+  const before = convertedPay(stored);
+  const after = convertedPay(fresh);
+  return (
+    isDeepStrictEqual(stored.jobValue, fresh.jobValue) &&
+    isDeepStrictEqual(stored.profileValue, fresh.profileValue) &&
+    from !== null &&
+    to !== null &&
+    from !== to &&
+    // Null: that side had no rate to convert with.
+    (before === null || after === null || before !== after)
+  );
 }
+
+const convertedPay = (salary: Check): number | null =>
+  (salary.detail as { converted?: number } | undefined)?.converted ?? null;
 
 /** Everything that differs for one job; `fresh` is null when it cannot be computed. */
 export function compareJob(

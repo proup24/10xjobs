@@ -9,7 +9,8 @@
  * profiles whose searches are behind; and the failed lines. `--recompute <n>`
  * also decides n random jobs again in memory and compares them with what is
  * stored. Prints ids and field names only. Exits 1 when it finds anything but
- * differences that come from exchange rates. Refuses a remote database unless
+ * differences that come from exchange rates, or when it was asked to decide jobs
+ * again and could compare none. Refuses a remote database unless
  * `XJOBS_ALLOW_REMOTE_DB=1`.
  *
  * It builds its services by hand, as `publish-drafts.ts` does.
@@ -27,6 +28,7 @@ import { PrismaFactsRepository } from 'src/modules/facts/repositories/facts.repo
 import { FactsService } from 'src/modules/facts/services/facts.service';
 import { PrismaMatchCheckRepository } from 'src/modules/matcher/check/match-check.repository';
 import {
+  comparedNothing,
   isClean,
   MatchCheckService,
   type CheckReport,
@@ -76,9 +78,9 @@ export const checkMatches = (
     createMatchCheck(database, now).run(opts),
   );
 
-/** One line per finding, then the summary. `asked`: the `--recompute` number. */
-export function formatReport(report: CheckReport, asked: number): string[] {
-  const { stale, searchesBehind, failed, recomputed } = report;
+/** One line per finding, then the summary. */
+export function formatReport(report: CheckReport): string[] {
+  const { stale, searchesBehind, failed } = report;
   const rates = report.differences.filter((d) => d.kind === 'rates');
   const differences = report.differences.filter((d) => d.kind !== 'rates');
   const at = (d: { jobId: string; profileId: string | null }) =>
@@ -96,14 +98,18 @@ export function formatReport(report: CheckReport, asked: number): string[] {
     ),
     rates.map((d) => `exchange rates ${at(d)} fields=${d.fields.join(',')}`),
   ];
+  const { asked, sampled, recomputed, dropped } = report;
   const summary = [
     `${stale.length} stale`,
     `${searchesBehind.length} with searches behind`,
     `${failed.length} failed lines`,
     ...(asked > 0
       ? [
-          `${differences.length} differences in ${recomputed} recomputed jobs (${asked} asked)`,
+          `${differences.length} differences`,
           `${rates.length} more from exchange rates only`,
+          recomputed === asked
+            ? `recomputed ${recomputed} jobs`
+            : `recomputed ${recomputed} of the ${asked} jobs asked for (${sampled} sampled, ${dropped} dropped because they changed during the run)`,
         ]
       : []),
   ].join(', ');
@@ -116,6 +122,11 @@ export function formatReport(report: CheckReport, asked: number): string[] {
           ]
         : lines,
     ),
+    ...(comparedNothing(report)
+      ? [
+          'no job was compared: the recompute check says nothing about the stored decisions',
+        ]
+      : []),
     `${isClean(report) ? 'Clean' : 'Not clean'}: ${summary}`,
   ];
 }
@@ -137,7 +148,7 @@ async function main(): Promise<void> {
   const db = createDatabaseClient(toDatabaseConfig(databaseEnv), logger);
   try {
     const report = await checkMatches(db, { recompute });
-    for (const line of formatReport(report, recompute)) logger.log(line);
+    for (const line of formatReport(report)) logger.log(line);
     if (!isClean(report)) process.exitCode = 1;
   } finally {
     await db.close();
