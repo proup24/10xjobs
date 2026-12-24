@@ -47,6 +47,7 @@ export type ProfileWrite = Omit<
     | 'languages'
     | 'acceptsOtherPostingLanguages'
     | 'salaryMin'
+    | 'salaryMax'
     | 'salaryCurrency'
     | 'salaryPeriod'
     | 'acceptsAnyCurrency'
@@ -119,6 +120,7 @@ export function termsColumns(
     locations,
     remoteAlsoOk: terms.remoteAlsoOk.map(placeJson),
     salaryMin: terms.salary?.min ?? null,
+    salaryMax: terms.salary?.max ?? null,
     salaryCurrency: terms.salary?.currency ?? null,
     salaryPeriod: terms.salary?.period ?? null,
     acceptsAnyCurrency: terms.acceptsAnyCurrency,
@@ -222,7 +224,7 @@ export function fromProfile(
   row: ProfileRow,
   skills: SkillRow[],
 ): { job: JobAnswers; terms: TermsAnswers } {
-  const { salaryMin, salaryCurrency, salaryPeriod } = row;
+  const { salaryMin, salaryMax, salaryCurrency, salaryPeriod } = row;
   return {
     job: {
       position: row.position,
@@ -243,10 +245,15 @@ export function fromProfile(
       engagements: withoutUnstated(row.engagements),
       noticePeriodDays: nearestNotice(row.noticePeriodDays),
       salary:
-        salaryMin !== null &&
+        (salaryMin !== null || salaryMax !== null) &&
         salaryCurrency !== null &&
         isSalaryPeriod(salaryPeriod)
-          ? { min: salaryMin, currency: salaryCurrency, period: salaryPeriod }
+          ? {
+              min: salaryMin,
+              max: salaryMax,
+              currency: salaryCurrency,
+              period: salaryPeriod,
+            }
           : null,
       acceptsAnyCurrency: row.acceptsAnyCurrency,
       acceptedCurrencies: row.acceptedCurrencies,

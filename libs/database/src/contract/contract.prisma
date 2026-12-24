@@ -560,8 +560,9 @@ model Profile {
   remoteAlsoOk       Jsonb                 @default(json`[]`)
   // [{ lang: ISO 639-1 code, level: native | fluent | working }].
   languages          Jsonb
-  // Minimum salary: all three set, or none.
+  // Salary range: at least one amount, with currency and period; or nothing.
   salaryMin          Int?
+  salaryMax          Int?
   salaryCurrency     String?
   salaryPeriod       String?
   // Either any currency, or a non-empty list of ISO 4217 codes.
@@ -597,6 +598,7 @@ model Profile {
   jobMatches         JobMatch[]
   webhookDeliveries  WebhookDelivery[]
   emailSends         EmailSend[]
+  matchRequests      MatchRequest[]
   +Timestamps
 
   @@check(expression: sql`"yearsOfExperience" BETWEEN 0 AND 60`, name: "profiles_years_range")
@@ -604,8 +606,10 @@ model Profile {
   @@check(expression: sql`"timezoneCurrent" BETWEEN -720 AND 840 AND "timezoneMin" BETWEEN -720 AND 840 AND "timezoneMax" BETWEEN -720 AND 840 AND "timezoneMin" <= "timezoneMax"`, name: "profiles_tz_range")
   @@check(expression: sql`cardinality("engagements") > 0`, name: "profiles_engagements_nonempty")
   @@check(expression: sql`cardinality("seniorities") > 0`, name: "profiles_seniorities_nonempty")
-  @@check(expression: sql`("salaryMin" IS NULL) = ("salaryCurrency" IS NULL) AND ("salaryMin" IS NULL) = ("salaryPeriod" IS NULL)`, name: "profiles_salary_all_or_none")
+  @@check(expression: sql`("salaryCurrency" IS NULL) = ("salaryMin" IS NULL AND "salaryMax" IS NULL) AND ("salaryPeriod" IS NULL) = ("salaryCurrency" IS NULL)`, name: "profiles_salary_range_all_or_none")
   @@check(expression: sql`"salaryMin" > 0`, name: "profiles_salary_min_positive")
+  @@check(expression: sql`"salaryMax" > 0`, name: "profiles_salary_max_positive")
+  @@check(expression: sql`"salaryMin" IS NULL OR "salaryMax" IS NULL OR "salaryMax" >= "salaryMin"`, name: "profiles_salary_max_at_least_min")
   @@check(expression: sql`"salaryPeriod" IN ('hour','day','month','year')`, name: "profiles_salary_period")
   @@check(expression: sql`("acceptsAnyCurrency" AND cardinality("acceptedCurrencies") = 0) OR (NOT "acceptsAnyCurrency" AND cardinality("acceptedCurrencies") > 0)`, name: "profiles_currencies_any_xor_list")
   @@check(expression: sql`cardinality("contractTypes") > 0`, name: "profiles_contract_types_nonempty")
@@ -1005,6 +1009,8 @@ model NormalizedJob {
   // Claim time while processingStatus is 'processing'; the sweeper reads it.
   processingStartedAt   TimestamptzJsDate(3)?
   normalizerVersion     Int
+  // Raised by a trigger when a column that facts are built from changes (match-inputs.ts).
+  factsInputVersion     Int                   @default(0)
   extractions           JobExtraction[]       @relation("JobExtractions")
   attempts              ProcessingAttempt[]
   matches               JobMatch[]
@@ -1018,6 +1024,7 @@ model NormalizedJob {
   emailSends            EmailSend[]       @relation("EmailSendJob")
   postEmailSends        EmailSend[]       @relation("EmailSendPostJob")
   emailQuestions        EmailQuestion[]
+  matchRequests         MatchRequest[]
   +Timestamps
 
   @@check(expression: sql`"workplaceType" IS NULL OR "workplaceType" IN ('remote', 'hybrid', 'onsite')`, name: "normalized_jobs_workplace_type")
@@ -1360,6 +1367,8 @@ model JobFacts {
   facts        Jsonb
   closed       Boolean
   builtAt      TimestamptzJsDate(3)
+  // The job's factsInputVersion these facts were built from; -1 marks facts stale when it was added.
+  inputVersion Int                  @default(0)
   +Timestamps
 
   @@map("job_facts")
@@ -1491,6 +1500,39 @@ model JobMatch {
   @@index([profileId, outcome, decidedAt])
   @@index([jobId])
   @@map("job_matches")
+  @@rls
+}
+
+// Work for the match worker, one line per thing to decide again: triggers write it, the
+// worker takes it. Engine-only.
+model MatchRequest {
+  id           Uuid                  @id @onCreate(uuid(7))
+  kind         String
+  // The job or profile id as text, or 'all'.
+  target       String
+  jobId        Uuid?
+  job          NormalizedJob?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  profileId    Uuid?
+  profile      Profile?              @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  reason       String
+  // Lower runs first: 0 is a fresh change.
+  priority     SmallInt              @default(0)
+  force        Boolean               @default(false)
+  // Raised each time the line is asked for again, so a worker can tell that it changed.
+  seq          Int                   @default(1)
+  attempts     Int                   @default(0)
+  lastError    String?
+  notBefore    TimestamptzJsDate(3)?
+  failedAt     TimestamptzJsDate(3)?
+  claimedUntil TimestamptzJsDate(3)?
+  +Timestamps
+
+  @@check(expression: sql`kind IN ('job', 'profile', 'searches', 'all')`, name: "match_requests_kind")
+  @@check(expression: sql`("jobId" IS NOT NULL) = (kind = 'job') AND ("profileId" IS NOT NULL) = (kind IN ('profile', 'searches'))`, name: "match_requests_ids_by_kind")
+  @@unique([kind, target])
+  @@index([priority, createdAt], where: sql`"failedAt" IS NULL`, name: "match_requests_queue")
+  @@index([profileId])
+  @@map("match_requests")
   @@rls
 }
 
@@ -1731,8 +1773,8 @@ model WebhookDelivery {
   profile        Profile?              @relation(fields: [profileId, userId], references: [id, userId], onDelete: Cascade)
   jobId          Uuid?
   job            NormalizedJob?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  // Null for test rows, and once the match is deleted (the matcher's sweep deletes matches of
-  // jobs no longer active): the row stays as the "already sent" record.
+  // Null for test rows, and once the match is deleted (the save that merges or archives a job
+  // deletes its matches): the row stays as the "already sent" record.
   matchId        Uuid?
   match          JobMatch?             @relation(fields: [matchId], references: [id], onDelete: SetNull)
   // 'decision' or 'review' (the match), 'emailed' or 'not_emailed' (a post role's email settled,

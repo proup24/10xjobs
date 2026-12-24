@@ -19,8 +19,16 @@ export type SpokenLanguage = { lang: string; level: LanguageLevel };
 export const SALARY_PERIODS = ['hour', 'day', 'month', 'year'] as const;
 export type SalaryPeriod = (typeof SALARY_PERIODS)[number];
 
-/** The lowest salary wanted, in whole units of an ISO 4217 currency per period. */
-export type Salary = { min: number; currency: string; period: SalaryPeriod };
+/**
+ * The salary range wanted, in whole units of an ISO 4217 currency per period.
+ * At least one of `min` and `max` is set.
+ */
+export type Salary = {
+  min: number | null;
+  max: number | null;
+  currency: string;
+  period: SalaryPeriod;
+};
 
 /** The labels of the places a profile lists: regions and countries by code, cities by id. */
 export type PlaceLabels = {

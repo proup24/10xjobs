@@ -53,8 +53,8 @@ export function checkBlockedAuthor(
 
 /**
  * Fails when the post is more than `POST_MAX_AGE_DAYS` old (30.0 days passes, 30.01 fails),
- * so a role re-decided at the sweep's 30-day mark comes out rejected; unknown when its date
- * is. A negative age (clock skew) counts as 0.
+ * so a role matched after its 30th day comes out rejected; unknown when its date is.
+ * A negative age (clock skew) counts as 0.
  */
 export function checkPostAge(post: PostContext): Check {
   const age = post.ageDays === null ? null : Math.max(0, post.ageDays);

@@ -3,6 +3,7 @@ import { DatabaseService } from 'src/database';
 import { cityNameKey, listTables, type ListTableRow } from '@xjobs/database';
 import { cityForms, placeCityKey } from 'src/modules/facts/places/city-forms';
 import { foldPlaceName } from 'src/modules/facts/places/fold';
+import { bumpCountryJobs } from 'src/modules/facts/repositories/country-jobs';
 import { inRetriedTransaction } from 'src/modules/ingest/repositories/raw.repository';
 import type { ListOptions } from '../schema';
 import { LIST_NAMES, type ListName } from '../vocab/lists';
@@ -58,19 +59,32 @@ export abstract class VocabRepository {
   abstract reject(list: ListName, code: string): Promise<boolean>;
   /** Proposed cities, most sighted first. */
   abstract listProposedCities(): Promise<ProposedCity[]>;
-  abstract approveCity(id: string): Promise<boolean>;
   /**
-   * Deletes a proposed city; false when it is missing, approved, or an
+   * Makes a proposed city approved. A change that writes the city also raises the input
+   * counter of its country's jobs, in the same transaction (`bumpCountryJobs`); the same
+   * holds for `rejectCity` and `aliasCity`.
+   */
+  abstract approveCity(id: string): Promise<CityChangeResult>;
+  /**
+   * Deletes a proposed city; unchanged when it is missing, approved, or an
    * extraction's `cityIds` still names it.
    */
-  abstract rejectCity(id: string): Promise<boolean>;
+  abstract rejectCity(id: string): Promise<CityChangeResult>;
   /**
-   * Appends a spelling to an approved city's aliases; false when the city is
+   * Appends a spelling to an approved city's aliases; unchanged when the city is
    * missing or not approved. A spelling that already folds equal to the name
-   * or an alias adds nothing and still returns true.
+   * or an alias adds nothing: it counts as changed, with no job affected.
    */
-  abstract aliasCity(id: string, spelling: string): Promise<boolean>;
+  abstract aliasCity(id: string, spelling: string): Promise<CityChangeResult>;
 }
+
+export interface CityChangeResult {
+  changed: boolean;
+  /** Jobs whose input counter the change raised. */
+  affectedJobs: number;
+}
+
+const UNCHANGED: CityChangeResult = { changed: false, affectedJobs: 0 };
 
 export interface ProposedTerm {
   code: string;
@@ -377,23 +391,26 @@ export class PrismaVocabRepository extends VocabRepository {
       .sort((a, b) => b.occurrences - a.occurrences || (a.id < b.id ? -1 : 1));
   }
 
-  async approveCity(id: string): Promise<boolean> {
+  async approveCity(id: string): Promise<CityChangeResult> {
     return inRetriedTransaction(this.database, async (tx) => {
       const city = tx.orm.public.City;
       const row = await city.where({ id }).forNoKeyUpdate().first();
-      if (row?.status !== 'proposed') return false;
+      if (row?.status !== 'proposed') return UNCHANGED;
       await city
         .where({ id })
         .updateAll({ status: 'approved', approvedAt: new Date() });
-      return true;
+      return {
+        changed: true,
+        affectedJobs: await bumpCountryJobs(tx, row.countryCode),
+      };
     });
   }
 
-  async rejectCity(id: string): Promise<boolean> {
+  async rejectCity(id: string): Promise<CityChangeResult> {
     return inRetriedTransaction(this.database, async (tx) => {
       const city = tx.orm.public.City;
       const row = await city.where({ id }).forNoKeyUpdate().first();
-      if (row?.status !== 'proposed') return false;
+      if (row?.status !== 'proposed') return UNCHANGED;
       // `cityIds` is a uuid array without a foreign key: refuse while it is in use.
       const used = await tx.query(
         tx.raw
@@ -401,22 +418,29 @@ export class PrismaVocabRepository extends VocabRepository {
           .returnsRow({ id: 'pg/uuid@1' })
           .build(),
       );
-      if (used.length > 0) return false;
+      if (used.length > 0) return UNCHANGED;
       await city.where({ id }).deleteAll();
-      return true;
+      return {
+        changed: true,
+        affectedJobs: await bumpCountryJobs(tx, row.countryCode),
+      };
     });
   }
 
-  async aliasCity(id: string, spelling: string): Promise<boolean> {
+  async aliasCity(id: string, spelling: string): Promise<CityChangeResult> {
     return inRetriedTransaction(this.database, async (tx) => {
       const city = tx.orm.public.City;
       const row = await city.where({ id }).forNoKeyUpdate().first();
-      if (row?.status !== 'approved') return false;
-      if (!addsAlias(row.name, row.aliases, spelling)) return true;
+      if (row?.status !== 'approved') return UNCHANGED;
+      if (!addsAlias(row.name, row.aliases, spelling))
+        return { changed: true, affectedJobs: 0 };
       await city
         .where({ id })
         .updateAll({ aliases: [...row.aliases, spelling.trim()] });
-      return true;
+      return {
+        changed: true,
+        affectedJobs: await bumpCountryJobs(tx, row.countryCode),
+      };
     });
   }
 }

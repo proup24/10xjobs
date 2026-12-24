@@ -46,13 +46,13 @@ describe('MemoryVocabRepository approve and reject', () => {
     const berlin = ids.get('Berlin|DE')!;
     const paris = ids.get('Paris|FR')!;
     vocab.citiesInUse.add(paris);
-    expect(await vocab.rejectCity(paris)).toBe(false);
-    expect(await vocab.approveCity(berlin)).toBe(true);
-    expect(await vocab.approveCity(berlin)).toBe(false);
-    expect(await vocab.rejectCity(berlin)).toBe(false);
-    expect(await vocab.rejectCity('missing')).toBe(false);
+    expect((await vocab.rejectCity(paris)).changed).toBe(false);
+    expect((await vocab.approveCity(berlin)).changed).toBe(true);
+    expect((await vocab.approveCity(berlin)).changed).toBe(false);
+    expect((await vocab.rejectCity(berlin)).changed).toBe(false);
+    expect((await vocab.rejectCity('missing')).changed).toBe(false);
     vocab.citiesInUse.clear();
-    expect(await vocab.rejectCity(paris)).toBe(true);
+    expect((await vocab.rejectCity(paris)).changed).toBe(true);
   });
 });
 
@@ -64,13 +64,15 @@ describe('MemoryVocabRepository aliasCity', () => {
       { name: 'Rabat', countryCode: 'MA' },
     ]);
     const fes = ids.get('Fès|MA')!;
-    expect(await vocab.aliasCity(fes, 'Fez')).toBe(false);
+    expect((await vocab.aliasCity(fes, 'Fez')).changed).toBe(false);
     await vocab.approveCity(fes);
-    expect(await vocab.aliasCity(fes, 'Fez')).toBe(true);
-    expect(await vocab.aliasCity(fes, 'FEZ')).toBe(true);
-    expect(await vocab.aliasCity(fes, 'Fes')).toBe(true);
+    expect((await vocab.aliasCity(fes, 'Fez')).changed).toBe(true);
+    expect((await vocab.aliasCity(fes, 'FEZ')).changed).toBe(true);
+    expect((await vocab.aliasCity(fes, 'Fes')).changed).toBe(true);
     expect(vocab.cities.find((c) => c.id === fes)?.aliases).toEqual(['Fez']);
-    expect(await vocab.aliasCity('missing', 'x')).toBe(false);
-    expect(await vocab.aliasCity(ids.get('Rabat|MA')!, 'x')).toBe(false);
+    expect((await vocab.aliasCity('missing', 'x')).changed).toBe(false);
+    expect((await vocab.aliasCity(ids.get('Rabat|MA')!, 'x')).changed).toBe(
+      false,
+    );
   });
 });

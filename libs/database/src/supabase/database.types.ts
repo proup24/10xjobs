@@ -1267,6 +1267,7 @@ export type Database = {
           facts: NonNullable<Json>;
           factsHash: string;
           factsVersion: number;
+          inputVersion: number;
           jobId: string;
           updatedAt: string;
         };
@@ -1279,6 +1280,7 @@ export type Database = {
           facts: NonNullable<Json>;
           factsHash: string;
           factsVersion: number;
+          inputVersion?: number;
           jobId: string;
           updatedAt?: string;
         };
@@ -1290,6 +1292,7 @@ export type Database = {
           facts?: NonNullable<Json>;
           factsHash?: string;
           factsVersion?: number;
+          inputVersion?: number;
           jobId?: string;
           updatedAt?: string;
         };
@@ -1511,6 +1514,79 @@ export type Database = {
         };
         Relationships: [];
       };
+      match_requests: {
+        Row: {
+          attempts: number;
+          claimedUntil: string | null;
+          createdAt: string;
+          failedAt: string | null;
+          force: boolean;
+          id: string;
+          jobId: string | null;
+          kind: string;
+          lastError: string | null;
+          notBefore: string | null;
+          priority: number;
+          profileId: string | null;
+          reason: string;
+          seq: number;
+          target: string;
+          updatedAt: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          claimedUntil?: string | null;
+          createdAt?: string;
+          failedAt?: string | null;
+          force?: boolean;
+          id: string;
+          jobId?: string | null;
+          kind: string;
+          lastError?: string | null;
+          notBefore?: string | null;
+          priority?: number;
+          profileId?: string | null;
+          reason: string;
+          seq?: number;
+          target: string;
+          updatedAt?: string;
+        };
+        Update: {
+          attempts?: number;
+          claimedUntil?: string | null;
+          createdAt?: string;
+          failedAt?: string | null;
+          force?: boolean;
+          id?: string;
+          jobId?: string | null;
+          kind?: string;
+          lastError?: string | null;
+          notBefore?: string | null;
+          priority?: number;
+          profileId?: string | null;
+          reason?: string;
+          seq?: number;
+          target?: string;
+          updatedAt?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'match_requests_jobId_fkey';
+            columns: ['jobId'];
+            isOneToOne: false;
+            referencedRelation: 'normalized_jobs';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'match_requests_profileId_fkey';
+            columns: ['profileId'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       match_reviews: {
         Row: {
           choice: string;
@@ -1638,6 +1714,7 @@ export type Database = {
           employmentType: string | null;
           experienceLevel: string | null;
           expiresAt: string | null;
+          factsInputVersion: number;
           fieldSources: NonNullable<Json>;
           firstSeenAt: string;
           geoId: string | null;
@@ -1683,8 +1760,9 @@ export type Database = {
           title: string | null;
           updatedAt: string;
           workplaceType: string | null;
+          job_in_match_set: boolean | null;
         };
-        ComputedFields: never;
+        ComputedFields: 'job_in_match_set';
         Insert: {
           applicantCount?: number | null;
           applicantTrackingSystem?: string | null;
@@ -1703,6 +1781,7 @@ export type Database = {
           employmentType?: string | null;
           experienceLevel?: string | null;
           expiresAt?: string | null;
+          factsInputVersion?: number;
           fieldSources: NonNullable<Json>;
           firstSeenAt: string;
           geoId?: string | null;
@@ -1767,6 +1846,7 @@ export type Database = {
           employmentType?: string | null;
           experienceLevel?: string | null;
           expiresAt?: string | null;
+          factsInputVersion?: number;
           fieldSources?: NonNullable<Json>;
           firstSeenAt?: string;
           geoId?: string | null;
@@ -2165,6 +2245,7 @@ export type Database = {
           resumeSizeBytes: number | null;
           resumeUploadedAt: string | null;
           salaryCurrency: string | null;
+          salaryMax: number | null;
           salaryMin: number | null;
           salaryPeriod: string | null;
           searchesVersion: number | null;
@@ -2206,6 +2287,7 @@ export type Database = {
           resumeSizeBytes?: number | null;
           resumeUploadedAt?: string | null;
           salaryCurrency?: string | null;
+          salaryMax?: number | null;
           salaryMin?: number | null;
           salaryPeriod?: string | null;
           searchesVersion?: number | null;
@@ -2246,6 +2328,7 @@ export type Database = {
           resumeSizeBytes?: number | null;
           resumeUploadedAt?: string | null;
           salaryCurrency?: string | null;
+          salaryMax?: number | null;
           salaryMin?: number | null;
           salaryPeriod?: string | null;
           searchesVersion?: number | null;
@@ -3355,8 +3438,18 @@ export type Database = {
           title: string;
         }[];
       };
+      job_in_match_set: {
+        Args: {
+          j: Omit<
+            Database['public']['Tables']['normalized_jobs']['Row'],
+            Database['public']['Tables']['normalized_jobs']['ComputedFields']
+          >;
+        };
+        Returns: boolean;
+      };
       job_link_group: { Args: { p_job: string }; Returns: string[] };
       job_link_keys: { Args: { p_job: string }; Returns: string[] };
+      job_places_key: { Args: { p_places: Json }; Returns: Json };
       job_postings: {
         Args: { p_job_id: string };
         Returns: {
@@ -3667,6 +3760,16 @@ export type Database = {
       };
       replace_profile_skills: {
         Args: { p_profile_id: string; p_skills: Json };
+        Returns: undefined;
+      };
+      request_match: {
+        Args: {
+          p_force: boolean;
+          p_kind: string;
+          p_priority: number;
+          p_reason: string;
+          p_target: string;
+        };
         Returns: undefined;
       };
       resume_folder_is_own: { Args: { object_name: string }; Returns: boolean };

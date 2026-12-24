@@ -32,7 +32,7 @@ export type ProfileInput = {
   seniorities: string[];
   /** contract_types codes. */
   contractTypes: string[];
-  /** Written to `salaryMin`, `salaryCurrency` and `salaryPeriod`; null for no salary rule. */
+  /** Written to `salaryMin`, `salaryMax`, `salaryCurrency` and `salaryPeriod`; null for no salary rule. */
   salary: Salary | null;
   acceptsAnyCurrency: boolean;
   /** ISO 4217 codes; empty exactly when any currency is accepted. */
@@ -70,6 +70,7 @@ export type HiddenProfileColumns =
   | 'languages'
   | 'contractTypes'
   | 'salaryMin'
+  | 'salaryMax'
   | 'salaryCurrency'
   | 'salaryPeriod'
   | 'postSearch'

@@ -9,9 +9,13 @@ import type { SeedEnvironmentVariables } from 'src/config';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
 import { combineFacts } from '../rules/combine';
 import { listingFacts } from '../rules/listing';
-import { hashFacts } from '../services/facts.service';
+import { FactsService, hashFacts } from '../services/facts.service';
+import { PrismaPlaceVocabularyRepository } from '../places/place-vocabulary.repository';
+import { PrismaVocabRepository } from 'src/modules/processor/repositories/vocab.repository';
 import { FACTS_VERSION } from '../config/facts.config';
 import { PrismaFactsRepository, type SavedFacts } from './facts.repository';
+import { bumpCountryJobs } from './country-jobs';
+import { STALE_FACTS } from 'src/modules/matcher/repositories/staleness.sql';
 
 /**
  * Needs PROCESSOR_TEST_DATABASE_URL: a disposable `processor_test` database on
@@ -137,6 +141,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     return {
       ...j,
       builtAt: t0,
+      inputVersion: 0,
       factsVersion: FACTS_VERSION,
       factsHash: hashFacts(facts),
       facts,
@@ -149,6 +154,36 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
         winner: 'description' as const,
       })),
     };
+  }
+
+  async function counters(): Promise<
+    Map<string, { version: number; updatedAt: Date }>
+  > {
+    const rows = await db.orm.public.NormalizedJob.all();
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        { version: r.factsInputVersion, updatedAt: r.updatedAt },
+      ]),
+    );
+  }
+
+  /** Runs the bump: the jobs whose counter rose by one, and how many it says it raised. */
+  async function bump(countryCode: string) {
+    const before = await counters();
+    const count = await db.transaction((tx) =>
+      bumpCountryJobs(tx, countryCode),
+    );
+    const after = await counters();
+    const raised: string[] = [];
+    for (const [id, row] of after) {
+      const old = before.get(id)!;
+      expect(row.updatedAt).toEqual(old.updatedAt);
+      if (row.version === old.version) continue;
+      expect(row.version).toBe(old.version + 1);
+      raised.push(id);
+    }
+    return { count, raised: raised.sort() };
   }
 
   beforeAll(async () => {
@@ -225,7 +260,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect((await repo.loadInputs(j.jobId))?.listing.places).toEqual(places);
   });
 
-  it('markStale also marks a job one of whose places is in the country', async () => {
+  it('bumpCountryJobs also raises a job one of whose places is in the country', async () => {
     const listed = await job({ countryCode: 'DE' });
     const elsewhere = await job({ countryCode: 'DE' });
     for (const j of [listed, elsewhere]) await repo.save(saved(j));
@@ -238,13 +273,10 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       );
     await setPlaces(listed, ['DE', 'FR']);
     await setPlaces(elsewhere, ['DE', 'US']);
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(1);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId)).toEqual([listed.jobId]);
+    expect(await bump('FR')).toEqual({
+      count: 1,
+      raised: [listed.jobId],
+    });
   });
 
   it('save stores the given builtAt, not the time of the save', async () => {
@@ -271,31 +303,52 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect(await repo.loadInputs(j.jobId)).toBeNull();
   });
 
-  it('facts saved as of the load are current; a job change after the load leaves them stale', async () => {
+  it('loads and saves the input version', async () => {
+    const j = await job();
+    const storedVersion = async () => {
+      const [row] = await db.query(
+        db.raw
+          .sql`SELECT "inputVersion" FROM job_facts WHERE "jobId" = ${j.jobId}::uuid`
+          .returnsRow({ inputVersion: 'pg/int4@1' })
+          .build(),
+      );
+      return row.inputVersion;
+    };
+    expect((await repo.loadInputs(j.jobId))?.inputVersion).toBe(0);
+    await repo.save(saved(j));
+    expect(await storedVersion()).toBe(0);
+    await sql`UPDATE normalized_jobs SET location = 'Lyon, France'`;
+    const inputs = await repo.loadInputs(j.jobId);
+    expect(inputs?.inputVersion).toBe(1);
+    await repo.save({ ...saved(j), inputVersion: inputs!.inputVersion });
+    expect(await storedVersion()).toBe(1);
+  });
+
+  it('a change between load and save leaves the facts stale', async () => {
     const j = await job();
     const stale = async () => {
       const [row] = await db.query(
-        db.raw.sql`SELECT j."updatedAt" > f."builtAt" AS stale
-          FROM normalized_jobs j JOIN job_facts f ON f."jobId" = j.id
+        db.raw.sql`SELECT ${STALE_FACTS(db.raw)} AS stale
+          FROM normalized_jobs j LEFT JOIN job_facts f ON f."jobId" = j.id
           WHERE j.id = ${j.jobId}::uuid`
           .returnsRow({ stale: 'pg/bool@1' })
           .build(),
       );
       return row.stale;
     };
-    const inputs = await repo.loadInputs(j.jobId);
-    await repo.save({ ...saved(j), builtAt: inputs!.jobUpdatedAt });
+    const save = async () => {
+      const inputs = await repo.loadInputs(j.jobId);
+      return () =>
+        repo.save({ ...saved(j), inputVersion: inputs!.inputVersion });
+    };
+    const first = await save();
+    await first();
     expect(await stale()).toBe(false);
 
-    const again = await repo.loadInputs(j.jobId);
+    const late = await save();
     // An ingest write lands between the load and the save.
-    await db.execute(
-      db.raw
-        .sql`UPDATE normalized_jobs SET "updatedAt" = now() + interval '1 second' WHERE id = ${j.jobId}::uuid`
-        .affectedCount()
-        .build(),
-    );
-    await repo.save({ ...saved(j), builtAt: again!.jobUpdatedAt });
+    await sql`UPDATE normalized_jobs SET location = 'Lyon, France'`;
+    await late();
     expect(await stale()).toBe(true);
   });
 
@@ -320,7 +373,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect(rows.map((r) => r.field)).toEqual(['salary']);
   });
 
-  it('markStale also marks a job whose country appears only in its description places', async () => {
+  it('bumpCountryJobs also raises a job whose country appears only in its description places', async () => {
     const city = await job({ countryCode: 'DE' });
     const country = await job({ countryCode: 'DE' });
     const elsewhere = await job({ countryCode: 'DE' });
@@ -344,18 +397,13 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       { kind: 'city', name: 'Berlin', countryCode: 'DE', cityId: null },
       { kind: 'region', code: 'EMEA' },
     ]);
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(2);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId).sort()).toEqual(
-      [city.jobId, country.jobId].sort(),
-    );
+    expect(await bump('FR')).toEqual({
+      count: 2,
+      raised: [city.jobId, country.jobId].sort(),
+    });
   });
 
-  it('markStale also marks a job whose country appears only in its hiring scope or company places', async () => {
+  it('bumpCountryJobs also raises a job whose country appears only in its hiring scope or company places', async () => {
     const scoped = await job({ countryCode: 'DE' });
     const company = await job({ countryCode: 'DE' });
     const elsewhere = await job({ countryCode: 'DE' });
@@ -382,28 +430,104 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       places: [{ kind: 'country', code: 'DE' }],
       quote: 'Remote (DE)',
     });
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(2);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId).sort()).toEqual(
-      [scoped.jobId, company.jobId].sort(),
-    );
+    expect(await bump('FR')).toEqual({
+      count: 2,
+      raised: [scoped.jobId, company.jobId].sort(),
+    });
   });
 
-  it('markStale sets builtAt to -infinity for the country only', async () => {
+  it('bumpCountryJobs raises the country only', async () => {
     const fr = await job({ countryCode: 'FR' });
     const de = await job({ countryCode: 'DE' });
     await repo.save(saved(fr));
     await repo.save(saved(de));
-    expect(await repo.markStale({ countryCode: 'FR' })).toBe(1);
-    const stale = await db.query(
-      db.raw.sql`SELECT "jobId" FROM job_facts WHERE "builtAt" = '-infinity'`
-        .returnsRow({ jobId: 'pg/uuid@1' })
-        .build(),
-    );
-    expect(stale.map((r) => r.jobId)).toEqual([fr.jobId]);
+    expect(await bump('FR')).toEqual({
+      count: 1,
+      raised: [fr.jobId],
+    });
+  });
+
+  describe('a changed city list', () => {
+    const database = () => ({ db }) as DatabaseService;
+    const vocab = () => new PrismaVocabRepository(database());
+    const places = () => new PrismaPlaceVocabularyRepository(database());
+
+    beforeEach(async () => {
+      await sql`TRUNCATE cities CASCADE`;
+    });
+
+    /** Builds a job listed in a French city and in Germany, with one facts service throughout. */
+    async function listedIn(city: string) {
+      const { jobId } = await job();
+      const listed = [
+        { rawItemId: 'r1', countryCode: 'FR', city },
+        { rawItemId: 'r2', countryCode: 'DE', city: null },
+      ];
+      await db.execute(
+        db.raw
+          .sql`UPDATE normalized_jobs SET places = ${JSON.stringify(listed)}::jsonb WHERE id = ${jobId}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      const service = new FactsService(repo, places(), () => t0);
+      return async () => {
+        const built = await service.build(jobId);
+        if (built.status !== 'built') throw new Error(built.reason);
+        return built.facts.listingPlaces;
+      };
+    }
+
+    const propose = async (name: string) =>
+      (await vocab().upsertCities([{ name, countryCode: 'FR' }])).get(
+        `${name}|FR`,
+      )!;
+
+    it('a spelling added to a city is read by the next build', async () => {
+      const lyon = await propose('Lyon');
+      await vocab().approveCity(lyon);
+      const build = await listedIn('Lugdunum');
+      expect(JSON.stringify(await build())).not.toContain(lyon);
+      expect(await vocab().aliasCity(lyon, 'Lugdunum')).toEqual({
+        changed: true,
+        affectedJobs: 1,
+      });
+      expect(JSON.stringify(await build())).toContain(lyon);
+    });
+
+    it('a city proposed after the first build is read by the next one', async () => {
+      const build = await listedIn('Lyon');
+      await build();
+      const lyon = await propose('Lyon');
+      expect(JSON.stringify(await build())).toContain(lyon);
+    });
+
+    it('the signature moves with every change that can move a place, and with no other', async () => {
+      const signature = () => places().citiesSignature();
+      const seen = [await signature()];
+      const lyon = await propose('Lyon');
+      seen.push(await signature());
+      await propose('Lyon');
+      await sql`UPDATE cities SET occurrences = occurrences + 1, "approvedAt" = now(), "geonamesId" = 1`;
+      expect(await signature()).toBe(seen.at(-1));
+
+      await vocab().approveCity(lyon);
+      seen.push(await signature());
+      await vocab().aliasCity(lyon, 'Lugdunum');
+      seen.push(await signature());
+      // The same letters, split otherwise.
+      await sql`UPDATE cities SET aliases = ARRAY['Lug,dunum']`;
+      seen.push(await signature());
+      await sql`UPDATE cities SET aliases = ARRAY['Lug', 'dunum']`;
+      seen.push(await signature());
+      await sql`UPDATE cities SET name = 'Lyons'`;
+      seen.push(await signature());
+      const paris = await propose('Paris');
+      seen.push(await signature());
+      // One removed and another added: as many cities as before.
+      await vocab().rejectCity(paris);
+      await propose('Nice');
+      seen.push(await signature());
+      expect(new Set(seen).size).toBe(seen.length);
+    });
   });
 });

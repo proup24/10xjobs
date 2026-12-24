@@ -1,0 +1,301 @@
+[
+  {
+    "id": "dropCheckConstraint.profiles.profiles_salary_all_or_none_e3d82cd7",
+    "label": "Drop check constraint \"profiles_salary_all_or_none_e3d82cd7\" on \"profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profiles_salary_all_or_none_e3d82cd7",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profiles_salary_all_or_none_e3d82cd7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_salary_all_or_none_e3d82cd7",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"profiles_salary_all_or_none_e3d82cd7\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"profiles_salary_all_or_none_e3d82cd7\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" DROP CONSTRAINT \"profiles_salary_all_or_none_e3d82cd7\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"profiles_salary_all_or_none_e3d82cd7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_salary_all_or_none_e3d82cd7",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profiles_salary_all_or_none_e3d82cd7\" on \"profiles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.profiles.salaryMax",
+    "label": "Add column \"salaryMax\" to \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "salaryMax",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"salaryMax\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "salaryMax"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"salaryMax\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"salaryMax\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD COLUMN \"salaryMax\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"salaryMax\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "salaryMax"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"salaryMax\" on \"profiles\""
+        }
+      },
+      {
+        "description": "verify column \"salaryMax\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "salaryMax",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.profiles.profiles_salary_max_at_least_min_60a70728",
+    "label": "Add check constraint \"profiles_salary_max_at_least_min_60a70728\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profiles_salary_max_at_least_min_60a70728",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profiles_salary_max_at_least_min_60a70728\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_salary_max_at_least_min_60a70728",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profiles_salary_max_at_least_min_60a70728\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"profiles_salary_max_at_least_min_60a70728\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD CONSTRAINT \"profiles_salary_max_at_least_min_60a70728\" CHECK (\"salaryMin\" IS NULL OR \"salaryMax\" IS NULL OR \"salaryMax\" >= \"salaryMin\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"profiles_salary_max_at_least_min_60a70728\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "profiles_salary_max_at_least_min_60a70728",
+          "public",
+          "\"public\".\"profiles\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.profiles.profiles_salary_max_positive_aa9858e6",
+    "label": "Add check constraint \"profiles_salary_max_positive_aa9858e6\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profiles_salary_max_positive_aa9858e6",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profiles_salary_max_positive_aa9858e6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_salary_max_positive_aa9858e6",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profiles_salary_max_positive_aa9858e6\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"profiles_salary_max_positive_aa9858e6\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD CONSTRAINT \"profiles_salary_max_positive_aa9858e6\" CHECK (\"salaryMax\" > 0)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"profiles_salary_max_positive_aa9858e6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "profiles_salary_max_positive_aa9858e6",
+          "public",
+          "\"public\".\"profiles\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.profiles.profiles_salary_range_all_or_none_914179e7",
+    "label": "Add check constraint \"profiles_salary_range_all_or_none_914179e7\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "profiles_salary_range_all_or_none_914179e7",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"profiles_salary_range_all_or_none_914179e7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "profiles_salary_range_all_or_none_914179e7",
+          "public",
+          "\"public\".\"profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"profiles_salary_range_all_or_none_914179e7\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"profiles_salary_range_all_or_none_914179e7\"",
+        "sql": "ALTER TABLE \"public\".\"profiles\" ADD CONSTRAINT \"profiles_salary_range_all_or_none_914179e7\" CHECK ((\"salaryCurrency\" IS NULL) = (\"salaryMin\" IS NULL AND \"salaryMax\" IS NULL) AND (\"salaryPeriod\" IS NULL) = (\"salaryCurrency\" IS NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"profiles_salary_range_all_or_none_914179e7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "profiles_salary_range_all_or_none_914179e7",
+          "public",
+          "\"public\".\"profiles\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "grants.profiles_salary_max",
+    "invariantId": "profile-salary-max-grants",
+    "label": "Let authenticated insert and update profiles.salaryMax",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "grant insert and update on the new column",
+        "sql": "GRANT INSERT (\"salaryMax\") ON public.profiles TO authenticated;\nGRANT UPDATE (\"salaryMax\") ON public.profiles TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "functions.create_profile_salary_max",
+    "invariantId": "create-profile-salary-max",
+    "label": "create_profile_from_setup and create_profile_from_draft: store salaryMax",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "profiles"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "replace create_profile_from_setup(p_profile, p_skills)",
+        "sql": "CREATE OR REPLACE FUNCTION public.create_profile_from_setup(p_profile jsonb, p_skills jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE\n  draft_id uuid;\n  existing_id uuid;\n  profile_id uuid := gen_random_uuid();\n  p public.profiles;\nBEGIN\n  -- The lock makes a second call (double submit, another tab) wait, then find no draft.\n  SELECT d.id INTO draft_id\n    FROM public.profile_setup_drafts d\n   WHERE d.\"userId\" = auth.uid()\n     FOR UPDATE;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'no setup draft to create a profile from';\n  END IF;\n\n  -- A profile already exists (a draft saved again after a concurrent creation, or a\n  -- profile made outside setup): setup is over, so end the stray draft and return the\n  -- oldest profile instead of creating a second one.\n  SELECT pr.id INTO existing_id\n    FROM public.profiles pr\n   WHERE pr.\"userId\" = auth.uid()\n   ORDER BY pr.\"createdAt\", pr.id\n   LIMIT 1;\n  IF FOUND THEN\n    DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n    RETURN existing_id;\n  END IF;\n\n  p := jsonb_populate_record(null::public.profiles, p_profile);\n  -- Only the columns authenticated may insert; state, publishedAt and timestamps take their defaults.\n  INSERT INTO public.profiles (\n    \"id\", \"userId\", \"position\", \"yearsOfExperience\", \"timezoneCurrent\", \"timezoneMin\", \"timezoneMax\",\n    \"engagements\", \"seniorities\", \"noticePeriodDays\", \"contractTypes\", \"locations\", \"languages\",\n    \"salaryMin\", \"salaryMax\", \"salaryCurrency\", \"salaryPeriod\", \"acceptsAnyCurrency\", \"acceptedCurrencies\",\n    \"acceptsOtherPostingLanguages\", \"remoteAlsoOk\"\n  ) VALUES (\n    profile_id, auth.uid(), p.\"position\", p.\"yearsOfExperience\", p.\"timezoneCurrent\", p.\"timezoneMin\", p.\"timezoneMax\",\n    p.\"engagements\", p.\"seniorities\", p.\"noticePeriodDays\", p.\"contractTypes\", p.\"locations\", p.\"languages\",\n    p.\"salaryMin\", p.\"salaryMax\", p.\"salaryCurrency\", p.\"salaryPeriod\",\n    -- An omitted key keeps the column default (true, '{}') instead of becoming null.\n    COALESCE(p.\"acceptsAnyCurrency\", true), COALESCE(p.\"acceptedCurrencies\", '{}'::text[]),\n    COALESCE(p.\"acceptsOtherPostingLanguages\", false),\n    COALESCE(p.\"remoteAlsoOk\", '[]'::jsonb)\n  );\n\n  INSERT INTO public.profile_skills (\"id\", \"userId\", \"profileId\", \"technology\", \"isMain\")\n  SELECT gen_random_uuid(), auth.uid(), profile_id, s.technology, COALESCE(s.\"isMain\", false)\n    FROM jsonb_to_recordset(p_skills) AS s(technology text, \"isMain\" boolean);\n\n  DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n  RETURN profile_id;\nEND $function$;\nREVOKE EXECUTE ON FUNCTION public.create_profile_from_setup(jsonb, jsonb) FROM PUBLIC, anon;\nGRANT EXECUTE ON FUNCTION public.create_profile_from_setup(jsonb, jsonb) TO authenticated;"
+      },
+      {
+        "description": "replace create_profile_from_draft(p_profile_id, p_profile, p_skills)",
+        "sql": "CREATE OR REPLACE FUNCTION public.create_profile_from_draft(p_profile_id uuid, p_profile jsonb, p_skills jsonb)\n RETURNS uuid\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nDECLARE\n  draft_id uuid;\n  draft_answers jsonb;\n  p public.profiles;\nBEGIN\n  -- The lock makes a second call (double submit, another tab) wait here, then find the\n  -- draft gone and the profile there.\n  SELECT d.id, d.answers INTO draft_id, draft_answers\n    FROM public.profile_setup_drafts d\n   WHERE d.\"userId\" = auth.uid()\n     FOR UPDATE;\n\n  -- Already created (a repeated or concurrent call): return the same id. Only the caller's\n  -- own profile counts, so another user's id is never returned. A draft for this same\n  -- profile (saved again after creation) is ended; any other draft is left alone.\n  PERFORM 1\n     FROM public.profiles pr\n    WHERE pr.id = p_profile_id\n      AND pr.\"userId\" = auth.uid();\n  IF FOUND THEN\n    IF draft_id IS NOT NULL AND draft_answers->>'newProfileId' = p_profile_id::text THEN\n      DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n    END IF;\n    RETURN p_profile_id;\n  END IF;\n\n  -- The draft must be a new-profile draft for exactly this id; the client can't forge either.\n  IF draft_id IS NULL\n     OR draft_answers->'version' IS DISTINCT FROM '2'::jsonb\n     OR draft_answers->>'newProfileId' IS DISTINCT FROM p_profile_id::text THEN\n    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'no new-profile draft to create a profile from';\n  END IF;\n\n  -- Checked under the draft lock, so two flows of the same user can't both pass it.\n  IF (SELECT count(*) FROM public.profiles pr WHERE pr.\"userId\" = auth.uid()) >= 5 THEN\n    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'You can have at most 5 profiles';\n  END IF;\n\n  p := jsonb_populate_record(null::public.profiles, p_profile);\n  -- Only the columns authenticated may insert; state, publishedAt and timestamps take their defaults.\n  INSERT INTO public.profiles (\n    \"id\", \"userId\", \"position\", \"yearsOfExperience\", \"timezoneCurrent\", \"timezoneMin\", \"timezoneMax\",\n    \"engagements\", \"seniorities\", \"noticePeriodDays\", \"contractTypes\", \"locations\", \"languages\",\n    \"salaryMin\", \"salaryMax\", \"salaryCurrency\", \"salaryPeriod\", \"acceptsAnyCurrency\", \"acceptedCurrencies\",\n    \"acceptsOtherPostingLanguages\", \"remoteAlsoOk\"\n  ) VALUES (\n    p_profile_id, auth.uid(), p.\"position\", p.\"yearsOfExperience\", p.\"timezoneCurrent\", p.\"timezoneMin\", p.\"timezoneMax\",\n    p.\"engagements\", p.\"seniorities\", p.\"noticePeriodDays\", p.\"contractTypes\", p.\"locations\", p.\"languages\",\n    p.\"salaryMin\", p.\"salaryMax\", p.\"salaryCurrency\", p.\"salaryPeriod\",\n    -- An omitted key keeps the column default (true, '{}') instead of becoming null.\n    COALESCE(p.\"acceptsAnyCurrency\", true), COALESCE(p.\"acceptedCurrencies\", '{}'::text[]),\n    COALESCE(p.\"acceptsOtherPostingLanguages\", false),\n    COALESCE(p.\"remoteAlsoOk\", '[]'::jsonb)\n  );\n\n  INSERT INTO public.profile_skills (\"id\", \"userId\", \"profileId\", \"technology\", \"isMain\")\n  SELECT gen_random_uuid(), auth.uid(), p_profile_id, s.technology, COALESCE(s.\"isMain\", false)\n    FROM jsonb_to_recordset(p_skills) AS s(technology text, \"isMain\" boolean);\n\n  DELETE FROM public.profile_setup_drafts d WHERE d.id = draft_id;\n  RETURN p_profile_id;\nEND $function$;\nREVOKE EXECUTE ON FUNCTION public.create_profile_from_draft(uuid, jsonb, jsonb) FROM PUBLIC, anon;\nGRANT EXECUTE ON FUNCTION public.create_profile_from_draft(uuid, jsonb, jsonb) TO authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]

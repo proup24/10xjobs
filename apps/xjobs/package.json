@@ -16,6 +16,7 @@
     "db:archive-actor": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/archive-actor-jobs.ts",
     "db:recover-run": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/recover-run.ts",
     "db:places": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/places-recheck.ts",
+    "db:match-check": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/match-check.ts",
     "db:match-shares": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/match-shares.ts",
     "db:actor-compare": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/actor-compare.ts",
     "db:place-coverage": "tsx --conditions=@xjobs/source --tsconfig tsconfig.app.json src/scripts/place-coverage.ts",

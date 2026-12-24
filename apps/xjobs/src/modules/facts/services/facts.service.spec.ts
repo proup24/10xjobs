@@ -19,6 +19,10 @@ const vocab: PlaceVocabulary = {
 
 class StubVocabulary extends PlaceVocabularyRepository {
   loads = 0;
+  signature = 's1';
+  citiesSignature(): Promise<string> {
+    return Promise.resolve(this.signature);
+  }
   load(): Promise<PlaceVocabulary> {
     this.loads += 1;
     return Promise.resolve(vocab);
@@ -65,6 +69,7 @@ function setup(
     schemaVersion: over.schemaVersion ?? 3,
     extractedAt: over.extractedAt ?? new Date('2026-11-12T11:00:00Z'),
     jobUpdatedAt: UPDATED_AT,
+    inputVersion: 3,
     descriptionText: null,
     listing: over.listing ?? listing({ workplaceType: 'onsite' }),
   });
@@ -91,6 +96,26 @@ describe('FactsService', () => {
     expect(repo.conflictsByJob.get(JOB)?.map((c) => c.field)).toEqual([
       'arrangement',
     ]);
+  });
+
+  it('compute saves nothing', async () => {
+    const { service, repo } = setup();
+    expect(await service.compute(JOB)).toMatchObject({
+      status: 'computed',
+      row: { jobId: JOB, extractionId: 'e1', inputVersion: 3 },
+    });
+    expect(repo.saves).toBe(0);
+    expect(repo.rows.size).toBe(0);
+    expect(repo.conflictsByJob.size).toBe(0);
+  });
+
+  it('build saves exactly what compute returns', async () => {
+    const { service, repo } = setup();
+    const save = vi.spyOn(repo, 'save');
+    const computed = await service.compute(JOB);
+    if (computed.status !== 'computed') throw new Error(computed.reason);
+    await service.build(JOB);
+    expect(save.mock.calls).toEqual([[computed.row]]);
   });
 
   it('skips a job whose extraction is v2', async () => {
@@ -131,15 +156,14 @@ describe('FactsService', () => {
     expect(second).toMatchObject({ status: 'built', changed: false });
   });
 
-  it("builtAt is the job's updatedAt at load, also on an unchanged rebuild", async () => {
+  it('saves the input version it loaded, also on an unchanged rebuild', async () => {
     const { service, repo } = setup();
     await service.build(JOB);
-    expect(repo.rows.get(JOB)!.builtAt).toBe(UPDATED_AT.getTime());
-    const later = new Date('2026-11-12T11:30:00Z');
-    repo.inputs.set(JOB, { ...repo.inputs.get(JOB)!, jobUpdatedAt: later });
-    await service.build(JOB);
+    expect(repo.rows.get(JOB)!.inputVersion).toBe(3);
+    repo.inputs.set(JOB, { ...repo.inputs.get(JOB)!, inputVersion: 4 });
+    expect(await service.build(JOB)).toMatchObject({ changed: false });
     expect(repo.saves).toBe(2);
-    expect(repo.rows.get(JOB)!.builtAt).toBe(later.getTime());
+    expect(repo.rows.get(JOB)!.inputVersion).toBe(4);
   });
 
   it("rebuild replaces the job's conflicts", async () => {
@@ -163,5 +187,39 @@ describe('FactsService', () => {
     advance(2 * 60_000);
     await service.build(JOB);
     expect(vocabulary.loads).toBe(2);
+  });
+
+  it('reads the vocabulary again as soon as the cities changed', async () => {
+    const { service, vocabulary } = setup();
+    await service.build(JOB);
+    vocabulary.signature = 's2';
+    await service.build(JOB);
+    expect(vocabulary.loads).toBe(2);
+    await service.build(JOB);
+    expect(vocabulary.loads).toBe(2);
+  });
+
+  it('a city changed while the vocabulary loads is read by the next build', async () => {
+    const { service, vocabulary } = setup();
+    vi.spyOn(vocabulary, 'load').mockImplementationOnce(() => {
+      vocabulary.signature = 's2';
+      return Promise.resolve(vocab);
+    });
+    await service.build(JOB);
+    await service.build(JOB);
+    expect(vocabulary.load).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the job's inputs, then the signature, then the vocabulary", async () => {
+    const { service, repo, vocabulary } = setup();
+    const inputs = vi.spyOn(repo, 'loadInputs');
+    const signature = vi.spyOn(vocabulary, 'citiesSignature');
+    const load = vi.spyOn(vocabulary, 'load');
+    await service.compute(JOB);
+    const [first, second, third] = [inputs, signature, load].map(
+      (spy) => spy.mock.invocationCallOrder[0],
+    );
+    expect(first).toBeLessThan(second);
+    expect(second).toBeLessThan(third);
   });
 });
