@@ -1079,7 +1079,7 @@ describe('combineFacts', () => {
   it('copies the other matcher facts from the description', () => {
     const d = doc();
     const { facts } = combine(d, listing());
-    expect(facts.version).toBe(16);
+    expect(facts.version).toBe(17);
     for (const key of [
       'position',
       'isSoftwareEngineeringRole',
