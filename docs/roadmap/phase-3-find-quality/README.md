@@ -46,7 +46,8 @@ Same as Phases 1 and 2: each slice is a short brief covering the problem, the op
 | 22  | [Company dismissals](22-company-dismissals.md)                                 | Match   | Data look first                                                                       |
 | 23  | [Dismissal report](23-dismissal-report.md)                                     | Ops     | Idea                                                                                  |
 | 24  | [Pause after ticks](24-pause-after-ticks.md)                                   | Harvest | Building                                                                              |
-| 25  | [Stack reading](25-stack-reading.md)                                           | Enrich  | Building: matcher PR #254, reading PR #255                                            |
+| 25  | [Stack reading](25-stack-reading.md)                                           | Enrich  | Built (PRs 254, 255); checks in 26                                                    |
+| 26  | [Rollout checks, week of 12-15](26-friday-rollout-checks.md)                   | Ops     | Part 1 done 2026-12-20; part 2 waits for Apify (collection down since 12-17)          |
 | 27  | [Monday checks for PRs 266, 267 and 269](27-listing-facts-wrapper-checks.md)   | Ops     | Planned for Monday 2026-12-21                                                         |
 | 28  | [Match sweep disk IO](28-match-sweep-disk-io.md)                               | Ops     | PR 1 live on dev, rollout checks pending                                              |
 
