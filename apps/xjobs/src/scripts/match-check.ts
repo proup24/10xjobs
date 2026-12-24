@@ -1,0 +1,142 @@
+/**
+ * Checks that no stored match decision is out of date or wrong without an
+ * explanation. Read-only: its database connection refuses writes.
+ *
+ *   pnpm --filter @xjobs/xjobs db:match-check -- [--recompute <n>]
+ *
+ * It lists the jobs that are out of date, and the merged or archived jobs with
+ * matches left, that no open line of `match_requests` explains; the published
+ * profiles whose searches are behind; and the failed lines. `--recompute <n>`
+ * also decides n random jobs again in memory and compares them with what is
+ * stored. Prints ids and field names only. Exits 1 when it finds anything but
+ * differences that come from exchange rates. Refuses a remote database unless
+ * `XJOBS_ALLOW_REMOTE_DB=1`.
+ *
+ * It builds its services by hand, as `publish-drafts.ts` does.
+ */
+import { Logger } from '@nestjs/common';
+import { assertLocalDatabase, captureRemoteOptIn } from '@xjobs/database/env';
+import { loadDatabaseEnvironment, toDatabaseConfig } from 'src/config';
+import {
+  createReadOnlyDatabaseClient,
+  type DatabaseService,
+} from 'src/database';
+import { PrismaPlaceVocabularyRepository } from 'src/modules/facts/places/place-vocabulary.repository';
+import { PrismaFactsRepository } from 'src/modules/facts/repositories/facts.repository';
+import { FactsService } from 'src/modules/facts/services/facts.service';
+import { PrismaMatchCheckRepository } from 'src/modules/matcher/check/match-check.repository';
+import {
+  isClean,
+  MatchCheckService,
+  type CheckReport,
+} from 'src/modules/matcher/check/match-check.service';
+import { PrismaMatcherRepository } from 'src/modules/matcher/repositories/matcher.repository';
+import { MatcherService } from 'src/modules/matcher/services/matcher.service';
+import { PrismaRatesRepository } from 'src/modules/rates/rates.repository';
+import { MATCH_CHECK_USAGE, parseMatchCheckArgs } from './match-check-args';
+
+/** Findings printed per section; the summary has the totals. */
+const MAX_LINES = 50;
+
+const matcherRepository = (database: DatabaseService) =>
+  new PrismaMatcherRepository(database, new PrismaRatesRepository(database));
+
+export const createMatcher = (database: DatabaseService): MatcherService =>
+  new MatcherService(
+    matcherRepository(database),
+    new FactsService(
+      new PrismaFactsRepository(database),
+      new PrismaPlaceVocabularyRepository(database),
+    ),
+  );
+
+export const createMatchCheck = (
+  database: DatabaseService,
+): MatchCheckService =>
+  new MatchCheckService(
+    new PrismaMatchCheckRepository(database, matcherRepository(database)),
+    () => createMatcher(database),
+  );
+
+/** One line per finding, then the summary. `asked`: the `--recompute` number. */
+export function formatReport(report: CheckReport, asked: number): string[] {
+  const { stale, searchesBehind, failed, recomputed } = report;
+  const rates = report.differences.filter((d) => d.kind === 'rates');
+  const differences = report.differences.filter((d) => d.kind !== 'rates');
+  const at = (d: { jobId: string; profileId: string | null }) =>
+    `job=${d.jobId}${d.profileId === null ? '' : ` profile=${d.profileId}`}`;
+  const sections = [
+    stale.map((m) => `stale job=${m.jobId} test=${m.test}`),
+    searchesBehind.map((id) => `searches behind profile=${id}`),
+    // An error text may quote a posting or a profile, so it is not printed.
+    failed.map(
+      (l) =>
+        `failed line kind=${l.kind} target=${l.target} (see match_requests."lastError")`,
+    ),
+    differences.map(
+      (d) => `difference ${at(d)} kind=${d.kind} fields=${d.fields.join(',')}`,
+    ),
+    rates.map((d) => `exchange rates ${at(d)} fields=${d.fields.join(',')}`),
+  ];
+  const summary = [
+    `${stale.length} stale`,
+    `${searchesBehind.length} with searches behind`,
+    `${failed.length} failed lines`,
+    ...(asked > 0
+      ? [
+          `${differences.length} differences in ${recomputed} recomputed jobs (${asked} asked)`,
+          `${rates.length} more from exchange rates only`,
+        ]
+      : []),
+  ].join(', ');
+  return [
+    ...sections.flatMap((lines) =>
+      lines.length > MAX_LINES
+        ? [
+            ...lines.slice(0, MAX_LINES),
+            `... and ${lines.length - MAX_LINES} more`,
+          ]
+        : lines,
+    ),
+    `${isClean(report) ? 'Clean' : 'Not clean'}: ${summary}`,
+  ];
+}
+
+async function main(): Promise<void> {
+  const logger = new Logger('MatchCheck');
+  // Snapshot the opt-in before any env file loads.
+  const optIn = captureRemoteOptIn(process.env);
+  let recompute;
+  try {
+    ({ recompute } = parseMatchCheckArgs(process.argv.slice(2)));
+  } catch (error) {
+    logger.error(error instanceof Error ? error.message : String(error));
+    logger.error(MATCH_CHECK_USAGE);
+    process.exit(1);
+  }
+  const databaseEnv = loadDatabaseEnvironment();
+  assertLocalDatabase({ DATABASE_URL: databaseEnv.DATABASE_URL }, optIn);
+  const db = createReadOnlyDatabaseClient(
+    toDatabaseConfig(databaseEnv),
+    logger,
+  );
+  try {
+    // The services only read `db` from the database service.
+    const check = createMatchCheck({ db } as DatabaseService);
+    const report = await check.run({ recompute });
+    for (const line of formatReport(report, recompute)) logger.log(line);
+    if (!isClean(report)) process.exitCode = 1;
+  } finally {
+    await db.close();
+  }
+}
+
+if (process.argv[1]?.endsWith('match-check.ts'))
+  main().catch((error: unknown) => {
+    Logger.error(
+      error instanceof Error ? error.message : String(error),
+      undefined,
+      'MatchCheck',
+    );
+    process.exit(1);
+  });

@@ -8,11 +8,11 @@ import { MATCHER_VERSION } from '../config/matcher.config';
 import type { Decision, MatchContext } from '../rules/decide';
 import { loadPlaceIndex } from './place-index';
 import {
+  INACTIVE,
   matchable,
   notExpired,
   ON_CURRENT_PROFILE,
-  STALE_FACTS,
-  STALE_ROW,
+  OUT_OF_DATE,
 } from './staleness.sql';
 import { workPlaceCodes } from 'src/modules/users/rules/work-places';
 import type {
@@ -467,11 +467,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
       raw.sql`SELECT j.id FROM normalized_jobs j
         JOIN job_extractions e ON e.id = j."currentExtractionId"
         LEFT JOIN job_facts f ON f."jobId" = j.id
-        WHERE ${matchable(raw)} AND ${notExpired(raw)}
-          AND (${STALE_FACTS(raw)}
-            -- A closed job is not decided again; its rows stay as they are.
-            OR (NOT f.closed AND EXISTS (
-              SELECT 1 FROM profiles p WHERE p.state = 'published' AND ${STALE_ROW(raw)})))
+        WHERE ${matchable(raw)} AND ${notExpired(raw)} AND ${OUT_OF_DATE(raw)}
         ORDER BY j."lastSeenAt" DESC, j.id ASC
         LIMIT ${limit}::int`
         .returnsRow({ id: UUID })
@@ -506,8 +502,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const rows = await this.db.query(
       raw.sql`DELETE FROM job_matches m USING normalized_jobs j, profiles p
         WHERE j.id = m."jobId" AND p.id = m."profileId"
-          AND (j.status <> 'active'
-            OR j."processingStatus" = 'archived')
+          AND ${INACTIVE(raw)}
         RETURNING m.id`
         .returnsRow({ id: UUID })
         .build(),

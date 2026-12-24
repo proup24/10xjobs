@@ -1,5 +1,9 @@
 export { DatabaseService } from './connection.service';
-export { contract, createDatabaseClient } from '@xjobs/database';
+export {
+  contract,
+  createDatabaseClient,
+  createReadOnlyDatabaseClient,
+} from '@xjobs/database';
 export type { DatabaseClient } from '@xjobs/database';
 export { DatabaseModule } from './database.module';
 export {

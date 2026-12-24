@@ -1,4 +1,8 @@
-export { contract, createDatabaseClient } from './client/connection.source';
+export {
+  contract,
+  createDatabaseClient,
+  createReadOnlyDatabaseClient,
+} from './client/connection.source';
 export type { DatabaseClient } from './client/connection.source';
 export type { DatabaseLogger } from './client/database-logger';
 export { queryLogger } from './client/logger.middleware';

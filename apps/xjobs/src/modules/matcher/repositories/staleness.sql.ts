@@ -34,16 +34,33 @@ export function matchable(raw: Raw) {
 export const notExpired = (raw: Raw) =>
   raw.sql`(j."expiresAt" IS NULL OR j."expiresAt" > now())`.returns(BOOL);
 
+/** The job `j` was merged or archived: it keeps no matches. */
+export const INACTIVE = (raw: Raw) =>
+  raw.sql`(j.status <> 'active' OR j."processingStatus" = 'archived')`.returns(
+    BOOL,
+  );
+
+/** The ways the job `j`'s `job_facts f` can be stale, in the order they are named. */
+export const STALE_FACTS_TESTS = {
+  facts_missing: (raw: Raw) => raw.sql`f."jobId" IS NULL`.returns(BOOL),
+  facts_extraction: (raw: Raw) =>
+    raw.sql`f."extractionId" <> j."currentExtractionId"`.returns(BOOL),
+  facts_version: (raw: Raw) =>
+    raw.sql`f."factsVersion" < ${FACTS_VERSION}::int`.returns(BOOL),
+  facts_inputs: (raw: Raw) =>
+    raw.sql`f."inputVersion" <> j."factsInputVersion"`.returns(BOOL),
+};
+
 /**
  * The job `j`'s `job_facts f` must be built again: missing, built from another
  * extraction or an older rule set, or from older inputs than the job has now
  * (a trigger raises `factsInputVersion` when one changes).
  */
 export const STALE_FACTS = (raw: Raw) =>
-  raw.sql`(f."jobId" IS NULL
-    OR f."extractionId" <> j."currentExtractionId"
-    OR f."factsVersion" < ${FACTS_VERSION}::int
-    OR f."inputVersion" <> j."factsInputVersion")`.returns(BOOL);
+  raw.sql`(${STALE_FACTS_TESTS.facts_missing(raw)}
+    OR ${STALE_FACTS_TESTS.facts_extraction(raw)}
+    OR ${STALE_FACTS_TESTS.facts_version(raw)}
+    OR ${STALE_FACTS_TESTS.facts_inputs(raw)})`.returns(BOOL);
 
 /**
  * The row `m` (joined with its user `u`) was decided on the current state of the profile `p`
@@ -67,3 +84,14 @@ export const STALE_ROW = (raw: Raw) =>
       AND m."factsHash" = f."factsHash" AND m."extractionId" = j."currentExtractionId"
       AND m."matcherVersion" >= ${MATCHER_VERSION}::int
       AND ${ON_CURRENT_PROFILE(raw)})`.returns(BOOL);
+
+/**
+ * The job `j` needs a match: its facts `f` are stale, or a published profile has no current
+ * row for it. A closed job is not decided again; its rows stay as they are.
+ */
+export const OUT_OF_DATE = (raw: Raw) =>
+  raw.sql`(${STALE_FACTS(raw)}
+    OR (NOT f.closed AND EXISTS (
+      SELECT 1 FROM profiles p WHERE p.state = 'published' AND ${STALE_ROW(raw)})))`.returns(
+    BOOL,
+  );
