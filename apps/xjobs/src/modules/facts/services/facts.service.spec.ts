@@ -19,6 +19,10 @@ const vocab: PlaceVocabulary = {
 
 class StubVocabulary extends PlaceVocabularyRepository {
   loads = 0;
+  signature = 's1';
+  citiesSignature(): Promise<string> {
+    return Promise.resolve(this.signature);
+  }
   load(): Promise<PlaceVocabulary> {
     this.loads += 1;
     return Promise.resolve(vocab);
@@ -183,5 +187,39 @@ describe('FactsService', () => {
     advance(2 * 60_000);
     await service.build(JOB);
     expect(vocabulary.loads).toBe(2);
+  });
+
+  it('reads the vocabulary again as soon as the cities changed', async () => {
+    const { service, vocabulary } = setup();
+    await service.build(JOB);
+    vocabulary.signature = 's2';
+    await service.build(JOB);
+    expect(vocabulary.loads).toBe(2);
+    await service.build(JOB);
+    expect(vocabulary.loads).toBe(2);
+  });
+
+  it('a city changed while the vocabulary loads is read by the next build', async () => {
+    const { service, vocabulary } = setup();
+    vi.spyOn(vocabulary, 'load').mockImplementationOnce(() => {
+      vocabulary.signature = 's2';
+      return Promise.resolve(vocab);
+    });
+    await service.build(JOB);
+    await service.build(JOB);
+    expect(vocabulary.load).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the job's inputs, then the signature, then the vocabulary", async () => {
+    const { service, repo, vocabulary } = setup();
+    const inputs = vi.spyOn(repo, 'loadInputs');
+    const signature = vi.spyOn(vocabulary, 'citiesSignature');
+    const load = vi.spyOn(vocabulary, 'load');
+    await service.compute(JOB);
+    const [first, second, third] = [inputs, signature, load].map(
+      (spy) => spy.mock.invocationCallOrder[0],
+    );
+    expect(first).toBeLessThan(second);
+    expect(second).toBeLessThan(third);
   });
 });

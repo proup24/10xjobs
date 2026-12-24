@@ -455,6 +455,46 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
     expect(kenya.factsInputVersion).toBeGreaterThan(inputVersion);
   });
 
+  // With two places, the copy seen again is the one seen last: the job takes its own place and
+  // description from that copy, so a sighting of the other one does change what facts read.
+  it.each([
+    ['one place', [copy('4500000001', KENYA)]],
+    ['two places', [copy('4500000001', KENYA), copy('4500000002', CANADA)]],
+  ])(
+    'an ordinary sighting of a job with %s asks for no match',
+    async (_, copies) => {
+      // The matched set only holds jobs seen in the last days, so these are real times.
+      const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000);
+      const first = hoursAgo(3);
+      for (const c of copies) await save(c, first);
+      const { id } = await jobOf('4500000001');
+      await processWith(id);
+      const state = async () => {
+        const job = await byId(id);
+        const [line] = await db.orm.public.MatchRequest.where({
+          jobId: id,
+        }).all();
+        return {
+          places: (job.places as unknown[]).length,
+          inputVersion: job.factsInputVersion,
+          seq: line?.seq,
+          lastSeenAt: job.lastSeenAt,
+        };
+      };
+      const before = await state();
+      expect(before).toMatchObject({
+        places: copies.length,
+        seq: expect.any(Number) as number,
+        lastSeenAt: first,
+      });
+
+      const later = hoursAgo(1);
+      await save(copies.at(-1)!, later);
+
+      expect(await state()).toEqual({ ...before, lastSeenAt: later });
+    },
+  );
+
   it("a job merged by leaveJob has no matches, and its user's decision and view are on the target", async () => {
     await save(copy('4500000001', KENYA), t1);
     await save(copy('4500000002', CANADA, { language: 'Go' }), t1);

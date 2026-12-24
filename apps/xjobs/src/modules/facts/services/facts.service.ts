@@ -38,7 +38,7 @@ export type BuildResult =
 /** Clock token; defaults to the current time. Tests provide their own. */
 export const FACTS_CLOCK = Symbol('FACTS_CLOCK');
 
-/** The vocabulary changes only through db:vocab, so it may be stale. */
+/** How long a changed country or region may go unseen. A changed city is seen at once. */
 const VOCAB_TTL_MS = 10 * 60_000;
 
 export function hashFacts(facts: JobFactsDocument): string {
@@ -50,7 +50,11 @@ export function hashFacts(facts: JobFactsDocument): string {
 @Injectable()
 export class FactsService {
   private readonly logger = new Logger(FactsService.name);
-  private vocab: { value: PlaceVocabulary; loadedAt: number } | null = null;
+  private vocab: {
+    value: PlaceVocabulary;
+    cities: string;
+    loadedAt: number;
+  } | null = null;
 
   constructor(
     private readonly repo: FactsRepository,
@@ -122,11 +126,21 @@ export class FactsService {
     };
   }
 
+  /**
+   * Facts built from an old city list would be saved with the current inputVersion and never be
+   * built again. Called after the job's inputs are read: a city change commits with the
+   * inputVersion it raises, and a proposed city before the extraction that names it, so
+   * whoever read those sees the city here.
+   */
   private async loadVocabulary(at: number): Promise<PlaceVocabulary> {
-    if (this.vocab && at - this.vocab.loadedAt < VOCAB_TTL_MS)
+    const cities = await this.vocabulary.citiesSignature();
+    if (
+      this.vocab?.cities === cities &&
+      at - this.vocab.loadedAt < VOCAB_TTL_MS
+    )
       return this.vocab.value;
     const value = await this.vocabulary.load();
-    this.vocab = { value, loadedAt: at };
+    this.vocab = { value, cities, loadedAt: at };
     return value;
   }
 }

@@ -53,16 +53,15 @@ const matcherRepository = (database: DatabaseService) =>
 export const createMatcher = (
   database: DatabaseService,
   now: () => Date,
-): MatcherService =>
-  new MatcherService(
+): MatcherService => {
+  const vocabulary = new PrismaPlaceVocabularyRepository(database);
+  return new MatcherService(
     matcherRepository(database),
-    new FactsService(
-      new PrismaFactsRepository(database),
-      new PrismaPlaceVocabularyRepository(database),
-      now,
-    ),
+    new FactsService(new PrismaFactsRepository(database), vocabulary, now),
+    vocabulary,
     () => now().getTime(),
   );
+};
 
 /** `now`: the time SQL's `now()` gives on `database`, so both agree on what has expired. */
 export const createMatchCheck = (

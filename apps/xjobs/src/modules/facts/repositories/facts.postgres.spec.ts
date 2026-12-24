@@ -9,7 +9,9 @@ import type { SeedEnvironmentVariables } from 'src/config';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
 import { combineFacts } from '../rules/combine';
 import { listingFacts } from '../rules/listing';
-import { hashFacts } from '../services/facts.service';
+import { FactsService, hashFacts } from '../services/facts.service';
+import { PrismaPlaceVocabularyRepository } from '../places/place-vocabulary.repository';
+import { PrismaVocabRepository } from 'src/modules/processor/repositories/vocab.repository';
 import { FACTS_VERSION } from '../config/facts.config';
 import { PrismaFactsRepository, type SavedFacts } from './facts.repository';
 import { bumpCountryJobs } from './country-jobs';
@@ -442,6 +444,90 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect(await bump('FR')).toEqual({
       count: 1,
       raised: [fr.jobId],
+    });
+  });
+
+  describe('a changed city list', () => {
+    const database = () => ({ db }) as DatabaseService;
+    const vocab = () => new PrismaVocabRepository(database());
+    const places = () => new PrismaPlaceVocabularyRepository(database());
+
+    beforeEach(async () => {
+      await sql`TRUNCATE cities CASCADE`;
+    });
+
+    /** Builds a job listed in a French city and in Germany, with one facts service throughout. */
+    async function listedIn(city: string) {
+      const { jobId } = await job();
+      const listed = [
+        { rawItemId: 'r1', countryCode: 'FR', city },
+        { rawItemId: 'r2', countryCode: 'DE', city: null },
+      ];
+      await db.execute(
+        db.raw
+          .sql`UPDATE normalized_jobs SET places = ${JSON.stringify(listed)}::jsonb WHERE id = ${jobId}::uuid`
+          .affectedCount()
+          .build(),
+      );
+      const service = new FactsService(repo, places(), () => t0);
+      return async () => {
+        const built = await service.build(jobId);
+        if (built.status !== 'built') throw new Error(built.reason);
+        return built.facts.listingPlaces;
+      };
+    }
+
+    const propose = async (name: string) =>
+      (await vocab().upsertCities([{ name, countryCode: 'FR' }])).get(
+        `${name}|FR`,
+      )!;
+
+    it('a spelling added to a city is read by the next build', async () => {
+      const lyon = await propose('Lyon');
+      await vocab().approveCity(lyon);
+      const build = await listedIn('Lugdunum');
+      expect(JSON.stringify(await build())).not.toContain(lyon);
+      expect(await vocab().aliasCity(lyon, 'Lugdunum')).toEqual({
+        changed: true,
+        affectedJobs: 1,
+      });
+      expect(JSON.stringify(await build())).toContain(lyon);
+    });
+
+    it('a city proposed after the first build is read by the next one', async () => {
+      const build = await listedIn('Lyon');
+      await build();
+      const lyon = await propose('Lyon');
+      expect(JSON.stringify(await build())).toContain(lyon);
+    });
+
+    it('the signature moves with every change that can move a place, and with no other', async () => {
+      const signature = () => places().citiesSignature();
+      const seen = [await signature()];
+      const lyon = await propose('Lyon');
+      seen.push(await signature());
+      await propose('Lyon');
+      await sql`UPDATE cities SET occurrences = occurrences + 1, "approvedAt" = now(), "geonamesId" = 1`;
+      expect(await signature()).toBe(seen.at(-1));
+
+      await vocab().approveCity(lyon);
+      seen.push(await signature());
+      await vocab().aliasCity(lyon, 'Lugdunum');
+      seen.push(await signature());
+      // The same letters, split otherwise.
+      await sql`UPDATE cities SET aliases = ARRAY['Lug,dunum']`;
+      seen.push(await signature());
+      await sql`UPDATE cities SET aliases = ARRAY['Lug', 'dunum']`;
+      seen.push(await signature());
+      await sql`UPDATE cities SET name = 'Lyons'`;
+      seen.push(await signature());
+      const paris = await propose('Paris');
+      seen.push(await signature());
+      // One removed and another added: as many cities as before.
+      await vocab().rejectCity(paris);
+      await propose('Nice');
+      seen.push(await signature());
+      expect(new Set(seen).size).toBe(seen.length);
     });
   });
 });

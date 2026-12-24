@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { PlaceVocabularyRepository } from 'src/modules/facts/places/place-vocabulary.repository';
 import { FactsService } from 'src/modules/facts/services/facts.service';
 import { decide, type MatchContext } from '../rules/decide';
 import { fitArrangements, fitPlaces } from '../rules/fit-places';
@@ -29,16 +30,21 @@ export const MATCHER_CLOCK = Symbol('MATCHER_CLOCK');
 
 const DAY_MS = 86_400_000;
 
-/** The vocabulary changes only through db:vocab, so the context may be stale. */
+/** How long a changed region, tag or rate may go unseen. A changed city is seen at once. */
 const CONTEXT_TTL_MS = 10 * 60_000;
 
 @Injectable()
 export class MatcherService {
-  private context: { value: MatchContext; loadedAt: number } | null = null;
+  private context: {
+    value: MatchContext;
+    cities: string;
+    loadedAt: number;
+  } | null = null;
 
   constructor(
     private readonly repo: MatcherRepository,
     private readonly facts: FactsService,
+    private readonly vocabulary: PlaceVocabularyRepository,
     @Optional()
     @Inject(MATCHER_CLOCK)
     private readonly now: () => number = Date.now,
@@ -168,12 +174,18 @@ export class MatcherService {
 
   private async loadContext(): Promise<MatchContext> {
     const at = this.now();
-    if (this.context && at - this.context.loadedAt < CONTEXT_TTL_MS)
+    // The facts may name a city added since the context was read.
+    const cities = await this.vocabulary.citiesSignature();
+    if (
+      this.context?.cities === cities &&
+      at - this.context.loadedAt < CONTEXT_TTL_MS
+    )
       return this.context.value;
     const value = await this.repo.loadContext();
     // An empty rates map (a fresh table before the first refresh) is not cached, so the
     // rates are read again as soon as they land rather than ten minutes later.
-    this.context = value.rates.size > 0 ? { value, loadedAt: at } : null;
+    this.context =
+      value.rates.size > 0 ? { value, cities, loadedAt: at } : null;
     return value;
   }
 }

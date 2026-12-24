@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlaceVocabularyRepository } from 'src/modules/facts/places/place-vocabulary.repository';
 import type { PlaceVocabulary } from 'src/modules/facts/places/resolver';
 import type { ListingRow } from 'src/modules/facts/rules/listing';
@@ -23,6 +23,10 @@ const vocab: PlaceVocabulary = {
 };
 
 class StubVocabulary extends PlaceVocabularyRepository {
+  signature = 's1';
+  citiesSignature(): Promise<string> {
+    return Promise.resolve(this.signature);
+  }
   load(): Promise<PlaceVocabulary> {
     return Promise.resolve(vocab);
   }
@@ -103,9 +107,10 @@ function setup(
     descriptionText: null,
     listing: listing(),
   });
-  const facts = new FactsService(factsRepo, new StubVocabulary(), () => NOW);
+  const vocabulary = new StubVocabulary();
+  const facts = new FactsService(factsRepo, vocabulary, () => NOW);
   let now = START;
-  const service = new MatcherService(repo, facts, () => now);
+  const service = new MatcherService(repo, facts, vocabulary, () => now);
   const input = factsRepo.inputs.get('job-1');
   if (!input) throw new Error('no inputs');
   return {
@@ -113,6 +118,7 @@ function setup(
     factsRepo,
     input,
     service,
+    vocabulary,
     advance: (ms: number) => (now += ms),
   };
 }
@@ -438,6 +444,29 @@ describe('MatcherService', () => {
     advance(2 * 60_000);
     await service.matchJob('job-1', { force: true });
     expect(repo.contextLoads).toBe(2);
+  });
+
+  it('reads the context again as soon as the cities changed', async () => {
+    const { repo, service, vocabulary } = setup();
+    repo.context.rates = new Map([['USD', 1]]);
+    await service.matchJob('job-1', { force: true });
+    vocabulary.signature = 's2';
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+  });
+
+  it('a city changed while the context loads is read by the next job', async () => {
+    const { repo, service, vocabulary } = setup();
+    repo.context.rates = new Map([['USD', 1]]);
+    const load = vi.spyOn(repo, 'loadContext').mockImplementationOnce(() => {
+      vocabulary.signature = 's2';
+      return Promise.resolve(repo.context);
+    });
+    await service.matchJob('job-1', { force: true });
+    await service.matchJob('job-1', { force: true });
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it('does not cache a context without rates, so the next job loads them fresh', async () => {
