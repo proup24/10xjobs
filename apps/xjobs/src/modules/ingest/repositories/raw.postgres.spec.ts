@@ -27,6 +27,7 @@ import bebityJob from '../utils/fixtures/linkedin-job-bebity.json';
 import cheapJob from '../utils/fixtures/linkedin-job-cheap.json';
 import harvestJobs from '../utils/fixtures/linkedin-job-harvest.json';
 import { expectRowMerged } from './merge-check.testing';
+import { upsertCompany } from './companies.writer';
 import { remerge } from './jobs.writer';
 import {
   linkJobSafely,
@@ -1891,6 +1892,89 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         );
       });
 
+      describe('a company save that changes nothing', () => {
+        const companyRow = async () => {
+          const [row] = await db.query(
+            db.raw.sql`SELECT xmin::text AS xmin FROM companies`
+              .returnsRow({ xmin: 'pg/text@1' })
+              .build(),
+          );
+          return row!.xmin;
+        };
+        const otherJob = '4488222998';
+        const another = (company: Record<string, unknown>) =>
+          harvest({
+            id: otherJob,
+            linkedinUrl: `https://www.linkedin.com/jobs/view/${otherJob}/`,
+            company,
+          });
+
+        it('a company seen again within a day with the same details writes nothing', async () => {
+          await save(harvest(), t1);
+          const xmin = await companyRow();
+          const [before] = await jobs();
+
+          await save(harvest(), t3);
+
+          expect(await companyRow()).toBe(xmin);
+          expect((await db.orm.public.Company.all())[0]).toMatchObject({
+            lastSeenAt: t1,
+          });
+          expect((await jobs())[0]!.companyId).toBe(before!.companyId);
+        });
+
+        it('a company seen more than a day later moves its seen time', async () => {
+          await save(harvest(), t1);
+          await save(harvest(), at(2));
+          expect((await db.orm.public.Company.all())[0]).toMatchObject({
+            firstSeenAt: t1,
+            lastSeenAt: at(2),
+          });
+        });
+
+        it('changed details are written at once', async () => {
+          await save(harvest(), t1);
+          // The raw item hash ignores company counts, so another job carries them.
+          await save(another({ ...remoteCompany, employeeCount: 4242 }), t2);
+          expect((await db.orm.public.Company.all())[0]).toMatchObject({
+            employeeCount: 4242,
+            lastSeenAt: t2,
+          });
+        });
+
+        it('an older observation with other details writes nothing', async () => {
+          await save(harvest(), t2);
+          const xmin = await companyRow();
+          await save(another({ ...remoteCompany, employeeCount: 4242 }), t1);
+          expect(await companyRow()).toBe(xmin);
+          expect(
+            (await db.orm.public.Company.all())[0]!.employeeCount,
+          ).not.toBe(4242);
+        });
+
+        it('returns the id when the save writes nothing', async () => {
+          const details = {
+            linkedinId: 'li-company-1',
+            universalName: null,
+            name: 'Acme',
+            linkedinUrl: null,
+            website: null,
+            employeeCount: null,
+            employeeCountMin: null,
+            employeeCountMax: null,
+            industries: ['Software'],
+            specialities: [],
+            description: null,
+            headquartersCountryCode: null,
+          };
+          const [a, b] = await db.transaction(async (tx) => [
+            await upsertCompany(tx, details, t1),
+            await upsertCompany(tx, details, t1),
+          ]);
+          expect(b).toBe(a);
+        });
+      });
+
       it('writes one company when its jobs are saved concurrently', async () => {
         const [b1, b2] = [await batch(), await batch()];
         const other = '4488222999';
@@ -1903,13 +1987,16 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
                 id: other,
                 linkedinUrl: `https://www.linkedin.com/jobs/view/${other}/`,
               }),
-              t2,
+              at(2),
             ),
           ),
         ]);
         const companies = await db.orm.public.Company.all();
         expect(companies).toHaveLength(1);
-        expect(companies[0]).toMatchObject({ firstSeenAt: t1, lastSeenAt: t2 });
+        expect(companies[0]).toMatchObject({
+          firstSeenAt: t1,
+          lastSeenAt: at(2),
+        });
         expect((await jobs()).map((j) => j.companyId)).toEqual([
           companies[0]!.id,
           companies[0]!.id,
