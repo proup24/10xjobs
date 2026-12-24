@@ -48,8 +48,7 @@ function post(kinds: [string, string], only = false): PostDocument {
   return { ...doc, roles: only ? roles.slice(0, 1) : roles };
 }
 
-const score = (doc: PostDocument) =>
-  scorePost(CASE, { doc }, { index: 4 }) as ReturnType<typeof scorePost>;
+const score = (doc: PostDocument) => scorePost(CASE, { doc }, { index: 4 });
 
 describe('missedChecks', () => {
   it('returns the role whose kind misreads, not the one that matches', () => {
@@ -122,7 +121,7 @@ describe('readOf', () => {
 });
 
 describe('retryPasses', () => {
-  const r = (read: 2 | 3, pass: boolean): RoleKindRead => ({
+  const r = (read: 1 | 2 | 3, pass: boolean): RoleKindRead => ({
     read,
     got: null,
     confidence: null,
@@ -130,24 +129,37 @@ describe('retryPasses', () => {
     failed: null,
   });
 
-  it('passes only when reads 2 and 3 are both right', () => {
+  it('passes when reads 2 and 3 are right after a missed read 1', () => {
     expect(
-      retryPasses({ reads: [r(2, true), r(3, true)], notRun: false }),
+      retryPasses({
+        reads: [r(1, false), r(2, true), r(3, true)],
+        notRun: false,
+      }),
     ).toBe(true);
   });
 
-  it('fails when the second retry misses', () => {
+  it('fails when read 3 misses', () => {
     expect(
-      retryPasses({ reads: [r(2, true), r(3, false)], notRun: false }),
+      retryPasses({
+        reads: [r(1, false), r(2, true), r(3, false)],
+        notRun: false,
+      }),
     ).toBe(false);
   });
 
-  it('fails when the first retry misses and the second was never needed', () => {
-    expect(retryPasses({ reads: [r(2, false)], notRun: false })).toBe(false);
+  it('fails when read 2 misses and read 3 was never needed', () => {
+    expect(
+      retryPasses({ reads: [r(1, false), r(2, false)], notRun: false }),
+    ).toBe(false);
   });
 
-  it('fails when a retry was stopped by a limit', () => {
-    expect(retryPasses({ reads: [r(2, true)], notRun: true })).toBe(false);
-    expect(retryPasses({ reads: [], notRun: true })).toBe(false);
+  it('fails when read 3 was stopped by a limit', () => {
+    expect(
+      retryPasses({ reads: [r(1, false), r(2, true)], notRun: true }),
+    ).toBe(false);
+  });
+
+  it('fails when read 2 was stopped by a limit', () => {
+    expect(retryPasses({ reads: [r(1, false)], notRun: true })).toBe(false);
   });
 });

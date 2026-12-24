@@ -52,13 +52,15 @@ export function readOf(
   };
 }
 
-/** True only when reads 2 and 3 both passed. */
+/**
+ * True only when reads 2 and 3 both exist and passed and no retry was stopped
+ * by a limit. Read 1 is the miss that caused the retry and is ignored.
+ */
 export function retryPasses(
   retry: Pick<RoleKindRetry, 'reads' | 'notRun'>,
 ): boolean {
-  return (
-    !retry.notRun &&
-    retry.reads.length === ROLE_KIND_RETRIES &&
-    retry.reads.every((r) => r.pass)
+  if (retry.notRun) return false;
+  return ([2, 3] as const).every((n) =>
+    retry.reads.some((r) => r.read === n && r.pass),
   );
 }
