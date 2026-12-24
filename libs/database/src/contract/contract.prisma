@@ -1773,8 +1773,8 @@ model WebhookDelivery {
   profile        Profile?              @relation(fields: [profileId, userId], references: [id, userId], onDelete: Cascade)
   jobId          Uuid?
   job            NormalizedJob?        @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  // Null for test rows, and once the match is deleted (the matcher's sweep deletes matches of
-  // jobs no longer active): the row stays as the "already sent" record.
+  // Null for test rows, and once the match is deleted (the save that merges or archives a job
+  // deletes its matches): the row stays as the "already sent" record.
   matchId        Uuid?
   match          JobMatch?             @relation(fields: [matchId], references: [id], onDelete: SetNull)
   // 'decision' or 'review' (the match), 'emailed' or 'not_emailed' (a post role's email settled,

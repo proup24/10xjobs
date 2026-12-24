@@ -116,9 +116,8 @@ export abstract class MatcherRepository {
   /**
    * Published profiles with skills. `onlyStaleFor`: only those whose row for that job is
    * missing, or has another factsHash, another extractionId, or an older matcherVersion,
-   * or was decided before the profile's last edit or the user's last eligibility change,
-   * or (a role job) before its original turned POST_MAX_AGE_DAYS old; and for a role job
-   * only profiles with post search on.
+   * or was decided before the profile's last edit or the user's last eligibility change.
+   * The search switches don't count: a role job is decided for every published profile.
    */
   abstract listPublishedProfiles(opts?: {
     onlyStaleFor?: StaleFor;
@@ -140,10 +139,7 @@ export abstract class MatcherRepository {
   abstract listStaleJobs(limit: number): Promise<string[]>;
   /** Every matchable job id that has not expired (for db:rematch). */
   abstract listMatchableJobs(sinceDays?: number): Promise<string[]>;
-  /**
-   * Deletes rows of jobs that are no longer status='active' or are archived, and rows of
-   * role jobs for profiles with post search off; returns how many.
-   */
+  /** Deletes rows of jobs that are no longer status='active' or are archived; returns how many. */
   abstract deleteInactive(): Promise<number>;
   abstract matchesForJob(jobId: string): Promise<StoredMatch[]>;
 }
@@ -376,7 +372,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
       // Inside the body, so a failed try leaves no ids behind.
       const deliveryIds: string[] = [];
       const emailIds: string[] = [];
-      // Every job lock comes before the first insert, in id order. FOR SHARE waits for a merge
+      // Every lock on a matched job comes before the first insert, in id order. FOR SHARE waits for a merge
       // or archive in progress (FOR KEY SHARE would not) and holds off a later one.
       const matched = new Set<string>();
       for (const jobId of [...new Set(rows.map((r) => r.jobId))].sort()) {

@@ -30,7 +30,7 @@ describe('changeCity', () => {
     expect(statusOf(vocab, lyon)).toBe('approved');
   });
 
-  it('rejects the city, reading its country before the delete', async () => {
+  it('rejects the city and marks the jobs of its country', async () => {
     const { deps, vocab, lyon } = await setup();
     expect(await changeCity({ action: 'reject', code: lyon }, deps)).toEqual({
       changed: true,

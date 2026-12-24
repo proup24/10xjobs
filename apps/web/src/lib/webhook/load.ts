@@ -36,7 +36,10 @@ export type DeliveryRow = {
 export const DELIVERY_LIMIT = 50;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** A job is matchable while it was last seen within this many days. */
+/**
+ * How far before the oldest delivery to read jobs: the match window before it
+ * became 7 days, so older deliveries are still named.
+ */
 const MATCHABLE_DAYS = 30;
 
 /**

@@ -46,8 +46,8 @@ export class MatcherService {
 
   /**
    * Builds the job's facts, then decides it for every published profile whose
-   * row is stale (all of them when force). A role job is decided only for the
-   * profiles with post search on. A closed job keeps its rows.
+   * row is stale (all of them when force). A role job too, whether a profile
+   * has post search on or not. A closed job keeps its rows.
    */
   async matchJob(
     jobId: string,
