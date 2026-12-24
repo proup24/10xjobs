@@ -1419,6 +1419,31 @@ describe('EmailSendService.send: drafting and the language', () => {
     expect(gmail.calls).toHaveLength(0);
   });
 
+  it('a short email in the expected language goes out', async () => {
+    const { service } = await setup({
+      template: {
+        subject: 'Application to {role}',
+        body: 'We are hiring a senior backend engineer who will build and run payment services with our small team.',
+      },
+    });
+    expect((await service.send(ROW)).result).toBe('sent');
+  });
+
+  it('a short email in another language holds wrong_language', async () => {
+    const { repo, gmail, service } = await setup({
+      template: {
+        subject: 'Application to {role}',
+        body: 'Nous recherchons un développeur backend senior pour rejoindre notre équipe de paiement à Casablanca.',
+      },
+    });
+    await service.send(ROW);
+    expect(row(repo)).toMatchObject({
+      status: 'held',
+      reason: 'wrong_language',
+    });
+    expect(gmail.calls).toHaveLength(0);
+  });
+
   it('unconfident language uses en', async () => {
     const { repo, gmail, fake, service } = await setup({
       drafted: false,

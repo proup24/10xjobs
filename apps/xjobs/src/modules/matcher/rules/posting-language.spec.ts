@@ -1,3 +1,5 @@
+import { detectPostingLanguages } from '../../facts/rules/posting-language';
+import { VIETNAMESE_POST } from '../../facts/rules/posting-language.fixtures.testing';
 import { exampleProfile, factsDoc } from './fixtures.testing';
 import { checkPostingLanguage } from './posting-language';
 import type { MatchProfile } from './types';
@@ -25,6 +27,17 @@ describe('checkPostingLanguage', () => {
       unsureField: null,
     });
     expect(c.reason).toBe("posting is written in es, which you don't speak");
+  });
+
+  it('a short Vietnamese post is rejected for an en and fr profile', () => {
+    const c = checkPostingLanguage(
+      factsDoc((d) => {
+        d.postingLanguages = detectPostingLanguages(VIETNAMESE_POST);
+      }),
+      profile,
+    );
+    expect(c.outcome).toBe('fail');
+    expect(c.reason).toBe("posting is written in vi, which you don't speak");
   });
 
   it('bilingual passes with English', () => {
@@ -195,4 +208,3 @@ describe('accepting other languages', () => {
     expect(c.detail).toBeUndefined();
   });
 });
-
