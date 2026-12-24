@@ -1,6 +1,6 @@
 # 28: Match sweep disk IO
 
-Found 2026-12-24 on `10xjobs-dev`, after a Supabase email warning that the project is depleting its Disk IO budget. Brainstormed the same day: the [design](../../superpowers/specs/2026-12-24-match-requests-design.md) (draft) removes the sweep and replaces the three parts below with a to-do table.
+Found 2026-12-24 on `10xjobs-dev`, after a Supabase email warning that the project is depleting its Disk IO budget. Brainstormed the same day: the [design](../../superpowers/specs/2026-12-24-match-requests-design.md) (approved) removes the sweep and replaces the three parts below with a to-do table.
 
 ## Problem
 

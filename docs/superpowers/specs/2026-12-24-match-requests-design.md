@@ -1,6 +1,6 @@
 # Match requests: replace the match sweep with a to-do table
 
-Date: 2026-12-24. Phase 3 slice 28 ([brief](../../roadmap/phase-3-find-quality/28-match-sweep-disk-io.md)). Status: draft, waiting for the owner's approval.
+Date: 2026-12-24. Phase 3 slice 28 ([brief](../../roadmap/phase-3-find-quality/28-match-sweep-disk-io.md)). Status: approved by the owner on 2026-12-24.
 
 "Production" here means the hosted engine and its `10xjobs-dev` database, the only hosted environment today.
 
