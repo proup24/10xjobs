@@ -114,7 +114,7 @@ export abstract class MatcherRepository {
   /** The job's current extraction when the job is matchable, else null. */
   abstract loadCandidate(jobId: string): Promise<MatchCandidate | null>;
   /**
-   * Published profiles with skills. `onlyStaleFor`: only those whose row for that job is
+   * Published profiles. `onlyStaleFor`: only those whose row for that job is
    * missing, or has another factsHash, another extractionId, or an older matcherVersion,
    * or was decided before the profile's last edit or the user's last eligibility change.
    * The search switches don't count: a role job is decided for every published profile.

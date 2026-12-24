@@ -12,11 +12,12 @@ const BOOL = 'pg/bool@1';
 
 /**
  * What makes a job matchable, over `normalized_jobs j` joined with its
- * current extraction `e`: an active, processed, open LinkedIn job or LinkedIn
- * post role seen within the backfill window, with an extraction of a
- * `MATCHABLE_SCHEMA_VERSIONS` version (v5, or v4 that facts translate).
+ * current extraction `e`: an active, processed, open listing with a LinkedIn job
+ * board or Indeed source, or a LinkedIn post role, seen within the backfill
+ * window, with an extraction of a `MATCHABLE_SCHEMA_VERSIONS` version (v5, or
+ * v4 that facts translate).
  * `processed` keeps archived roles out; a `post` job is never matched (its
- * roles are). The LinkedIn source test is the correlated one:
+ * roles are). The source test is the correlated one:
  * inside the OR, `id IN (linkedInJobIds)` would hash every LinkedIn source.
  * Expiry is `notExpired`, apart: a match asked for by hand still reads an expired job.
  */

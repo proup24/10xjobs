@@ -89,10 +89,28 @@ describe('formatReport', () => {
   });
 
   it('makes a partial recompute plain, and stays clean', () => {
+    expect(recompute({ sampled: 40, recomputed: 38, dropped: 2 })).toEqual([
+      'Clean: 0 stale, 0 with searches behind, 0 failed lines, 0 differences, 0 more from exchange rates only, recomputed 38 of the 500 jobs asked for (40 sampled, 2 dropped because they changed during the run, 0 could not be computed)',
+    ]);
+  });
+
+  it('is not clean when a job could not be computed: that is a difference', () => {
     expect(
-      recompute({ sampled: 41, recomputed: 38, dropped: 2, notComputed: 1 }),
+      recompute({
+        recomputed: 499,
+        notComputed: 1,
+        differences: [
+          {
+            jobId: 'j1',
+            profileId: null,
+            kind: 'facts',
+            fields: ['not_computed'],
+          },
+        ],
+      }),
     ).toEqual([
-      'Clean: 0 stale, 0 with searches behind, 0 failed lines, 0 differences, 0 more from exchange rates only, recomputed 38 of the 500 jobs asked for (41 sampled, 2 dropped because they changed during the run, 1 could not be computed)',
+      'difference job=j1 kind=facts fields=not_computed',
+      'Not clean: 0 stale, 0 with searches behind, 0 failed lines, 1 differences, 0 more from exchange rates only, recomputed 499 of the 500 jobs asked for (500 sampled, 0 dropped because they changed during the run, 1 could not be computed)',
     ]);
   });
 
