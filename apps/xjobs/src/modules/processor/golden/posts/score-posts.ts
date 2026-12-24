@@ -13,6 +13,7 @@ import {
   summarize,
 } from '../score';
 import type { PostGoldenCase, PostGoldenRole } from './golden-posts';
+import type { RoleKindRetry } from './role-kind-retry';
 
 /** The bars slice 05's automatic emails wait for (spec "The golden set and the bar for slice 05"). */
 export const POST_BARS = {
@@ -355,7 +356,11 @@ export interface PostEvalReport {
    * The listing fact bars on the reviewed labelled roles, plus the cases
    * blocking them; a fact bar no reviewed role labels passes (it does not apply).
    */
-  roleFacts: EvalReport & { blockedBy: (number | string)[] };
+  roleFacts: EvalReport & {
+    blockedBy: (number | string)[];
+    /** `failed` is the first-read misses no retry cleared; `retried` is every retry. */
+    roleKindCheck: EvalReport['roleKindCheck'] & { retried: RoleKindRetry[] };
+  };
   generatorCallsPerPost: number;
   costPerPost: number;
   /** Failures of the gated bars (borderline posts' hiringKept and role fact lines are in `borderline`). */
@@ -446,8 +451,16 @@ function barsOf(
  * email and role fact bars also use the role labels of the cases labelled
  * hiring, so an unreviewed role, or a hiring case with no roles, fails those.
  * A not-hiring or junk case whose generation failed also blocks wrongSends.
+ * A checked role whose first read missed fails unless its retry (same
+ * caseId) passed; a retry that was not run leaves it failed. A role cleared
+ * by its retries still has its first-read misread counted in `sureContradicted`
+ * and the other fact bars, because only first reads count toward every other
+ * bar; its failure line stays, marked "(cleared by retries)".
  */
-export function summarizePosts(scores: PostScore[]): PostEvalReport {
+export function summarizePosts(
+  scores: PostScore[],
+  retries: RoleKindRetry[] = [],
+): PostEvalReport {
   const verdictBlocked = scores.filter((s) => !s.verdictReviewed).map(idOf);
   const roleBlocked = [
     ...new Set([
@@ -490,16 +503,35 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     mainStack: facts.bars.mainStack || facts.facts.mainStack.scored === 0,
     sureContradicted: facts.bars.sureContradicted,
   };
+  const cleared = new Set(retries.filter((r) => r.pass).map((r) => r.caseId));
+  const failedKinds = facts.roleKindCheck.failed.filter(
+    (k) => !cleared.has(k.caseId),
+  );
+  const roleKindCheck = {
+    checked: facts.roleKindCheck.checked,
+    failed: failedKinds,
+    pass: failedKinds.length === 0,
+    retried: retries,
+  };
   const roleFacts = {
     ...facts,
+    roleKindCheck,
     bars: factBars,
     blockedBy: roleBlocked,
     pass:
       Object.values(factBars).every(Boolean) &&
       facts.locationCheck.pass &&
-      facts.roleKindCheck.pass &&
+      roleKindCheck.pass &&
       roleBlocked.length === 0,
   };
+
+  const markCleared = (list: PostFailure[]): PostFailure[] =>
+    list.map((f) =>
+      f.bar === 'roleFacts' &&
+      [...cleared].some((id) => f.reason.startsWith(`${id} roleKind:`))
+        ? { ...f, reason: `${f.reason} (cleared by retries)` }
+        : f,
+    );
 
   const perPost = (pick: (s: PostScore) => number): number =>
     scores.length === 0
@@ -515,16 +547,20 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     roleFacts,
     generatorCallsPerPost: perPost((s) => s.generatorCalls),
     costPerPost: perPost((s) => s.costUsd),
-    failures: scores.flatMap((s) =>
-      failuresOf(s).filter(
-        (f) => !(s.borderline && BORDERLINE_BARS.includes(f.bar)),
+    failures: markCleared(
+      scores.flatMap((s) =>
+        failuresOf(s).filter(
+          (f) => !(s.borderline && BORDERLINE_BARS.includes(f.bar)),
+        ),
       ),
     ),
     borderline: scores
       .filter((s) => s.borderline)
       .map((s) => ({
         index: idOf(s),
-        failures: failuresOf(s).filter((f) => BORDERLINE_BARS.includes(f.bar)),
+        failures: markCleared(
+          failuresOf(s).filter((f) => BORDERLINE_BARS.includes(f.bar)),
+        ),
       })),
     pass: Object.values(bars).every((b) => b.pass) && roleFacts.pass,
   };

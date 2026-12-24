@@ -18,7 +18,19 @@ import {
 import { callStats, reportFileName } from '../score';
 import type { PostDocument } from '../../schema/post-extraction';
 import type { PostGoldenCase } from './golden-posts';
-import { type PostEvalReport, type PostScore, scorePost } from './score-posts';
+import {
+  type RoleKindRead,
+  type RoleKindRetry,
+  missedChecks,
+  readOf,
+  retryPasses,
+} from './role-kind-retry';
+import {
+  type PostEvalReport,
+  type PostResult,
+  type PostScore,
+  scorePost,
+} from './score-posts';
 
 /** Where `processor:eval -- --posts` writes the report of a run with `generator`. */
 export const postReportFile = (generator: string): string =>
@@ -34,6 +46,19 @@ export interface PostEvalRun {
   notRun: number[];
   /** Why the run stopped; reason `auth` when the provider was unavailable. */
   limitStop: PauseState | null;
+  /** Each checked role a first read missed, with its retry reads; sorted by index then caseId; [] when `retryRoleKind` is off. */
+  retries: RoleKindRetry[];
+  /** What the retry reads that ran cost; never part of a `PostScore`. */
+  retryCost: { reads: number; generatorCalls: number; costUsd: number };
+}
+
+/** One read of one post: the first (scored), or a retry of the roles in `caseIds`. */
+interface QueueItem {
+  c: PostGoldenCase;
+  index: number;
+  read: 1 | 2 | 3;
+  /** The checked roles a retry re-reads; [] for a first read. */
+  caseIds: string[];
 }
 
 const STOP_REASONS = new Set(['usage_limit', 'weekly_reserve', 'auth']);
@@ -60,6 +85,14 @@ export const subsetRunOk = (
  * a usage limit (or the weekly reserve the model's limits report to `guard`)
  * or an unavailable provider stops the run, and the cases left are listed, not scored. Every try's
  * calls count toward the case's calls and cost.
+ *
+ * With `retryRoleKind`, a post whose first read missed a checked role kind is
+ * read again, up to `ROLE_KIND_RETRIES` more times, for the roles that missed
+ * (read 3 only for those read 2 got right). Retry reads share the workers,
+ * `maxTries` and the limit stop; they go to the front of the queue so a post's
+ * reads finish close together. Only first reads are scored: retry reads land
+ * in `retries` and their calls in `retryCost`. A limit stop lists only first
+ * reads in `notRun`; every retry left unfinished is marked `notRun` and fails.
  */
 export async function runPostEval(options: {
   cases: PostGoldenCase[];
@@ -72,14 +105,26 @@ export async function runPostEval(options: {
   only?: readonly number[];
   /** Called per scored case, with the extracted document (null when it failed). */
   onScore?: (score: PostScore, doc: PostDocument | null) => void;
+  /** Re-read posts whose checked role kind missed (full runs only); default false. */
+  retryRoleKind?: boolean;
+  /** Called per retry read, with that read's result for each role it re-checked. */
+  onRetryRead?: (
+    index: number,
+    read: 2 | 3,
+    results: (RoleKindRead & { caseId: string })[],
+  ) => void;
 }): Promise<PostEvalRun> {
   const { cases, pipeline, guard, vocabulary } = options;
   const maxTries = options.maxTries ?? 3;
   const scores: PostScore[] = [];
   const notRun: number[] = [];
   let limitStop: PauseState | null = null;
-  const queue = cases
-    .map((c, index) => ({ c, index }))
+  const retries: RoleKindRetry[] = [];
+  /** Retries still waiting for a read; whatever is left at the end was stopped. */
+  const unfinished = new Set<RoleKindRetry>();
+  const retryCost = { reads: 0, generatorCalls: 0, costUsd: 0 };
+  const queue: QueueItem[] = cases
+    .map((c, index): QueueItem => ({ c, index, read: 1, caseIds: [] }))
     .filter(
       ({ index }) => options.only === undefined || options.only.includes(index),
     );
@@ -88,9 +133,11 @@ export async function runPostEval(options: {
     const pause = guard.pauseState();
     return pause && STOP_REASONS.has(pause.reason) ? pause : null;
   };
-  const stop = (index: number, pause: PauseState): void => {
+  const stop = (item: QueueItem, pause: PauseState): void => {
     limitStop ??= pause;
-    notRun.push(index, ...queue.splice(0).map((q) => q.index));
+    // Retries left stay in `unfinished` and are marked not run at the end.
+    for (const q of [item, ...queue.splice(0)])
+      if (q.read === 1) notRun.push(q.index);
   };
 
   const record = (score: PostScore, doc: PostDocument | null): void => {
@@ -98,7 +145,15 @@ export async function runPostEval(options: {
     options.onScore?.(score, doc);
   };
 
-  const runOne = async (c: PostGoldenCase, index: number): Promise<void> => {
+  /** Reads one post, with transient tries; null when a limit stopped the run. */
+  const readPost = async (
+    item: QueueItem,
+  ): Promise<{
+    result: PostResult;
+    doc: PostDocument | null;
+    calls: { generatorCalls: number; costUsd: number };
+  } | null> => {
+    const { c, index } = item;
     const post = buildPostInput({
       id: `golden-post-${index}`,
       closed: false,
@@ -114,15 +169,14 @@ export async function runPostEval(options: {
       const calls = () => callStats(logs.flatMap((l) => l.entries()));
       try {
         const assembled = await pipeline.run(post, vocabulary, log);
-        record(scorePost(c, assembled, { index, ...calls() }), assembled.doc);
-        return;
+        return { result: assembled, doc: assembled.doc, calls: calls() };
       } catch (error) {
         // Not a quality failure: the subscription or the provider stopped the run.
         if (error instanceof UsageLimitError) {
           const resetsAt = error.limit?.resetsAt ?? null;
           guard.pauseForUsageLimit(resetsAt, error.message);
           const now = Date.now();
-          stop(index, {
+          stop(item, {
             reason: 'usage_limit',
             until:
               resetsAt && resetsAt.getTime() > now
@@ -130,16 +184,16 @@ export async function runPostEval(options: {
                 : new Date(now + USAGE_LIMIT_FALLBACK_MS),
             detail: error.message,
           });
-          return;
+          return null;
         }
         if (error instanceof ProviderUnavailableError) {
           guard.pause(error);
-          stop(index, {
+          stop(item, {
             reason: 'auth',
             until: new Date(Date.now() + PROVIDER_PAUSE_MS),
             detail: error.message,
           });
-          return;
+          return null;
         }
         if (error instanceof TransientModelError && attempt < maxTries)
           continue;
@@ -147,24 +201,106 @@ export async function runPostEval(options: {
           error instanceof ExtractionFailed
             ? error.errors
             : [error instanceof Error ? error.message : String(error)];
-        record(scorePost(c, { failed }, { index, ...calls() }), null);
-        return;
+        return { result: { failed }, doc: null, calls: calls() };
       }
     }
+  };
+
+  const retryOf = (index: number, caseId: string): RoleKindRetry | undefined =>
+    retries.find((r) => r.index === index && r.caseId === caseId);
+
+  /** After a first read: one retry per missed checked role, read 2 queued first. */
+  const scheduleRetries = (item: QueueItem, score: PostScore): void => {
+    const missed = missedChecks(score);
+    if (!options.retryRoleKind || missed.length === 0) return;
+    for (const m of missed) {
+      const retry: RoleKindRetry = {
+        index: item.index,
+        caseId: m.caseId,
+        want: m.want,
+        reads: [readOf(score, m.caseId, 1)],
+        notRun: false,
+        pass: false,
+      };
+      retries.push(retry);
+      unfinished.add(retry);
+    }
+    // A run already stopped queues nothing more; the retries end up not run.
+    if (limitStop) return;
+    queue.unshift({
+      c: item.c,
+      index: item.index,
+      read: 2,
+      caseIds: missed.map((m) => m.caseId),
+    });
+  };
+
+  /** After a retry read: record it per role, then queue read 3 for the roles read 2 got right. */
+  const recordRetry = (
+    item: QueueItem,
+    read: 2 | 3,
+    score: PostScore,
+  ): void => {
+    const results = item.caseIds.map((caseId) => ({
+      caseId,
+      ...readOf(score, caseId, read),
+    }));
+    options.onRetryRead?.(item.index, read, results);
+    const again: string[] = [];
+    for (const { caseId, ...result } of results) {
+      const retry = retryOf(item.index, caseId);
+      if (!retry) continue; // never: read 2 and 3 carry only roles scheduleRetries made
+      retry.reads.push(result);
+      if (read === 2 && result.pass) again.push(caseId);
+      else unfinished.delete(retry);
+    }
+    if (again.length && !limitStop)
+      queue.unshift({ c: item.c, index: item.index, read: 3, caseIds: again });
+  };
+
+  const runOne = async (item: QueueItem): Promise<void> => {
+    const outcome = await readPost(item);
+    if (!outcome) return;
+    const score = scorePost(item.c, outcome.result, {
+      index: item.index,
+      ...outcome.calls,
+    });
+    if (item.read === 1) {
+      record(score, outcome.doc);
+      scheduleRetries(item, score);
+      return;
+    }
+    retryCost.reads++;
+    retryCost.generatorCalls += outcome.calls.generatorCalls;
+    retryCost.costUsd += outcome.calls.costUsd;
+    recordRetry(item, item.read, score);
   };
 
   const worker = async (): Promise<void> => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const pause = limitPause();
       if (pause) {
-        stop(next.index, pause);
+        stop(next, pause);
         return;
       }
-      await runOne(next.c, next.index);
+      await runOne(next);
     }
   };
   await Promise.all(Array.from({ length: options.concurrency ?? 4 }, worker));
   scores.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   notRun.sort((a, b) => a - b);
-  return { scores, notRun, limitStop };
+  for (const retry of retries) {
+    if (unfinished.has(retry)) retry.notRun = true;
+    retry.pass = retryPasses(retry);
+  }
+  retries.sort((a, b) =>
+    a.index !== b.index
+      ? a.index - b.index
+      : a.caseId < b.caseId
+        ? -1
+        : a.caseId > b.caseId
+          ? 1
+          : 0,
+  );
+  return { scores, notRun, limitStop, retries, retryCost };
 }
