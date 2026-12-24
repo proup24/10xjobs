@@ -11,14 +11,8 @@ import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
 import { fixtureDocumentV4 } from 'src/modules/processor/schema/fixture-v4.testing';
 import { FACTS_VERSION } from 'src/modules/facts/config/facts.config';
-import {
-  MATCHER_VERSION,
-  POST_AGE_STALE_MARGIN_MINUTES,
-  POST_MAX_AGE_DAYS,
-} from '../config/matcher.config';
+import { MATCHER_VERSION } from '../config/matcher.config';
 import { PrismaRatesRepository } from 'src/modules/rates/rates.repository';
-import { rolePost } from '../rules/fixtures.testing';
-import { checkPostAge } from '../rules/post';
 import {
   PrismaMatcherRepository,
   type StoredMatch,
@@ -207,12 +201,15 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
   ): Promise<void> {
     await db.execute(
       db.raw.sql`INSERT INTO job_facts
-          ("jobId", "extractionId", "factsVersion", "factsHash", facts, closed, "builtAt", "createdAt", "updatedAt")
+          ("jobId", "extractionId", "factsVersion", "factsHash", facts, closed, "inputVersion",
+           "builtAt", "createdAt", "updatedAt")
         VALUES (${j.id}::uuid, ${j.extractionId}::uuid, ${over.factsVersion ?? FACTS_VERSION}::int,
-          ${over.factsHash ?? 'h1'}::text, '{}'::jsonb, ${over.closed ?? false}::boolean, now(), now(), now())
+          ${over.factsHash ?? 'h1'}::text, '{}'::jsonb, ${over.closed ?? false}::boolean,
+          (SELECT "factsInputVersion" FROM normalized_jobs WHERE id = ${j.id}::uuid), now(), now(), now())
         ON CONFLICT ("jobId") DO UPDATE SET
           "extractionId" = EXCLUDED."extractionId", "factsVersion" = EXCLUDED."factsVersion",
-          "factsHash" = EXCLUDED."factsHash", closed = EXCLUDED.closed, "builtAt" = now()`
+          "factsHash" = EXCLUDED."factsHash", closed = EXCLUDED.closed,
+          "inputVersion" = EXCLUDED."inputVersion", "builtAt" = now()`
         .affectedCount()
         .build(),
     );
@@ -495,15 +492,6 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     } as never);
   }
 
-  async function setMatchUpdatedAt(jobId: string, at: Date) {
-    await db.execute(
-      db.raw
-        .sql`UPDATE job_matches SET "updatedAt" = ${at.toISOString()}::timestamptz WHERE "jobId" = ${jobId}::uuid`
-        .affectedCount()
-        .build(),
-    );
-  }
-
   beforeAll(async () => {
     const target = new URL(url!);
     if (
@@ -575,10 +563,6 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     it.each([
       ['closed', () => job({ closed: true })],
-      [
-        'stale (31 days)',
-        () => job({ lastSeenAt: new Date(Date.now() - 31 * DAY) }),
-      ],
       ['pending', () => job({ processingStatus: 'pending' })],
       ['schema version 2', () => job({ schemaVersion: 2 })],
       ['no LinkedIn source', () => job({ channels: [Channel.ASHBY] })],
@@ -599,6 +583,15 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(await repo.loadCandidate(j.id)).toBeNull();
       expect(await repo.listMatchableJobs()).not.toContain(j.id);
       expect(await repo.listStaleJobs(10)).not.toContain(j.id);
+    });
+
+    it('a job last seen 8 days ago is not listed', async () => {
+      await profile();
+      const old = await job({ lastSeenAt: new Date(Date.now() - 8 * DAY) });
+      const recent = await job({ lastSeenAt: new Date(Date.now() - 6 * DAY) });
+      expect(await repo.loadCandidate(old.id)).toBeNull();
+      expect(await repo.listMatchableJobs()).toEqual([recent.id]);
+      expect(await repo.listStaleJobs(10)).toEqual([recent.id]);
     });
 
     it('admits a v4 and a v5 extraction', async () => {
@@ -872,10 +865,10 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           facts(j, { factsVersion: FACTS_VERSION - 1 }),
       ],
       [
-        'are older than the job row',
+        'were built from older inputs',
         async (j: { id: string; extractionId: string }) => {
           await facts(j);
-          await sql`UPDATE job_facts SET "builtAt" = '-infinity'`;
+          await sql`UPDATE job_facts SET "inputVersion" = -1`;
         },
       ],
     ])(
@@ -889,17 +882,52 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       },
     );
 
-    it('lists an open job past its expiry so its facts are built again', async () => {
+    it('a sighting that only moves updatedAt is not stale', async () => {
+      const p = await profile();
+      const j = await job();
+      await facts(j);
+      await repo.upsertMatches([row(p, j)]);
+      await sql`UPDATE normalized_jobs SET "lastSeenAt" = now(), "updatedAt" = now() + interval '1 minute'`;
+      expect(await repo.listStaleJobs(10)).toEqual([]);
+    });
+
+    it('a changed location is stale until its facts are built again', async () => {
+      const p = await profile();
+      const j = await job();
+      await facts(j);
+      await repo.upsertMatches([row(p, j)]);
+      await sql`UPDATE normalized_jobs SET location = 'Paris, France'`;
+      expect(await repo.listStaleJobs(10)).toEqual([j.id]);
+      // The same facts come out, so the decision stays current.
+      await facts(j);
+      expect(await repo.listStaleJobs(10)).toEqual([]);
+    });
+
+    it('an expired job is not listed', async () => {
+      await profile();
+      const j = await job({ expiresAt: new Date(Date.now() - DAY) });
+      expect(await repo.listStaleJobs(10)).toEqual([]);
+      expect(await repo.listMatchableJobs()).toEqual([]);
+      expect(await repo.listMatchableJobs(7)).toEqual([]);
+      // A match asked for by hand still reads it, and finds it closed.
+      expect(await repo.loadCandidate(j.id)).not.toBeNull();
+    });
+
+    it('an expired job extended is listed again', async () => {
       const p = await profile();
       const j = await job({ expiresAt: new Date(Date.now() - DAY) });
-      await facts(j, { closed: false });
+      await facts(j, { closed: true });
       await repo.upsertMatches([row(p, j)]);
+      expect(await repo.listStaleJobs(10)).toEqual([]);
+      await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+        expiresAt: new Date(Date.now() + DAY),
+      } as never);
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
     });
 
     it('a closed job is not listed again once its facts are built', async () => {
       const p = await profile();
-      const j = await job({ expiresAt: new Date(Date.now() - DAY) });
+      const j = await job();
       await repo.upsertMatches([row(p, j, { factsHash: 'open' })]);
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
       await facts(j, { factsHash: 'closed', closed: true });
@@ -1709,118 +1737,6 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       await facts(j);
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
       await repo.upsertMatches([row(off, j)]);
-      expect(await repo.listStaleJobs(10)).toEqual([]);
-    });
-
-    it('a role row decided before its original turned 30 is stale after', async () => {
-      const p = await profile({ postSearch: true });
-      const role = await roleJob({ postedAt: new Date(Date.now() - 31 * DAY) });
-      await facts(role);
-      await repo.upsertMatches([row(p, role)]);
-      // Decided just now, after the 30-day mark: current.
-      expect(await repo.listStaleJobs(10)).toEqual([]);
-      // Decided two days ago, when the original was 29 days old: stale.
-      await setMatchUpdatedAt(role.id, new Date(Date.now() - 2 * DAY));
-      expect(await repo.listStaleJobs(10)).toEqual([role.id]);
-      const stale = {
-        jobId: role.id,
-        factsHash: 'h1',
-        extractionId: role.extractionId,
-      };
-      expect(
-        (await repo.listPublishedProfiles({ onlyStaleFor: stale })).map(
-          (x) => x.id,
-        ),
-      ).toEqual([p.id]);
-      // Decided again: current again.
-      await repo.upsertMatches([row(p, role)]);
-      expect(await repo.listStaleJobs(10)).toEqual([]);
-    });
-
-    it('a role row written just after the 30-day mark, within the margin, is stale; after the margin it is not', async () => {
-      const p = await profile({ postSearch: true });
-      const postedAt = new Date(Date.now() - 31 * DAY);
-      const role = await roleJob({ postedAt });
-      await facts(role);
-      await repo.upsertMatches([row(p, role)]);
-      const mark = postedAt.getTime() + POST_MAX_AGE_DAYS * DAY;
-      const margin = POST_AGE_STALE_MARGIN_MINUTES * 60_000;
-      // Decided on the engine clock just before the mark, written two minutes after it.
-      await setMatchUpdatedAt(role.id, new Date(mark + 2 * 60_000));
-      expect(await repo.listStaleJobs(10)).toEqual([role.id]);
-      // Written after mark + margin: current, so the sweep does not loop.
-      await setMatchUpdatedAt(role.id, new Date(mark + margin + 60_000));
-      expect(await repo.listStaleJobs(10)).toEqual([]);
-    });
-
-    it('a role whose original turned 30 a moment ago is stale at once, not only after the margin', async () => {
-      const p = await profile({ postSearch: true });
-      const postedAt = new Date(
-        Date.now() - POST_MAX_AGE_DAYS * DAY - 2 * 60_000,
-      );
-      const role = await roleJob({ postedAt });
-      await facts(role);
-      await repo.upsertMatches([row(p, role)]);
-      // Decided on day 29; the mark passed two minutes ago, inside the margin.
-      await setMatchUpdatedAt(role.id, new Date(postedAt.getTime() + 29 * DAY));
-      expect(await repo.listStaleJobs(10)).toEqual([role.id]);
-    });
-
-    it('a role qualified on day 29 is stale after the mark, re-decided rejected, then current', async () => {
-      const p = await profile({ postSearch: true });
-      const postedAt = new Date(
-        Date.now() - POST_MAX_AGE_DAYS * DAY - 3_600_000,
-      );
-      const role = await roleJob({ postedAt });
-      await facts(role);
-      const decideAt = (ms: number) => {
-        const check = checkPostAge(
-          rolePost({ ageDays: (ms - postedAt.getTime()) / DAY }),
-        );
-        return row(p, role, {
-          outcome: check.outcome === 'fail' ? 'rejected' : 'qualified',
-          checks: [check],
-        });
-      };
-      const day29 = postedAt.getTime() + 29 * DAY;
-      await repo.upsertMatches([decideAt(day29)]);
-      await setMatchUpdatedAt(role.id, new Date(day29));
-      expect((await matchRow(p.id, role.id))?.outcome).toBe('qualified');
-      expect(await repo.listStaleJobs(10)).toEqual([role.id]);
-      // The sweep re-decides it now, just after day 30.
-      await repo.upsertMatches([decideAt(Date.now())]);
-      expect((await matchRow(p.id, role.id))?.outcome).toBe('rejected');
-      expect(await repo.listStaleJobs(10)).toEqual([]);
-    });
-
-    it('a role with no postedAt is current once decided (the sweep does not loop on it)', async () => {
-      const p = await profile({ postSearch: true });
-      const role = await roleJob({ postedAt: null });
-      await facts(role);
-      expect(await repo.listStaleJobs(10)).toEqual([role.id]);
-      await repo.upsertMatches([row(p, role)]);
-      await setMatchUpdatedAt(role.id, new Date(Date.now() - 40 * DAY));
-      expect(await repo.listStaleJobs(10)).toEqual([]);
-      expect(
-        await repo.listPublishedProfiles({
-          onlyStaleFor: {
-            jobId: role.id,
-            factsHash: 'h1',
-            extractionId: role.extractionId,
-          },
-        }),
-      ).toEqual([]);
-    });
-
-    it('a young role row and a listing row are not stale by age', async () => {
-      const p = await profile({ postSearch: true });
-      const role = await roleJob({ postedAt: new Date(Date.now() - 10 * DAY) });
-      const j = await job();
-      await facts(role);
-      await facts(j);
-      await repo.upsertMatches([row(p, role), row(p, j)]);
-      await setMatchUpdatedAt(role.id, new Date(Date.now() - 5 * DAY));
-      await setMatchUpdatedAt(j.id, new Date(Date.now() - 40 * DAY));
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
 

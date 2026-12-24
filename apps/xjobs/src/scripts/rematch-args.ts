@@ -1,4 +1,6 @@
 /** Argument parsing for `db:rematch`, kept apart so specs can import it. */
+import { MATCH_BACKFILL_DAYS } from 'src/modules/matcher/config/matcher.config';
+
 export type RematchSelector =
   | { all: true }
   | { days: number }
@@ -18,8 +20,10 @@ export function parseRematchArgs(rawArgv: readonly string[]): RematchSelector {
     else if (arg === '--days') {
       const raw = argv[++i];
       const n = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : NaN;
-      if (!(n >= 1 && n <= 30))
-        throw new Error('--days needs a whole number from 1 to 30');
+      if (!(n >= 1 && n <= MATCH_BACKFILL_DAYS))
+        throw new Error(
+          `--days needs a whole number from 1 to ${MATCH_BACKFILL_DAYS}`,
+        );
       days = n;
     } else if (arg === '--job') {
       const id = argv[++i];

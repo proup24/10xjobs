@@ -97,7 +97,7 @@ describe('checkPostAge', () => {
     });
   });
 
-  it('fails just after the 30-day mark the sweep re-decides at', () => {
+  it('fails just after the 30-day mark', () => {
     expect(checkPostAge(rolePost({ ageDays: 30.003 })).outcome).toBe('fail');
   });
 

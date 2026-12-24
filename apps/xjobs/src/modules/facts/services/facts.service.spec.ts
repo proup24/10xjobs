@@ -65,6 +65,7 @@ function setup(
     schemaVersion: over.schemaVersion ?? 3,
     extractedAt: over.extractedAt ?? new Date('2026-11-12T11:00:00Z'),
     jobUpdatedAt: UPDATED_AT,
+    inputVersion: 3,
     descriptionText: null,
     listing: over.listing ?? listing({ workplaceType: 'onsite' }),
   });
@@ -131,15 +132,14 @@ describe('FactsService', () => {
     expect(second).toMatchObject({ status: 'built', changed: false });
   });
 
-  it("builtAt is the job's updatedAt at load, also on an unchanged rebuild", async () => {
+  it('saves the input version it loaded, also on an unchanged rebuild', async () => {
     const { service, repo } = setup();
     await service.build(JOB);
-    expect(repo.rows.get(JOB)!.builtAt).toBe(UPDATED_AT.getTime());
-    const later = new Date('2026-11-12T11:30:00Z');
-    repo.inputs.set(JOB, { ...repo.inputs.get(JOB)!, jobUpdatedAt: later });
-    await service.build(JOB);
+    expect(repo.rows.get(JOB)!.inputVersion).toBe(3);
+    repo.inputs.set(JOB, { ...repo.inputs.get(JOB)!, inputVersion: 4 });
+    expect(await service.build(JOB)).toMatchObject({ changed: false });
     expect(repo.saves).toBe(2);
-    expect(repo.rows.get(JOB)!.builtAt).toBe(later.getTime());
+    expect(repo.rows.get(JOB)!.inputVersion).toBe(4);
   });
 
   it("rebuild replaces the job's conflicts", async () => {

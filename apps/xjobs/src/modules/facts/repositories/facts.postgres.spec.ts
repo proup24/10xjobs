@@ -12,6 +12,7 @@ import { listingFacts } from '../rules/listing';
 import { hashFacts } from '../services/facts.service';
 import { FACTS_VERSION } from '../config/facts.config';
 import { PrismaFactsRepository, type SavedFacts } from './facts.repository';
+import { STALE_FACTS } from 'src/modules/matcher/repositories/staleness.sql';
 
 /**
  * Needs PROCESSOR_TEST_DATABASE_URL: a disposable `processor_test` database on
@@ -137,6 +138,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     return {
       ...j,
       builtAt: t0,
+      inputVersion: 0,
       factsVersion: FACTS_VERSION,
       factsHash: hashFacts(facts),
       facts,
@@ -271,31 +273,52 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect(await repo.loadInputs(j.jobId)).toBeNull();
   });
 
-  it('facts saved as of the load are current; a job change after the load leaves them stale', async () => {
+  it('loads and saves the input version', async () => {
+    const j = await job();
+    const storedVersion = async () => {
+      const [row] = await db.query(
+        db.raw
+          .sql`SELECT "inputVersion" FROM job_facts WHERE "jobId" = ${j.jobId}::uuid`
+          .returnsRow({ inputVersion: 'pg/int4@1' })
+          .build(),
+      );
+      return row.inputVersion;
+    };
+    expect((await repo.loadInputs(j.jobId))?.inputVersion).toBe(0);
+    await repo.save(saved(j));
+    expect(await storedVersion()).toBe(0);
+    await sql`UPDATE normalized_jobs SET location = 'Lyon, France'`;
+    const inputs = await repo.loadInputs(j.jobId);
+    expect(inputs?.inputVersion).toBe(1);
+    await repo.save({ ...saved(j), inputVersion: inputs!.inputVersion });
+    expect(await storedVersion()).toBe(1);
+  });
+
+  it('a change between load and save leaves the facts stale', async () => {
     const j = await job();
     const stale = async () => {
       const [row] = await db.query(
-        db.raw.sql`SELECT j."updatedAt" > f."builtAt" AS stale
-          FROM normalized_jobs j JOIN job_facts f ON f."jobId" = j.id
+        db.raw.sql`SELECT ${STALE_FACTS(db.raw)} AS stale
+          FROM normalized_jobs j LEFT JOIN job_facts f ON f."jobId" = j.id
           WHERE j.id = ${j.jobId}::uuid`
           .returnsRow({ stale: 'pg/bool@1' })
           .build(),
       );
       return row.stale;
     };
-    const inputs = await repo.loadInputs(j.jobId);
-    await repo.save({ ...saved(j), builtAt: inputs!.jobUpdatedAt });
+    const save = async () => {
+      const inputs = await repo.loadInputs(j.jobId);
+      return () =>
+        repo.save({ ...saved(j), inputVersion: inputs!.inputVersion });
+    };
+    const first = await save();
+    await first();
     expect(await stale()).toBe(false);
 
-    const again = await repo.loadInputs(j.jobId);
+    const late = await save();
     // An ingest write lands between the load and the save.
-    await db.execute(
-      db.raw
-        .sql`UPDATE normalized_jobs SET "updatedAt" = now() + interval '1 second' WHERE id = ${j.jobId}::uuid`
-        .affectedCount()
-        .build(),
-    );
-    await repo.save({ ...saved(j), builtAt: again!.jobUpdatedAt });
+    await sql`UPDATE normalized_jobs SET location = 'Lyon, France'`;
+    await late();
     expect(await stale()).toBe(true);
   });
 

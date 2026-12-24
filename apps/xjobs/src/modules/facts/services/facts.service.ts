@@ -82,13 +82,14 @@ export class FactsService {
     });
     const factsHash = hashFacts(facts);
     const before = await this.repo.current(jobId);
-    // Saved even when unchanged: builtAt, extractionId and factsVersion must
-    // move or the stale sweep would pick the job again forever. builtAt is the
-    // job's updatedAt as loaded, so a change made since leaves the facts stale.
+    // Saved even when unchanged: inputVersion, extractionId and factsVersion must
+    // move or the stale sweep would pick the job again forever. inputVersion is
+    // the one loaded, so a change made since leaves the facts stale.
     await this.repo.save({
       jobId,
       extractionId: inputs.extractionId,
       builtAt: inputs.jobUpdatedAt,
+      inputVersion: inputs.inputVersion,
       factsVersion: FACTS_VERSION,
       factsHash,
       facts,

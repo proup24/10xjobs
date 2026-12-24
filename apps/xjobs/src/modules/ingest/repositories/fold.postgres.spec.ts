@@ -432,7 +432,7 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
 
   it('folds a Canada copy into the Kenya job', async () => {
     await save(copy('4500000001', KENYA), t1);
-    const builtAt = (await jobOf('4500000001')).updatedAt;
+    const inputVersion = (await jobOf('4500000001')).factsInputVersion;
     const outcome = await save(copy('4500000002', CANADA), t2);
 
     const kenya = await jobOf('4500000001');
@@ -452,7 +452,7 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
     });
     // Facts built before the fold are stale (matcher STALE_FACTS), so the
     // survivor's facts are rebuilt with both places and it is rematched.
-    expect(kenya.updatedAt.getTime()).toBeGreaterThan(builtAt.getTime());
+    expect(kenya.factsInputVersion).toBeGreaterThan(inputVersion);
   });
 
   it('groups the same way in the reverse order, around the earliest copy', async () => {

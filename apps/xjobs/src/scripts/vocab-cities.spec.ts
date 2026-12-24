@@ -35,6 +35,7 @@ async function stored(
     schemaVersion: 3,
     extractedAt: new Date(0),
     jobUpdatedAt: new Date(0),
+    inputVersion: 0,
     descriptionText: null,
     listing: listing(country),
   });
@@ -42,6 +43,7 @@ async function stored(
     jobId,
     extractionId: `e-${jobId}`,
     builtAt: new Date(0),
+    inputVersion: 0,
     factsVersion: 1,
     factsHash: 'h',
     facts: { openings: [{ places }] } as unknown as JobFactsDocument,

@@ -7,7 +7,7 @@ describe('PublishedNotice', () => {
     const { rerender } = render(<PublishedNotice applying={false} />);
     expect(
       screen.getByText(
-        'Changes apply to the next searches and to jobs from the last 30 days.',
+        'Changes apply to the next searches and to jobs from the last 7 days.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/being applied/)).toBeNull();
@@ -15,7 +15,7 @@ describe('PublishedNotice', () => {
     rerender(<PublishedNotice applying />);
     expect(
       screen.getByText(
-        'Changes apply to the next searches and to jobs from the last 30 days.',
+        'Changes apply to the next searches and to jobs from the last 7 days.',
       ),
     ).toBeTruthy();
     const line = screen.getByText(

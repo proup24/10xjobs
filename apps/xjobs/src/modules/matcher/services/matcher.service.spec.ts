@@ -74,6 +74,7 @@ function setup(
     schemaVersion: over.schemaVersion ?? 3,
     extractedAt: NOW,
     jobUpdatedAt: NOW,
+    inputVersion: 0,
     descriptionText: null,
     listing: over.listing ?? listing(),
   });
@@ -98,6 +99,7 @@ function setup(
     schemaVersion: 3,
     extractedAt: NOW,
     jobUpdatedAt: NOW,
+    inputVersion: 0,
     descriptionText: null,
     listing: listing(),
   });
