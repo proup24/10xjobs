@@ -7,7 +7,7 @@
  *   ... --days <n>
  *   ... --job <id> [--job <id> ...]
  *
- * `--all` is every matchable job; `--days <n>` (1–30) those first seen in the
+ * `--all` is every matchable job; `--days <n>` (1–7) those first seen in the
  * last n days. Opens the client and the queue directly,
  * like `reprocess-jobs.ts`; needs the match worker running to do the work.
  */

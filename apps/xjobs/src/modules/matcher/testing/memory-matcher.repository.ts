@@ -18,7 +18,7 @@ export class MemoryMatcherRepository extends MatcherRepository {
   factsHashes = new Map<string, string>();
   /** Jobs whose stored facts are closed. */
   closedJobs = new Set<string>();
-  /** Jobs whose status is not `active` or that are archived (mirrors `deleteInactive`). */
+  /** Jobs whose status is not `active` or that are archived (mirrors `deleteInactive` and `upsertMatches`). */
   inactiveJobs = new Set<string>();
   profiles: MatchProfile[] = [];
   rows: Stored[] = [];
@@ -76,6 +76,7 @@ export class MemoryMatcherRepository extends MatcherRepository {
   ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
     this.upserts.push(rows);
     for (const r of rows) {
+      if (this.inactiveJobs.has(r.jobId)) continue;
       this.rows = this.rows.filter(
         (x) => !(x.profileId === r.profileId && x.jobId === r.jobId),
       );

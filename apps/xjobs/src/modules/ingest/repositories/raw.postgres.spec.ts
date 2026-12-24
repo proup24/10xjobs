@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Channel } from 'src/common/enums';
 import type { DatabaseService } from 'src/database';
+import { seedJobMatch } from 'src/database/job-match.testing';
 import { createDatabaseClient, type DatabaseClient } from '@xjobs/database';
 import {
   type NewCollectionBatch,
@@ -1602,6 +1603,33 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
               [true, 'frontend', 'active', 'archived'],
             ].sort(),
           );
+        });
+
+        it("a dropped post's roles have no matches", async () => {
+          await savePost(post(linkedinPost.id), t1);
+          const job = await postJob();
+          const other = await savePost(post('7390000000000000009'), t1);
+          const otherJob = await db.orm.public.NormalizedJob.where({
+            id: (other.job as { jobId: string }).jobId,
+          }).first();
+          const kept = await roleJob(otherJob!, 'backend');
+          const roles = [
+            await roleJob(job, 'backend'),
+            await roleJob(job, 'frontend'),
+            kept,
+          ];
+          for (const role of roles)
+            await seedJobMatch(
+              db,
+              role.id,
+              (await processWith(role.id, { doc: role.id })).id,
+            );
+          await drop(`id:${linkedinPost.id}`);
+
+          await relink(`id:${linkedinPost.id}`);
+
+          const matches = await db.orm.public.JobMatch.all();
+          expect(matches.map((m) => m.jobId)).toEqual([kept.id]);
         });
 
         it('a post job merged into another when its last source leaves archives its role jobs', async () => {
