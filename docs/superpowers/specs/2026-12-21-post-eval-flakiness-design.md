@@ -1,6 +1,6 @@
 # Post eval flakiness: why the gate fails on borderline cases, and what to change
 
-Status: for the owner to decide. Nothing built, no paid run, no label changed.
+Status: decided by the owner 2026-12-24 (see Decisions). Nothing built, no paid run, no label changed. Plan: `docs/superpowers/plans/2026-12-24-post-eval-flakiness.md`.
 
 ## Why
 
@@ -100,3 +100,17 @@ Price used below: $0.026 per post (run 5), so a full run of 190 posts is about $
 2. **Role-kind check:** adopt D (2 of 3 reads inside one run, about $1.30 more per run), or B or C instead?
 3. **#38:** leave it to D's majority, or also brief a separate "Tech Lead Fullstack, in either order" prompt fix?
 4. **Order with #275:** land this before #275's next post eval, so that one run on the final hashes can decide? Or run #275 once under today's gate first, at about $5 and with roughly even odds?
+
+## Decisions (owner, 2026-12-24)
+
+Asked one at a time, each with the recommendation above and its cost. The owner's words are quoted.
+
+1. **contactEmailExact scoring: adopted.** Owner: "Adopt". A post fails only on a wrong address, a lost application or a new recipient. The role count becomes a warning line.
+2. **Role-kind check: the owner's own option, not D, B or C.** Owner: "Can we make it where only the failed ones, get retried, like 3 times, if its persistent, then fail". Offered two readings of "persistent", the owner chose "2 retries, both right":
+   - A checked role that misses on its first read gets its post read again, automatically, inside the same run (no manual step).
+   - It passes only if both retries read the role kind right (so it was right on 2 of its 3 reads). Otherwise it fails.
+   - A role right on its first read is never retried. Only the first read counts toward every other bar.
+   - Cost: only the posts that miss are re-read, about $0.03–0.15 per run (at most 2 × the checked posts, about $0.60). On main there are 17 checked roles in 11 posts, not the 23 in 17 counted above. At 3% per read, a sound prompt fails about 3% of runs (about 4% at 23 roles).
+   - Trade-off accepted: unlike D, a shaky role that comes back right on its first read shows nothing.
+3. **#38: left to the retries.** Owner: "Leave it to the retries". No prompt change and no separate spec.
+4. **Order with #275: land this first.** Owner: "Land this first". #275 runs its one post eval, on its final hashes, after this work merges, with the owner's OK for the spend.
