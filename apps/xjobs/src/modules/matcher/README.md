@@ -1,19 +1,19 @@
 # Matcher
 
-The matcher is the fourth stage of the pipeline (Collect → Ingest → Process → **Match**). For each processed job (a LinkedIn listing, or a role read from a LinkedIn hiring post) it decides, for every published profile (only those with post search on, for a role), whether the job is `qualified`, `rejected` or sent to `review`, and stores every check it ran with the values it compared. No model is called: the matcher reads the job's combined facts (`job_facts`, built by `src/modules/facts` from the extraction and the LinkedIn listing), which use the same codes as the profile, so matching compares codes.
+The matcher is the fourth stage of the pipeline (Collect → Ingest → Process → **Match**). For each processed job (a listing from the LinkedIn job board or Indeed, or a role read from a LinkedIn hiring post) it decides, for every published profile, whether the job is `qualified`, `rejected` or sent to `review`, and stores every check it ran with the values it compared. No model is called: the matcher reads the job's combined facts (`job_facts`, built by `src/modules/facts` from the extraction and the listing), which use the same codes as the profile, so matching compares codes.
 
 Design: `docs/superpowers/specs/2026-11-08-matching-design.md`; post roles: `docs/superpowers/specs/2026-11-25-posts-qualify-design.md`.
 
 ## Flow
 
-1. **Trigger.** When the processor finishes a job as `processed` with a current extraction (or reuses one), it enqueues the job on the `match` queue; after a post is processed, it enqueues the post's processed active role jobs. A job finished with no extraction (a closed job) is not matched. The sweeper (every 60 s) is the safety net: it deletes the rows of jobs that left `status = 'active'` or are `archived`, then re-enqueues every matchable job whose facts are stale (missing, from another extraction, an older `FACTS_VERSION`, older than the job row, or open past `expiresAt`) or whose open facts have a missing or stale row for some published profile (every published profile, for listings and role jobs alike; the search switches gate only what is shown and sent, not what is decided). A newly published profile gets its rows the same way: the sweep backfills it gradually (200 jobs per minute, newest first), so it is not instant. Merged jobs' rows are deleted by the sweep; a job that is `closed` (the job's closed flag, distinct from `status`) keeps its rows, and so does a job whose facts are closed (its LinkedIn `expiresAt` passed): it is not decided again.
+1. **Trigger.** When the processor finishes a job as `processed` with a current extraction (or reuses one), it enqueues the job on the `match` queue; after a post is processed, it enqueues the post's processed active role jobs. A job finished with no extraction (a closed job) is not matched. The sweeper (every 60 s) does the rest of the matching: it deletes any rows left on jobs that are merged (`status <> 'active'`) or `archived`, then enqueues every matchable, unexpired job that is out of date (see Staleness), 200 per run, most recently seen first. So a newly published profile is backfilled gradually, not at once. A role is decided for every published profile, like a listing: the search switches gate only what is shown and sent. Changes also write lines to `match_requests`; no worker reads it yet, only `db:match-check` does.
 2. **One job.** The worker calls `MatcherService.matchJob(jobId)`:
 
    | Step | Does                                                                                                                                                                                                                                                                                    |
    | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
    | 1    | `loadCandidate`: the matchable job's current extraction and kind, and for a role its post (below), or `not_matchable`.                                                                                                                                                                  |
-   | 2    | `FactsService.build`: builds and stores the job's facts; a non-v3 extraction is `not_matchable`, and closed facts return `closed` (rows kept).                                                                                                                                          |
-   | 3    | `listPublishedProfiles`: the published profiles with skills; only those with a row missing or stale, unless `force`.                                                                                                                                                                    |
+   | 2    | `FactsService.build`: builds and stores the job's facts; an extraction it can't read is `not_matchable`, and closed facts return `closed` (rows kept).                                                                                                                                  |
+   | 3    | `listPublishedProfiles`: the published profiles; only those with a row missing or stale, unless `force`.                                                                                                                                                                                |
    | 4    | `decide` (pure): runs every check for each profile, with no early exit, so the whole picture is stored (the checks are listed under Rules).                                                                                                                                             |
    | 5    | `upsertMatches`: one row per `(profile, job)`, with the `factsHash` it read. `decidedAt` moves only when the outcome changes. A qualified row first drops its user's `location` dismissal of the job when a fitting place is one the user never saw (`drop_unseen_location_dismissal`). |
 
@@ -23,7 +23,8 @@ For a role job, `loadCandidate` also reads its post: the verdict confidence of t
 
 - `rules/`: pure functions, one per criterion (`position.ts`, `seniority.ts`, `location.ts` with `places.ts`, `stack.ts`, `salary.ts` with `convert.ts`, `contract.ts`, `languages.ts`, `posting-language.ts`, `work-authorization.ts`, and `post.ts` for the post role checks) and `decide.ts`. They take everything as arguments, so they run with no database.
 - `repositories/`: every read and write (`matcher.repository.ts`). `testing/memory-matcher.repository.ts` is the in-memory fake.
-- `services/matcher.service.ts`: the entry point. It caches the place hierarchy and the `implies` map for 10 minutes (they change only through `db:vocab`).
+- `check/`: the reads and comparisons behind `db:match-check` (below).
+- `services/matcher.service.ts`: the entry point. It keeps the place hierarchy, the `implies` map and the exchange rates for up to 10 minutes, and reads them again at once when the cities changed (`citiesSignature`, also used by the facts service for its own place list).
 - `config/matcher.config.ts`: `MATCHER_VERSION`, `POST_MAX_AGE_DAYS`, the years margin, the backfill window and the sweep settings.
 - `controllers/`: the testing endpoints below (served by the API app only).
 - The queue, worker and sweep live in `src/infrastructure/jobs/steps/match/`.
@@ -123,17 +124,61 @@ Only requirements the posting states are checked: a job that offers no sponsorsh
 
 **Blocked author** (post roles): `fail`, sure, when any author of the post (each sharer or poster in `postSources`, and each share's original author) is in the user's `blocked_authors`; the reason is `you blocked <name>`. Otherwise `pass`. Keys compare lowercased (`profile:<publicIdentifier>` or `company:<universalName>`).
 
-**Post age** (post roles): `fail`, sure, when the original post is more than `POST_MAX_AGE_DAYS` (30) days old at decision time, on the raw age (30.0 days passes, 30.01 fails; a negative age from clock skew counts as 0); the reason is `posted <n> days ago`, with n the whole days. `unknown` when the role has no `postedAt`. Ageing needs no new observation: a role row is stale once its original is 30 days old (`j."postedAt" + 30 days <= now()`) if the row was written before that mark plus `POST_AGE_STALE_MARGIN_MINUTES` (5), so the sweep re-decides it and it comes out `rejected`; a row written after mark + margin is current, so it is re-decided once.
+**Post age** (post roles): `fail`, sure, when the original post is more than `POST_MAX_AGE_DAYS` (30) days old at decision time, on the raw age (30.0 days passes, 30.01 fails; a negative age from clock skew counts as 0); the reason is `posted <n> days ago`, with n the whole days. `unknown` when the role has no `postedAt`. Nothing re-decides a role on the day its original turns 30 days old: the rule applies whenever the role is matched. Within the 7-day window a role that old is not expected. Showing more than 7 days, or collecting older posts, needs that re-match back.
 
 ## Matchable jobs
 
-One definition serves the worker, the sweep and `db:rematch`: the job is active (`status = 'active'`) and either a LinkedIn job board job (`kind = 'job'` with a LinkedIn job board source) or a LinkedIn post role (`kind = 'post_role'`); `processingStatus = 'processed'` (so an `archived` role is never matchable), not closed, `lastSeenAt` within `MATCH_BACKFILL_DAYS` (30), and its current extraction has `schemaVersion` 3. Older extractions are not matched; `db:reprocess` brings them to the current version. Rows of closed jobs (the `closed` flag, distinct from `status`) and of jobs that age out of the window stay; rows of merged jobs (`status <> 'active'`) and of `archived` jobs are deleted by the sweep. A `post` job itself is never matched: its roles are. Listings and role jobs are decided for every published profile.
+One definition (`matchable`, `repositories/staleness.sql.ts`) serves the worker, the sweep and `db:rematch`: the job is active (`status = 'active'`) and either a listing (`kind = 'job'`) with a LinkedIn job board or Indeed source, or a LinkedIn post role (`kind = 'post_role'`); `processingStatus = 'processed'` (so an `archived` role is never matchable), not closed, `lastSeenAt` within `MATCH_BACKFILL_DAYS` (7, `MATCH_WINDOW_DAYS`), and its current extraction is of a `MATCHABLE_SCHEMA_VERSIONS` version (4 or 5). Older extractions are not matched; `db:reprocess` brings them to the current version. A `post` job itself is never matched: its roles are. The sweep and `db:rematch` also leave out a job past `expiresAt`.
+
+Rows of closed jobs (the `closed` flag, distinct from `status`), of expired jobs and of jobs older than the window stay as they are, and may be out of date; a job that comes back is matched again if it is out of date. Merged and archived jobs keep none: the save that merges or archives a job deletes its matches (`src/database/job-matches.ts`), and `upsertMatches` locks each job row first and saves nothing for a job that is merged or archived by then.
+
+## Staleness
+
+`normalized_jobs.factsInputVersion` counts changes to what facts read. A database trigger raises it when a column of `JOB_FACT_INPUT_COLUMNS` (`libs/database/src/matches/match-inputs.ts`) changes, when `places` changes in more than its dates and links, or when an expired job gets an `expiresAt` in the future or none. `job_facts.inputVersion` is the counter the facts were built from. An ordinary sighting raises nothing, and expiry by itself changes no decision. A job folded from several copies takes its place and description from the copy seen last, so it does rise when another of its copies is seen.
+
+A job is out of date when:
+
+- its facts are stale: missing, built from another extraction, by an older `FACTS_VERSION`, or from another `inputVersion`; or
+- its facts are open, and a published profile has no row with the current `factsHash`, `extractionId`, `MATCHER_VERSION`, profile version and eligibility version.
+
+A post's new hiring verdict or authors leave its roles' facts and rows current, so the sweep does not re-decide them. A blocked author change does, through the eligibility version.
 
 ## When it runs
 
 - After processing: the processor hands the job to the `match` queue.
-- Every 60 s: the sweep covers lost nudges, stale facts (new extractions, listing changes, expiry, a `FACTS_VERSION` bump, a city change through `db:vocab`), new published profiles, profile edits, eligibility changes (including blocked author changes), post search turned on or off, a role's original turning `POST_MAX_AGE_DAYS` old, and a `MATCHER_VERSION` bump.
+- Every 60 s: the sweep covers lost nudges and whatever is out of date: changed inputs or a new extraction, a `FACTS_VERSION` or `MATCHER_VERSION` bump, a city change through `db:vocab`, new published profiles, profile edits and eligibility changes (including blocked author changes).
 - By hand: `db:rematch`, or the testing endpoints.
+
+## The `match_requests` table
+
+The to-do list that will replace the sweep (design: `docs/superpowers/specs/2026-12-24-match-requests-design.md`). Database triggers write it in the same transaction as the change. For now no worker reads it, only `db:match-check` does, and nothing deletes its lines: a line goes only when its job or profile is deleted. It is engine-only (RLS on, no policies).
+
+There is one line per `(kind, target)`. Asking again raises `seq`, keeps the more urgent `priority`, keeps `force` once set and clears the failure columns. A line keeps only its latest `reason`, so counting lines by `reason` undercounts; `seq` says how often it was asked for.
+
+| Written when                                                                                           | `kind`                               | `reason`              |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------ | --------------------- |
+| A job enters the matched set (new, processed, or back after being closed, expired, unseen or inactive) | `job`                                | `job_ready`           |
+| A job in the set gets a new extraction                                                                 | `job`                                | `job_ready`           |
+| A job in the set has its `factsInputVersion` raised (a changed field, or a city fix)                   | `job`                                | `job_changed`         |
+| A post finishes processing, or a processed post gets a new extraction or its authors change            | `job`, each role in the set, `force` | `post_changed`        |
+| A profile is published                                                                                 | `profile` and `searches`             | `profile_published`   |
+| A published profile's `matchVersion` rises                                                             | `profile` and `searches`             | `profile_changed`     |
+| A user's `eligibilityVersion` rises                                                                    | `profile`, each published profile    | `eligibility_changed` |
+| A published profile's `searchesVersion` ends empty or behind `matchVersion`                            | `searches`                           | `searches_behind`     |
+
+The triggers' matched set (`job_in_match_set`) reads the job row only: unlike `matchable`, it looks at neither the job's sources nor the extraction's version, and it leaves out expired jobs. No line is written yet for a rule version bump or by `db:rematch`.
+
+## The check
+
+```sh
+pnpm --filter @xjobs/xjobs db:match-check
+pnpm --filter @xjobs/xjobs db:match-check -- --recompute 500
+```
+
+Read-only (one `READ ONLY` transaction); it prints ids and field names. It exits 1 when it finds anything but differences from exchange rates, or when `--recompute` compared no job. A remote database needs `XJOBS_ALLOW_REMOTE_DB=1`.
+
+- **Stale:** matchable, unexpired jobs that are out of date, and merged or archived jobs with matches left, that no open line explains and that did not change in the last 5 minutes; published profiles whose searches are behind with no line; and failed lines. Since no line is deleted yet, any job or profile that ever got a line counts as explained.
+- **`--recompute <n>`:** builds the facts and decisions of n random up-to-date jobs again in memory and compares them with the stored ones. It does not look at lines, apart from leaving out a role its post asked for in the last 5 minutes, so for now it is the stronger check.
 
 ## The `job_matches` table
 
@@ -160,14 +205,17 @@ Served by the API (`npx nx serve xjobs`), local only, with `XJOBS_OPERATOR_ENDPO
 
 ## Rematching
 
-After a rule or threshold change, bump `MATCHER_VERSION` in `config/matcher.config.ts` first, so the sweep also treats every older row as stale and nothing is missed if the queue loses a message. Do the same, or run `db:rematch -- --all`, after vocabulary changes that affect matching (`region_countries`, tech tag `implies`), because the matcher reads them but the rows do not notice. A city approve, reject or alias through `db:vocab` needs neither: it marks stale the facts of the jobs listed in the city's country or whose openings name it, and the sweep rebuilds them and re-decides the jobs whose facts changed. Then re-decide:
+After a rule or threshold change, bump `MATCHER_VERSION` in `config/matcher.config.ts` first, so the sweep also treats every older row as stale and nothing is missed if the queue loses a message. Do the same, or run `db:rematch -- --all`, after vocabulary changes that affect matching (`region_countries`, tech tag `implies`), because the matcher reads them but the rows do not notice. A city approve, reject or alias through `db:vocab` needs neither: it raises `factsInputVersion` on the jobs with facts that are listed in the city's country or whose facts name it, and the sweep rebuilds their facts with the new city list and re-decides the jobs whose facts changed. A listing whose city is first proposed later, by another job, keeps its country-level place until something else rebuilds its facts; `db:match-check --recompute` then shows it as a `facts` difference.
+
+After a bump, re-decide:
 
 ```sh
 pnpm --filter @xjobs/xjobs db:rematch -- --all
+pnpm --filter @xjobs/xjobs db:rematch -- --days 3
 pnpm --filter @xjobs/xjobs db:rematch -- --job <id> --job <id>
 ```
 
-`--all` is every matchable job; `--job` can repeat. Each job is enqueued with `force` (BullMQ id `<jobId>-force`, so a waiting unforced run doesn't swallow it), so it is decided again against every published profile even where its row is current. The match worker must be running to do the work. With no selector the script exits 1 with its usage.
+`--all` is every matchable, unexpired job; `--days <n>` (1–7) those of them first seen in the last n days; `--job` can repeat. Each job is enqueued with `force` (BullMQ id `<jobId>-force`, so a waiting unforced run doesn't swallow it), so it is decided again against every published profile even where its row is current. The match worker must be running to do the work. With no selector the script exits 1 with its usage.
 
 ## Verification
 

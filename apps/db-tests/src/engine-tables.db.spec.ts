@@ -198,6 +198,16 @@ const fixtures: Fixture[] = [
     }),
   },
   {
+    table: 'match_requests',
+    row: () => ({
+      id: randomUUID(),
+      kind: 'job',
+      target: jobId,
+      jobId,
+      reason: 'test',
+    }),
+  },
+  {
     table: 'exchange_rates',
     key: 'currency',
     row: () => ({ currency: 'XTS', perUsd: '1.5', fetchedAt: now }),

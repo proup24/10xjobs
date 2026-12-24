@@ -35,6 +35,15 @@ describe('MemoryMatcherRepository.deleteInactive', () => {
   });
 });
 
+describe('MemoryMatcherRepository.upsertMatches', () => {
+  it('saves nothing for a job marked inactive', async () => {
+    const repo = new MemoryMatcherRepository();
+    repo.inactiveJobs.add('merged');
+    await repo.upsertMatches([row('merged'), row('active')]);
+    expect(repo.rows.map((r) => r.jobId)).toEqual(['active']);
+  });
+});
+
 describe('MemoryMatcherRepository.listPublishedProfiles', () => {
   const stale = { jobId: 'j', factsHash: 'h', extractionId: 'e' };
 

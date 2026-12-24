@@ -63,7 +63,7 @@ export interface Retention {
 export abstract class WebhooksRepository {
   /**
    * The delivery's match, profile and job as they are now. When the match was deleted
-   * (`matchId` null, e.g. its job merged into another and the sweep removed the old match),
+   * (`matchId` null, e.g. its job merged into another, which deleted the old match),
    * the profile's match on the root of the job's merge chain stands in, unless another match
    * delivery of the profile (not skipped) has a job with that root. null when the delivery is
    * gone, there is no such match, or that other delivery sends the job.

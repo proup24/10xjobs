@@ -128,6 +128,10 @@
       "model": "LinkedinSearchSplit",
       "namespace": "public"
     },
+    "match_requests": {
+      "model": "MatchRequest",
+      "namespace": "public"
+    },
     "match_reviews": {
       "model": "MatchReview",
       "namespace": "public"
@@ -4293,6 +4297,13 @@
                   "kind": "scalar"
                 }
               },
+              "inputVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "jobId": {
                 "nullable": false,
                 "type": {
@@ -4367,6 +4378,9 @@
                 },
                 "factsVersion": {
                   "column": "factsVersion"
+                },
+                "inputVersion": {
+                  "column": "inputVersion"
                 },
                 "jobId": {
                   "column": "jobId"
@@ -4997,6 +5011,225 @@
               "table": "linkedin_search_splits"
             }
           },
+          "MatchRequest": {
+            "fields": {
+              "attempts": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "claimedUntil": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "failedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "force": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "jobId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastError": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "notBefore": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "priority": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              },
+              "profileId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "seq": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "target": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "job": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "jobId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "NormalizedJob",
+                  "namespace": "public"
+                }
+              },
+              "profile": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "profileId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Profile",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "attempts": {
+                  "column": "attempts"
+                },
+                "claimedUntil": {
+                  "column": "claimedUntil"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "failedAt": {
+                  "column": "failedAt"
+                },
+                "force": {
+                  "column": "force"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "jobId": {
+                  "column": "jobId"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "lastError": {
+                  "column": "lastError"
+                },
+                "notBefore": {
+                  "column": "notBefore"
+                },
+                "priority": {
+                  "column": "priority"
+                },
+                "profileId": {
+                  "column": "profileId"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "seq": {
+                  "column": "seq"
+                },
+                "target": {
+                  "column": "target"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "match_requests"
+            }
+          },
           "MatchReview": {
             "fields": {
               "choice": {
@@ -5292,6 +5525,13 @@
                   "typeParams": {
                     "precision": 3
                   }
+                }
+              },
+              "factsInputVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
                 }
               },
               "fieldSources": {
@@ -5788,6 +6028,21 @@
                   "namespace": "public"
                 }
               },
+              "matchRequests": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "jobId"
+                  ]
+                },
+                "to": {
+                  "model": "MatchRequest",
+                  "namespace": "public"
+                }
+              },
               "matches": {
                 "cardinality": "1:N",
                 "on": {
@@ -5963,6 +6218,9 @@
                 },
                 "expiresAt": {
                   "column": "expiresAt"
+                },
+                "factsInputVersion": {
+                  "column": "factsInputVersion"
                 },
                 "fieldSources": {
                   "column": "fieldSources"
@@ -7053,6 +7311,21 @@
                 },
                 "to": {
                   "model": "JobMatch",
+                  "namespace": "public"
+                }
+              },
+              "matchRequests": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "profileId"
+                  ]
+                },
+                "to": {
+                  "model": "MatchRequest",
                   "namespace": "public"
                 }
               },
@@ -11097,6 +11370,11 @@
               "namespaceId": "public",
               "tableName": "linkedin_search_splits"
             },
+            "match_requests": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "match_requests"
+            },
             "match_reviews": {
               "kind": "rls",
               "namespaceId": "public",
@@ -14737,6 +15015,15 @@
                   "dataType": "pg/int4",
                   "nullable": false
                 },
+                "inputVersion": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
                 "jobId": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -15379,6 +15666,224 @@
               },
               "uniques": []
             },
+            "match_requests": {
+              "checks": [
+                {
+                  "expression": "(\"jobId\" IS NOT NULL) = (kind = 'job') AND (\"profileId\" IS NOT NULL) = (kind IN ('profile', 'searches'))",
+                  "name": "match_requests_ids_by_kind_683e0cbc",
+                  "prefix": "match_requests_ids_by_kind"
+                },
+                {
+                  "expression": "kind IN ('job', 'profile', 'searches', 'all')",
+                  "name": "match_requests_kind_e3354bc5",
+                  "prefix": "match_requests_kind"
+                }
+              ],
+              "columns": {
+                "attempts": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "claimedUntil": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "failedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "force": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "jobId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "kind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "lastError": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "notBefore": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "priority": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "profileId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "seq": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                },
+                "target": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "match_requests_jobId_idx_623c8f77"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "jobId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "match_requests"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "normalized_jobs"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "match_requests_profileId_idx_d9cdfcaf"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "profileId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "match_requests"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "profiles"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "jobId"
+                  ],
+                  "name": "match_requests_jobId_idx_623c8f77",
+                  "prefix": "match_requests_jobId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "profileId"
+                  ],
+                  "name": "match_requests_profileId_idx_d9cdfcaf",
+                  "prefix": "match_requests_profileId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "priority",
+                    "createdAt"
+                  ],
+                  "name": "match_requests_queue_1769ca81",
+                  "prefix": "match_requests_queue",
+                  "unique": false,
+                  "where": "\"failedAt\" IS NULL"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "kind",
+                    "target"
+                  ]
+                }
+              ]
+            },
             "match_reviews": {
               "checks": [
                 {
@@ -15822,6 +16327,15 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "factsInputVersion": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
                 },
                 "fieldSources": {
                   "codecId": "pg/jsonb@1",
@@ -19834,10 +20348,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5cf16ca712b86fd52704ee5bf1677daa1de928480b064d604428f607cc1eca1f"
+    "storageHash": "7859a21d4d12b49d13d394911ffee63a0233a06de52b0871c6c01c279be9ed7d"
   },
   "execution": {
-    "executionHash": "4b0f81dc278598611e2ad6923f43b5c69be748ea2eb26f39da7ae48b81254658",
+    "executionHash": "209c4ec6849116d1c774d83c512707969841c411fb8abbc65a2feb832024d23f",
     "mutations": {
       "defaults": [
         {
@@ -20207,6 +20721,32 @@
           },
           "ref": {
             "entry": "linkedin_search_splits",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "match_requests",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "match_requests",
             "field": "updatedAt",
             "namespace": "public"
           }
