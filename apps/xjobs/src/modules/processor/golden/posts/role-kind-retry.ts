@@ -38,7 +38,7 @@ export function missedChecks(score: PostScore): RoleKindCheckResult[] {
 export function readOf(
   score: PostScore,
   caseId: string,
-  read: 2 | 3,
+  read: 1 | 2 | 3,
 ): RoleKindRead {
   const check = score.roleFacts.find(
     (f) => f.roleKindCheck?.caseId === caseId,
