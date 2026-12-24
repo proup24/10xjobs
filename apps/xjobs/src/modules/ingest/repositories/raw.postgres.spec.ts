@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Channel } from 'src/common/enums';
 import type { DatabaseService } from 'src/database';
 import { seedJobMatch } from 'src/database/job-match.testing';
@@ -26,6 +26,8 @@ import linkedinPost from '../utils/fixtures/linkedin-post.json';
 import bebityJob from '../utils/fixtures/linkedin-job-bebity.json';
 import cheapJob from '../utils/fixtures/linkedin-job-cheap.json';
 import harvestJobs from '../utils/fixtures/linkedin-job-harvest.json';
+import { expectRowMerged } from './merge-check.testing';
+import { remerge } from './jobs.writer';
 import {
   linkJobSafely,
   PrismaRawStorageRepository,
@@ -979,6 +981,110 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
       });
     });
 
+    describe('writes only what changed', () => {
+      /** Both descriptions, random so Postgres stores them out of line. */
+      const description = () => {
+        const text = randomBytes(15000).toString('base64');
+        return { description: text, descriptionHtml: `<p>${text}</p>` };
+      };
+      /** The row's version, the out-of-line chunks of its descriptions, and its input counter. */
+      const stored = async (jobId: string) => {
+        const [row] = await db.query(
+          db.raw.sql`SELECT xmin::text AS xmin,
+              pg_column_toast_chunk_id("descriptionHtml")::text AS html,
+              pg_column_toast_chunk_id("descriptionText")::text AS text,
+              "factsInputVersion"::int AS version
+            FROM normalized_jobs WHERE id = ${jobId}::uuid`
+            .returnsRow({
+              xmin: 'pg/text@1',
+              html: 'pg/text@1',
+              text: 'pg/text@1',
+              version: 'pg/int4@1',
+            })
+            .build(),
+        );
+        return row!;
+      };
+
+      it('a sighting with the same content stores no description again', async () => {
+        const p = liJob('4483900001', description());
+        await save(p, t1);
+        const [{ id }] = await jobs();
+        const first = await stored(id);
+        expect(first.html).not.toBeNull();
+
+        await save(p, t2);
+
+        const second = await stored(id);
+        expect(second.html).toBe(first.html);
+        expect(second.text).toBe(first.text);
+        expect((await jobs())[0]!.lastSeenAt).toEqual(t2);
+        expect(second.version).toBe(first.version);
+        await expectRowMerged(db, id);
+      });
+
+      it('a sighting that moves nothing writes no row version', async () => {
+        const p = liJob('4483900001', description());
+        await save(p, t2);
+        const [{ id }] = await jobs();
+        const first = await stored(id);
+
+        await save(p, t2);
+
+        expect((await stored(id)).xmin).toBe(first.xmin);
+      });
+
+      it('a changed description is written and raises the input counter', async () => {
+        await save(liJob('4483900001', description()), t1);
+        const [{ id }] = await jobs();
+        const first = await stored(id);
+
+        await save(liJob('4483900001', description()), t2);
+
+        const second = await stored(id);
+        expect(second.html).not.toBe(first.html);
+        expect(Number(second.version)).toBe(Number(first.version) + 1);
+        await expectRowMerged(db, id);
+      });
+
+      it('a second remerge in the same transaction writes nothing', async () => {
+        await save(liJob('4483900001', description()), t1);
+        const [{ id }] = await jobs();
+        // A later sighting of the raw item, so the merge now differs from the row.
+        await db.execute(
+          db.raw
+            .sql`UPDATE raw_items SET "lastSeenAt" = ${t3.toISOString()}::timestamptz`
+            .affectedCount()
+            .build(),
+        );
+        await db.execute(
+          db.raw
+            .sql`UPDATE raw_item_versions SET "lastSeenAt" = ${t3.toISOString()}::timestamptz`
+            .affectedCount()
+            .build(),
+        );
+
+        await db.transaction(async (tx) => {
+          await remerge(tx, id);
+          const [mid] = await tx.query(
+            tx.raw
+              .sql`SELECT ctid::text AS xmin FROM normalized_jobs WHERE id = ${id}::uuid`
+              .returnsRow({ xmin: 'pg/text@1' })
+              .build(),
+          );
+          await remerge(tx, id);
+          const [end] = await tx.query(
+            tx.raw
+              .sql`SELECT ctid::text AS xmin FROM normalized_jobs WHERE id = ${id}::uuid`
+              .returnsRow({ xmin: 'pg/text@1' })
+              .build(),
+          );
+          expect(end!.xmin).toBe(mid!.xmin);
+        });
+        expect((await jobs())[0]!.lastSeenAt).toEqual(t3);
+      });
+    });
+
     it('re-merges the old job when a moved item leaves other sources behind', async () => {
       await save(liJob('4483900001', { location: 'Stays' }), t1);
       await save(liJob('4483900002', { location: 'Leaves' }), t2);
@@ -1009,6 +1115,8 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         processingStatus: 'pending',
         processingReason: 'new',
       });
+      await expectRowMerged(db, before.id);
+      await expectRowMerged(db, moved!.id);
     });
 
     it('splits a job whose sources now name different apply links', async () => {
@@ -1049,6 +1157,7 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         processingReason: 'new',
         currentExtractionId: null,
       });
+      await expectRowMerged(db, shared.id);
     });
 
     it('merges copies of one apply link posted under different titles', async () => {
@@ -1096,9 +1205,11 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
           .build(),
       );
       await new RenormalizeService({ db } as DatabaseService).run();
-      expect((await jobs()).map((j) => j.jobKey)).toEqual([
+      const rebuilt = await jobs();
+      expect(rebuilt.map((j) => j.jobKey)).toEqual([
         `url:https://sii.pl/en/job-ads/id/38247?sii_source=10`,
       ]);
+      await expectRowMerged(db, rebuilt[0]!.id);
     });
 
     it('writes nothing new when a batch is replayed', async () => {

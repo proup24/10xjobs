@@ -13,6 +13,7 @@ import {
   refolds,
   takesPending,
 } from './fold.writer';
+import { expectRowMerged } from './merge-check.testing';
 import {
   PrismaRawStorageRepository,
   type SaveItemInput,
@@ -644,6 +645,8 @@ describe.skipIf(!url)('role fold in PostgreSQL', () => {
       processingStatus: 'pending',
       processingReason: 'new',
     });
+    await expectRowMerged(db, canada.id);
+    await expectRowMerged(db, kenya.id);
   });
 
   it("a copy that no longer folds never touches the survivor's processing", async () => {
