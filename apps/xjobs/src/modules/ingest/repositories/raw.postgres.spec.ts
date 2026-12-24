@@ -1066,21 +1066,23 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         );
 
         await db.transaction(async (tx) => {
+          // xmin cannot change inside one transaction, so ctid (the row
+          // version's location) is the signal that no new version was written.
           await remerge(tx, id);
           const [mid] = await tx.query(
             tx.raw
-              .sql`SELECT ctid::text AS xmin FROM normalized_jobs WHERE id = ${id}::uuid`
-              .returnsRow({ xmin: 'pg/text@1' })
+              .sql`SELECT ctid::text AS ctid FROM normalized_jobs WHERE id = ${id}::uuid`
+              .returnsRow({ ctid: 'pg/text@1' })
               .build(),
           );
           await remerge(tx, id);
           const [end] = await tx.query(
             tx.raw
-              .sql`SELECT ctid::text AS xmin FROM normalized_jobs WHERE id = ${id}::uuid`
-              .returnsRow({ xmin: 'pg/text@1' })
+              .sql`SELECT ctid::text AS ctid FROM normalized_jobs WHERE id = ${id}::uuid`
+              .returnsRow({ ctid: 'pg/text@1' })
               .build(),
           );
-          expect(end!.xmin).toBe(mid!.xmin);
+          expect(end!.ctid).toBe(mid!.ctid);
         });
         expect((await jobs())[0]!.lastSeenAt).toEqual(t3);
       });
@@ -1945,11 +1947,13 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         it('an older observation with other details writes nothing', async () => {
           await save(harvest(), t2);
           const xmin = await companyRow();
+          const original = (await db.orm.public.Company.all())[0]!
+            .employeeCount;
           await save(another({ ...remoteCompany, employeeCount: 4242 }), t1);
           expect(await companyRow()).toBe(xmin);
-          expect(
-            (await db.orm.public.Company.all())[0]!.employeeCount,
-          ).not.toBe(4242);
+          expect((await db.orm.public.Company.all())[0]!.employeeCount).toBe(
+            original,
+          );
         });
 
         it('returns the id when the save writes nothing', async () => {
@@ -2001,6 +2005,82 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
           companies[0]!.id,
           companies[0]!.id,
         ]);
+      });
+
+      it('takes the id from a second read when a concurrent insert wins and the save writes nothing', async () => {
+        // Learn the company's normalized details from a first, plain save.
+        await save(harvest(), t1);
+        const [known] = await db.orm.public.Company.all();
+        const raceId = '99000001';
+        const details = {
+          linkedinId: raceId,
+          universalName: known!.universalName,
+          name: known!.name,
+          linkedinUrl: known!.linkedinUrl,
+          website: known!.website,
+          employeeCount: known!.employeeCount,
+          employeeCountMin: known!.employeeCountMin,
+          employeeCountMax: known!.employeeCountMax,
+          industries: known!.industries,
+          specialities: known!.specialities,
+          description: known!.description,
+          headquartersCountryCode: known!.headquartersCountryCode,
+        };
+        const other = '4488222997';
+        const later = new Date(t1.getTime() + 60 * 60 * 1000);
+        const [b2] = [await batch()];
+
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        let inserted!: () => void;
+        const insertedSignal = new Promise<void>(
+          (resolve) => (inserted = resolve),
+        );
+        // Transaction one inserts the company and stays open, uncommitted.
+        const first = db.transaction(async (tx) => {
+          const id = await upsertCompany(tx, details, t1);
+          inserted();
+          await gate;
+          return id;
+        });
+        await insertedSignal;
+        // Transaction two hits the conflict, waits on the uncommitted insert,
+        // then finds the row unchanged within a day and writes nothing.
+        const second = repo.saveItem(
+          input(
+            b2,
+            harvest({
+              id: other,
+              linkedinUrl: `https://www.linkedin.com/jobs/view/${other}/`,
+              company: { ...remoteCompany, id: raceId },
+            }),
+            later,
+          ),
+        );
+        // Wait until transaction two is blocked on a lock, then commit one.
+        for (let i = 0; ; i++) {
+          const [waiting] = await db.query(
+            db.raw.sql`SELECT count(*)::text AS n FROM pg_stat_activity
+                WHERE wait_event_type = 'Lock' AND datname = current_database()`
+              .returnsRow({ n: 'pg/text@1' })
+              .build(),
+          );
+          if (waiting!.n !== '0') break;
+          if (i > 200) throw new Error('the second save never waited');
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        release();
+        const [firstId] = await Promise.all([first, second]);
+
+        const raced = (await db.orm.public.Company.all()).filter(
+          (c) => c.linkedinId === raceId,
+        );
+        expect(raced).toHaveLength(1);
+        expect(raced[0]!.id).toBe(firstId);
+        // The skipped save wrote nothing: the seen time did not move.
+        expect(raced[0]!.lastSeenAt).toEqual(t1);
+        const racedJob = (await jobs()).find((j) => j.jobKey.endsWith(other));
+        expect(racedJob?.companyId).toBe(firstId);
       });
 
       it('keeps the job and its extraction when a re-key finds no job', async () => {
