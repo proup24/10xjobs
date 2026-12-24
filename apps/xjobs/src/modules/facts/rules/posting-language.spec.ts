@@ -13,6 +13,7 @@ import {
   LESVEXA_STORED,
   RENDERED_EN,
   RENDERED_FR,
+  VIETNAMESE_POST,
 } from './posting-language.fixtures.testing';
 
 const ENGLISH = [
@@ -54,6 +55,10 @@ const PORTUGUESE_SHORT = [
 /** French and English sentences alternating in one paragraph. */
 const ALTERNATING =
   'Nous recherchons un développeur backend senior. We are looking for a senior backend developer. Vous travaillerez sur notre plateforme de paiement en Java. You will work on our payment platform in Java. Nous offrons un salaire attractif et du télétravail. We offer an attractive salary and remote work options.';
+
+// franc scores this Danish sentence nob 1.000, dan 0.932: surely Bokmål by 0.068.
+const KUBERNETES_DA =
+  'Erfaring med Kubernetes, Terraform og cloudplatforme som AWS eller Azure er en fordel, men ikke et krav.';
 
 describe('detectPostingLanguages', () => {
   it('detects an English posting', () => {
@@ -195,10 +200,6 @@ describe('detectPostingLanguages', () => {
       confident: true,
     });
   });
-
-  // franc scores this Danish sentence nob 1.000, dan 0.932: surely Bokmål by 0.068.
-  const KUBERNETES_DA =
-    'Erfaring med Kubernetes, Terraform og cloudplatforme som AWS eller Azure er en fordel, men ikke et krav.';
 
   it.each([
     // A {da, nb} close call, under the share filter on its own.
@@ -342,4 +343,72 @@ describe('short non-prose lines', () => {
       });
     },
   );
+});
+
+/** Exactly 100 characters each, one sure piece. */
+const EN_100 =
+  'We are hiring a senior backend engineer who will build and run payment services with our small team.';
+const FR_100 =
+  'Nous recherchons un développeur backend senior pour rejoindre notre équipe de paiement à Casablanca.';
+const NOT_CONFIDENT = { codes: [], closeCalls: [], confident: false };
+const only = (code: string) => ({
+  codes: [code],
+  closeCalls: [],
+  confident: true,
+});
+
+describe('short texts', () => {
+  it('the Vietnamese post is Vietnamese', () => {
+    expect(detectPostingLanguages(VIETNAMESE_POST)).toEqual(only('vi'));
+  });
+
+  it('100 sure characters are enough', () => {
+    expect(EN_100).toHaveLength(100);
+    expect(FR_100).toHaveLength(100);
+    expect(detectPostingLanguages(EN_100)).toEqual(only('en'));
+    expect(detectPostingLanguages(FR_100)).toEqual(only('fr'));
+  });
+
+  it('99 are not', () => {
+    expect(detectPostingLanguages(EN_100.slice(0, -1))).toEqual(NOT_CONFIDENT);
+  });
+
+  it('99 sure characters in a longer text are not', () => {
+    expect(
+      detectPostingLanguages(EN_100.slice(0, -1) + '\nGo, Kafka, gRPC'),
+    ).toEqual(NOT_CONFIDENT);
+  });
+
+  it('two languages under 200 are not confident', () => {
+    expect(detectPostingLanguages(EN_100.slice(0, -1) + '\n' + FR_100)).toEqual(
+      NOT_CONFIDENT,
+    );
+  });
+
+  it('two languages at 200 are both kept', () => {
+    expect(detectPostingLanguages(EN_100 + '\n' + FR_100)).toEqual({
+      codes: ['en', 'fr'],
+      closeCalls: [],
+      confident: true,
+    });
+  });
+
+  it('a short text with a close call is not confident', () => {
+    expect(
+      detectPostingLanguages(
+        KUBERNETES_DA +
+          '\nVi søger en erfaren udvikler til vores team i København.',
+      ),
+    ).toEqual(NOT_CONFIDENT);
+  });
+
+  it.each([
+    'HIRING Senior Software Engineer I - RELX Vue.js + Node.js + Firebase Raleigh, US / Remote https://lnkd.in/gFGFJ9-8 vuejs vuejobs fullstack frontend',
+    'Hiring: OHana Entreprise - Full-Stack Developer, Node.js / React / Flutter Location: Remote - Worldwide https://lnkd.in/eNa8vZgm javascript reactjs nodejs vuejs jobs hiring',
+    'Fusemachines is hiring a remote Senior AI Agent Engineer Fusemachines remotework remotejob workfromhome Python LangGraph LangChain GoogleADK DistributedSystems PostgreSQL',
+  ])('short English posts never give another language (%#)', (post) => {
+    const r = detectPostingLanguages(post);
+    expect(r.codes.every((c) => c === 'en')).toBe(true);
+    expect(r.closeCalls).toEqual([]);
+  });
 });

@@ -16,10 +16,15 @@ export interface PostingLanguages {
 // FACTS_VERSION (facts/config/facts.config.ts) with it.
 
 /**
+ * From this many detected characters on, the shares decide which languages are kept. Below
+ * it, a text is given a language only when every sure sentence piece agrees on it.
+ */
+const MIN_TEXT = 200;
+/**
  * Below this many characters (of the text, and of its detected sentence pieces) nothing is
  * sure.
  */
-const MIN_TEXT = 200;
+const MIN_SHORT_TEXT = 100;
 /** A paragraph shorter than this is not detected (franc's `minLength`). */
 const MIN_PARAGRAPH = 50;
 /**
@@ -290,11 +295,13 @@ function callPiece(piece: string): Call {
  * detected characters, so a stray English line in a French posting does not count. A kept
  * sure language whose group shows any other member anywhere (franc reads some Danish
  * sentences as surely Bokmål) also gives that group's close call, so a speaker of the other
- * member is unknown rather than rejected. Not confident when the text, or the part of it
- * detected with confidence, is under 200 characters.
+ * member is unknown rather than rejected. With 100 to 199 detected characters the result is
+ * confident only when every sure piece agrees on one language and there is no close call.
+ * Not confident when the text, or the part of it detected with confidence, is under 100
+ * characters.
  */
 export function detectPostingLanguages(text: string): PostingLanguages {
-  if (text.trim().length < MIN_TEXT) return notConfident();
+  if (text.trim().length < MIN_SHORT_TEXT) return notConfident();
   const sure = new Map<string, number>();
   const close = new Map<string, { members: Set<string>; chars: number }>();
   let detected = 0;
@@ -314,7 +321,11 @@ export function detectPostingLanguages(text: string): PostingLanguages {
       close.set(key, entry);
     }
   }
-  if (detected < MIN_TEXT) return notConfident();
+  if (detected < MIN_TEXT) {
+    if (detected < MIN_SHORT_TEXT || close.size > 0 || sure.size !== 1)
+      return notConfident();
+    return { codes: [...sure.keys()], closeCalls: [], confident: true };
+  }
   const codes = [...sure]
     .filter(([, n]) => n / detected >= MIN_SHARE)
     .sort(([, a], [, b]) => b - a)
