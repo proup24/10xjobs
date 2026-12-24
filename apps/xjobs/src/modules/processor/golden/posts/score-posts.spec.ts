@@ -24,6 +24,7 @@ import {
 } from '../../testing/fakes';
 import { DESCRIPTION, generatorOutput } from '../../testing/generator-output';
 import type { PostGoldenCase, PostGoldenRole } from './golden-posts';
+import type { RoleKindRetry } from './role-kind-retry';
 import { POST_BARS, scorePost, summarizePosts } from './score-posts';
 
 const EXT = 'anthropic/claude-opus-5.5';
@@ -686,6 +687,80 @@ describe('the post eval', () => {
       pass: false,
     });
     expect(report.roleFacts.pass).toBe(false);
+  });
+
+  describe('role-kind retries', () => {
+    const misread = async (borderline = false, index = 0) => {
+      const got = await assembled('hiring', 'sure', [
+        role('Backend Engineer', 'jobs@acme.com'),
+      ]);
+      return scorePost(
+        {
+          ...goldenCase('hiring', [
+            labelRole('Backend Engineer', 'jobs@acme.com', {
+              facts: { roleKind: 'tech_lead' },
+              roleKindCheck: true,
+            }),
+          ]),
+          ...(borderline ? { borderline: true } : {}),
+        },
+        got,
+        { index },
+      );
+    };
+    const retry = (over: Partial<RoleKindRetry> = {}): RoleKindRetry => ({
+      index: 0,
+      caseId: '0:backend-engineer',
+      want: 'tech_lead',
+      reads: [],
+      notRun: false,
+      pass: true,
+      ...over,
+    });
+
+    it('passes a checked role whose first read missed when its retry passed', async () => {
+      const r = retry({ index: 20, caseId: '20:backend-engineer' });
+      const report = summarizePosts(
+        [...(await passingSet()), await misread(false, 20)],
+        [r],
+      );
+      expect(report.roleFacts.roleKindCheck).toEqual({
+        checked: 1,
+        failed: [],
+        pass: true,
+        retried: [r],
+      });
+      // The misread kind still counts against sureContradicted, so only
+      // the borderline test below reaches roleFacts.pass.
+    });
+
+    it('still fails it when its retry failed or did not run', async () => {
+      for (const over of [{ pass: false }, { pass: false, notRun: true }]) {
+        const report = summarizePosts([await misread()], [retry(over)]);
+        expect(report.roleFacts.roleKindCheck.failed).toHaveLength(1);
+        expect(report.roleFacts.roleKindCheck.retried).toHaveLength(1);
+        expect(report.roleFacts.pass).toBe(false);
+        expect(report.pass).toBe(false);
+      }
+    });
+
+    it('ignores a retry for a role that is not in the scores', async () => {
+      const report = summarizePosts(
+        [await misread()],
+        [retry({ caseId: '5:data-scientist' })],
+      );
+      expect(report.roleFacts.roleKindCheck.failed).toHaveLength(1);
+      expect(report.roleFacts.roleKindCheck.retried).toHaveLength(1);
+      expect(report.roleFacts.pass).toBe(false);
+    });
+
+    it("decides a borderline post's checked role with its retry", async () => {
+      const score = await misread(true);
+      expect(summarizePosts([score]).roleFacts.pass).toBe(false);
+      const report = summarizePosts([score], [retry()]);
+      expect(report.roleFacts.roleKindCheck.failed).toEqual([]);
+      expect(report.roleFacts.pass).toBe(true);
+    });
   });
 
   it('reports no place hints', async () => {

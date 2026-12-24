@@ -34,6 +34,7 @@ import {
   postRunPasses,
   subsetRunOk,
 } from './run-posts';
+import { summarizePosts } from './score-posts';
 
 const EXT = 'anthropic/claude-opus-5.5';
 const config: ProcessorConfig = {
@@ -567,6 +568,17 @@ describe('role-kind retries', () => {
     expect(result.notRun).toEqual([1, 2]);
     expect(result.retries[0]).toMatchObject({ notRun: true, pass: false });
     expect(result.limitStop?.reason).toBe('usage_limit');
+  });
+
+  it('fails the run when a retry was stopped', async () => {
+    const limit = () => new UsageLimitError('claude usage limit reached', null);
+    const s = stub({ 0: ['tech_lead', limit()] });
+    const r = await runRetries(s.pipeline, [hiringCase('1')]);
+    const report = summarizePosts(r.scores, r.retries);
+
+    expect(report.roleFacts.roleKindCheck.failed).toHaveLength(1);
+    expect(report.roleFacts.pass).toBe(false);
+    expect(postRunPasses(report, r)).toBe(false);
   });
 
   it('retries a transient failure inside a retry read', async () => {
