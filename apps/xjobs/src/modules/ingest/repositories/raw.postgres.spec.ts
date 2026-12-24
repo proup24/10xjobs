@@ -2021,14 +2021,14 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
           employeeCount: known!.employeeCount,
           employeeCountMin: known!.employeeCountMin,
           employeeCountMax: known!.employeeCountMax,
-          industries: known!.industries,
-          specialities: known!.specialities,
+          industries: [...known!.industries],
+          specialities: [...known!.specialities],
           description: known!.description,
           headquartersCountryCode: known!.headquartersCountryCode,
         };
         const other = '4488222997';
         const later = new Date(t1.getTime() + 60 * 60 * 1000);
-        const [b2] = [await batch()];
+        const b2 = await batch();
 
         let release!: () => void;
         const gate = new Promise<void>((resolve) => (release = resolve));
@@ -2043,34 +2043,42 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
           await gate;
           return id;
         });
-        await insertedSignal;
-        // Transaction two hits the conflict, waits on the uncommitted insert,
-        // then finds the row unchanged within a day and writes nothing.
-        const second = repo.saveItem(
-          input(
-            b2,
-            harvest({
-              id: other,
-              linkedinUrl: `https://www.linkedin.com/jobs/view/${other}/`,
-              company: { ...remoteCompany, id: raceId },
-            }),
-            later,
-          ),
-        );
-        // Wait until transaction two is blocked on a lock, then commit one.
-        for (let i = 0; ; i++) {
-          const [waiting] = await db.query(
-            db.raw.sql`SELECT count(*)::text AS n FROM pg_stat_activity
-                WHERE wait_event_type = 'Lock' AND datname = current_database()`
-              .returnsRow({ n: 'pg/text@1' })
-              .build(),
+        let second: Promise<unknown> = Promise.resolve();
+        let firstId = '';
+        try {
+          await Promise.race([insertedSignal, first]);
+          // Transaction two hits the conflict, waits on the uncommitted insert,
+          // then finds the row unchanged within a day and writes nothing.
+          second = repo.saveItem(
+            input(
+              b2,
+              harvest({
+                id: other,
+                linkedinUrl: `https://www.linkedin.com/jobs/view/${other}/`,
+                company: { ...remoteCompany, id: raceId },
+              }),
+              later,
+            ),
           );
-          if (waiting!.n !== '0') break;
-          if (i > 200) throw new Error('the second save never waited');
-          await new Promise((resolve) => setTimeout(resolve, 25));
+          // Wait until transaction two is blocked on a lock, then commit one.
+          for (let i = 0; ; i++) {
+            const [waiting] = await db.query(
+              db.raw.sql`SELECT count(*)::text AS n FROM pg_stat_activity
+                  WHERE wait_event_type = 'Lock' AND datname = current_database()
+                    AND query ILIKE '%INSERT INTO companies%'`
+                .returnsRow({ n: 'pg/text@1' })
+                .build(),
+            );
+            if (waiting!.n !== '0') break;
+            if (i > 200) throw new Error('the second save never waited');
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          release();
+          firstId = (await Promise.all([first, second]))[0];
+        } finally {
+          release();
+          await Promise.allSettled([first, second]);
         }
-        release();
-        const [firstId] = await Promise.all([first, second]);
 
         const raced = (await db.orm.public.Company.all()).filter(
           (c) => c.linkedinId === raceId,
