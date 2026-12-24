@@ -66,3 +66,35 @@ Stop re-testing every job in the window every run. Test only jobs whose facts, e
 ## Suggested path
 
 Brainstorm all three together, because 2 and 3 change the same query and 1 sets how often it runs. Part 1 is a one-line change that could ship first as a stopgap while 2 and 3 are specced.
+
+## Rollout
+
+The design ships as three PRs, each merged and checked before the next one is planned. PR 3 removes the old sweep only after five weekdays in a row with no misses.
+
+| PR                                                         | What it does                                                           | State                                                          |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------- |
+| PR 1 ([#279](https://github.com/proup24/10xjobs/pull/279)) | Notices the changes: input counter, `match_requests`, `db:match-check` | Live on dev since 2026-12-24 12:38 UTC; weekday checks pending |
+| PR 2                                                       | The worker reads `match_requests`; the 60 s sweep stops                | Plan not written; waits for the PR 1 results                   |
+| PR 3                                                       | Removes the old sweep and the scheduled checks                         | Waits for five clean weekdays after PR 2                       |
+
+### PR 1 checks
+
+| Check                                                                                  | Pass                                                                           | Result                                   |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
+| **Counters saved before the merge.**                                                   | In the PR body.                                                                | Done 2026-12-24 10:51:39 UTC             |
+| **Migration.** `match_requests`, its triggers, `factsInputVersion` and `inputVersion`. | All exist.                                                                     | Done 2026-12-24                          |
+| **Lines by reason**, by `updatedAt` for the day.                                       | `job_ready`, `job_changed` and `post_changed` are all present.                 | Pending                                  |
+| **Noise.** Sum of `factsInputVersion` at two times a day apart.                        | Rises by hundreds a day, not thousands. If higher, check folded jobs first.    | Pending                                  |
+| **Sweep `DELETE`**, in the worker log.                                                 | `deleted: 0`.                                                                  | Pending; needs server access (owner)     |
+| **Ingest time.** Mean time of the ingest `UPDATE normalized_jobs`.                     | Within 20% of before.                                                          | Pending; now measured together with #280 |
+| **Deadlocks**, in the ingest and match logs.                                           | None that ran out of retries.                                                  | Pending; needs server access (owner)     |
+| **Recompute.** `db:match-check -- --recompute 500`.                                    | Every difference is explained; no unexplained `facts` difference on a listing. | Pending; needs the owner's OK            |
+| **Reads.** Pages read a day by `listStaleJobs`.                                        | Lower than before; record both numbers.                                        | Pending                                  |
+| **By hand.** Edit a profile, then block and unblock an author, twice.                  | Each writes its lines; the second time raises `seq` and adds no line.          | Pending (owner)                          |
+
+- **Earliest run:** after Friday 2026-12-25, the first full weekday. It is a holiday, so a low job count that day says little; repeat the daily totals on Monday 2026-12-28.
+- **Overlap with [data optimization slice 01](../data-optimization/01-ingest-writes-only-changes.md):** its PR A ([#280](https://github.com/proup24/10xjobs/pull/280)) merged on 2026-12-24 at 13:35 UTC. No full weekday will show PR 1 alone, so a change in ingest time can't be put down to one of the two. #280 also writes new shapes of the ingest `UPDATE`: group them, instead of following the two query ids saved in #279.
+
+### Results
+
+None yet.
