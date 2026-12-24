@@ -1,0 +1,9 @@
+{
+  "from": "5cf16ca712b86fd52704ee5bf1677daa1de928480b064d604428f607cc1eca1f",
+  "to": "7859a21d4d12b49d13d394911ffee63a0233a06de52b0871c6c01c279be9ed7d",
+  "providedInvariants": [
+    "match-requests"
+  ],
+  "createdAt": "2026-12-24T08:50:47.132Z",
+  "migrationHash": "b325b2994d8fa71fe6c5903546756035ebdbb4c4ce3c85bbaf652ae1cb64c03b"
+}
