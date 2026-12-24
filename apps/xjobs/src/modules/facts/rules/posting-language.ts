@@ -41,6 +41,12 @@ const MIN_SHARE = 0.25;
  * out before they vote, see isShortNonProse).
  */
 const MIN_MARGIN = 0.06;
+/**
+ * In a text under MIN_TEXT detected characters a single misread piece decides alone, so only
+ * pieces leading every rival (close relatives too) by this much count towards
+ * MIN_SHORT_TEXT. franc reads some short English recruiter lines as French by 0.06 to 0.08.
+ */
+const MIN_SHORT_MARGIN = 0.1;
 
 /**
  * franc's ISO 639-3 codes to the ISO 639-1 codes of the `languages` vocabulary
@@ -184,6 +190,11 @@ const NEVER_SURE_GROUPS: string[][] = [
   ['hr', 'sr', 'bs'],
 ];
 const NEVER_SURE = new Set(NEVER_SURE_GROUPS.flat());
+/**
+ * Never sure in a text under MIN_TEXT detected characters: franc reads some Danish sentences
+ * as surely Bokmål, and a short text rarely has a second piece to show the doubt.
+ */
+const NEVER_SURE_SHORT = new Set(['da', 'nb', 'nn']);
 
 const notConfident = (): PostingLanguages => ({
   codes: [],
@@ -259,7 +270,11 @@ export function sentencePieces(paragraph: string): string[] {
   return pieces;
 }
 
-type Call = { sure: string } | { group: string[]; members: string[] } | null;
+/** `lead`: how far a sure winner scores above its nearest rival. */
+type Call =
+  | { sure: string; lead: number }
+  | { group: string[]; members: string[] }
+  | null;
 
 /** One piece's call: a sure language, a close call within a group, or null when unsure. */
 function callPiece(piece: string): Call {
@@ -285,7 +300,8 @@ function callPiece(piece: string): Call {
   const near = scores
     .filter(([c, s]) => group.includes(c) && top - s < MIN_MARGIN)
     .map(([c]) => c);
-  if (near.length === 1) return { sure: winner };
+  if (near.length === 1)
+    return { sure: winner, lead: top - (scores[1]?.[1] ?? 0) };
   return { group, members: [...near].sort() };
 }
 
@@ -296,7 +312,8 @@ function callPiece(piece: string): Call {
  * sure language whose group shows any other member anywhere (franc reads some Danish
  * sentences as surely Bokmål) also gives that group's close call, so a speaker of the other
  * member is unknown rather than rejected. With 100 to 199 detected characters the result is
- * confident only when every sure piece agrees on one language and there is no close call.
+ * confident only when every sure piece agrees on one language, there is no close call, at
+ * least 100 of those characters lead by MIN_SHORT_MARGIN, and it is not Danish or Norwegian.
  * Not confident when the text, or the part of it detected with confidence, is under 100
  * characters.
  */
@@ -305,12 +322,15 @@ export function detectPostingLanguages(text: string): PostingLanguages {
   const sure = new Map<string, number>();
   const close = new Map<string, { members: Set<string>; chars: number }>();
   let detected = 0;
+  /** Characters of the sure pieces that lead by MIN_SHORT_MARGIN. */
+  let clear = 0;
   for (const paragraph of paragraphs(text)) {
     for (const piece of sentencePieces(paragraph)) {
       const call = callPiece(piece);
       if (call === null) continue;
       detected += piece.length;
       if ('sure' in call) {
+        if (call.lead >= MIN_SHORT_MARGIN) clear += piece.length;
         sure.set(call.sure, (sure.get(call.sure) ?? 0) + piece.length);
         continue;
       }
@@ -322,9 +342,15 @@ export function detectPostingLanguages(text: string): PostingLanguages {
     }
   }
   if (detected < MIN_TEXT) {
-    if (detected < MIN_SHORT_TEXT || close.size > 0 || sure.size !== 1)
+    const [code] = sure.keys();
+    if (
+      clear < MIN_SHORT_TEXT ||
+      close.size > 0 ||
+      sure.size !== 1 ||
+      NEVER_SURE_SHORT.has(code)
+    )
       return notConfident();
-    return { codes: [...sure.keys()], closeCalls: [], confident: true };
+    return { codes: [code], closeCalls: [], confident: true };
   }
   const codes = [...sure]
     .filter(([, n]) => n / detected >= MIN_SHARE)

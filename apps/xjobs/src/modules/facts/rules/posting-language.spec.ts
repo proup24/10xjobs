@@ -402,6 +402,23 @@ describe('short texts', () => {
     ).toEqual(NOT_CONFIDENT);
   });
 
+  // franc reads these as French by 0.06 to 0.08.
+  it.each([
+    'Urgent requirement: Senior Java Developer, Hyderabad / Bangalore / Pune / Chennai, 5-8 yrs exp, immediate joiners preferred, 25 LPA max',
+    'Immediate requirement: Senior React Developer, 5+ yrs experience, remote, contract position, interested candidates please comment or DM',
+  ])('a short text with a narrow lead is not confident (%#)', (post) => {
+    expect(detectPostingLanguages(post)).toEqual(NOT_CONFIDENT);
+  });
+
+  // The first is Danish read as Bokmål by 0.068; the others lead by more than 0.10.
+  it.each([
+    KUBERNETES_DA,
+    'Vi søger en dygtig udvikler, der har lyst til at arbejde med vores kunder og være med til at bygge nye løsninger hver dag.',
+    'Me ser etter ein dyktig utviklar som har lyst til å arbeide tett med kundane våre og vere med på å byggje nye løysingar.',
+  ])('a short text is never surely Danish or Norwegian (%#)', (post) => {
+    expect(detectPostingLanguages(post)).toEqual(NOT_CONFIDENT);
+  });
+
   it.each([
     'HIRING Senior Software Engineer I - RELX Vue.js + Node.js + Firebase Raleigh, US / Remote https://lnkd.in/gFGFJ9-8 vuejs vuejobs fullstack frontend',
     'Hiring: OHana Entreprise - Full-Stack Developer, Node.js / React / Flutter Location: Remote - Worldwide https://lnkd.in/eNa8vZgm javascript reactjs nodejs vuejs jobs hiring',

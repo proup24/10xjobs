@@ -1,6 +1,6 @@
 # Posting language on short posts
 
-Status: approved by the owner on 2026-12-24.
+Status: approved by the owner on 2026-12-24; the short-text rule was made stricter with the owner the same day, after the code review.
 
 ## Why
 
@@ -38,15 +38,18 @@ Anti-goal: rejecting a post in a language the user speaks because a short text w
 
 All in `detectPostingLanguages` (`apps/xjobs/src/modules/facts/rules/posting-language.ts`). How pieces are split and judged does not change.
 
-| Sure or close-call characters | Result                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| 200 or more                   | as today                                                                                          |
-| 100 to 199                    | confident only when there is exactly one sure language and no close call; otherwise not confident |
-| under 100                     | not confident                                                                                     |
+| Sure or close-call characters | Result                                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 200 or more                   | as today                                                                                                                |
+| 100 to 199                    | confident only when there is exactly one sure language, no close call and a clear lead (below); otherwise not confident |
+| under 100                     | not confident                                                                                                           |
 
 - The early exit on the whole text's length drops from 200 to 100 characters too.
 - Pieces the detector is unsure of are ignored, as today. They do not block the short result.
 - Any close call (Danish or Norwegian, Croatian or Serbian) keeps a short post not confident.
+- **Clear lead (100 to 199 only):** at least 100 characters must sit in pieces whose language scores 0.10 or more above every rival (0.06 is enough in longer texts). Two short English recruiter posts in the review read as French by 0.06 to 0.08. A sure piece with a smaller lead does not count towards the 100, but still blocks the result when it names another language.
+- **Danish and Norwegian** are never sure at 100 to 199: one Danish sentence reads as surely Bokmål.
+- Known limit: a short English post that is mostly a list of Indian cities can still read as French (lead over 0.12). The merge gate shows whether real posts do.
 - `FACTS_VERSION` goes up by one from its value at build time (16 today). `MATCHER_VERSION` stays: its rule is unchanged.
 - The posting-language paragraph in the matcher README and the detector's comments describe the new rule.
 
