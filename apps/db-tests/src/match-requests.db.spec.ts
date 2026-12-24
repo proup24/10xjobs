@@ -2,21 +2,38 @@ import {
   JOB_FACT_INPUT_COLUMNS,
   MATCH_WINDOW_DAYS,
 } from '@xjobs/database/matches';
+import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { admin } from './support/admin.js';
 import {
   cleanupDetailedJobs,
+  postDetail,
+  publishProfile,
   seedDetailedJob,
+  seedPost,
+  seedPostRole,
+  seedProfile,
+  seedSkill,
   type SeededJob,
 } from './support/fixtures.js';
 import { withCatalog } from './support/pg.js';
+import {
+  cleanupTestUsers,
+  createTestUser,
+  type TestUser,
+} from './support/test-users.js';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const ago = (ms: number) => new Date(Date.now() - ms);
 const ahead = (ms: number) => new Date(Date.now() + ms);
 
-afterAll(cleanupDetailedJobs);
+// Users first: their rows point at the seeded jobs.
+afterAll(async () => {
+  await cleanupTestUsers();
+  await cleanupDetailedJobs();
+});
 
 /** Updates a job as the catalog role; jsonb values go in as text. */
 async function update(
@@ -121,6 +138,8 @@ describe('the job input counter and its match request', () => {
     await set(jobId, {
       lastSeenAt: new Date(),
       updatedAt: new Date(),
+      title: 'Senior Backend Engineer',
+      companyName: 'Acme Inc',
       applicantCount: 42,
       postedAt: ago(HOUR),
       expiresAt: ahead(2 * DAY),
@@ -275,6 +294,8 @@ describe('the job input counter and its match request', () => {
       'last seen 8 days ago',
       { firstSeenAt: ago(8 * DAY), lastSeenAt: ago(8 * DAY) },
     ],
+    ['a post', { kind: 'post' }],
+    ['without an extraction', { currentExtractionId: null }],
   ])('a job outside the set (%s) writes no line', async (_, outside) => {
     const { jobId } = await seedMatchableJob();
     await set(jobId, outside);
@@ -284,6 +305,38 @@ describe('the job input counter and its match request', () => {
 
     expect(await counterOf(jobId)).toBe(before + 1);
     expect(await linesOf(jobId)).toEqual([]);
+  });
+
+  it('a post role in the set writes a line', async () => {
+    const post = await seedPost({ verdict: 'hiring' });
+    const role = await seedPostRole(post, 'backend');
+    await set(role.jobId, { currentExtractionId: role.extractionId });
+    await clearLines(role.jobId);
+
+    await set(role.jobId, { location: 'Lyon, France' });
+
+    expect(await linesOf(role.jobId)).toEqual([line('job_changed')]);
+  });
+
+  it('a scalar entry in places is compared as it is', async () => {
+    const { jobId } = await seedMatchableJob();
+    const entry = { countryCode: 'FR', postedAt: '2026-11-01T00:00:00Z' };
+    await set(jobId, { places: JSON.stringify(['Paris', entry]) });
+    await clearLines(jobId);
+    const before = await counterOf(jobId);
+
+    await set(jobId, {
+      places: JSON.stringify([
+        'Paris',
+        { ...entry, postedAt: '2026-11-02T00:00:00Z' },
+      ]),
+    });
+    expect(await counterOf(jobId)).toBe(before);
+    expect(await linesOf(jobId)).toEqual([]);
+
+    await set(jobId, { places: JSON.stringify(['Lyon', entry]) });
+    expect(await counterOf(jobId)).toBe(before + 1);
+    expect(await linesOf(jobId)).toEqual([line('job_changed')]);
   });
 
   it('several updates in one transaction leave one line', async () => {
@@ -406,5 +459,309 @@ describe('request_match', () => {
         force: true,
       }),
     ]);
+  });
+});
+
+const clearAll = (targets: string[]) =>
+  withCatalog((client) =>
+    client.query(`DELETE FROM public.match_requests WHERE target = ANY ($1)`, [
+      targets,
+    ]),
+  );
+
+/** The lines of the targets, `profile` before `searches`. */
+const linesFor = (...targets: string[]) =>
+  withCatalog(async (client) => {
+    const { rows } = await client.query(
+      `SELECT * FROM public.match_requests WHERE target = ANY ($1)
+        ORDER BY array_position($1::text[], target), kind`,
+      [targets],
+    );
+    return rows;
+  });
+
+const asked = (kind: string, target: string, reason?: string) =>
+  expect.objectContaining({
+    kind,
+    target,
+    profileId: target,
+    priority: 0,
+    force: false,
+    ...(reason === undefined ? {} : { reason }),
+  });
+
+const both = (profileId: string, reason?: string) => [
+  asked('profile', profileId, reason),
+  asked('searches', profileId, reason),
+];
+
+async function ok(write: PromiseLike<{ error: unknown }>): Promise<void> {
+  expect((await write).error).toBeNull();
+}
+
+/** A user with two published profiles and a draft, one skill each, and no lines yet. */
+async function seedOwner() {
+  const user = await createTestUser();
+  const ids: string[] = [];
+  const skills: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const id = await seedProfile(user.id);
+    skills.push(await seedSkill(user.id, id));
+    ids.push(id);
+  }
+  const [first, second, draft] = ids as [string, string, string];
+  await publishProfile(first);
+  await publishProfile(second);
+  await clearAll(ids);
+  return { user, first, second, draft, skills };
+}
+
+/** A save through the web app's client, which cannot touch match_requests. */
+const saveProfile = (
+  user: TestUser,
+  profileId: string,
+  values: Record<string, unknown>,
+) => ok(user.client.from('profiles').update(values).eq('id', profileId));
+
+const saveUser = (user: TestUser, values: Record<string, unknown>) =>
+  ok(user.client.from('users').update(values).eq('id', user.id));
+
+describe('match requests for profile and user changes', () => {
+  it("a user's own edit of a published profile writes profile and searches", async () => {
+    const { user, first, second, draft } = await seedOwner();
+
+    await saveProfile(user, first, { yearsOfExperience: 11 });
+
+    expect(await linesFor(first, second, draft)).toEqual(
+      both(first, 'profile_changed'),
+    );
+  });
+
+  it.each<[string, (o: Awaited<ReturnType<typeof seedOwner>>) => unknown]>([
+    [
+      'a residence country',
+      ({ user }) => saveUser(user, { residenceCountry: 'ES' }),
+    ],
+    [
+      'a sponsorship answer',
+      ({ user }) => saveUser(user, { acceptsSponsorship: true }),
+    ],
+    [
+      'a work authorization',
+      ({ user }) =>
+        ok(
+          user.client.from('work_authorizations').insert({
+            id: randomUUID(),
+            userId: user.id,
+            kind: 'work-permit',
+            place: 'FR',
+          }),
+        ),
+    ],
+  ])('%s writes both for every published profile', async (_, change) => {
+    const owner = await seedOwner();
+    const { first, second, draft } = owner;
+
+    await change(owner);
+
+    expect(await linesFor(first, second, draft)).toEqual([
+      ...both(first),
+      ...both(second),
+    ]);
+  });
+
+  it('a skill change writes both for its profile', async () => {
+    const { user, first, second, draft, skills } = await seedOwner();
+
+    await ok(
+      user.client
+        .from('profile_skills')
+        .update({ isMain: false })
+        .eq('id', skills[0] as string),
+    );
+
+    expect(await linesFor(first, second, draft)).toEqual(
+      both(first, 'profile_changed'),
+    );
+  });
+
+  it('a draft edit writes nothing', async () => {
+    const { user, draft } = await seedOwner();
+
+    await saveProfile(user, draft, { yearsOfExperience: 11 });
+
+    expect(await linesFor(draft)).toEqual([]);
+  });
+
+  it('publishing writes both', async () => {
+    const { draft } = await seedOwner();
+
+    await publishProfile(draft);
+
+    expect(await linesFor(draft)).toEqual(both(draft, 'profile_published'));
+  });
+
+  it('a profile inserted as published writes both', async () => {
+    const user = await createTestUser();
+
+    const id = await seedProfile(user.id, {
+      state: 'published',
+      publishedAt: new Date().toISOString(),
+    });
+
+    expect(await linesFor(id)).toEqual(both(id, 'profile_published'));
+  });
+
+  it('blocking and unblocking an author writes profile only', async () => {
+    const { user, first, second, draft } = await seedOwner();
+    const authorKey = `profile:${randomUUID()}`;
+    const profileOnly = [
+      asked('profile', first, 'eligibility_changed'),
+      asked('profile', second, 'eligibility_changed'),
+    ];
+
+    await ok(
+      user.client
+        .from('blocked_authors')
+        .insert({ id: randomUUID(), userId: user.id, authorKey }),
+    );
+    expect(await linesFor(first, second, draft)).toEqual(profileOnly);
+
+    await clearAll([first, second]);
+    await ok(
+      user.client.from('blocked_authors').delete().eq('authorKey', authorKey),
+    );
+    expect(await linesFor(first, second, draft)).toEqual(profileOnly);
+  });
+
+  it("another user's profile gets nothing", async () => {
+    const { user, first } = await seedOwner();
+    const other = await seedOwner();
+
+    await saveProfile(user, first, { yearsOfExperience: 11 });
+    await saveUser(user, { residenceCountry: 'ES' });
+
+    expect(await linesFor(other.first, other.second)).toEqual([]);
+  });
+
+  // The engine writes searchesVersion and the switches; users have no grant on them.
+  const engine = (profileId: string, values: Record<string, unknown>) =>
+    ok(admin().from('profiles').update(values).eq('id', profileId));
+
+  const versionOf = async (profileId: string): Promise<number> => {
+    const { data, error } = await admin()
+      .from('profiles')
+      .select('matchVersion')
+      .eq('id', profileId)
+      .single();
+    expect(error).toBeNull();
+    return (data as { matchVersion: number }).matchVersion;
+  };
+
+  it('searches falling behind writes searches', async () => {
+    const { user, first } = await seedOwner();
+    await saveProfile(user, first, { yearsOfExperience: 11 });
+    const version = await versionOf(first);
+    await engine(first, { searchesVersion: version });
+
+    for (const searchesVersion of [version - 1, null]) {
+      await clearAll([first]);
+      await engine(first, { searchesVersion });
+      expect(await linesFor(first)).toEqual([
+        asked('searches', first, 'searches_behind'),
+      ]);
+    }
+  });
+
+  it('searches catching up, and a switch change on a current profile, write nothing', async () => {
+    const { user, first } = await seedOwner();
+    await saveProfile(user, first, { yearsOfExperience: 11 });
+    await clearAll([first]);
+
+    await engine(first, { searchesVersion: await versionOf(first) });
+    await engine(first, { postSearch: true });
+
+    expect(await linesFor(first)).toEqual([]);
+  });
+
+  it('a user with published profiles can still be deleted', async () => {
+    const { user } = await seedOwner();
+    await ok(
+      user.client.from('work_authorizations').insert({
+        id: randomUUID(),
+        userId: user.id,
+        kind: 'work-permit',
+        place: 'FR',
+      }),
+    );
+
+    await ok(admin().auth.admin.deleteUser(user.id));
+  });
+});
+
+describe('match requests for a post’s roles', () => {
+  const source = postDetail({ authorKey: 'profile:someone' });
+  const other = postDetail({ authorKey: 'company:acme' });
+  const sourcesOf = (...sources: object[]) => ({
+    postSources: JSON.stringify({ sources }),
+  });
+
+  /** A processed post with two roles in the set and an archived one, and no lines yet. */
+  async function seedRoles() {
+    const post = await seedPost({ verdict: 'hiring', sources: [source] });
+    const roles: SeededJob[] = [];
+    for (const key of ['backend', 'frontend', 'gone']) {
+      const role = await seedPostRole(post, key);
+      await set(role.jobId, { currentExtractionId: role.extractionId });
+      roles.push(role);
+    }
+    const [a, b, gone] = roles.map((r) => r.jobId) as [string, string, string];
+    await set(gone, { processingStatus: 'archived' });
+    const all = [a, b, gone];
+    await clearAll(all);
+    return { post, inSet: [a, b], all };
+  }
+
+  const forced = (jobId: string) =>
+    expect.objectContaining({
+      kind: 'job',
+      jobId,
+      reason: 'post_changed',
+      force: true,
+      priority: 0,
+      seq: 1,
+    });
+
+  it('a post finishing forces its roles', async () => {
+    const { post, inSet, all } = await seedRoles();
+    await set(post.jobId, { processingStatus: 'processing' });
+    expect(await linesFor(...all)).toEqual([]);
+
+    await set(post.jobId, { processingStatus: 'processed' });
+
+    expect(await linesFor(...all)).toEqual(inSet.map(forced));
+  });
+
+  it('a new extraction on a processed post forces its roles', async () => {
+    const { post, inSet, all } = await seedRoles();
+    const another = await seedPost({ verdict: 'hiring' });
+
+    await set(post.jobId, { currentExtractionId: another.extractionId });
+
+    expect(await linesFor(...all)).toEqual(inSet.map(forced));
+  });
+
+  it('a new author on a post forces its roles; new like counts do not', async () => {
+    const { post, inSet, all } = await seedRoles();
+    await set(post.jobId, sourcesOf(source, other));
+    expect(await linesFor(...all)).toEqual(inSet.map(forced));
+    await clearAll(all);
+
+    await set(
+      post.jobId,
+      sourcesOf({ ...other, likes: 12 }, { ...source, likes: 3 }),
+    );
+
+    expect(await linesFor(...all)).toEqual([]);
   });
 });
