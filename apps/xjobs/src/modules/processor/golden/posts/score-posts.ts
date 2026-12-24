@@ -184,13 +184,15 @@ function roleCase(id: string, role: PostGoldenRole): GoldenCase {
 
 /**
  * Scores one post case. Roles are paired by role key (`roleKeys` of the
- * labelled titles, the document's `roleKey`s) with `pairRoles`. A labelled role with no extracted pair counts as an extracted
- * null email, an extracted role with no label as a labelled null email, so a
- * missing labelled email or an extra extracted one is a miss. On a reviewed
- * hiring case, a different role count is an email miss too. A pair whose keys
- * differ is a warning (titles vary), and its facts are still scored. Role
- * facts are scored only on reviewed labelled roles with a pair. A failed generation
- * extracts nothing: not kept, and a miss on any labelled email.
+ * labelled titles, the document's `roleKey`s) with `pairRoles`. On a labelled
+ * hiring case, emails are scored by address (`emailMisses`). A pair whose two
+ * addresses differ is wrong. A labelled address on no extracted role is lost.
+ * An extracted address on no labelled role is new. An extra or split role with
+ * no address, or with a labelled one, is not a miss. On a reviewed case, a
+ * different role count is only a warning. A pair whose keys differ is a
+ * warning too (titles vary), and its facts are still scored. Role facts are
+ * scored only on reviewed labelled roles with a pair. A failed generation
+ * extracts nothing: it is not kept, and every labelled address is lost.
  */
 export function scorePost(
   c: PostGoldenCase,
