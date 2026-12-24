@@ -1,6 +1,6 @@
 # Posting language on short posts
 
-Status: draft, waiting for the owner's approval.
+Status: approved by the owner on 2026-12-24.
 
 ## Why
 
