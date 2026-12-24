@@ -1,6 +1,6 @@
 # Blocking an author times out
 
-Date: 2026-12-24. Status: **approach picked by the owner; this document awaits the owner's approval.** Short design (small change, one PR). It fixes the triggers of [block author labels](2026-12-04-block-author-labels-design.md) (#220).
+Date: 2026-12-24. Status: **approved by the owner on 2026-12-24.** Plan: [block author timeout](../plans/2026-12-24-block-author-timeout.md). Short design (small change, one PR). It fixes the triggers of [block author labels](2026-12-04-block-author-labels-design.md) (#220).
 
 Marks: **(owner)** is a decision the owner made; **(my call)** is one the owner can still change.
 
