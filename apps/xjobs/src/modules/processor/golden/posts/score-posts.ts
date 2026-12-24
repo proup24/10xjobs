@@ -452,7 +452,10 @@ function barsOf(
  * hiring, so an unreviewed role, or a hiring case with no roles, fails those.
  * A not-hiring or junk case whose generation failed also blocks wrongSends.
  * A checked role whose first read missed fails unless its retry (same
- * caseId) passed; a retry that was not run leaves it failed.
+ * caseId) passed; a retry that was not run leaves it failed. A role cleared
+ * by its retries still has its first-read misread counted in `sureContradicted`
+ * and the other fact bars, because only first reads count toward every other
+ * bar; its failure line stays, marked "(cleared by retries)".
  */
 export function summarizePosts(
   scores: PostScore[],
@@ -522,6 +525,14 @@ export function summarizePosts(
       roleBlocked.length === 0,
   };
 
+  const markCleared = (list: PostFailure[]): PostFailure[] =>
+    list.map((f) =>
+      f.bar === 'roleFacts' &&
+      [...cleared].some((id) => f.reason.startsWith(`${id} roleKind:`))
+        ? { ...f, reason: `${f.reason} (cleared by retries)` }
+        : f,
+    );
+
   const perPost = (pick: (s: PostScore) => number): number =>
     scores.length === 0
       ? 0
@@ -536,16 +547,20 @@ export function summarizePosts(
     roleFacts,
     generatorCallsPerPost: perPost((s) => s.generatorCalls),
     costPerPost: perPost((s) => s.costUsd),
-    failures: scores.flatMap((s) =>
-      failuresOf(s).filter(
-        (f) => !(s.borderline && BORDERLINE_BARS.includes(f.bar)),
+    failures: markCleared(
+      scores.flatMap((s) =>
+        failuresOf(s).filter(
+          (f) => !(s.borderline && BORDERLINE_BARS.includes(f.bar)),
+        ),
       ),
     ),
     borderline: scores
       .filter((s) => s.borderline)
       .map((s) => ({
         index: idOf(s),
-        failures: failuresOf(s).filter((f) => BORDERLINE_BARS.includes(f.bar)),
+        failures: markCleared(
+          failuresOf(s).filter((f) => BORDERLINE_BARS.includes(f.bar)),
+        ),
       })),
     pass: Object.values(bars).every((b) => b.pass) && roleFacts.pass,
   };

@@ -390,7 +390,7 @@ async function runPosts(
   const notRunRetries = run.retries.filter((r) => r.notRun).length;
   if (limit)
     console.log(
-      `\n${limit.reason === 'auth' ? 'STOPPED: provider unavailable' : `STOPPED ON A LIMIT (${limit.reason}, until ${limit.until.toISOString()})`}: ${limit.detail}\n${run.notRun.length} posts not run; the scores above cover only the ${run.scores.length} that ran. Re-run after ${limit.reason === 'auth' ? 'fixing the provider' : 'the reset'}.${notRunRetries ? `; ${notRunRetries} role-kind retries not run` : ''}`,
+      `\n${limit.reason === 'auth' ? 'STOPPED: provider unavailable' : `STOPPED ON A LIMIT (${limit.reason}, until ${limit.until.toISOString()})`}: ${limit.detail}\n${run.notRun.length} posts not run; the scores above cover only the ${run.scores.length} that ran. ${notRunRetries ? `${notRunRetries} role-kind retries not run. ` : ''}Re-run after ${limit.reason === 'auth' ? 'fixing the provider' : 'the reset'}.`,
     );
   // A subset proves no bar, so its file carries no bars to misread.
   // (JSON.stringify drops the undefined keys.)

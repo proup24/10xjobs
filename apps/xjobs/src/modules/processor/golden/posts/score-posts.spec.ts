@@ -730,6 +730,8 @@ describe('the post eval', () => {
         pass: true,
         retried: [r],
       });
+      const line = report.failures.find((f) => f.reason.includes(' roleKind:'));
+      expect(line?.reason).toMatch(/ \(cleared by retries\)$/);
       // The misread kind still counts against sureContradicted, so only
       // the borderline test below reaches roleFacts.pass.
     });
@@ -739,6 +741,11 @@ describe('the post eval', () => {
         const report = summarizePosts([await misread()], [retry(over)]);
         expect(report.roleFacts.roleKindCheck.failed).toHaveLength(1);
         expect(report.roleFacts.roleKindCheck.retried).toHaveLength(1);
+        const line = report.failures.find((f) =>
+          f.reason.includes(' roleKind:'),
+        );
+        expect(line).toBeDefined();
+        expect(line?.reason).not.toContain('cleared by retries');
         expect(report.roleFacts.pass).toBe(false);
         expect(report.pass).toBe(false);
       }
