@@ -1,0 +1,469 @@
+[
+  {
+    "id": "dropIndex.match_requests.match_requests_queue_1769ca81",
+    "label": "Drop index \"match_requests_queue_1769ca81\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "match_requests_queue_1769ca81",
+        "table": "match_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"match_requests_queue_1769ca81\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"match_requests_queue_1769ca81\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"match_requests_queue_1769ca81\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"match_requests_queue_1769ca81\"",
+        "sql": "DROP INDEX \"public\".\"match_requests_queue_1769ca81\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"match_requests_queue_1769ca81\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"match_requests_queue_1769ca81\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"match_requests_queue_1769ca81\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.match_check_runs",
+    "label": "Create table \"match_check_runs\"",
+    "summary": "Creates table \"match_check_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "match_check_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"match_check_runs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"match_check_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"match_check_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"match_check_runs\"",
+        "sql": "CREATE TABLE \"public\".\"match_check_runs\" (\n  \"clean\" bool,\n  \"counts\" jsonb,\n  \"error\" text,\n  \"examples\" jsonb,\n  \"finishedAt\" timestamptz(3),\n  \"id\" uuid NOT NULL,\n  \"kind\" text NOT NULL,\n  \"startedAt\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"match_check_runs_kind_c17f8b17\" CHECK (kind IN ('stale', 'recompute'))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"match_check_runs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"match_check_runs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"match_check_runs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.match_rules",
+    "label": "Create table \"match_rules\"",
+    "summary": "Creates table \"match_rules\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "match_rules"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"match_rules\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"match_rules\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"match_rules\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"match_rules\"",
+        "sql": "CREATE TABLE \"public\".\"match_rules\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"factsVersion\" int4 NOT NULL,\n  \"id\" int4 DEFAULT 1 NOT NULL,\n  \"matcherVersion\" int4 NOT NULL,\n  \"updatedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"match_rules_one_row_7faf435e\" CHECK (id = 1)\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"match_rules\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"match_rules\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"match_rules\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.match_requests.position",
+    "label": "Add column \"position\" to \"match_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "position",
+        "table": "match_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"position\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_requests",
+          "position"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"position\" on \"match_requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"position\"",
+        "sql": "ALTER TABLE \"public\".\"match_requests\" ADD COLUMN \"position\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"position\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_requests",
+          "position"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"position\" on \"match_requests\""
+        }
+      },
+      {
+        "description": "verify column \"position\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "match_requests",
+          "position",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"position\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "match_requests",
+          "position",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.match_check_runs.match_check_runs_startedAt_idx_cac56236",
+    "label": "Create index \"match_check_runs_startedAt_idx_cac56236\" on \"match_check_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "match_check_runs_startedAt_idx_cac56236",
+        "table": "match_check_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"match_check_runs_startedAt_idx_cac56236\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"match_check_runs_startedAt_idx_cac56236\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"match_check_runs_startedAt_idx_cac56236\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"match_check_runs_startedAt_idx_cac56236\"",
+        "sql": "CREATE INDEX \"match_check_runs_startedAt_idx_cac56236\" ON \"public\".\"match_check_runs\" (\"startedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"match_check_runs_startedAt_idx_cac56236\" exists on \"match_check_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"match_check_runs_startedAt_idx_cac56236\"",
+          "i",
+          "I",
+          "\"public\".\"match_check_runs\"",
+          "btree",
+          "[\"startedAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.match_requests.match_requests_queue_8a1adbec",
+    "label": "Create index \"match_requests_queue_8a1adbec\" on \"match_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "match_requests_queue_8a1adbec",
+        "table": "match_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"match_requests_queue_8a1adbec\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"match_requests_queue_8a1adbec\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"match_requests_queue_8a1adbec\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"match_requests_queue_8a1adbec\"",
+        "sql": "CREATE INDEX \"match_requests_queue_8a1adbec\" ON \"public\".\"match_requests\" (\"priority\", \"position\", \"createdAt\") WHERE (\"failedAt\" IS NULL)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"match_requests_queue_8a1adbec\" exists on \"match_requests\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"match_requests_queue_8a1adbec\"",
+          "i",
+          "I",
+          "\"public\".\"match_requests\"",
+          "btree",
+          "[\"priority\",\"position\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.normalized_jobs.normalized_jobs_country_city_ef626be1",
+    "label": "Create index \"normalized_jobs_country_city_ef626be1\" on \"normalized_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "normalized_jobs_country_city_ef626be1",
+        "table": "normalized_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"normalized_jobs_country_city_ef626be1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"normalized_jobs_country_city_ef626be1\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"normalized_jobs_country_city_ef626be1\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"normalized_jobs_country_city_ef626be1\"",
+        "sql": "CREATE INDEX \"normalized_jobs_country_city_ef626be1\" ON \"public\".\"normalized_jobs\" (\"countryCode\", \"city\") WHERE (kind = 'job' AND city IS NOT NULL)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"normalized_jobs_country_city_ef626be1\" exists on \"normalized_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"normalized_jobs_country_city_ef626be1\"",
+          "i",
+          "I",
+          "\"public\".\"normalized_jobs\"",
+          "btree",
+          "[\"countryCode\",\"city\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.match_check_runs",
+    "label": "Enable row-level security on \"match_check_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "match_check_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"match_check_runs\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "match_check_runs"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"match_check_runs\"",
+        "sql": "ALTER TABLE \"public\".\"match_check_runs\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"match_check_runs\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "match_check_runs"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rowLevelSecurity.public.match_rules",
+    "label": "Enable row-level security on \"match_rules\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rowLevelSecurity",
+        "name": "match_rules"
+      }
+    },
+    "precheck": [
+      {
+        "description": "check RLS is not already enabled on \"match_rules\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND NOT (\"c\".\"relrowsecurity\"))) AS \"result\"",
+        "params": [
+          "public",
+          "match_rules"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "enable row-level security on \"match_rules\"",
+        "sql": "ALTER TABLE \"public\".\"match_rules\" ENABLE ROW LEVEL SECURITY"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify row-level security is enabled on \"match_rules\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"c\".\"relrowsecurity\")) AS \"result\"",
+        "params": [
+          "public",
+          "match_rules"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "functions.match_requests_worker",
+    "invariantId": "match-requests-worker",
+    "label": "request_match position, autovacuum and new city facts",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "match_requests"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "request_match",
+        "sql": "CREATE OR REPLACE FUNCTION public.request_match(p_kind text, p_target uuid, p_reason text, p_priority int, p_force boolean)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nBEGIN\n  INSERT INTO public.match_requests AS r\n    (\"id\", \"kind\", \"target\", \"jobId\", \"profileId\", \"reason\", \"priority\", \"position\", \"force\")\n  VALUES (\n    gen_random_uuid(), p_kind, COALESCE(p_target::text, 'all'),\n    CASE WHEN p_kind = 'job' THEN p_target END,\n    CASE WHEN p_kind IN ('profile', 'searches') THEN p_target END,\n    p_reason, p_priority, 0, p_force\n  )\n  ON CONFLICT (\"kind\", \"target\") DO UPDATE SET\n    \"seq\" = r.\"seq\" + 1,\n    \"priority\" = LEAST(r.\"priority\", excluded.\"priority\"),\n    \"position\" = LEAST(r.\"position\", excluded.\"position\"),\n    \"force\" = r.\"force\" OR excluded.\"force\",\n    \"reason\" = excluded.\"reason\",\n    \"updatedAt\" = now(),\n    \"attempts\" = 0,\n    \"lastError\" = NULL,\n    \"notBefore\" = NULL,\n    \"failedAt\" = NULL;\nEND\n$function$;\nREVOKE EXECUTE ON FUNCTION public.request_match(text, uuid, text, int, boolean) FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "match_requests autovacuum",
+        "sql": "ALTER TABLE public.match_requests SET (\n  autovacuum_vacuum_scale_factor = 0, autovacuum_vacuum_threshold = 1000,\n  autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 1000);"
+      },
+      {
+        "description": "new facts for listings in newly added cities",
+        "sql": "WITH fresh AS (\n  SELECT \"countryCode\", btrim(regexp_replace(lower(regexp_replace(\n           normalize(name, NFD), '[\\u0300-\\u036f]', '', 'g')), '[\\s-]+', ' ', 'g')) AS folded\n    FROM public.cities WHERE \"firstSeenAt\" >= now() - interval '7 days'\n), affected AS MATERIALIZED (\n  SELECT j.id FROM public.normalized_jobs j\n   WHERE j.kind = 'job' AND j.city IS NOT NULL AND public.job_in_match_set(j)\n     AND EXISTS (SELECT 1 FROM fresh f WHERE f.\"countryCode\" = j.\"countryCode\"\n       AND f.folded = btrim(regexp_replace(lower(regexp_replace(\n             normalize(j.city, NFD), '[\\u0300-\\u036f]', '', 'g')), '[\\s-]+', ' ', 'g')))\n   ORDER BY j.id FOR NO KEY UPDATE OF j\n)\nUPDATE public.normalized_jobs n SET \"factsInputVersion\" = n.\"factsInputVersion\" + 1\n  FROM affected a WHERE n.id = a.id;"
+      }
+    ],
+    "postcheck": []
+  }
+]

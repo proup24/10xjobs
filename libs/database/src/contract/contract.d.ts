@@ -24,9 +24,9 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'11477f0296cc5e8284f0f5c1384f583077402faf0d26d3197a732da6c8598a8c'>;
+  StorageHashBase<'b58a1d554a3db3d26c7cf83cb9797886feb7e47407d8322f76680c81a06d8df4'>;
 export type ExecutionHash =
-  ExecutionHashBase<'209c4ec6849116d1c774d83c512707969841c411fb8abbc65a2feb832024d23f'>;
+  ExecutionHashBase<'4744543c89e947690e82069f993882795817994fbc811e98d383dd188c5b9ce9'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -1095,6 +1095,17 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['LinkedinSearchSplit']['updatedAt'];
     readonly [RelationKeys]?: never;
   };
+  export type public_MatchCheckRun = {
+    clean: FieldOutputTypes['public']['MatchCheckRun']['clean'];
+    counts: FieldOutputTypes['public']['MatchCheckRun']['counts'];
+    error: FieldOutputTypes['public']['MatchCheckRun']['error'];
+    examples: FieldOutputTypes['public']['MatchCheckRun']['examples'];
+    finishedAt: FieldOutputTypes['public']['MatchCheckRun']['finishedAt'];
+    id: FieldOutputTypes['public']['MatchCheckRun']['id'];
+    kind: FieldOutputTypes['public']['MatchCheckRun']['kind'];
+    startedAt: FieldOutputTypes['public']['MatchCheckRun']['startedAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_MatchRequest = {
     attempts: FieldOutputTypes['public']['MatchRequest']['attempts'];
     claimedUntil: FieldOutputTypes['public']['MatchRequest']['claimedUntil'];
@@ -1106,6 +1117,7 @@ export namespace Models {
     kind: FieldOutputTypes['public']['MatchRequest']['kind'];
     lastError: FieldOutputTypes['public']['MatchRequest']['lastError'];
     notBefore: FieldOutputTypes['public']['MatchRequest']['notBefore'];
+    position: FieldOutputTypes['public']['MatchRequest']['position'];
     priority: FieldOutputTypes['public']['MatchRequest']['priority'];
     profileId: FieldOutputTypes['public']['MatchRequest']['profileId'];
     reason: FieldOutputTypes['public']['MatchRequest']['reason'];
@@ -1132,6 +1144,14 @@ export namespace Models {
     match: public_JobMatch;
     user: public_User;
     readonly [RelationKeys]?: 'match' | 'user';
+  };
+  export type public_MatchRules = {
+    createdAt: FieldOutputTypes['public']['MatchRules']['createdAt'];
+    factsVersion: FieldOutputTypes['public']['MatchRules']['factsVersion'];
+    id: FieldOutputTypes['public']['MatchRules']['id'];
+    matcherVersion: FieldOutputTypes['public']['MatchRules']['matcherVersion'];
+    updatedAt: FieldOutputTypes['public']['MatchRules']['updatedAt'];
+    readonly [RelationKeys]?: never;
   };
   export type public_NormalizedJob = {
     applicantCount: FieldOutputTypes['public']['NormalizedJob']['applicantCount'];
@@ -1679,8 +1699,10 @@ export declare const models: {
     JobView: Models.public_JobView;
     JunkFlag: Models.public_JunkFlag;
     LinkedinSearchSplit: Models.public_LinkedinSearchSplit;
+    MatchCheckRun: Models.public_MatchCheckRun;
     MatchRequest: Models.public_MatchRequest;
     MatchReview: Models.public_MatchReview;
+    MatchRules: Models.public_MatchRules;
     NormalizedJob: Models.public_NormalizedJob;
     NormalizedJobSource: Models.public_NormalizedJobSource;
     NormalizedVersion: Models.public_NormalizedVersion;
@@ -4873,6 +4895,71 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly match_check_runs: {
+              columns: {
+                readonly clean: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly counts: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly error: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly examples: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly finishedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly startedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'match_check_runs_startedAt_idx_cac56236';
+                  readonly prefix: 'match_check_runs_startedAt_idx';
+                  readonly columns: readonly ['startedAt'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly match_requests: {
               columns: {
                 readonly attempts: {
@@ -4948,6 +5035,16 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly position: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
                 readonly priority: {
                   readonly dataType: 'pg/int2';
                   readonly codecId: 'pg/int2@1';
@@ -5011,9 +5108,9 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
-                  readonly name: 'match_requests_queue_1769ca81';
+                  readonly name: 'match_requests_queue_8a1adbec';
                   readonly prefix: 'match_requests_queue';
-                  readonly columns: readonly ['priority', 'createdAt'];
+                  readonly columns: readonly ['priority', 'position', 'createdAt'];
                   readonly where: '"failedAt" IS NULL';
                   readonly unique: false;
                 },
@@ -5176,6 +5273,52 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly match_rules: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly factsVersion: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly matcherVersion: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [];
+              foreignKeys: readonly [];
             };
             readonly normalized_job_sources: {
               columns: {
@@ -5680,6 +5823,13 @@ type ContractBase = Omit<
                   readonly name: 'normalized_jobs_companyId_idx_33acc5ed';
                   readonly prefix: 'normalized_jobs_companyId_idx';
                   readonly columns: readonly ['companyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'normalized_jobs_country_city_ef626be1';
+                  readonly prefix: 'normalized_jobs_country_city';
+                  readonly columns: readonly ['countryCode', 'city'];
+                  readonly where: "kind = 'job' AND city IS NOT NULL";
                   readonly unique: false;
                 },
                 {
@@ -8525,6 +8675,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'LinkedinSearchSplit';
     };
+    readonly match_check_runs: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'MatchCheckRun';
+    };
     readonly match_requests: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'MatchRequest';
@@ -8532,6 +8686,10 @@ type ContractBase = Omit<
     readonly match_reviews: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'MatchReview';
+    };
+    readonly match_rules: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'MatchRules';
     };
     readonly normalized_job_sources: {
       readonly namespace: 'public' & NamespaceId;
@@ -11405,6 +11563,65 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly MatchCheckRun: {
+            readonly fields: {
+              readonly clean: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly counts: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly error: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly examples: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+              readonly finishedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly startedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'match_check_runs';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly clean: { readonly column: 'clean' };
+                readonly counts: { readonly column: 'counts' };
+                readonly error: { readonly column: 'error' };
+                readonly examples: { readonly column: 'examples' };
+                readonly finishedAt: { readonly column: 'finishedAt' };
+                readonly id: { readonly column: 'id' };
+                readonly kind: { readonly column: 'kind' };
+                readonly startedAt: { readonly column: 'startedAt' };
+              };
+            };
+          };
           readonly MatchRequest: {
             readonly fields: {
               readonly attempts: {
@@ -11462,6 +11679,10 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/timestamptz-date@1';
                   readonly typeParams: { readonly precision: 3 };
                 };
+              };
+              readonly position: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly priority: {
                 readonly nullable: false;
@@ -11532,6 +11753,7 @@ type ContractBase = Omit<
                 readonly kind: { readonly column: 'kind' };
                 readonly lastError: { readonly column: 'lastError' };
                 readonly notBefore: { readonly column: 'notBefore' };
+                readonly position: { readonly column: 'position' };
                 readonly priority: { readonly column: 'priority' };
                 readonly profileId: { readonly column: 'profileId' };
                 readonly reason: { readonly column: 'reason' };
@@ -11639,6 +11861,50 @@ type ContractBase = Omit<
                 readonly rule: { readonly column: 'rule' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly MatchRules: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly factsVersion: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly matcherVersion: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'match_rules';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly factsVersion: { readonly column: 'factsVersion' };
+                readonly id: { readonly column: 'id' };
+                readonly matcherVersion: { readonly column: 'matcherVersion' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -15177,6 +15443,14 @@ type ContractBase = Omit<
         {
           readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
           readonly ref: {
+            readonly entry: 'match_check_runs';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
             readonly entry: 'match_requests';
             readonly field: 'id';
             readonly namespace: 'public';
@@ -15204,6 +15478,15 @@ type ContractBase = Omit<
           readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'match_reviews';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly onUpdate: { readonly id: 'timestampNow'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'match_rules';
             readonly field: 'updatedAt';
             readonly namespace: 'public';
           };
