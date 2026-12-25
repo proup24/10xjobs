@@ -12,7 +12,11 @@ work as intended.
 
 **Why now.** Collection has run on weekdays again since 2026-12-21, so the data is there. The old
 [slice 29](../../roadmap/phase-3-find-quality/29-pending-rollout-checks.md) lists the checks. Its first two
-rows, for #279 and #280, were checked on 2026-12-25, except the owner's block and unblock.
+rows, for #279 and #280, were checked on 2026-12-25. That includes blocking and unblocking an
+author after #287: the block took 0.8 s and the unblock 0.3 s, the label came and went, and each
+of the owner's two published profiles has one `eligibility_changed` line whose `seq` rose on the
+unblock. Two #279 checks have no recorded result, because only the owner can read the worker's log:
+`deleted: 0` from the sweep, and no deadlock that ran out of retries.
 
 **Requirements.**
 
