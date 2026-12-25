@@ -15,7 +15,7 @@ import {
 import { FACTS_VERSION } from 'src/modules/facts/config/facts.config';
 import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
-import { createMatcher } from 'src/scripts/match-check';
+import { createMatcher } from '../check/run-check';
 import { MATCHER_VERSION } from '../config/matcher.config';
 import {
   type ClaimedRequest,

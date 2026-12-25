@@ -1,17 +1,26 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { MatcherService } from '../services/matcher.service';
-import { compareJob, type Difference } from './compare';
+import {
+  compareJob,
+  compareWithoutNewCities,
+  factsMoved,
+  type Difference,
+  type StoredJob,
+} from './compare';
 import type {
   FailedLine,
   MatchCheckRepository,
   StaleMiss,
+  WaitingLine,
 } from './match-check.repository';
 
 export interface CheckReport {
   stale: StaleMiss[];
-  /** Published profiles whose searches are behind, with no open line. */
+  /** Published profiles whose searches are behind, with no line. */
   searchesBehind: string[];
   failed: FailedLine[];
+  /** Fresh lines that were ready for a while and that no worker took. */
+  waiting: WaitingLine[];
   /** How many jobs `run` was asked to compute again; 0: none. */
   asked: number;
   /** How many it found to compute: fewer when most jobs are out of date or few are matched. */
@@ -29,14 +38,15 @@ export interface CheckReport {
 export const comparedNothing = (report: CheckReport): boolean =>
   report.asked > 0 && report.recomputed === 0;
 
-/** Differences that only the exchange rates explain do not count. */
+/** Differences that only the exchange rates or new cities explain do not count. */
 export function isClean(report: CheckReport): boolean {
   return (
     !comparedNothing(report) &&
     report.stale.length === 0 &&
     report.searchesBehind.length === 0 &&
     report.failed.length === 0 &&
-    report.differences.every((d) => d.kind === 'rates')
+    report.waiting.length === 0 &&
+    report.differences.every((d) => d.kind === 'rates' || d.kind === 'new_city')
   );
 }
 
@@ -49,8 +59,11 @@ const MAX_COMPARISONS = 4;
 export class MatchCheckService {
   constructor(
     private readonly repo: MatchCheckRepository,
-    /** A matcher that has read no vocabulary yet: each one keeps what it reads. */
-    private readonly newMatcher: () => Matcher,
+    /**
+     * A matcher that has read no vocabulary yet: each one keeps what it reads. With
+     * `citiesSeenBy` it does not know the cities first seen after it.
+     */
+    private readonly newMatcher: (opts?: { citiesSeenBy: Date }) => Matcher,
   ) {}
 
   /** `recompute`: how many random jobs to compute again and compare; 0 for none. */
@@ -59,6 +72,7 @@ export class MatchCheckService {
       stale: await this.repo.listStale(),
       searchesBehind: await this.repo.listSearchesBehind(),
       failed: await this.repo.listFailed(),
+      waiting: await this.repo.listWaiting(),
       asked: opts.recompute,
       sampled: 0,
       recomputed: 0,
@@ -99,14 +113,28 @@ export class MatchCheckService {
     for (let n = 1; stored && n <= MAX_COMPARISONS; n++) {
       if (n > 1) matcher = this.newMatcher();
       const fresh = await matcher.preview(jobId);
-      const differences = compareJob(jobId, stored, fresh);
+      let differences = compareJob(jobId, stored, fresh);
       if (differences.length === 0)
         return { computed: true, differences, matcher };
+      // Before the stored job is read again, so a change during this counts as one too.
+      if (n > 1 && factsMoved(differences))
+        differences =
+          (await this.withoutNewCities(jobId, stored)) ?? differences;
       const after = await this.repo.loadCurrent(jobId);
       if (n > 1 && isDeepStrictEqual(after, stored))
         return { computed: fresh !== null, differences, matcher };
       stored = after;
     }
     return { computed: false, differences: [], matcher };
+  }
+
+  /** What still differs when only new cities explain the job's other facts; null when not. */
+  private async withoutNewCities(
+    jobId: string,
+    stored: StoredJob,
+  ): Promise<Difference[] | null> {
+    // Used once: its short city list is not for any other job.
+    const matcher = this.newMatcher({ citiesSeenBy: stored.factsSavedAt });
+    return compareWithoutNewCities(jobId, stored, await matcher.preview(jobId));
   }
 }

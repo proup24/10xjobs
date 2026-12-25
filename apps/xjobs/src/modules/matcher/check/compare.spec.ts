@@ -186,6 +186,7 @@ describe('compareDecision', () => {
 describe('compareJob', () => {
   const stored = {
     factsHash: 'h1',
+    factsSavedAt: new Date('2026-12-20T08:00:00Z'),
     closed: false,
     published: ['p1'],
     rows: [match()],

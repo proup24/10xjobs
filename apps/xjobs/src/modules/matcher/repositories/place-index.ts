@@ -4,16 +4,24 @@ import type { PlaceIndex } from '../rules/places';
 const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 
-/** The place index the matcher decides with: regions' countries, cities and approved countries. */
-export async function loadPlaceIndex(db: DatabaseClient): Promise<PlaceIndex> {
+/**
+ * The place index the matcher decides with: regions' countries, cities and approved countries.
+ * `citiesSeenBy` leaves out the cities first seen after it.
+ */
+export async function loadPlaceIndex(
+  db: DatabaseClient,
+  opts: { citiesSeenBy?: Date } = {},
+): Promise<PlaceIndex> {
   const { raw } = db;
   const regions = await db.query(
     raw.sql`SELECT "regionCode", "countryCode" FROM region_countries`
       .returnsRow({ regionCode: TEXT, countryCode: TEXT })
       .build(),
   );
+  const seenBy = opts.citiesSeenBy?.toISOString() ?? 'infinity';
   const cities = await db.query(
-    raw.sql`SELECT id, "countryCode", name FROM cities`
+    raw.sql`SELECT id, "countryCode", name FROM cities
+      WHERE "firstSeenAt" <= ${seenBy}::text::timestamptz`
       .returnsRow({ id: UUID, countryCode: TEXT, name: TEXT })
       .build(),
   );

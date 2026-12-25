@@ -8,8 +8,11 @@ export interface Difference {
   jobId: string;
   /** Null: the job's facts differ. */
   profileId: string | null;
-  /** `rates`: the exchange rates moved since the decision, which is expected. */
-  kind: 'facts' | 'decision' | 'rates';
+  /**
+   * Two kinds are expected. `rates`: the exchange rates moved since the decision. `new_city`:
+   * the job names a city that was first seen after its facts were saved.
+   */
+  kind: 'facts' | 'decision' | 'rates' | 'new_city';
   /** Names only, e.g. `outcome`, `rule:location`. */
   fields: string[];
 }
@@ -17,6 +20,7 @@ export interface Difference {
 /** What is stored for a job that is in the matched set and up to date. */
 export interface StoredJob {
   factsHash: string;
+  factsSavedAt: Date;
   /** The facts say the job is closed: its rows are kept as they were. */
   closed: boolean;
   /** The ids of the published profiles. */
@@ -110,6 +114,27 @@ function ratesMoved(
 
 const convertedPay = (salary: Check): number | null =>
   (salary.detail as { converted?: number } | undefined)?.converted ?? null;
+
+/** Whether the job's facts, computed again, are other facts. */
+export const factsMoved = (differences: Difference[]): boolean =>
+  differences.some((d) => d.kind === 'facts' && d.fields.includes('factsHash'));
+
+/**
+ * What differs for a job whose facts moved, when only new cities explain that; else null.
+ * `earlier` is computed without the cities first seen after the stored facts were saved. What
+ * still differs then has another cause, so it stays.
+ */
+export function compareWithoutNewCities(
+  jobId: string,
+  stored: StoredJob,
+  earlier: { factsHash: string; rows: StoredMatch[] } | null,
+): Difference[] | null {
+  if (earlier?.factsHash !== stored.factsHash) return null;
+  return [
+    { jobId, profileId: null, kind: 'new_city', fields: ['factsHash'] },
+    ...compareJob(jobId, stored, earlier),
+  ];
+}
 
 /** Everything that differs for one job; `fresh` is null when it cannot be computed. */
 export function compareJob(

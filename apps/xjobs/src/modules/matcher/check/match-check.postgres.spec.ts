@@ -10,15 +10,11 @@ import type { DatabaseService } from 'src/database';
 import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
 import { PrismaRatesRepository } from 'src/modules/rates/rates.repository';
-import {
-  checkMatches,
-  createMatchCheck,
-  createMatcher,
-} from 'src/scripts/match-check';
 import { PrismaMatcherRepository } from '../repositories/matcher.repository';
 import { PrismaMatchCheckRepository } from './match-check.repository';
 import { isClean, MatchCheckService } from './match-check.service';
 import { inReadOnlyTransaction } from './read-only';
+import { checkMatches, createMatchCheck, createMatcher } from './run-check';
 
 /**
  * Needs PROCESSOR_TEST_DATABASE_URL: a disposable `processor_test` database on
@@ -316,16 +312,47 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
       },
     );
 
-    it('is not quiet when the line failed', async () => {
+    /** Every line that is there failed. */
+    const failLines = () =>
+      run([
+        `UPDATE match_requests SET "failedAt" = now(), "lastError" = 'boom'`,
+      ]);
+
+    it('is quiet for a stale job with a failed line, and reports the line once', async () => {
       const { jobId } = await decided();
       await changeUnseen(jobId);
       await request('job', jobId);
-      await run([
-        `UPDATE match_requests SET "failedAt" = now(), "lastError" = 'boom'`,
-      ]);
-      expect(await check.run({ recompute: 0 })).toMatchObject({
-        stale: [{ jobId, test: 'facts_inputs' }],
+      await failLines();
+      const report = await check.run({ recompute: 0 });
+      expect(report).toMatchObject({
+        stale: [],
         failed: [{ kind: 'job', target: jobId, lastError: 'boom' }],
+        waiting: [],
+      });
+      expect(isClean(report)).toBe(false);
+    });
+
+    it('is quiet for a stale decision with a failed profile line, and reports the line once', async () => {
+      const { p } = await decided();
+      await run([`DELETE FROM job_matches`]);
+      await request('profile', p.id);
+      await failLines();
+      expect(await check.run({ recompute: 0 })).toMatchObject({
+        stale: [],
+        failed: [{ kind: 'profile', target: p.id, lastError: 'boom' }],
+        waiting: [],
+      });
+    });
+
+    it('is quiet for searches behind with a failed line, and reports the line once', async () => {
+      const { p } = await decided();
+      await run([`UPDATE profiles SET "searchesVersion" = NULL`], true);
+      await request('searches', p.id);
+      await failLines();
+      expect(await check.run({ recompute: 0 })).toMatchObject({
+        searchesBehind: [],
+        failed: [{ kind: 'searches', target: p.id, lastError: 'boom' }],
+        waiting: [],
       });
     });
 
@@ -392,6 +419,72 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
     });
   });
 
+  describe('waiting lines', () => {
+    const waiting = async () => (await check.run({ recompute: 0 })).waiting;
+
+    /** One line for a decided job, asked for 16 minutes ago, then `set`. */
+    async function lineWith(set: string) {
+      const { jobId } = await decided();
+      await request('job', jobId);
+      await run([
+        `UPDATE match_requests SET "updatedAt" = now() - interval '16 minutes'`,
+        ...(set ? [`UPDATE match_requests SET ${set}`] : []),
+      ]);
+      return jobId;
+    }
+
+    it('reports a line ready for 16 minutes, and is not clean', async () => {
+      const jobId = await lineWith('');
+      const report = await check.run({ recompute: 0 });
+      expect(report.waiting).toEqual([{ kind: 'job', target: jobId }]);
+      expect(isClean(report)).toBe(false);
+    });
+
+    it.each([
+      [
+        'asked for 14 minutes ago',
+        `"updatedAt" = now() - interval '14 minutes'`,
+      ],
+      ['at priority 1', `priority = 1`],
+      ['leased', `"claimedUntil" = now() + interval '5 minutes'`],
+      ['to retry later', `"notBefore" = now() + interval '5 minutes'`],
+      [
+        'whose retry came due 14 minutes ago',
+        `"notBefore" = now() - interval '14 minutes'`,
+      ],
+      ['that failed', `"failedAt" = now()`],
+    ])('leaves out a line %s', async (_, set) => {
+      await lineWith(set);
+      expect(await waiting()).toEqual([]);
+    });
+
+    it('reports a line whose lease ran out 16 minutes ago', async () => {
+      const jobId = await lineWith(
+        `"claimedUntil" = now() - interval '16 minutes'`,
+      );
+      expect(await waiting()).toEqual([{ kind: 'job', target: jobId }]);
+    });
+
+    it('leaves out a role whose post is processing', async () => {
+      const jobId = await lineWith('');
+      const postId = await job();
+      const post = (status: string) =>
+        run(
+          [
+            `UPDATE normalized_jobs SET kind = 'post_role', "roleKey" = 'r', "parentJobId" = '${postId}' WHERE id = '${jobId}'`,
+            `UPDATE normalized_jobs SET "processingStatus" = '${status}' WHERE id = '${postId}'`,
+          ],
+          true,
+        );
+      const ofRole = async () =>
+        (await waiting()).filter((l) => l.target === jobId);
+      await post('processing');
+      expect(await ofRole()).toEqual([]);
+      await post('processed');
+      expect(await ofRole()).toHaveLength(1);
+    });
+  });
+
   describe('recompute', () => {
     it('is clean on decided jobs', async () => {
       await decided();
@@ -420,15 +513,27 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
       expect(isClean(report)).toBe(false);
     });
 
-    it('the sample leaves out a role its post asked for in the last 5 minutes', async () => {
+    it('the sample leaves out a role with a waiting force line', async () => {
       const { jobId } = await decided();
-      const ask = `SELECT request_match('job', '${jobId}', 'post_changed', 0, true)`;
-      await run([ask]);
-      expect((await check.run({ recompute: 10 })).recomputed).toBe(0);
+      const sampled = async () =>
+        (await check.run({ recompute: 10 })).recomputed;
+      await request('job', jobId);
+      expect(await sampled()).toBe(1);
       await run([
-        `UPDATE match_requests SET "updatedAt" = now() - interval '10 minutes'`,
+        `SELECT request_match('job', '${jobId}', 'post_changed', 0, true)`,
       ]);
-      expect((await check.run({ recompute: 10 })).recomputed).toBe(1);
+      expect(await sampled()).toBe(0);
+      await run([
+        `UPDATE match_requests SET "updatedAt" = now() - interval '2 days'`,
+      ]);
+      expect(await sampled()).toBe(0);
+    });
+
+    it('the sample leaves out a job with a failed line', async () => {
+      const { jobId } = await decided();
+      await request('job', jobId);
+      await run([`UPDATE match_requests SET "failedAt" = now()`]);
+      expect((await check.run({ recompute: 10 })).sampled).toBe(0);
     });
 
     it('reports a stored outcome changed by hand', async () => {
@@ -499,6 +604,106 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
       expect((await check.run({ recompute: 10 })).differences).toEqual([
         { jobId, profileId: null, kind: 'facts', fields: ['factsHash'] },
       ]);
+    });
+
+    describe('with a city added after the facts were saved', () => {
+      const addBerlin = async (firstSeenAt = 'now()') => {
+        const id = randomUUID();
+        await run([
+          `INSERT INTO cities (id, name, "nameKey", "countryCode", aliases, status, occurrences, "firstSeenAt")
+            VALUES ('${id}', 'Berlin', 'berlin', 'DE', '{}', 'proposed', 1, ${firstSeenAt})`,
+        ]);
+        return id;
+      };
+
+      /** Listed in Berlin, a city nobody knew when the job was decided. */
+      async function decidedInBerlin() {
+        const p = await profile();
+        const jobId = await job();
+        const places = [{ rawItemId: 'r1', countryCode: 'DE', city: 'Berlin' }];
+        await run(
+          [`UPDATE normalized_jobs SET places = '${JSON.stringify(places)}'`],
+          true,
+        );
+        await engine().matchJob(jobId);
+        await settle();
+        return { p, jobId };
+      }
+
+      const newCity = (jobId: string) => ({
+        jobId,
+        profileId: null,
+        kind: 'new_city',
+        fields: ['factsHash'],
+      });
+
+      afterEach(() => run([`DELETE FROM cities`]));
+
+      it('it is a new city, and clean', async () => {
+        const { jobId } = await decidedInBerlin();
+        await addBerlin();
+        const report = await check.run({ recompute: 10 });
+        expect(report).toMatchObject({
+          recomputed: 1,
+          differences: [newCity(jobId)],
+        });
+        expect(isClean(report)).toBe(true);
+      });
+
+      it('a wrong decision on such a job is still reported', async () => {
+        const { p, jobId } = await decidedInBerlin();
+        await addBerlin();
+        await run([
+          `UPDATE job_matches SET outcome = CASE outcome WHEN 'rejected' THEN 'qualified' ELSE 'rejected' END`,
+        ]);
+        const report = await check.run({ recompute: 10 });
+        expect(report.differences).toEqual([
+          newCity(jobId),
+          { jobId, profileId: p.id, kind: 'decision', fields: ['outcome'] },
+        ]);
+        expect(isClean(report)).toBe(false);
+      });
+
+      it('a facts difference no new city explains stays a facts difference', async () => {
+        const { jobId } = await decidedInBerlin();
+        // Known before the facts were saved, so they should have named it.
+        await addBerlin(`now() - interval '1 day'`);
+        const report = await check.run({ recompute: 10 });
+        expect(report.differences).toEqual([
+          { jobId, profileId: null, kind: 'facts', fields: ['factsHash'] },
+        ]);
+        expect(isClean(report)).toBe(false);
+      });
+
+      it('the decision leaves the city out too, not only the facts', async () => {
+        const { p, jobId } = await decidedInBerlin();
+        const before = new Date();
+        const id = await addBerlin(`now() + interval '1 second'`);
+        // On site in Germany, for a profile that wants Berlin: only the city list says that
+        // Berlin is in Germany.
+        const onsite = {
+          arrangements: ['onsite'],
+          places: [{ kind: 'country', code: 'DE' }],
+          scope: { kind: 'unstated', places: [], quote: '' },
+        };
+        await run([
+          `UPDATE cities SET status = 'approved', "approvedAt" = now()`,
+          `UPDATE job_extractions SET data = jsonb_set(data, '{openings,0}', data #> '{openings,0}' || '${JSON.stringify(onsite)}'::jsonb)`,
+          `UPDATE profiles SET locations = '{"remote":[],"hybrid":[],"onsite":[{"kind":"city","id":"${id}"}]}' WHERE id = '${p.id}'`,
+        ]);
+        const location = async (citiesSeenBy?: Date) => {
+          const matcher = createMatcher(
+            { db } as DatabaseService,
+            () => new Date(),
+            citiesSeenBy,
+          );
+          const fresh = await matcher.preview(jobId);
+          return fresh?.rows[0].checks.find((c) => c.rule === 'location')
+            ?.outcome;
+        };
+        expect(await location()).toBe('pass');
+        expect(await location(before)).toBe('unknown');
+      });
     });
 
     it('reports a job whose extraction can no longer be read', async () => {

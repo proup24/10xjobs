@@ -383,7 +383,8 @@ export class PrismaMatcherRepository extends MatcherRepository {
     return out;
   }
 
-  async loadContext(): Promise<MatchContext> {
+  /** `citiesSeenBy`, for the match check, leaves out the cities first seen after it. */
+  async loadContext(opts: { citiesSeenBy?: Date } = {}): Promise<MatchContext> {
     const { raw } = this.db;
     const tags = await this.db.query(
       raw.sql`SELECT code, to_jsonb(implies) AS implies, "isLanguage" FROM tech_tags WHERE status = 'approved'`
@@ -392,7 +393,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     );
     return {
       rates: await this.rates.all(),
-      places: await loadPlaceIndex(this.db),
+      places: await loadPlaceIndex(this.db, opts),
       tech: {
         implies: new Map(
           tags.map((t) => [

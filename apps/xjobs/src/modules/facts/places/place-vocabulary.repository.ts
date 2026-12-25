@@ -8,9 +8,10 @@ import type { PlaceVocabulary } from './resolver';
 export abstract class PlaceVocabularyRepository {
   /**
    * Approved regions and countries, their links, and every city (approved or
-   * proposed) keyed by country and folded name or alias.
+   * proposed) keyed by country and folded name or alias. `citiesSeenBy` leaves
+   * out the cities first seen after it.
    */
-  abstract load(): Promise<PlaceVocabulary>;
+  abstract load(opts?: { citiesSeenBy?: Date }): Promise<PlaceVocabulary>;
   /**
    * Changes whenever the cities change in a way that can move a place, and not when they are
    * only sighted again. Whoever keeps a list built from the cities reads this before the list:
@@ -40,7 +41,7 @@ export class PrismaPlaceVocabularyRepository extends PlaceVocabularyRepository {
     return row.signature as string;
   }
 
-  async load(): Promise<PlaceVocabulary> {
+  async load(opts: { citiesSeenBy?: Date } = {}): Promise<PlaceVocabulary> {
     const { public: tables } = this.database.db.orm;
     const regions = new Set(
       (await tables.RegionTerm.where({ status: 'approved' }).all()).map(
@@ -64,8 +65,11 @@ export class PrismaPlaceVocabularyRepository extends PlaceVocabularyRepository {
       set.add(link.countryCode);
       regionCountries.set(link.regionCode, set);
     }
-    // Every city is proposed or approved, so none is left out.
-    const rows = await tables.City.all();
+    const { citiesSeenBy } = opts;
+    // Every city is proposed or approved, so none is left out for its status.
+    const rows = (await tables.City.all()).filter(
+      (r) => !citiesSeenBy || r.firstSeenAt <= citiesSeenBy,
+    );
     const cities = cityForms(rows);
     const cityNames = new Map(rows.map((r) => [r.id, r.name]));
     const cityCountries = new Map<string, Set<string>>();
