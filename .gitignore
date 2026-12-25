@@ -71,3 +71,4 @@ supabase/signing_keys.json
 
 # db:migrate temporary step refs
 libs/database/src/migrations/app/refs/step-*.json
+.ledger/
