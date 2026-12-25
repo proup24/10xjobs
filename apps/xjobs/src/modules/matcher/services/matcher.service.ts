@@ -8,11 +8,14 @@ import {
   type CandidatePost,
   type MatchCandidate,
   MatcherRepository,
+  sortedAuthorKeys,
   type StoredMatch,
 } from '../repositories/matcher.repository';
 
 export type MatchOutcome =
   | { status: 'not_matchable' }
+  /** A matchable job whose stored extraction does not parse: only a new extraction helps. */
+  | { status: 'unreadable' }
   /** The job expired: it is not decided again, and its rows stay. */
   | { status: 'closed' }
   | {
@@ -27,6 +30,9 @@ export type MatchOutcome =
 
 /** Clock token; defaults to Date.now. Tests provide their own. */
 export const MATCHER_CLOCK = Symbol('MATCHER_CLOCK');
+
+/** How often `matchJob` starts again when an input changed during its run. */
+export const MAX_RESTARTS = 3;
 
 const DAY_MS = 86_400_000;
 
@@ -53,16 +59,40 @@ export class MatcherService {
   /**
    * Builds the job's facts, then decides it for every published profile whose
    * row is stale (all of them when force). A role job too, whether a profile
-   * has post search on or not. A closed job keeps its rows.
+   * has post search on or not. A closed job keeps its rows. Starts again when an
+   * input changed since it was read, so an older run never overwrites a newer one.
    */
   async matchJob(
     jobId: string,
     opts: { force?: boolean } = {},
   ): Promise<MatchOutcome> {
+    for (let restarts = 0; restarts <= MAX_RESTARTS; restarts++) {
+      const outcome = await this.runOnce(jobId, opts);
+      if (outcome.status !== 'outdated') return outcome;
+    }
+    throw new Error('inputs changed during every run');
+  }
+
+  /** One run, on inputs all read again. */
+  private async runOnce(
+    jobId: string,
+    opts: { force?: boolean },
+  ): Promise<MatchOutcome | { status: 'outdated' }> {
     const candidate = await this.repo.loadCandidate(jobId);
     if (!candidate) return { status: 'not_matchable' };
     const built = await this.facts.build(jobId);
-    if (built.status === 'skipped') return { status: 'not_matchable' };
+    if (built.status === 'outdated') return built;
+    if (built.status === 'skipped')
+      return {
+        status:
+          built.reason === 'invalid_document' ? 'unreadable' : 'not_matchable',
+      };
+    // The save checks the version the facts read; the candidate's places must be of it too.
+    if (
+      candidate.inputVersion !== built.inputVersion ||
+      candidate.extractionId !== built.extractionId
+    )
+      return { status: 'outdated' };
     if (built.facts.closed) return { status: 'closed' };
     const profiles = await this.repo.listPublishedProfiles(
       opts.force
@@ -88,13 +118,22 @@ export class MatcherService {
       candidate,
       profiles,
     );
-    const { deliveryIds, emailIds } = await this.repo.upsertMatches(rows);
+    const saved = await this.repo.upsertMatches(jobId, rows, {
+      inputVersion: built.inputVersion,
+      extractionId: built.extractionId,
+      post: candidate.post && {
+        postId: candidate.post.postId,
+        extractionId: candidate.post.extractionId,
+        authorKeys: sortedAuthorKeys(candidate.post.authors),
+      },
+    });
+    if (saved.status === 'outdated') return saved;
     return {
       status: 'matched',
       profiles: rows.length,
       qualified: rows.filter((r) => r.outcome === 'qualified').length,
-      deliveryIds,
-      emailIds,
+      deliveryIds: saved.deliveryIds,
+      emailIds: saved.emailIds,
     };
   }
 

@@ -26,10 +26,16 @@ export class MemoryFactsRepository extends FactsRepository {
     );
   }
 
-  save(row: SavedFacts): Promise<void> {
+  save(row: SavedFacts): Promise<boolean> {
+    const job = this.inputs.get(row.jobId);
+    if (
+      job?.inputVersion !== row.inputVersion ||
+      job.extractionId !== row.extractionId
+    )
+      return Promise.resolve(false);
     this.saves += 1;
     this.rows.set(row.jobId, { ...row, builtAt: row.builtAt.getTime() });
     this.conflictsByJob.set(row.jobId, row.conflicts);
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
 }
