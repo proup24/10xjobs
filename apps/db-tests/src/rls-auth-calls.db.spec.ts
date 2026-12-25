@@ -7,6 +7,9 @@ import { withCatalog } from './support/pg.js';
  * Supabase's auth_rls_initplan advisor is not enough: it passes an expression
  * once any one call in it is wrapped. So this removes every wrapped call, as
  * Postgres prints it, and looks for any call left.
+ *
+ * The call must be alone in its select: (select auth.jwt()) ->> 'x' passes,
+ * (select auth.jwt() ->> 'x') does not. A call inside a helper function is not seen.
  */
 async function plainAuthCalls(client: pg.Client): Promise<string[]> {
   const { rows } = await client.query<{ name: string }>(String.raw`
@@ -23,7 +26,7 @@ it('calls auth functions once per query in every policy in public', async () => 
   const names = await withCatalog(plainAuthCalls);
   expect(
     names,
-    `Write (select auth.uid()), not auth.uid(), in: ${names.join(', ')}`,
+    `Put each auth call alone in its own select, as in (select auth.uid()), in: ${names.join(', ')}`,
   ).toEqual([]);
 });
 
