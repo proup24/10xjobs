@@ -64,6 +64,7 @@ export class MatchWorkerService {
           queue: this.matchQueue,
           webhooks: this.webhookQueue,
           emails: this.emailQueue,
+          requests: null,
         });
         if (bullJob.name === 'sweep')
           this.logger.log(`Match sweep: ${JSON.stringify(result)}`);

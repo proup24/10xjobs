@@ -8,6 +8,10 @@ import {
 import { Channel } from 'src/common/enums';
 import type { SeedEnvironmentVariables } from 'src/config';
 import type { DatabaseService } from 'src/database';
+import {
+  processMatchJob,
+  runRequest,
+} from 'src/infrastructure/jobs/steps/match';
 import { FACTS_VERSION } from 'src/modules/facts/config/facts.config';
 import { EXTRACTION_SCHEMA_VERSION } from 'src/modules/processor/schema';
 import { fixtureDocument } from 'src/modules/processor/schema/fixture.testing';
@@ -294,17 +298,17 @@ describe.skipIf(!url)('match requests in PostgreSQL', () => {
   const editProfile = (id: string) =>
     `UPDATE profiles SET "yearsOfExperience" = "yearsOfExperience" + 1 WHERE id = '${id}'`;
 
-  /** Waits until a statement on this database waits for a lock. */
-  async function someoneWaits(): Promise<void> {
+  /** Waits until `waiting` statements on this database wait for a lock. */
+  async function someoneWaits(waiting = 1): Promise<void> {
     for (let i = 0; i < 100; i++) {
       const [{ n }] = await rows<{ n: number }>(
         `SELECT count(*)::int AS n FROM pg_stat_activity
           WHERE datname = current_database() AND wait_event_type = 'Lock'`,
       );
-      if (n > 0) return;
+      if (n >= waiting) return;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    throw new Error('nothing waits for a lock');
+    throw new Error('too few statements wait for a lock');
   }
 
   /** Runs `during` while another transaction, having run `statement`, is still open. */
@@ -965,6 +969,220 @@ describe.skipIf(!url)('match requests in PostgreSQL', () => {
       expect(await repository().deleteIfUnchanged(stored.id, 1)).toBe(false);
       expect(await repository().deleteIfUnchanged(stored.id, 2)).toBe(true);
       expect(await lines()).toEqual([]);
+    });
+  });
+
+  describe('a Redis run and a claimed run of one job at once', () => {
+    // Sending was switched on once but is off now: an email row is created, and nothing sends.
+    beforeEach(() =>
+      run([
+        `TRUNCATE email_sends, gmail_connections CASCADE`,
+        `UPDATE email_runtime SET "sendingOn" = false, "firstOnAt" = now() - interval '30 days' WHERE id = 1`,
+      ]),
+    );
+    afterAll(() =>
+      run([
+        `TRUNCATE email_sends, gmail_connections CASCADE`,
+        `UPDATE email_runtime SET "sendingOn" = false, "firstOnAt" = NULL WHERE id = 1`,
+      ]),
+    );
+
+    /** A published profile with post search on, whose role emails can be sent. */
+    async function sender(): Promise<{ id: string; userId: string }> {
+      const p = await profile();
+      await run([
+        `UPDATE profiles SET "postSearch" = true WHERE id = '${p.id}'`,
+        `UPDATE profiles SET "postSearchOnAt" = now() - interval '1 day' WHERE id = '${p.id}'`,
+        `INSERT INTO gmail_connections
+            ("userId", address, "refreshTokenCiphertext", scopes, "connectedAt", "expiresAt",
+             status, "sendingSince", "createdAt", "updatedAt")
+          VALUES ('${p.userId}', 'me@gmail.test', 'not-a-token', '{}', now() - interval '30 days',
+            now() + interval '6 days', 'connected', now() - interval '30 days', now(), now())`,
+      ]);
+      return p;
+    }
+
+    /** A role of a hiring post with a contact email, which `sender` qualifies for. */
+    async function role(): Promise<string> {
+      const postId = await plainJob({
+        kind: 'post',
+        processingStatus: 'processed',
+        postSources: {
+          sources: [
+            { author: { key: 'profile:jane', name: 'Jane' }, original: null },
+          ],
+        },
+      });
+      const extraction = async (over: Record<string, unknown>) =>
+        (
+          await db.orm.public.JobExtraction.create({
+            jobId: postId,
+            inputHash: randomUUID(),
+            schemaVersion: EXTRACTION_SCHEMA_VERSION,
+            promptHash: 'p',
+            decisionModel: 'd',
+            extractionModel: 'e',
+            data: fixtureDocument() as never,
+            needsReview: false,
+            worldwide: false,
+            regionCodes: [],
+            countryCodes: [],
+            cityIds: [],
+            techTags: [],
+            mainStackTags: [],
+            requiredTags: [],
+            niceTags: [],
+            costUsd: '0',
+            ...over,
+          } as never)
+        ).id;
+      await db.orm.public.NormalizedJob.where({ id: postId }).updateAll({
+        currentExtractionId: await extraction({
+          schemaVersion: 1,
+          data: {
+            roles: [{ roleKey: 'r1', howToApply: { email: 'jobs@acme.test' } }],
+          },
+          docType: 'post',
+          verdict: 'hiring',
+          verdictReason: 'hiring',
+          verdictConfidence: 'sure',
+        }),
+      });
+      const document = fixtureDocument();
+      return plainJob({
+        kind: 'post_role',
+        parentJobId: postId,
+        roleKey: 'r1',
+        location: null,
+        firstSeenAt: new Date(),
+        postedAt: new Date(Date.now() - 86_400_000),
+        processingStatus: 'processed',
+        currentExtractionId: await extraction({
+          data: {
+            ...document,
+            position: {
+              ...document.position,
+              value: {
+                roleKind: 'backend_engineer',
+                title: 'Backend Engineer',
+              },
+            },
+            openings: document.openings.map((opening) => ({
+              ...opening,
+              scope: { kind: 'anywhere', places: [], quote: 'Remote' },
+            })),
+          },
+        }),
+      });
+    }
+
+    /**
+     * Starts both runs and, once each has read its inputs and waits to save, runs `meanwhile`
+     * in the transaction that holds the job. Returns what the claimed run said.
+     */
+    async function both(jobId: string, meanwhile?: string) {
+      const queues = {
+        webhooks: { enqueue: vi.fn(async () => undefined) },
+        emails: { enqueue: vi.fn(async (_id: string) => undefined) },
+      };
+      const found = await claimed();
+      expect(found.jobId).toBe(jobId);
+      let runs!: Promise<[unknown, string]>;
+      await other.transaction(async (tx) => {
+        const query = (statement: string) =>
+          tx.execute(
+            tx.raw
+              .sql(Object.assign([statement], { raw: [statement] }))
+              .affectedCount()
+              .build(),
+          );
+        await query(
+          `SELECT id FROM normalized_jobs WHERE id = '${jobId}' FOR UPDATE`,
+        );
+        runs = Promise.all([
+          processMatchJob({ name: 'match-job', data: { jobId } }, {
+            ...queues,
+            requests: repository(),
+            service: engine(),
+          } as never),
+          runRequest(found, {
+            ...queues,
+            requests: repository(),
+            service: engine(),
+            searches: { applyOne: vi.fn() },
+          }),
+        ]);
+        // A run that fails before it waits is reported by the await below.
+        runs.catch(() => undefined);
+        await someoneWaits(2);
+        if (meanwhile) await query(meanwhile);
+      });
+      const [outcome, result] = await runs;
+      expect(outcome).toMatchObject({ status: 'matched' });
+      return { result, handedOn: queues.emails.enqueue.mock.calls };
+    }
+
+    /** Each decision of the job, and whether it was made on what is current now. */
+    const decisions = (jobId: string) =>
+      rows(
+        `SELECT m."profileId", m.outcome,
+            m."profileVersion" = p."matchVersion" AND m."matcherVersion" = ${MATCHER_VERSION}
+              AND m."factsHash" = f."factsHash" AND m."extractionId" = j."currentExtractionId"
+              AND f."inputVersion" = j."factsInputVersion" AS current
+          FROM job_matches m JOIN profiles p ON p.id = m."profileId"
+          JOIN normalized_jobs j ON j.id = m."jobId" JOIN job_facts f ON f."jobId" = j.id
+          WHERE m."jobId" = '${jobId}'`,
+      );
+    const emails = () =>
+      rows<{ id: string; userId: string }>(
+        `SELECT id, "userId" FROM email_sends`,
+      );
+
+    it('leave one row per profile, one email row and no line', async () => {
+      const mails = await sender();
+      const plain = await profile();
+      const jobId = await role();
+      await noLines();
+      await request('job', jobId);
+
+      const { result, handedOn } = await both(jobId);
+
+      // Never a failure; whichever run ends first deletes the line.
+      expect(['done', 'requested_again']).toContain(result);
+      const stored = await decisions(jobId);
+      expect(stored).toHaveLength(2);
+      expect(stored).toEqual(
+        expect.arrayContaining(
+          [mails.id, plain.id].map((profileId) => ({
+            profileId,
+            outcome: 'qualified',
+            current: true,
+          })),
+        ),
+      );
+      const sent = await emails();
+      expect(sent).toMatchObject([{ userId: mails.userId }]);
+      expect(handedOn).toEqual([[sent[0].id]]);
+      expect(await lines()).toEqual([]);
+    });
+
+    it('decide on a change made meanwhile, and keep its line for one more run', async () => {
+      await sender();
+      const jobId = await role();
+      await noLines();
+      await request('job', jobId);
+
+      const { result } = await both(
+        jobId,
+        `UPDATE normalized_jobs SET "factsInputVersion" = "factsInputVersion" + 1 WHERE id = '${jobId}'`,
+      );
+
+      expect(result).toBe('requested_again');
+      expect(await decisions(jobId)).toMatchObject([{ current: true }]);
+      expect(await emails()).toHaveLength(1);
+      expect(await lines()).toMatchObject([
+        { target: jobId, seq: 2, claimedUntil: null, failedAt: null },
+      ]);
     });
   });
 });

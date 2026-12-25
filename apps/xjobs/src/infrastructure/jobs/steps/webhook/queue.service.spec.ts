@@ -29,7 +29,7 @@ vi.mock('ioredis', () => ({
   },
 }));
 
-import type { WebhookEnqueuer } from '../match/processor';
+import type { WebhookEnqueuer } from '../match/hand-on';
 import { WEBHOOK_SEND_JOB, WebhookQueue } from './queue.service';
 
 const settings = {
