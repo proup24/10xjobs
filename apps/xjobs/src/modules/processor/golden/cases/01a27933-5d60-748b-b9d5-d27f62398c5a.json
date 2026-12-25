@@ -1,0 +1,25 @@
+{
+  "id": "01a27933-5d60-748b-b9d5-d27f62398c5a",
+  "input": {
+    "title": "Head of AI",
+    "description": "En CellsIA desarrollamos software de inteligencia artificial para anatomía patológica digital. Buscamos a la persona que lidere nuestra estrategia de IA, consolide la capacidad actual de algoritmos clínicos y convierta la investigación en soluciones reproducibles, verificables y listas para su integración en producto clínico sanitario.\n\n\nTu misión\n\n\nLiderar el equipo de IA y el ciclo completo de los modelos: datos, experimentación, evaluación, validación técnica, transferencia e integración, garantizando rigor científico, ejecución y alineación con las prioridades clínicas, comerciales y regulatorias de CellsIA.\n\n\nQué harás\n\n\n· Definir y ejecutar el roadmap de IA conjuntamente con la Dirección Médica y de Innovación: mejora y generalización de modelos de patología computacional actuales y evolución progresiva hacia nuevas oportunidades o desarrollos tecnológicos.\n\n· Dirigir y desarrollar al equipo técnico de modelos y R&D con objetivos, responsables, hitos, revisión de resultados y gestión transparente de riesgos.\n\n· Implantar una disciplina robusta de datasets WSI: procedencia, derechos de uso, calidad, representatividad, versionado, particiones y trazabilidad de casos e imágenes.\n\n· Establecer estándares de experimentación y evaluación: ground truth, sesgos, fuga de datos, validación externa, reproducibilidad, calibración, robustez y seguimiento de rendimiento.\n\n· Colaborar con la Dirección Médica e Innovación, Clinica, Producto, Engineering y Quality/Regulatory para preparar evidencias técnicas y transferir modelos a versiones de producto controladas.\n\n· Desarrollar colaboraciones de investigación con hospitales, grupos académicos y socios tecnológicos con resultados medibles y publicaciones cuando proceda.\n\n\nQué buscamos\n\n\n· Experiencia sólida liderando proyectos y personas de machine learning/deep learning aplicados a imágenes, preferiblemente imagen médica o histopatología digital.\n\n· Experiencia en proyectos de Computational Vision.\n\n· Dominio práctico de Python, PyTorch o equivalente, diseño experimental y evaluación de modelos.\n\n· Capacidad demostrable para transformar prototipos en pipelines reproducibles, monitorizables y mantenibles.\n\n· Experiencia gestionando equipos multidisciplinares y priorizando bajo restricciones de negocio y calidad.\n\n· Inglés profesional para colaboraciones y comunicación técnica internacional.\n\nUbicación / modalidad\n\nMadrid/híbrido/remoto\n\n\nValoraremos especialmente\n\n\n· Experiencia con whole-slide images (WSI), segmentación, clasificación, detección o representación de tejido.\n\n· Conocimiento de IVDR, ISO 13485, ciclo de vida de software sanitario y evidencias para evaluación clínica.\n\n· Experiencia en imagen multimodal, foundation models, self-supervised learning, GNNs o biomarcadores digitales u otras.\n\n· Colaboraciones científicas, publicaciones, patentes o traslación clínica contrastable.\n\n· Doctorado en IA o similar."
+  },
+  "expected": {
+    "roleKind": "ml_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "hybrid",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}

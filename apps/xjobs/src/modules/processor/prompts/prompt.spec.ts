@@ -103,11 +103,11 @@ describe('postSystemPrompt', () => {
   it('pins the prompt hashes (update them with every prompt edit)', () => {
     // The listing prompt is SYSTEM_PROMPT with the facts wrapper (2026-12-17).
     expect(promptHash()).toBe(
-      '5e30113b9f34bf18f006931389f1df3040363ea784a1c410d801d92006e8ce30',
+      '4eeb20e73ddf6055d480fdd3f2c8e769ef7a7c854617f5b1cde3707e8be11804',
     );
     // A new post hash turns automatic email off until a post eval passes.
     expect(postPromptHash()).toBe(
-      'a02c166aa58d45df90ebc96bfd80f497bd21d14311be7528591252771275f150',
+      '143b11e16f074aa189d0f48dd7eb5917bd09ff3ecb88c852d29877c8c0d58a0f',
     );
   });
 
@@ -412,9 +412,7 @@ describe('one place rule', () => {
   it("reads hours named after a city as that city's offset", () => {
     expect(SYSTEM_PROMPT).toContain('"Dubai hours"');
     expect(SYSTEM_PROMPT).toContain('"Work Timings: 1 PM – 10 PM"'); // still sets nothing
-    expect(SYSTEM_PROMPT).toContain(
-      "take that city's offset and set no place",
-    );
+    expect(SYSTEM_PROMPT).toContain("take that city's offset and set no place");
     expect(SYSTEM_PROMPT).toContain(
       'A line that names no zone, country or city ("overlap with the client\'s team") sets no time zone',
     );
@@ -689,6 +687,23 @@ describe('one role-kind rule', () => {
     ['product consultant', 'Denodo, IBM MQ'],
   ])('has the %s rule once, in the shared prompt', (_n, s) => {
     expect(SYSTEM_PROMPT.split(s).length - 1).toBe(1);
+  });
+  it('splits ml_engineer from ai_engineer by main duties', () => {
+    for (const s of [
+      '"AI" and "AI/ML" in a title do not choose between `ai_engineer` and `ml_engineer`',
+      'the larger share of the duties decides',
+      '"explore and integrate LLMs"',
+      '"Machine Learning Engineer"',
+      '"Generative AI Engineer"',
+      'names neither model-training nor LLM skills stays `ai_engineer`',
+      'the larger share of the skills decides: mostly model-training skills make it `ml_engineer`, mostly LLM-application skills `ai_engineer`',
+      'OpenAI or Anthropic APIs, LangChain, LangGraph, vector stores',
+      'An even split between `ml_engineer` and `ai_engineer` is still `sure`',
+    ])
+      expect(SYSTEM_PROMPT).toContain(s);
+    expect(SYSTEM_PROMPT).not.toContain(
+      'unless its work or skills are training models',
+    );
   });
   it('no longer says "never from the title" without the title fallback', () => {
     expect(SYSTEM_PROMPT).not.toContain('never from the title');

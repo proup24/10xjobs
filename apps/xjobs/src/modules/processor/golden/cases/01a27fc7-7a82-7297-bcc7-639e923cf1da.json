@@ -1,0 +1,25 @@
+{
+  "id": "01a27fc7-7a82-7297-bcc7-639e923cf1da",
+  "input": {
+    "title": "NLP Scientist - Remote Work",
+    "description": "At BairesDev®, we've been leading the way in technology projects for over 15 years. We deliver cutting-edge solutions to giants like Google and the most innovative startups in Silicon Valley.\n\n\nOur diverse 4,000+ team, composed of the world's Top 1% of tech talent, works remotely on roles that drive significant impact worldwide.\n\n\nWhen you apply for this position, you're taking the first step in a process that goes beyond the ordinary. We aim to align your passions and skills with our vacancies, setting you on a path to exceptional career development and success.\n\n\nNLP Scientist at BairesDev\n\n\nAs an NLP Scientist, you will specialize in natural language processing to design and implement sophisticated models that interpret human language. You will connect advanced linguistic theory with scalable machine learning solutions, ensuring high-performance text analysis and information extraction for complex datasets.\n\n\nWhat You'll Do:\n\n\n- Design and develop NLP models using architectures such as Hugging Face Transformers, BERT, and GPT.\n\n- Implement and optimize text classification, tokenization, and embedding strategies to enhance model accuracy.\n\n- Build and train deep learning models using Python and frameworks like PyTorch or TensorFlow.\n\n- Explore and integrate Large Language Models (LLMs) to solve evolving business and technical challenges.\n\n- Collaborate with engineering teams to deploy and scale NLP-driven features into production environments.\n\n- Research and apply cutting-edge techniques in natural language understanding to improve system performance.\n\n\nWhat we are looking for:\n\n\n- 4+ years of experience in Machine Learning Engineering or Natural Language Processing.\n\n- Proven expertise in implementing NLP models using Python and PyTorch or TensorFlow.\n\n- Hands-on experience with Hugging Face Transformers and large-scale language models like BERT, T5, or GPT.\n\n- Strong understanding of text representation techniques, including embeddings and tokenization.\n\n- Proficiency in designing and deploying systems for text classification and semantic analysis.\n\n- Advanced proficiency in English.\n\n\nHow we do make your work (and your life) easier:\n\n\n- 100% remote work (from anywhere).\n\n- Excellent compensation in USD or your local currency if preferred\n\n- Hardware and software setup for you to work from home.\n\n- Flexible hours: create your own schedule.\n\n- Paid parental leaves, vacations, and holidays.\n\n- Innovative and multicultural work environment: collaborate and learn from the global Top 1% of talent.\n\n- Supportive environment with mentorship, promotions, skill development, and diverse growth opportunities.\n\n\nApply now and become part of a global team where your unique talents can truly thrive!"
+  },
+  "expected": {
+    "roleKind": "ml_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "unstated",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}

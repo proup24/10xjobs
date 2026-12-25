@@ -1,0 +1,25 @@
+{
+  "id": "01a27fcb-71a8-725b-93c0-e966bf630d12",
+  "input": {
+    "title": "Junior Artificial Intelligence Engineer",
+    "description": "Company Description Nuvems combines AI strategy, data analytics, software engineering, and business-process expertise to transform complex workflows into intelligent, automated operations that deliver measurable results. Forward-deployed engineers work directly with clients to modernize processes and design, deploy, and operate custom AI solutions that integrate with existing systems. The company builds AI agent workforces that automate document processing, communications, workflows, and back-office operations, supported by robust data and analytics infrastructure. Nuvems also develops AI-native products such as Helmet AI for insurance, Ruteo AI for logistics, and Fila Health for healthcare administration, serving organizations across insurance, healthcare, financial services, logistics, distribution, and the public sector. The focus is on building and integrating practical AI solutions that perform reliably in real-world environments.\n\nRole Description This is a full-time remote role for a Junior Artificial Intelligence Engineer at Nuvems. The role involves assisting in the design, development, and testing of machine learning and AI models that support client workflows and AI-native products. Day-to-day tasks include implementing algorithms, training and evaluating models, performing data preprocessing, and supporting NLP and pattern recognition initiatives in collaboration with senior engineers. The engineer will contribute to integrating AI components into existing software systems, writing clean and maintainable code, and participating in code reviews and documentation. The role also includes working closely with cross-functional teams to understand business requirements, troubleshoot issues, and help refine AI solutions based on real-world performance.\n\nQualifications\n\n\n * Strong foundation in computer science and software development, including data structures, algorithms, and programming in languages such as Python or Java.\n * Knowledge of neural networks and pattern recognition, with experience implementing or experimenting with basic deep learning architectures.\n * Familiarity with natural language processing (NLP) concepts and tools, and interest in building language-focused AI solutions.\n * Understanding of machine learning fundamentals, model evaluation, and data preprocessing techniques.\n * Bachelor’s degree in Computer Science, Engineering, Mathematics, or a related field, or equivalent practical experience.\n * Ability to work effectively in a remote, collaborative environment and communicate clearly with technical and non-technical stakeholders.\n * Experience with AI/ML frameworks (e.g., TensorFlow, PyTorch, scikit-learn) and version control systems (e.g., Git) is beneficial.\n * Curiosity about real-world applications of AI and willingness to learn from forward-deployed engineering teams and client engagements."
+  },
+  "expected": {
+    "roleKind": "ml_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}

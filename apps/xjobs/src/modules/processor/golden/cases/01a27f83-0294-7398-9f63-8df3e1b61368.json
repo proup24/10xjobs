@@ -1,0 +1,25 @@
+{
+  "id": "01a27f83-0294-7398-9f63-8df3e1b61368",
+  "input": {
+    "title": "Generative AI Engineer",
+    "description": "Company Description\n\nPrucel is a privately held, multi-vertical fintech company focused on building simple and scalable financial technology solutions across AI financial research, HR tech, and payments. Its product portfolio includes Findex, an AI research assistant, as well as Intelligence Exchange and Research OS, which help investment professionals organize and analyze research data. Prucel also develops workforce financial tools that support employee financial wellness and productivity. In addition, the company offers payment services designed to streamline and secure financial transactions for businesses. Team members collaborate across domains where finance, technology, and AI intersect to create practical tools for modern organizations.\n\n\nRole Description\n\nThis is a full-time remote role for a Generative AI Engineer. In this role, you will design, train, and optimize generative AI models that power products such as Findex, Intelligence Exchange, and Research OS. You will work closely with product managers, data scientists, and engineers to translate financial research and HR/payment use cases into robust AI-driven features, including retrieval-augmented generation, summarization, recommendation, and workflow automation. Daily responsibilities include building and evaluating model pipelines, integrating third-party LLMs and custom models into production systems, improving prompt and system design, and ensuring performance, reliability, and responsible AI usage. You will also contribute to code reviews, documentation, and experimentation frameworks, while continuously improving model quality based on user feedback and product metrics.\n\n\nQualifications\n\n * Strong software engineering skills in languages such as Python (and optionally TypeScript/Java), including experience building and maintaining production-grade services and APIs.\n * Hands-on experience with generative AI and LLMs (e.g., OpenAI, Anthropic, open-source models), including fine-tuning, prompt engineering, and evaluation of model performance.\n * Background in machine learning or data science, with familiarity in training pipelines, vector databases, retrieval-augmented generation, and model monitoring.\n * Knowledge of cloud platforms (e.g., AWS, GCP, Azure) and MLOps tooling for deploying, scaling, and securing AI systems in production environments.\n * Ability to work with structured and unstructured financial and HR data, including data cleaning, feature engineering, and privacy-conscious data handling.\n * Strong analytical, problem-solving, and communication skills, with the ability to collaborate effectively in a remote, cross-functional team.\n * Bachelor’s or higher degree in Computer Science, Engineering, Mathematics, or a related technical field, or equivalent practical experience.\n * Interest or experience in fintech domains such as investment research, HR tech, payments, or workforce financial tools is a plus.\n * Commitment to responsible AI practices, including fairness, transparency,"
+  },
+  "expected": {
+    "roleKind": "ai_engineer"
+  },
+  "drafted": {
+    "arrangement": {
+      "value": "remote",
+      "reviewed": false
+    },
+    "contractType": {
+      "value": "full_time",
+      "reviewed": false
+    },
+    "isSoftwareEngineeringRole": {
+      "value": true,
+      "reviewed": true
+    }
+  },
+  "roleKindCheck": true
+}
