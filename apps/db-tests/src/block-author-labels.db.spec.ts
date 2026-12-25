@@ -3,6 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { admin } from './support/admin.js';
 import {
   cleanupDetailedJobs,
+  linkedinJobId,
   postDetail,
   publishProfile,
   seedKeyedListing,
@@ -11,6 +12,7 @@ import {
   seedPostRole,
   seedProfile,
 } from './support/fixtures.js';
+import { withCatalog } from './support/pg.js';
 import {
   cleanupTestUsers,
   createTestUser,
@@ -214,6 +216,42 @@ describe('blocking an author labels their undecided matches', () => {
     });
   });
 
+  it('an author who is only the original of a share is labelled', async () => {
+    await block(a, acme);
+    const rows = await decisions(a.id);
+    expect(rows.find((d) => d.jobId === r2)).toMatchObject({
+      reason: 'blocked_author',
+      source: 'block',
+    });
+    expect(rows.find((d) => d.jobId === r1)).toBeUndefined();
+  });
+
+  it('a labelling failure undoes the block', async () => {
+    await withCatalog(async (c) => {
+      await c.query('BEGIN');
+      try {
+        await c.query(
+          `ALTER TABLE public.job_decisions ADD CONSTRAINT test_no_block CHECK (source <> 'block') NOT VALID`,
+        );
+        await c.query('SAVEPOINT s');
+        await expect(
+          c.query(
+            `INSERT INTO public.blocked_authors (id, "userId", "authorKey") VALUES (gen_random_uuid(), $1, $2)`,
+            [a.id, jane],
+          ),
+        ).rejects.toMatchObject({ code: '23514' });
+        await c.query('ROLLBACK TO SAVEPOINT s');
+        const { rows } = await c.query(
+          `SELECT 1 FROM public.blocked_authors WHERE "userId" = $1 AND "authorKey" = $2`,
+          [a.id, jane],
+        );
+        expect(rows).toEqual([]);
+      } finally {
+        await c.query('ROLLBACK');
+      }
+    });
+  });
+
   describe('linked jobs', () => {
     const linkKey = () => `ats:greenhouse:acme:${randomUUID()}`;
     const linkedRole = async (
@@ -269,6 +307,29 @@ describe('blocking an author labels their undecided matches', () => {
       );
       for (const d of rows)
         expect(d).toMatchObject({ reason: 'blocked_author', source: 'block' });
+      await unblock(a, acme);
+      expect(
+        (await decisions(a.id)).filter((d) =>
+          [forJane, forAcme].includes(d.jobId),
+        ),
+      ).toEqual([]);
+    });
+
+    it("a listing that joined later: unblocking one author frees the other's role", async () => {
+      const key = linkKey();
+      const id = linkedinJobId();
+      const forJane = await linkedRole(jane, 'j', key);
+      const forAcme = await linkedRole(acme, 'a', `linkedin-job:${id}`);
+      await block(a, jane);
+      await block(a, acme);
+      const before = (await decisions(a.id)).filter((d) =>
+        [forJane, forAcme].includes(d.jobId),
+      );
+      expect(before.map((d) => d.jobId).sort()).toEqual(
+        [forJane, forAcme].sort(),
+      );
+      for (const d of before) expect(d).toMatchObject({ source: 'block' });
+      await seedKeyedListing({ jobKey: key, linkedinId: id });
       await unblock(a, acme);
       expect(
         (await decisions(a.id)).filter((d) =>

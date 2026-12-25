@@ -1,0 +1,32 @@
+[
+  {
+    "id": "indexes.post_author_keys",
+    "invariantId": "block-author-index",
+    "label": "blocking an author starts from the author’s posts",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "normalized_jobs"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "normalized_jobs_post_author_keys_gin: the posts of an author",
+        "sql": "CREATE INDEX IF NOT EXISTS normalized_jobs_post_author_keys_gin\n  ON public.normalized_jobs USING gin (public.post_author_keys(\"postSources\"))\n  WHERE kind = 'post';\nCOMMENT ON FUNCTION public.post_author_keys(jsonb) IS\n  'Indexed by normalized_jobs_post_author_keys_gin: a migration that changes this function must also REINDEX it.';"
+      },
+      {
+        "description": "label_blocked_author_jobs starts from the author",
+        "sql": "CREATE OR REPLACE FUNCTION public.label_blocked_author_jobs() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  WITH author_roles AS MATERIALIZED (\n    SELECT r.id, r.\"linkKeys\"\n      FROM public.normalized_jobs p\n      JOIN public.normalized_jobs r ON r.\"parentJobId\" = p.id AND r.kind = 'post_role'\n     WHERE p.kind = 'post'\n       AND public.post_author_keys(p.\"postSources\") @> ARRAY[NEW.\"authorKey\"]\n  ), candidates AS MATERIALIZED (\n    SELECT id FROM author_roles\n    UNION\n    SELECT g.id FROM author_roles a CROSS JOIN LATERAL public.job_link_group(a.id) g(id)\n     WHERE cardinality(a.\"linkKeys\") > 0\n  ), labelled AS MATERIALIZED (\n    SELECT c.id FROM candidates c\n      JOIN public.normalized_jobs j ON j.id = c.id AND j.kind = 'post_role'\n     WHERE EXISTS (SELECT 1 FROM public.job_matches m\n                    WHERE m.\"userId\" = NEW.\"userId\" AND m.\"jobId\" = c.id)\n       AND public.link_group_all_blocked(NEW.\"userId\", c.id)\n  )\n  INSERT INTO public.job_decisions (\"userId\", \"jobId\", status, reason, source, \"matchSnapshot\")\n  SELECT NEW.\"userId\", m.\"jobId\", 'dismissed', 'blocked_author', 'block',\n         jsonb_agg(jsonb_build_object('profileId', m.\"profileId\", 'outcome', m.outcome,\n                   'matcherVersion', m.\"matcherVersion\", 'checks', m.checks))\n    FROM labelled l\n    JOIN public.job_matches m ON m.\"jobId\" = l.id AND m.\"userId\" = NEW.\"userId\"\n   GROUP BY m.\"jobId\"\n  ON CONFLICT (\"userId\", \"jobId\") DO NOTHING;\n  RETURN NULL;\nEND\n$$;\nREVOKE EXECUTE ON FUNCTION public.label_blocked_author_jobs() FROM PUBLIC, anon, authenticated;"
+      },
+      {
+        "description": "unlabel_blocked_author_jobs starts from the author",
+        "sql": "CREATE OR REPLACE FUNCTION public.unlabel_blocked_author_jobs() RETURNS trigger\n  LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$\nBEGIN\n  WITH author_roles AS MATERIALIZED (\n    SELECT r.id\n      FROM public.normalized_jobs p\n      JOIN public.normalized_jobs r ON r.\"parentJobId\" = p.id AND r.kind = 'post_role'\n     WHERE p.kind = 'post'\n       AND public.post_author_keys(p.\"postSources\") @> ARRAY[OLD.\"authorKey\"]\n  ), linked AS MATERIALIZED (\n    SELECT d.id, d.\"jobId\"\n      FROM public.job_decisions d\n      JOIN public.normalized_jobs j ON j.id = d.\"jobId\" AND cardinality(j.\"linkKeys\") > 0\n     WHERE d.\"userId\" = OLD.\"userId\" AND d.source = 'block'\n  ), candidates AS MATERIALIZED (\n    SELECT d.id, d.\"jobId\"\n      FROM public.job_decisions d JOIN author_roles a ON a.id = d.\"jobId\"\n     WHERE d.\"userId\" = OLD.\"userId\" AND d.source = 'block'\n    UNION\n    SELECT l.id, l.\"jobId\" FROM linked l\n     WHERE public.link_group_has_author(l.\"jobId\", OLD.\"authorKey\")\n  )\n  DELETE FROM public.job_decisions d USING candidates c\n   WHERE d.id = c.id AND NOT public.link_group_all_blocked(OLD.\"userId\", c.\"jobId\");\n  RETURN NULL;\nEND\n$$;\nREVOKE EXECUTE ON FUNCTION public.unlabel_blocked_author_jobs() FROM PUBLIC, anon, authenticated;"
+      }
+    ],
+    "postcheck": []
+  }
+]
