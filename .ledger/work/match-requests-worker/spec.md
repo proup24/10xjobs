@@ -1,6 +1,6 @@
 # The match worker reads `match_requests`
 
-Date: 2026-12-25. Slice `match-requests-worker`. Status: draft, waiting for the owner's approval.
+Date: 2026-12-25. Slice `match-requests-worker`. Status: approved by the owner on 2026-12-25.
 
 This is PR 2 of the approved [match requests design](../../../docs/superpowers/specs/2026-12-24-match-requests-design.md) ("the design"). The design still holds. This document says what PR 2 contains, settles what the design left open, and lists where it departs from it.
 
