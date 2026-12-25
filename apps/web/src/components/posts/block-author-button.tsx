@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { SaveResult } from '@/lib/setup/save-result';
 
 /**
- * A block moves the author's posts (the engine, within minutes): read the posts lists, counts
+ * A block moves the author's posts (the engine, later): read the posts lists, counts
  * and details again.
  */
 const invalidatePosts = (qc: QueryClient) =>
@@ -52,7 +52,7 @@ export function BlockAuthorButton({
   return (
     <ConfirmDialog
       title={`Block ${shown}?`}
-      description="Their posts are marked Not for me and move to Disqualified within a few minutes. They are never emailed."
+      description="Their posts are marked Not for me now and are never emailed. They move to Disqualified later, which can take an hour."
       confirmLabel="Block"
       onConfirm={async () => {
         let result: SaveResult;
