@@ -6,7 +6,12 @@ import {
   MATCH_SWEEP,
   MatchQueue,
   processMatchJob,
+  runRequest,
 } from 'src/infrastructure/jobs/steps/match';
+import {
+  MATCH_CHECK_QUEUE,
+  processMatchCheckJob,
+} from 'src/infrastructure/jobs/steps/match-check';
 import {
   RATES_QUEUE,
   RATES_REFRESH_JOB,
@@ -19,13 +24,23 @@ import {
 } from 'src/infrastructure/jobs/steps/retention';
 import { WebhookQueue } from 'src/infrastructure/jobs/steps/webhook';
 import { EmailQueue } from 'src/infrastructure/jobs/steps/email';
-import { MatcherRepository, MatcherService } from 'src/modules/matcher';
+import {
+  MATCH_REQUESTS,
+  MatcherRepository,
+  MatcherService,
+  MatchRequestsRepository,
+  ScheduledMatchCheck,
+} from 'src/modules/matcher';
 import { RatesService } from 'src/modules/rates';
 import { RETENTION, RetentionService } from 'src/modules/retention';
 import { ProfileSearchSync } from 'src/modules/users';
+import { describeError } from 'src/utils';
+import { MatchRequestsPoller } from './match-requests.poller';
 import { WorkerRuntimeService } from './runtime.service';
 import {
+  MATCH_SWEEP_FALLBACK,
   RUN_SCHEDULES,
+  syncMatchCheckSchedulers,
   syncMatchSweepScheduler,
   syncRatesRefreshScheduler,
   syncRetentionScheduler,
@@ -36,6 +51,10 @@ const MATCH_CONCURRENCY = 4;
 @Injectable()
 export class MatchWorkerService {
   private readonly logger = new Logger(MatchWorkerService.name);
+  /** Only an engine that reads `match_requests` claims, deletes or adds lines on its own. */
+  private readonly readsRequests: boolean;
+  /** Made here, started last: `stop` then works however far the start came. */
+  private readonly poller: MatchRequestsPoller;
 
   constructor(
     private readonly runtime: WorkerRuntimeService,
@@ -47,13 +66,33 @@ export class MatchWorkerService {
     private readonly emailQueue: EmailQueue,
     private readonly rates: RatesService,
     private readonly retention: RetentionService,
+    private readonly requests: MatchRequestsRepository,
+    private readonly check: ScheduledMatchCheck,
     @Inject(RUN_SCHEDULES) private readonly runSchedules: boolean,
-  ) {}
+    @Inject(MATCH_SWEEP_FALLBACK) private readonly sweepFallback: boolean,
+  ) {
+    this.readsRequests = runSchedules && !sweepFallback;
+    this.poller = new MatchRequestsPoller({
+      claim: () => this.requests.claim(),
+      run: (line) =>
+        runRequest(line, {
+          requests: this.requests,
+          service: this.service,
+          searches: this.searches,
+          webhooks: this.webhookQueue,
+          emails: this.emailQueue,
+        }),
+    });
+  }
 
   async start(connection: Redis): Promise<void> {
     if (this.runSchedules) await this.ensureRates();
+    if (this.readsRequests) await this.requestNewRules();
     const queue = await this.runtime.createQueue(MATCH_QUEUE, connection);
-    await syncMatchSweepScheduler(queue, this.runSchedules);
+    await syncMatchSweepScheduler(
+      queue,
+      this.runSchedules && this.sweepFallback,
+    );
     this.runtime.startWorker(
       MATCH_QUEUE,
       async (bullJob) => {
@@ -64,7 +103,7 @@ export class MatchWorkerService {
           queue: this.matchQueue,
           webhooks: this.webhookQueue,
           emails: this.emailQueue,
-          requests: null,
+          requests: this.readsRequests ? this.requests : null,
         });
         if (bullJob.name === 'sweep')
           this.logger.log(`Match sweep: ${JSON.stringify(result)}`);
@@ -73,6 +112,7 @@ export class MatchWorkerService {
       MATCH_CONCURRENCY,
       connection,
     );
+    await this.startChecks(connection);
     // The rates refresh rides in the match worker: matching converts salaries with these rates.
     const ratesQueue = await this.runtime.createQueue(RATES_QUEUE, connection);
     await syncRatesRefreshScheduler(ratesQueue, this.runSchedules);
@@ -124,11 +164,55 @@ export class MatchWorkerService {
       1,
       connection,
     );
-    this.logger.log(
-      this.runSchedules
-        ? `Matching jobs; sweeping every ${MATCH_SWEEP.everyMs / 1000}s`
-        : 'Matching jobs; schedules off',
+    // Last: a start that fails before this leaves no line claimed.
+    if (this.readsRequests) this.poller.start();
+    this.logger.log(`Matching jobs; ${this.mode()}`);
+  }
+
+  /** Claims no more lines, and resolves when the running ones end (at most a lease). */
+  async stop(): Promise<void> {
+    await this.poller.stop();
+  }
+
+  private mode(): string {
+    if (!this.runSchedules) return 'schedules off';
+    return this.sweepFallback
+      ? `sweeping every ${MATCH_SWEEP.everyMs / 1000}s, match requests not read (MATCH_SWEEP_FALLBACK)`
+      : `reading match requests every ${MATCH_REQUESTS.everyMs / 1000}s`;
+  }
+
+  /**
+   * The checks have their own queue, so they never take a matching slot. Without its worker, a
+   * check left in Redis stays there: running it would write lines and delete matches.
+   */
+  private async startChecks(connection: Redis): Promise<void> {
+    const queue = await this.runtime.createQueue(MATCH_CHECK_QUEUE, connection);
+    await syncMatchCheckSchedulers(queue, this.readsRequests);
+    if (!this.readsRequests) return;
+    this.runtime.startWorker(
+      MATCH_CHECK_QUEUE,
+      async (bullJob) => {
+        const result = await processMatchCheckJob(bullJob, {
+          check: this.check,
+        });
+        this.logger.log(`Match check: ${JSON.stringify(result)}`);
+        return result;
+      },
+      1,
+      connection,
     );
+  }
+
+  /** Asks for every out-of-date job when this code has newer rules. A failure is never fatal. */
+  private async requestNewRules(): Promise<void> {
+    try {
+      const result = await this.requests.requestNewRules();
+      if (result !== 'current') this.logger.log(`Matching rules: ${result}`);
+    } catch (error) {
+      this.logger.error(
+        `Requesting the new matching rules failed, the hourly check finds what they change: ${describeError(error)}`,
+      );
+    }
   }
 
   /**

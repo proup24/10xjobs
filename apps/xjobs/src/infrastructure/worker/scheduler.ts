@@ -9,6 +9,11 @@ import {
   MATCH_SWEEP_JOB,
 } from 'src/infrastructure/jobs/steps/match';
 import {
+  MATCH_CHECKS,
+  RECOMPUTE_CHECK_JOB,
+  STALE_CHECK_JOB,
+} from 'src/infrastructure/jobs/steps/match-check';
+import {
   AUTO_SILENCE_JOB,
   PROCESS_SWEEP_JOB,
   autoSilenceConfig,
@@ -28,6 +33,12 @@ type SchedulerQueue = Pick<Queue, 'upsertJobScheduler' | 'removeJobScheduler'>;
 
 /** Nest injection token: whether this process registers schedulers (XJOBS_RUN_SCHEDULES). */
 export const RUN_SCHEDULES = Symbol('RUN_SCHEDULES');
+
+/**
+ * Nest injection token: whether the match sweep runs in place of reading `match_requests`
+ * (MATCH_SWEEP_FALLBACK). Ignored when schedules are off.
+ */
+export const MATCH_SWEEP_FALLBACK = Symbol('MATCH_SWEEP_FALLBACK');
 
 /** Nest injection token: whether collection workers enqueue one run at startup (NODE_ENV=development). */
 export const COLLECT_ON_START = Symbol('COLLECT_ON_START');
@@ -102,6 +113,27 @@ export async function syncMatchSweepScheduler(
     { name: MATCH_SWEEP_JOB, opts: { attempts: 1 } },
   );
   return 'scheduled';
+}
+
+/** Checks the stored decisions: stale ones hourly, recomputed ones daily; idempotent. */
+export async function syncMatchCheckSchedulers(
+  queue: SchedulerQueue,
+  run: boolean,
+): Promise<'scheduled' | 'removed'> {
+  const checks = [
+    { name: STALE_CHECK_JOB, pattern: MATCH_CHECKS.stale },
+    { name: RECOMPUTE_CHECK_JOB, pattern: MATCH_CHECKS.recompute },
+  ];
+  for (const { name, pattern } of checks) {
+    if (run)
+      await queue.upsertJobScheduler(
+        name,
+        { pattern, tz: MATCH_CHECKS.timezone },
+        { name, opts: { attempts: 1 } },
+      );
+    else await queue.removeJobScheduler(name);
+  }
+  return run ? 'scheduled' : 'removed';
 }
 
 /** Returns stuck deliveries, applies retention and re-enqueues due ones on an interval; idempotent. */

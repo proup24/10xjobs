@@ -31,7 +31,11 @@ import { ProcessorWorkerService } from './processor.service';
 import { WebhookWorkerService } from './webhook.service';
 import { EmailWorkerService } from './email.service';
 import { WorkerRuntimeService } from './runtime.service';
-import { COLLECT_ON_START, RUN_SCHEDULES } from './scheduler';
+import {
+  COLLECT_ON_START,
+  MATCH_SWEEP_FALLBACK,
+  RUN_SCHEDULES,
+} from './scheduler';
 import { WorkerService } from './worker.service';
 
 /**
@@ -69,6 +73,13 @@ import { WorkerService } from './worker.service';
       useFactory: (
         config: ConfigService<WorkerProcessEnvironmentVariables, true>,
       ) => config.get('XJOBS_RUN_SCHEDULES', { infer: true }),
+    },
+    {
+      provide: MATCH_SWEEP_FALLBACK,
+      inject: [ConfigService],
+      useFactory: (
+        config: ConfigService<WorkerProcessEnvironmentVariables, true>,
+      ) => config.get('MATCH_SWEEP_FALLBACK', { infer: true }),
     },
     {
       provide: COLLECT_ON_START,

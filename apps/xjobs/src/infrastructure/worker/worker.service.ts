@@ -109,10 +109,12 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
   /**
    * Drains before any module's shutdown hook closes the database or queues
    * that the jobs still in flight write to. Collection stops between segments
-   * first, so the drain fits in the container's stop grace period.
+   * first, so the drain fits in the container's stop grace period. The match requests end
+   * before the queues close: a running one still uses them.
    */
   async beforeApplicationShutdown(): Promise<void> {
     this.collection.stop();
+    await this.match.stop();
     await this.runtime.close();
   }
 }
