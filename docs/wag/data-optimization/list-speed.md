@@ -8,7 +8,8 @@ priority: 8
 
 **Problem.** The lists users wait on are slow. On dev, from 2026-11-05 to 2026-12-24,
 `match_list_counts` averaged 2.5 s, `match_list_page` 1.7 s and `match_list_sources` 1.5 s, with
-worst cases of about 8 s.
+worst cases of about 8 s. It also fails: on 2026-12-25, between 20:55 and 20:58 UTC, 4 of 13
+calls to `match_list_counts` hit the 8 s statement timeout and returned an error.
 
 **Why now.** It comes after the slices it depends on because each may speed these functions up by
 itself: measure again first, then fix what is left. It takes over the rest of the old brief
