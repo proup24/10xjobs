@@ -63,7 +63,7 @@ describe('MatchRequestsPoller', () => {
     const { poller, claim, run, running, end } = setup(ready);
     poller.start();
     await settle();
-    // No timer runs here: every line is taken in the first tick.
+    // No timer runs here: every line is taken in the first read.
     while (running().length > 0) await end(running()[0]);
     expect(run).toHaveBeenCalledTimes(10);
     const claims = claim.mock.calls.length;
@@ -97,17 +97,46 @@ describe('MatchRequestsPoller', () => {
     await poller.stop();
   });
 
-  it('a tick never overlaps the last one', async () => {
-    const { poller, ready, claim, running, end } = setup(['slow']);
+  it('a line that never ends does not stop the reading', async () => {
+    const { poller, ready, claim, running, end } = setup(['hung']);
     poller.start();
     await settle();
     const claims = claim.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(4_999);
     expect(claim).toHaveBeenCalledTimes(claims);
-    ready.push('next');
-    await end('slow');
-    expect(running()).toEqual(['next']);
-    await end('next');
+    ready.push('a', 'b', 'c');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(running()).toEqual(['hung', 'a', 'b']);
+    // No slot is free, so nothing is claimed.
+    const full = claim.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(claim).toHaveBeenCalledTimes(full);
+    for (const id of ['a', 'b', 'c']) await end(id);
+    expect(running()).toEqual(['hung']);
+    ready.push('d');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(running()).toEqual(['hung', 'd']);
+    for (const id of ['hung', 'd']) await end(id);
+    await poller.stop();
+  });
+
+  it('never has two claims under way, and looks again when a line ended meanwhile', async () => {
+    const { poller, claim, ready, running, end } = setup(['profile']);
+    poller.start();
+    await settle();
+    let give!: (found: ClaimedRequest | null) => void;
+    claim.mockReturnValueOnce(new Promise((resolve) => (give = resolve)));
+    await vi.advanceTimersByTimeAsync(5_000);
+    const claims = claim.mock.calls.length;
+    // The slow claim saw nothing, but the line that ends now left others ready.
+    ready.push('a', 'b');
+    await end('profile');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(claim).toHaveBeenCalledTimes(claims);
+    give(null);
+    await settle();
+    expect(running()).toEqual(['a', 'b']);
+    for (const id of ['a', 'b']) await end(id);
     await poller.stop();
   });
 
@@ -130,17 +159,40 @@ describe('MatchRequestsPoller', () => {
     await poller.stop();
   });
 
-  it('a failing run is logged and ends the tick, once the others end', async () => {
+  it('after a failing claim with a line still running, reads again 5 s later', async () => {
+    const { poller, claim, ready, running, end } = setup();
+    claim
+      .mockResolvedValueOnce(line('hung'))
+      .mockResolvedValueOnce(line('short'))
+      .mockRejectedValueOnce(new Error('no database'));
+    poller.start();
+    await settle();
+    expect(error).toHaveBeenCalledTimes(1);
+    ready.push('a');
+    // A line that ends does not bring the next read forward.
+    await end('short');
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(claim).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(running()).toEqual(['hung', 'a']);
+    for (const id of ['hung', 'a']) await end(id);
+    await poller.stop();
+  });
+
+  it('a failing run is logged and stops the claiming until 5 s later', async () => {
     const { poller, claim, running, end } = setup(['a', 'b', 'c', 'd']);
     poller.start();
     await settle();
+    // Counted from the failure, not from the last read.
+    await vi.advanceTimersByTimeAsync(3_000);
     await end('a', new Error('secret'));
     expect(error).toHaveBeenCalledTimes(1);
     expect(String(error.mock.calls[0][0])).not.toContain('secret');
     await end('b');
     await end('c');
+    await vi.advanceTimersByTimeAsync(4_999);
     expect(claim).toHaveBeenCalledTimes(3);
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(1);
     expect(running()).toEqual(['d']);
     await end('d');
     await poller.stop();
@@ -177,7 +229,22 @@ describe('MatchRequestsPoller', () => {
     expect(claim).toHaveBeenCalledTimes(1);
   });
 
-  it('stop between two ticks ends the timer', async () => {
+  it('stop during a wait with a running line leaves no timer', async () => {
+    const { poller, claim, end } = setup(['a']);
+    poller.start();
+    await settle();
+    expect(vi.getTimerCount()).toBe(1);
+    const stopping = poller.stop();
+    expect(vi.getTimerCount()).toBe(0);
+    const claims = claim.mock.calls.length;
+    // A failure sets the timer again, but not once stopped.
+    await end('a', new Error('no database'));
+    await stopping;
+    expect(vi.getTimerCount()).toBe(0);
+    expect(claim).toHaveBeenCalledTimes(claims);
+  });
+
+  it('stop between two reads ends the timer', async () => {
     const { poller, claim } = setup();
     poller.start();
     await settle();

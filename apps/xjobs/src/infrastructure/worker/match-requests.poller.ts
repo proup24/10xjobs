@@ -3,13 +3,22 @@ import { MATCH_REQUESTS, type ClaimedRequest } from 'src/modules/matcher';
 import { describeError } from 'src/utils';
 
 /**
- * Reads `match_requests` every 5 s and runs its ready lines, a few at once, until none is
- * ready. The next read is timed from the end of the last, so two never overlap.
+ * Runs the ready lines of `match_requests`, a few at once. A read claims lines one after the
+ * other until no slot is free or nothing is ready. It reads again when a line ends, and 5 s
+ * after the last read whatever is still running, so a line that hangs only costs its slot.
+ * After a failure it waits those 5 s.
  */
 export class MatchRequestsPoller {
   private readonly logger = new Logger(MatchRequestsPoller.name);
+  private readonly running = new Set<Promise<void>>();
   private timer: ReturnType<typeof setTimeout> | undefined;
-  private ticking: Promise<void> | undefined;
+  /** A read is under way: there is never a second one. */
+  private reading = false;
+  private lastRead: Promise<void> | undefined;
+  /** A line ended during the read, maybe after its last claim looked: look once more. */
+  private lookAgain = false;
+  /** Set by a failure, until the timer's next read. */
+  private failed = false;
   private stopped = false;
 
   constructor(
@@ -19,60 +28,87 @@ export class MatchRequestsPoller {
     },
   ) {}
 
-  /** Reads at once, then every 5 s. */
+  /** Reads at once, then at least every 5 s. */
   start(): void {
-    if (this.ticking || this.stopped) return;
-    this.next();
+    if (this.lastRead || this.stopped) return;
+    this.read();
   }
 
   /** Claims no more, and resolves when the running lines end. */
   async stop(): Promise<void> {
     this.stopped = true;
     clearTimeout(this.timer);
-    await this.ticking;
+    // A claim under way may still bring a line.
+    await this.lastRead;
+    await Promise.all(this.running);
   }
 
-  private next(): void {
-    this.ticking = this.tick().then(() => {
-      if (this.stopped) return;
-      this.timer = setTimeout(() => this.next(), MATCH_REQUESTS.everyMs);
-    });
+  private read(): void {
+    if (this.reading) {
+      this.lookAgain = true;
+      return;
+    }
+    clearTimeout(this.timer);
+    // Set first: with no free slot, `claimAll` ends before it returns.
+    this.reading = true;
+    this.lastRead = this.claimAll();
   }
 
-  /** Never throws: a failure ends this tick, and the next one reads again. */
-  private async tick(): Promise<void> {
-    const running = new Set<Promise<void>>();
-    let failed = false;
-    const fail = (what: string, error: unknown) => {
-      failed = true;
-      this.logger.error(`${what} failed: ${describeError(error)}`);
-    };
-    for (;;) {
-      // Filled again each time a line ends: an expanded line leaves many ready behind it.
-      while (
-        running.size < MATCH_REQUESTS.concurrency &&
-        !failed &&
-        !this.stopped
-      ) {
+  /** Never throws. */
+  private async claimAll(): Promise<void> {
+    do {
+      this.lookAgain = false;
+      while (this.mayClaim()) {
         let line: ClaimedRequest | null = null;
         try {
           line = await this.deps.claim();
         } catch (error) {
-          fail('Claiming a match request', error);
+          this.fail('Claiming a match request', error);
         }
         if (!line) break;
         // Run even when stopped or failed since: it is leased, and would wait for that to end.
-        const run: Promise<void> = this.deps
-          .run(line)
-          .then(
-            () => undefined,
-            (error) => fail('Running a match request', error),
-          )
-          .finally(() => running.delete(run));
-        running.add(run);
+        const run: Promise<void> = this.run(line).then(() => {
+          this.running.delete(run);
+          if (!this.failed && !this.stopped) this.read();
+        });
+        this.running.add(run);
       }
-      if (running.size === 0) return;
-      await Promise.race(running);
+    } while (this.lookAgain && this.mayClaim());
+    this.reading = false;
+    this.wait();
+  }
+
+  private mayClaim(): boolean {
+    return (
+      !this.stopped &&
+      !this.failed &&
+      this.running.size < MATCH_REQUESTS.concurrency
+    );
+  }
+
+  /** Never throws. */
+  private async run(line: ClaimedRequest): Promise<void> {
+    try {
+      await this.deps.run(line);
+    } catch (error) {
+      this.fail('Running a match request', error);
     }
+  }
+
+  private fail(what: string, error: unknown): void {
+    this.logger.error(`${what} failed: ${describeError(error)}`);
+    this.failed = true;
+    // The read under way sets the timer when it ends.
+    if (!this.reading) this.wait();
+  }
+
+  /** Sets the timer of the next read, 5 s from now. */
+  private wait(): void {
+    clearTimeout(this.timer);
+    if (this.stopped) return;
+    this.timer = setTimeout(() => {
+      this.failed = false;
+      this.read();
+    }, MATCH_REQUESTS.everyMs);
   }
 }
