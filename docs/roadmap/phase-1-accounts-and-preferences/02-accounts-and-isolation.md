@@ -8,7 +8,7 @@ Tie the engine's `users` table to Supabase Auth, and set the RLS pattern and two
 
 - `public.users.id` becomes a foreign key to `auth.users.id` (cascade), through the Prisma Supabase extension pack. The email comes from Supabase Auth.
 - A `public.users` row created automatically when an auth user is created, by a database trigger in a hand-written Prisma migration.
-- A `userId` column on every user-owned table that lacks one (`profile_skills` today), so every policy is `"userId" = auth.uid()` with no joins.
+- A `userId` column on every user-owned table that lacks one (`profile_skills` today), so every policy is `"userId" = (select auth.uid())` with no joins.
 - RLS on every table, written in the contract with `@@rls` and `policy_*` blocks:
   - User-owned tables (`users`, `contacts`, `profiles`, `profile_skills`): the standard owner policy set.
   - `profiles` and `profile_skills`: updates and deletes allowed on `draft` profiles only, and `state` and `publishedAt` can't be set by the user.

@@ -10491,7 +10491,7 @@
           "policy": {
             "blocked_addresses_owner_delete": {
               "kind": "policy",
-              "name": "blocked_addresses_owner_delete_8d4763aa",
+              "name": "blocked_addresses_owner_delete_48b4e990",
               "namespaceId": "public",
               "operation": "delete",
               "permissive": true,
@@ -10500,11 +10500,11 @@
                 "authenticated"
               ],
               "tableName": "blocked_addresses",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "blocked_addresses_owner_insert": {
               "kind": "policy",
-              "name": "blocked_addresses_owner_insert_e7171a20",
+              "name": "blocked_addresses_owner_insert_3d676140",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10513,11 +10513,11 @@
                 "authenticated"
               ],
               "tableName": "blocked_addresses",
-              "withCheck": "\"userId\" = auth.uid()"
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "blocked_addresses_owner_read": {
               "kind": "policy",
-              "name": "blocked_addresses_owner_read_ab58a1a7",
+              "name": "blocked_addresses_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10526,11 +10526,11 @@
                 "authenticated"
               ],
               "tableName": "blocked_addresses",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "blocked_authors_owner_delete": {
               "kind": "policy",
-              "name": "blocked_authors_owner_delete_8d4763aa",
+              "name": "blocked_authors_owner_delete_48b4e990",
               "namespaceId": "public",
               "operation": "delete",
               "permissive": true,
@@ -10539,11 +10539,11 @@
                 "authenticated"
               ],
               "tableName": "blocked_authors",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "blocked_authors_owner_insert": {
               "kind": "policy",
-              "name": "blocked_authors_owner_insert_e7171a20",
+              "name": "blocked_authors_owner_insert_3d676140",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10552,11 +10552,11 @@
                 "authenticated"
               ],
               "tableName": "blocked_authors",
-              "withCheck": "\"userId\" = auth.uid()"
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "blocked_authors_owner_read": {
               "kind": "policy",
-              "name": "blocked_authors_owner_read_ab58a1a7",
+              "name": "blocked_authors_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10565,7 +10565,7 @@
                 "authenticated"
               ],
               "tableName": "blocked_authors",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "cities_read_approved": {
               "kind": "policy",
@@ -10582,7 +10582,7 @@
             },
             "contacts_owner": {
               "kind": "policy",
-              "name": "contacts_owner_6ea08fe5",
+              "name": "contacts_owner_456296a6",
               "namespaceId": "public",
               "operation": "all",
               "permissive": true,
@@ -10591,8 +10591,8 @@
                 "authenticated"
               ],
               "tableName": "contacts",
-              "using": "\"userId\" = auth.uid()",
-              "withCheck": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())",
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "contract_types_read_approved": {
               "kind": "policy",
@@ -10622,7 +10622,7 @@
             },
             "email_questions_owner_read": {
               "kind": "policy",
-              "name": "email_questions_owner_read_ab58a1a7",
+              "name": "email_questions_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10631,11 +10631,11 @@
                 "authenticated"
               ],
               "tableName": "email_questions",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "email_sends_owner_read": {
               "kind": "policy",
-              "name": "email_sends_owner_read_ab58a1a7",
+              "name": "email_sends_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10644,11 +10644,11 @@
                 "authenticated"
               ],
               "tableName": "email_sends",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "email_settings_owner_insert": {
               "kind": "policy",
-              "name": "email_settings_owner_insert_e7171a20",
+              "name": "email_settings_owner_insert_3d676140",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10657,11 +10657,11 @@
                 "authenticated"
               ],
               "tableName": "email_settings",
-              "withCheck": "\"userId\" = auth.uid()"
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "email_settings_owner_read": {
               "kind": "policy",
-              "name": "email_settings_owner_read_ab58a1a7",
+              "name": "email_settings_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10670,11 +10670,11 @@
                 "authenticated"
               ],
               "tableName": "email_settings",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "email_settings_owner_update": {
               "kind": "policy",
-              "name": "email_settings_owner_update_027386ad",
+              "name": "email_settings_owner_update_2add0b40",
               "namespaceId": "public",
               "operation": "update",
               "permissive": true,
@@ -10683,12 +10683,12 @@
                 "authenticated"
               ],
               "tableName": "email_settings",
-              "using": "\"userId\" = auth.uid()",
-              "withCheck": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())",
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "email_templates_owner_delete": {
               "kind": "policy",
-              "name": "email_templates_owner_delete_8d4763aa",
+              "name": "email_templates_owner_delete_48b4e990",
               "namespaceId": "public",
               "operation": "delete",
               "permissive": true,
@@ -10697,11 +10697,11 @@
                 "authenticated"
               ],
               "tableName": "email_templates",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "email_templates_owner_insert": {
               "kind": "policy",
-              "name": "email_templates_owner_insert_e7171a20",
+              "name": "email_templates_owner_insert_3d676140",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10710,11 +10710,11 @@
                 "authenticated"
               ],
               "tableName": "email_templates",
-              "withCheck": "\"userId\" = auth.uid()"
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "email_templates_owner_read": {
               "kind": "policy",
-              "name": "email_templates_owner_read_ab58a1a7",
+              "name": "email_templates_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10723,11 +10723,11 @@
                 "authenticated"
               ],
               "tableName": "email_templates",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "email_templates_owner_update": {
               "kind": "policy",
-              "name": "email_templates_owner_update_027386ad",
+              "name": "email_templates_owner_update_2add0b40",
               "namespaceId": "public",
               "operation": "update",
               "permissive": true,
@@ -10736,8 +10736,8 @@
                 "authenticated"
               ],
               "tableName": "email_templates",
-              "using": "\"userId\" = auth.uid()",
-              "withCheck": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())",
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "engagements_read_approved": {
               "kind": "policy",
@@ -10754,7 +10754,7 @@
             },
             "fact_reports_owner_insert": {
               "kind": "policy",
-              "name": "fact_reports_owner_insert_143ac371",
+              "name": "fact_reports_owner_insert_3317f671",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10763,11 +10763,11 @@
                 "authenticated"
               ],
               "tableName": "fact_reports",
-              "withCheck": "\"userId\" = auth.uid() AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = auth.uid() AND m.\"jobId\" = fact_reports.\"jobId\")"
+              "withCheck": "\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = (select auth.uid()) AND m.\"jobId\" = fact_reports.\"jobId\")"
             },
             "fact_reports_owner_read": {
               "kind": "policy",
-              "name": "fact_reports_owner_read_ab58a1a7",
+              "name": "fact_reports_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10776,7 +10776,7 @@
                 "authenticated"
               ],
               "tableName": "fact_reports",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "iso_currencies_read_approved": {
               "kind": "policy",
@@ -10806,7 +10806,7 @@
             },
             "job_decisions_owner_delete": {
               "kind": "policy",
-              "name": "job_decisions_owner_delete_8d4763aa",
+              "name": "job_decisions_owner_delete_48b4e990",
               "namespaceId": "public",
               "operation": "delete",
               "permissive": true,
@@ -10815,11 +10815,11 @@
                 "authenticated"
               ],
               "tableName": "job_decisions",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "job_decisions_owner_insert": {
               "kind": "policy",
-              "name": "job_decisions_owner_insert_3e2aa6d5",
+              "name": "job_decisions_owner_insert_cc4ef2ec",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10828,11 +10828,11 @@
                 "authenticated"
               ],
               "tableName": "job_decisions",
-              "withCheck": "\"userId\" = auth.uid() AND (EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = auth.uid() AND m.\"jobId\" = job_decisions.\"jobId\") OR EXISTS (SELECT 1 FROM public.post_rescues r WHERE r.\"userId\" = auth.uid() AND r.\"jobId\" = job_decisions.\"jobId\" AND r.\"undoneAt\" IS NULL))"
+              "withCheck": "\"userId\" = (select auth.uid()) AND (EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = (select auth.uid()) AND m.\"jobId\" = job_decisions.\"jobId\") OR EXISTS (SELECT 1 FROM public.post_rescues r WHERE r.\"userId\" = (select auth.uid()) AND r.\"jobId\" = job_decisions.\"jobId\" AND r.\"undoneAt\" IS NULL))"
             },
             "job_decisions_owner_read": {
               "kind": "policy",
-              "name": "job_decisions_owner_read_ab58a1a7",
+              "name": "job_decisions_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10841,11 +10841,11 @@
                 "authenticated"
               ],
               "tableName": "job_decisions",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "job_decisions_owner_update": {
               "kind": "policy",
-              "name": "job_decisions_owner_update_027386ad",
+              "name": "job_decisions_owner_update_2add0b40",
               "namespaceId": "public",
               "operation": "update",
               "permissive": true,
@@ -10854,12 +10854,12 @@
                 "authenticated"
               ],
               "tableName": "job_decisions",
-              "using": "\"userId\" = auth.uid()",
-              "withCheck": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())",
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "job_matches_owner_read": {
               "kind": "policy",
-              "name": "job_matches_owner_read_ab58a1a7",
+              "name": "job_matches_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10868,11 +10868,11 @@
                 "authenticated"
               ],
               "tableName": "job_matches",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "job_views_owner_insert": {
               "kind": "policy",
-              "name": "job_views_owner_insert_f9f540c9",
+              "name": "job_views_owner_insert_fd6ea7a4",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10881,11 +10881,11 @@
                 "authenticated"
               ],
               "tableName": "job_views",
-              "withCheck": "\"userId\" = auth.uid() AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = auth.uid() AND m.\"jobId\" = job_views.\"jobId\")"
+              "withCheck": "\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = (select auth.uid()) AND m.\"jobId\" = job_views.\"jobId\")"
             },
             "job_views_owner_read": {
               "kind": "policy",
-              "name": "job_views_owner_read_ab58a1a7",
+              "name": "job_views_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10894,11 +10894,11 @@
                 "authenticated"
               ],
               "tableName": "job_views",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "match_reviews_owner_delete": {
               "kind": "policy",
-              "name": "match_reviews_owner_delete_8d4763aa",
+              "name": "match_reviews_owner_delete_48b4e990",
               "namespaceId": "public",
               "operation": "delete",
               "permissive": true,
@@ -10907,11 +10907,11 @@
                 "authenticated"
               ],
               "tableName": "match_reviews",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "match_reviews_owner_insert": {
               "kind": "policy",
-              "name": "match_reviews_owner_insert_11c249f3",
+              "name": "match_reviews_owner_insert_14788d06",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10920,11 +10920,11 @@
                 "authenticated"
               ],
               "tableName": "match_reviews",
-              "withCheck": "\"userId\" = auth.uid() AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.id = match_reviews.\"matchId\" AND m.\"userId\" = auth.uid() AND m.\"profileId\" = match_reviews.\"profileId\" AND m.\"jobId\" = match_reviews.\"jobId\" AND m.outcome = 'review' AND m.\"reviewRule\" = match_reviews.rule AND m.\"reviewField\" = match_reviews.field)"
+              "withCheck": "\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.id = match_reviews.\"matchId\" AND m.\"userId\" = (select auth.uid()) AND m.\"profileId\" = match_reviews.\"profileId\" AND m.\"jobId\" = match_reviews.\"jobId\" AND m.outcome = 'review' AND m.\"reviewRule\" = match_reviews.rule AND m.\"reviewField\" = match_reviews.field)"
             },
             "match_reviews_owner_read": {
               "kind": "policy",
-              "name": "match_reviews_owner_read_ab58a1a7",
+              "name": "match_reviews_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10933,11 +10933,11 @@
                 "authenticated"
               ],
               "tableName": "match_reviews",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "post_rescues_owner_read": {
               "kind": "policy",
-              "name": "post_rescues_owner_read_ab58a1a7",
+              "name": "post_rescues_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10946,11 +10946,11 @@
                 "authenticated"
               ],
               "tableName": "post_rescues",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "profile_setup_drafts_owner": {
               "kind": "policy",
-              "name": "profile_setup_drafts_owner_6ea08fe5",
+              "name": "profile_setup_drafts_owner_456296a6",
               "namespaceId": "public",
               "operation": "all",
               "permissive": true,
@@ -10959,12 +10959,12 @@
                 "authenticated"
               ],
               "tableName": "profile_setup_drafts",
-              "using": "\"userId\" = auth.uid()",
-              "withCheck": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())",
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "profile_skills_owner_delete": {
               "kind": "policy",
-              "name": "profile_skills_owner_delete_5640e969",
+              "name": "profile_skills_owner_delete_4c8a2973",
               "namespaceId": "public",
               "operation": "delete",
               "permissive": true,
@@ -10973,11 +10973,11 @@
                 "authenticated"
               ],
               "tableName": "profile_skills",
-              "using": "\"userId\" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = auth.uid())"
+              "using": "\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid()))"
             },
             "profile_skills_owner_insert": {
               "kind": "policy",
-              "name": "profile_skills_owner_insert_ca26fb79",
+              "name": "profile_skills_owner_insert_1d22ba3d",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -10986,11 +10986,11 @@
                 "authenticated"
               ],
               "tableName": "profile_skills",
-              "withCheck": "\"userId\" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = auth.uid())"
+              "withCheck": "\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid()))"
             },
             "profile_skills_owner_read": {
               "kind": "policy",
-              "name": "profile_skills_owner_read_ab58a1a7",
+              "name": "profile_skills_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -10999,11 +10999,11 @@
                 "authenticated"
               ],
               "tableName": "profile_skills",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "profile_skills_owner_update": {
               "kind": "policy",
-              "name": "profile_skills_owner_update_43e3a0db",
+              "name": "profile_skills_owner_update_50206898",
               "namespaceId": "public",
               "operation": "update",
               "permissive": true,
@@ -11012,12 +11012,12 @@
                 "authenticated"
               ],
               "tableName": "profile_skills",
-              "using": "\"userId\" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = auth.uid())",
-              "withCheck": "\"userId\" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = auth.uid())"
+              "using": "\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid()))",
+              "withCheck": "\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid()))"
             },
             "profiles_owner_delete_draft": {
               "kind": "policy",
-              "name": "profiles_owner_delete_draft_64d4802d",
+              "name": "profiles_owner_delete_draft_beeeb5c2",
               "namespaceId": "public",
               "operation": "delete",
               "permissive": true,
@@ -11026,11 +11026,11 @@
                 "authenticated"
               ],
               "tableName": "profiles",
-              "using": "\"userId\" = auth.uid() AND state = 'draft'"
+              "using": "\"userId\" = (select auth.uid()) AND state = 'draft'"
             },
             "profiles_owner_insert": {
               "kind": "policy",
-              "name": "profiles_owner_insert_e3abe3e0",
+              "name": "profiles_owner_insert_88a7b4f4",
               "namespaceId": "public",
               "operation": "insert",
               "permissive": true,
@@ -11039,11 +11039,11 @@
                 "authenticated"
               ],
               "tableName": "profiles",
-              "withCheck": "\"userId\" = auth.uid() AND state = 'draft' AND \"publishedAt\" IS NULL"
+              "withCheck": "\"userId\" = (select auth.uid()) AND state = 'draft' AND \"publishedAt\" IS NULL"
             },
             "profiles_owner_read": {
               "kind": "policy",
-              "name": "profiles_owner_read_ab58a1a7",
+              "name": "profiles_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -11052,11 +11052,11 @@
                 "authenticated"
               ],
               "tableName": "profiles",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "profiles_owner_update": {
               "kind": "policy",
-              "name": "profiles_owner_update_027386ad",
+              "name": "profiles_owner_update_2add0b40",
               "namespaceId": "public",
               "operation": "update",
               "permissive": true,
@@ -11065,8 +11065,8 @@
                 "authenticated"
               ],
               "tableName": "profiles",
-              "using": "\"userId\" = auth.uid()",
-              "withCheck": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())",
+              "withCheck": "\"userId\" = (select auth.uid())"
             },
             "region_countries_read_approved": {
               "kind": "policy",
@@ -11135,7 +11135,7 @@
             },
             "users_owner_read": {
               "kind": "policy",
-              "name": "users_owner_read_b499dcb9",
+              "name": "users_owner_read_231f3202",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -11144,11 +11144,11 @@
                 "authenticated"
               ],
               "tableName": "users",
-              "using": "id = auth.uid()"
+              "using": "id = (select auth.uid())"
             },
             "users_owner_update": {
               "kind": "policy",
-              "name": "users_owner_update_988f7d40",
+              "name": "users_owner_update_69abae58",
               "namespaceId": "public",
               "operation": "update",
               "permissive": true,
@@ -11157,12 +11157,12 @@
                 "authenticated"
               ],
               "tableName": "users",
-              "using": "id = auth.uid()",
-              "withCheck": "id = auth.uid()"
+              "using": "id = (select auth.uid())",
+              "withCheck": "id = (select auth.uid())"
             },
             "webhook_callbacks_owner_read": {
               "kind": "policy",
-              "name": "webhook_callbacks_owner_read_ab58a1a7",
+              "name": "webhook_callbacks_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -11171,11 +11171,11 @@
                 "authenticated"
               ],
               "tableName": "webhook_callbacks",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "webhook_deliveries_owner_read": {
               "kind": "policy",
-              "name": "webhook_deliveries_owner_read_ab58a1a7",
+              "name": "webhook_deliveries_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -11184,11 +11184,11 @@
                 "authenticated"
               ],
               "tableName": "webhook_deliveries",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "webhooks_owner_read": {
               "kind": "policy",
-              "name": "webhooks_owner_read_ab58a1a7",
+              "name": "webhooks_owner_read_b89b28d3",
               "namespaceId": "public",
               "operation": "select",
               "permissive": true,
@@ -11197,11 +11197,11 @@
                 "authenticated"
               ],
               "tableName": "webhooks",
-              "using": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())"
             },
             "work_authorizations_owner": {
               "kind": "policy",
-              "name": "work_authorizations_owner_6ea08fe5",
+              "name": "work_authorizations_owner_456296a6",
               "namespaceId": "public",
               "operation": "all",
               "permissive": true,
@@ -11210,8 +11210,8 @@
                 "authenticated"
               ],
               "tableName": "work_authorizations",
-              "using": "\"userId\" = auth.uid()",
-              "withCheck": "\"userId\" = auth.uid()"
+              "using": "\"userId\" = (select auth.uid())",
+              "withCheck": "\"userId\" = (select auth.uid())"
             }
           },
           "rls": {
@@ -20348,7 +20348,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "7859a21d4d12b49d13d394911ffee63a0233a06de52b0871c6c01c279be9ed7d"
+    "storageHash": "11477f0296cc5e8284f0f5c1384f583077402faf0d26d3197a732da6c8598a8c"
   },
   "execution": {
     "executionHash": "209c4ec6849116d1c774d83c512707969841c411fb8abbc65a2feb832024d23f",

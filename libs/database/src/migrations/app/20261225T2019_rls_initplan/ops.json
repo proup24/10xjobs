@@ -1,0 +1,4446 @@
+[
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_delete_48b4e990",
+    "label": "Create RLS policy \"blocked_addresses_owner_delete_48b4e990\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_delete_48b4e990",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_delete_48b4e990\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_delete_48b4e990"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_delete_48b4e990\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_addresses_owner_delete_48b4e990\"",
+        "sql": "CREATE POLICY \"blocked_addresses_owner_delete_48b4e990\" ON \"public\".\"blocked_addresses\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_delete_48b4e990\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_delete_48b4e990",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_insert_3d676140",
+    "label": "Create RLS policy \"blocked_addresses_owner_insert_3d676140\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_insert_3d676140",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_insert_3d676140\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_insert_3d676140"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_insert_3d676140\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_addresses_owner_insert_3d676140\"",
+        "sql": "CREATE POLICY \"blocked_addresses_owner_insert_3d676140\" ON \"public\".\"blocked_addresses\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_insert_3d676140\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_insert_3d676140",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_read_b89b28d3",
+    "label": "Create RLS policy \"blocked_addresses_owner_read_b89b28d3\" on \"blocked_addresses\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_read_b89b28d3",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_read_b89b28d3\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_addresses_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"blocked_addresses_owner_read_b89b28d3\" ON \"public\".\"blocked_addresses\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_authors.blocked_authors_owner_delete_48b4e990",
+    "label": "Create RLS policy \"blocked_authors_owner_delete_48b4e990\" on \"blocked_authors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_authors_owner_delete_48b4e990",
+        "table": "blocked_authors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_authors_owner_delete_48b4e990\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_delete_48b4e990"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_authors_owner_delete_48b4e990\" on \"blocked_authors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_authors_owner_delete_48b4e990\"",
+        "sql": "CREATE POLICY \"blocked_authors_owner_delete_48b4e990\" ON \"public\".\"blocked_authors\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_authors_owner_delete_48b4e990\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_delete_48b4e990",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_authors.blocked_authors_owner_insert_3d676140",
+    "label": "Create RLS policy \"blocked_authors_owner_insert_3d676140\" on \"blocked_authors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_authors_owner_insert_3d676140",
+        "table": "blocked_authors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_authors_owner_insert_3d676140\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_insert_3d676140"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_authors_owner_insert_3d676140\" on \"blocked_authors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_authors_owner_insert_3d676140\"",
+        "sql": "CREATE POLICY \"blocked_authors_owner_insert_3d676140\" ON \"public\".\"blocked_authors\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_authors_owner_insert_3d676140\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_insert_3d676140",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_authors.blocked_authors_owner_read_b89b28d3",
+    "label": "Create RLS policy \"blocked_authors_owner_read_b89b28d3\" on \"blocked_authors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_authors_owner_read_b89b28d3",
+        "table": "blocked_authors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_authors_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_authors_owner_read_b89b28d3\" on \"blocked_authors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"blocked_authors_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"blocked_authors_owner_read_b89b28d3\" ON \"public\".\"blocked_authors\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_authors_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.contacts.contacts_owner_456296a6",
+    "label": "Create RLS policy \"contacts_owner_456296a6\" on \"contacts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "contacts_owner_456296a6",
+        "table": "contacts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"contacts_owner_456296a6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "contacts",
+          "contacts_owner_456296a6"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"contacts_owner_456296a6\" on \"contacts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"contacts_owner_456296a6\"",
+        "sql": "CREATE POLICY \"contacts_owner_456296a6\" ON \"public\".\"contacts\" AS PERMISSIVE FOR ALL TO authenticated USING (\"userId\" = (select auth.uid())) WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"contacts_owner_456296a6\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "contacts",
+          "contacts_owner_456296a6",
+          "ALL",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_questions.email_questions_owner_read_b89b28d3",
+    "label": "Create RLS policy \"email_questions_owner_read_b89b28d3\" on \"email_questions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_questions_owner_read_b89b28d3",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_questions_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions",
+          "email_questions_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_questions_owner_read_b89b28d3\" on \"email_questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_questions_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"email_questions_owner_read_b89b28d3\" ON \"public\".\"email_questions\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_questions_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions",
+          "email_questions_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_sends.email_sends_owner_read_b89b28d3",
+    "label": "Create RLS policy \"email_sends_owner_read_b89b28d3\" on \"email_sends\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_sends_owner_read_b89b28d3",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_sends_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "email_sends_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_sends_owner_read_b89b28d3\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_sends_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"email_sends_owner_read_b89b28d3\" ON \"public\".\"email_sends\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_sends_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "email_sends_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_insert_3d676140",
+    "label": "Create RLS policy \"email_settings_owner_insert_3d676140\" on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_insert_3d676140",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_insert_3d676140\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_insert_3d676140"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_insert_3d676140\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_settings_owner_insert_3d676140\"",
+        "sql": "CREATE POLICY \"email_settings_owner_insert_3d676140\" ON \"public\".\"email_settings\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_insert_3d676140\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_insert_3d676140",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_read_b89b28d3",
+    "label": "Create RLS policy \"email_settings_owner_read_b89b28d3\" on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_read_b89b28d3",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_read_b89b28d3\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_settings_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"email_settings_owner_read_b89b28d3\" ON \"public\".\"email_settings\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_update_2add0b40",
+    "label": "Create RLS policy \"email_settings_owner_update_2add0b40\" on \"email_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_update_2add0b40",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_update_2add0b40\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_update_2add0b40"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_update_2add0b40\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_settings_owner_update_2add0b40\"",
+        "sql": "CREATE POLICY \"email_settings_owner_update_2add0b40\" ON \"public\".\"email_settings\" AS PERMISSIVE FOR UPDATE TO authenticated USING (\"userId\" = (select auth.uid())) WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_update_2add0b40\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_update_2add0b40",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_delete_48b4e990",
+    "label": "Create RLS policy \"email_templates_owner_delete_48b4e990\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_delete_48b4e990",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_delete_48b4e990\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_delete_48b4e990"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_delete_48b4e990\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_delete_48b4e990\"",
+        "sql": "CREATE POLICY \"email_templates_owner_delete_48b4e990\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_delete_48b4e990\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_delete_48b4e990",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_insert_3d676140",
+    "label": "Create RLS policy \"email_templates_owner_insert_3d676140\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_insert_3d676140",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_insert_3d676140\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_insert_3d676140"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_insert_3d676140\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_insert_3d676140\"",
+        "sql": "CREATE POLICY \"email_templates_owner_insert_3d676140\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_insert_3d676140\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_insert_3d676140",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_read_b89b28d3",
+    "label": "Create RLS policy \"email_templates_owner_read_b89b28d3\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_read_b89b28d3",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_read_b89b28d3\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"email_templates_owner_read_b89b28d3\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_update_2add0b40",
+    "label": "Create RLS policy \"email_templates_owner_update_2add0b40\" on \"email_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_update_2add0b40",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_update_2add0b40\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_update_2add0b40"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_update_2add0b40\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"email_templates_owner_update_2add0b40\"",
+        "sql": "CREATE POLICY \"email_templates_owner_update_2add0b40\" ON \"public\".\"email_templates\" AS PERMISSIVE FOR UPDATE TO authenticated USING (\"userId\" = (select auth.uid())) WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_update_2add0b40\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_update_2add0b40",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.fact_reports.fact_reports_owner_insert_3317f671",
+    "label": "Create RLS policy \"fact_reports_owner_insert_3317f671\" on \"fact_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "fact_reports_owner_insert_3317f671",
+        "table": "fact_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"fact_reports_owner_insert_3317f671\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_insert_3317f671"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"fact_reports_owner_insert_3317f671\" on \"fact_reports\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"fact_reports_owner_insert_3317f671\"",
+        "sql": "CREATE POLICY \"fact_reports_owner_insert_3317f671\" ON \"public\".\"fact_reports\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = (select auth.uid()) AND m.\"jobId\" = fact_reports.\"jobId\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"fact_reports_owner_insert_3317f671\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_insert_3317f671",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.fact_reports.fact_reports_owner_read_b89b28d3",
+    "label": "Create RLS policy \"fact_reports_owner_read_b89b28d3\" on \"fact_reports\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "fact_reports_owner_read_b89b28d3",
+        "table": "fact_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"fact_reports_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"fact_reports_owner_read_b89b28d3\" on \"fact_reports\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"fact_reports_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"fact_reports_owner_read_b89b28d3\" ON \"public\".\"fact_reports\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"fact_reports_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_delete_48b4e990",
+    "label": "Create RLS policy \"job_decisions_owner_delete_48b4e990\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_delete_48b4e990",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_delete_48b4e990\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_delete_48b4e990"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_delete_48b4e990\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"job_decisions_owner_delete_48b4e990\"",
+        "sql": "CREATE POLICY \"job_decisions_owner_delete_48b4e990\" ON \"public\".\"job_decisions\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_delete_48b4e990\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_delete_48b4e990",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_insert_cc4ef2ec",
+    "label": "Create RLS policy \"job_decisions_owner_insert_cc4ef2ec\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_insert_cc4ef2ec",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_insert_cc4ef2ec\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_insert_cc4ef2ec"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_insert_cc4ef2ec\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"job_decisions_owner_insert_cc4ef2ec\"",
+        "sql": "CREATE POLICY \"job_decisions_owner_insert_cc4ef2ec\" ON \"public\".\"job_decisions\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()) AND (EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = (select auth.uid()) AND m.\"jobId\" = job_decisions.\"jobId\") OR EXISTS (SELECT 1 FROM public.post_rescues r WHERE r.\"userId\" = (select auth.uid()) AND r.\"jobId\" = job_decisions.\"jobId\" AND r.\"undoneAt\" IS NULL)))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_insert_cc4ef2ec\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_insert_cc4ef2ec",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_read_b89b28d3",
+    "label": "Create RLS policy \"job_decisions_owner_read_b89b28d3\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_read_b89b28d3",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_read_b89b28d3\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"job_decisions_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"job_decisions_owner_read_b89b28d3\" ON \"public\".\"job_decisions\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_update_2add0b40",
+    "label": "Create RLS policy \"job_decisions_owner_update_2add0b40\" on \"job_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_update_2add0b40",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_update_2add0b40\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_update_2add0b40"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_update_2add0b40\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"job_decisions_owner_update_2add0b40\"",
+        "sql": "CREATE POLICY \"job_decisions_owner_update_2add0b40\" ON \"public\".\"job_decisions\" AS PERMISSIVE FOR UPDATE TO authenticated USING (\"userId\" = (select auth.uid())) WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_update_2add0b40\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_update_2add0b40",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_matches.job_matches_owner_read_b89b28d3",
+    "label": "Create RLS policy \"job_matches_owner_read_b89b28d3\" on \"job_matches\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_matches_owner_read_b89b28d3",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_matches_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "job_matches_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_matches_owner_read_b89b28d3\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"job_matches_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"job_matches_owner_read_b89b28d3\" ON \"public\".\"job_matches\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_matches_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "job_matches_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_views.job_views_owner_insert_fd6ea7a4",
+    "label": "Create RLS policy \"job_views_owner_insert_fd6ea7a4\" on \"job_views\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_views_owner_insert_fd6ea7a4",
+        "table": "job_views"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_views_owner_insert_fd6ea7a4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_insert_fd6ea7a4"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_views_owner_insert_fd6ea7a4\" on \"job_views\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"job_views_owner_insert_fd6ea7a4\"",
+        "sql": "CREATE POLICY \"job_views_owner_insert_fd6ea7a4\" ON \"public\".\"job_views\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.\"userId\" = (select auth.uid()) AND m.\"jobId\" = job_views.\"jobId\"))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_views_owner_insert_fd6ea7a4\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_insert_fd6ea7a4",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_views.job_views_owner_read_b89b28d3",
+    "label": "Create RLS policy \"job_views_owner_read_b89b28d3\" on \"job_views\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_views_owner_read_b89b28d3",
+        "table": "job_views"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_views_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_views_owner_read_b89b28d3\" on \"job_views\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"job_views_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"job_views_owner_read_b89b28d3\" ON \"public\".\"job_views\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_views_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.match_reviews.match_reviews_owner_delete_48b4e990",
+    "label": "Create RLS policy \"match_reviews_owner_delete_48b4e990\" on \"match_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "match_reviews_owner_delete_48b4e990",
+        "table": "match_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"match_reviews_owner_delete_48b4e990\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_delete_48b4e990"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"match_reviews_owner_delete_48b4e990\" on \"match_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"match_reviews_owner_delete_48b4e990\"",
+        "sql": "CREATE POLICY \"match_reviews_owner_delete_48b4e990\" ON \"public\".\"match_reviews\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"match_reviews_owner_delete_48b4e990\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_delete_48b4e990",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.match_reviews.match_reviews_owner_insert_14788d06",
+    "label": "Create RLS policy \"match_reviews_owner_insert_14788d06\" on \"match_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "match_reviews_owner_insert_14788d06",
+        "table": "match_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"match_reviews_owner_insert_14788d06\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_insert_14788d06"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"match_reviews_owner_insert_14788d06\" on \"match_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"match_reviews_owner_insert_14788d06\"",
+        "sql": "CREATE POLICY \"match_reviews_owner_insert_14788d06\" ON \"public\".\"match_reviews\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.id = match_reviews.\"matchId\" AND m.\"userId\" = (select auth.uid()) AND m.\"profileId\" = match_reviews.\"profileId\" AND m.\"jobId\" = match_reviews.\"jobId\" AND m.outcome = 'review' AND m.\"reviewRule\" = match_reviews.rule AND m.\"reviewField\" = match_reviews.field))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"match_reviews_owner_insert_14788d06\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_insert_14788d06",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.match_reviews.match_reviews_owner_read_b89b28d3",
+    "label": "Create RLS policy \"match_reviews_owner_read_b89b28d3\" on \"match_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "match_reviews_owner_read_b89b28d3",
+        "table": "match_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"match_reviews_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"match_reviews_owner_read_b89b28d3\" on \"match_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"match_reviews_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"match_reviews_owner_read_b89b28d3\" ON \"public\".\"match_reviews\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"match_reviews_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.post_rescues.post_rescues_owner_read_b89b28d3",
+    "label": "Create RLS policy \"post_rescues_owner_read_b89b28d3\" on \"post_rescues\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "post_rescues_owner_read_b89b28d3",
+        "table": "post_rescues"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"post_rescues_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "post_rescues",
+          "post_rescues_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"post_rescues_owner_read_b89b28d3\" on \"post_rescues\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"post_rescues_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"post_rescues_owner_read_b89b28d3\" ON \"public\".\"post_rescues\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"post_rescues_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "post_rescues",
+          "post_rescues_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_setup_drafts.profile_setup_drafts_owner_456296a6",
+    "label": "Create RLS policy \"profile_setup_drafts_owner_456296a6\" on \"profile_setup_drafts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_setup_drafts_owner_456296a6",
+        "table": "profile_setup_drafts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_setup_drafts_owner_456296a6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_setup_drafts",
+          "profile_setup_drafts_owner_456296a6"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_setup_drafts_owner_456296a6\" on \"profile_setup_drafts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profile_setup_drafts_owner_456296a6\"",
+        "sql": "CREATE POLICY \"profile_setup_drafts_owner_456296a6\" ON \"public\".\"profile_setup_drafts\" AS PERMISSIVE FOR ALL TO authenticated USING (\"userId\" = (select auth.uid())) WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_setup_drafts_owner_456296a6\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profile_setup_drafts",
+          "profile_setup_drafts_owner_456296a6",
+          "ALL",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_delete_4c8a2973",
+    "label": "Create RLS policy \"profile_skills_owner_delete_4c8a2973\" on \"profile_skills\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_delete_4c8a2973",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_delete_4c8a2973\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_delete_4c8a2973"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_delete_4c8a2973\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profile_skills_owner_delete_4c8a2973\"",
+        "sql": "CREATE POLICY \"profile_skills_owner_delete_4c8a2973\" ON \"public\".\"profile_skills\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid())))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_delete_4c8a2973\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_delete_4c8a2973",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_insert_1d22ba3d",
+    "label": "Create RLS policy \"profile_skills_owner_insert_1d22ba3d\" on \"profile_skills\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_insert_1d22ba3d",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_insert_1d22ba3d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_insert_1d22ba3d"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_insert_1d22ba3d\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profile_skills_owner_insert_1d22ba3d\"",
+        "sql": "CREATE POLICY \"profile_skills_owner_insert_1d22ba3d\" ON \"public\".\"profile_skills\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid())))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_insert_1d22ba3d\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_insert_1d22ba3d",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_read_b89b28d3",
+    "label": "Create RLS policy \"profile_skills_owner_read_b89b28d3\" on \"profile_skills\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_read_b89b28d3",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_read_b89b28d3\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profile_skills_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"profile_skills_owner_read_b89b28d3\" ON \"public\".\"profile_skills\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_update_50206898",
+    "label": "Create RLS policy \"profile_skills_owner_update_50206898\" on \"profile_skills\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_update_50206898",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_update_50206898\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_update_50206898"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_update_50206898\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profile_skills_owner_update_50206898\"",
+        "sql": "CREATE POLICY \"profile_skills_owner_update_50206898\" ON \"public\".\"profile_skills\" AS PERMISSIVE FOR UPDATE TO authenticated USING (\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid()))) WITH CHECK (\"userId\" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills.\"profileId\" AND p.\"userId\" = (select auth.uid())))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_update_50206898\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_update_50206898",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_delete_draft_beeeb5c2",
+    "label": "Create RLS policy \"profiles_owner_delete_draft_beeeb5c2\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_delete_draft_beeeb5c2",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_delete_draft_beeeb5c2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_delete_draft_beeeb5c2"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_delete_draft_beeeb5c2\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profiles_owner_delete_draft_beeeb5c2\"",
+        "sql": "CREATE POLICY \"profiles_owner_delete_draft_beeeb5c2\" ON \"public\".\"profiles\" AS PERMISSIVE FOR DELETE TO authenticated USING (\"userId\" = (select auth.uid()) AND state = 'draft')",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_delete_draft_beeeb5c2\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_delete_draft_beeeb5c2",
+          "DELETE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_insert_88a7b4f4",
+    "label": "Create RLS policy \"profiles_owner_insert_88a7b4f4\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_insert_88a7b4f4",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_insert_88a7b4f4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_insert_88a7b4f4"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_insert_88a7b4f4\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profiles_owner_insert_88a7b4f4\"",
+        "sql": "CREATE POLICY \"profiles_owner_insert_88a7b4f4\" ON \"public\".\"profiles\" AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK (\"userId\" = (select auth.uid()) AND state = 'draft' AND \"publishedAt\" IS NULL)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_insert_88a7b4f4\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_insert_88a7b4f4",
+          "INSERT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_read_b89b28d3",
+    "label": "Create RLS policy \"profiles_owner_read_b89b28d3\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_read_b89b28d3",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_read_b89b28d3\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profiles_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"profiles_owner_read_b89b28d3\" ON \"public\".\"profiles\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_update_2add0b40",
+    "label": "Create RLS policy \"profiles_owner_update_2add0b40\" on \"profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_update_2add0b40",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_update_2add0b40\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_update_2add0b40"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_update_2add0b40\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"profiles_owner_update_2add0b40\"",
+        "sql": "CREATE POLICY \"profiles_owner_update_2add0b40\" ON \"public\".\"profiles\" AS PERMISSIVE FOR UPDATE TO authenticated USING (\"userId\" = (select auth.uid())) WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_update_2add0b40\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_update_2add0b40",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.users.users_owner_read_231f3202",
+    "label": "Create RLS policy \"users_owner_read_231f3202\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "users_owner_read_231f3202",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"users_owner_read_231f3202\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_read_231f3202"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"users_owner_read_231f3202\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"users_owner_read_231f3202\"",
+        "sql": "CREATE POLICY \"users_owner_read_231f3202\" ON \"public\".\"users\" AS PERMISSIVE FOR SELECT TO authenticated USING (id = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"users_owner_read_231f3202\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_read_231f3202",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.users.users_owner_update_69abae58",
+    "label": "Create RLS policy \"users_owner_update_69abae58\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "users_owner_update_69abae58",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"users_owner_update_69abae58\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_update_69abae58"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"users_owner_update_69abae58\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"users_owner_update_69abae58\"",
+        "sql": "CREATE POLICY \"users_owner_update_69abae58\" ON \"public\".\"users\" AS PERMISSIVE FOR UPDATE TO authenticated USING (id = (select auth.uid())) WITH CHECK (id = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"users_owner_update_69abae58\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_update_69abae58",
+          "UPDATE",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.webhook_callbacks.webhook_callbacks_owner_read_b89b28d3",
+    "label": "Create RLS policy \"webhook_callbacks_owner_read_b89b28d3\" on \"webhook_callbacks\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "webhook_callbacks_owner_read_b89b28d3",
+        "table": "webhook_callbacks"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"webhook_callbacks_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_callbacks",
+          "webhook_callbacks_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"webhook_callbacks_owner_read_b89b28d3\" on \"webhook_callbacks\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"webhook_callbacks_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"webhook_callbacks_owner_read_b89b28d3\" ON \"public\".\"webhook_callbacks\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"webhook_callbacks_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_callbacks",
+          "webhook_callbacks_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.webhook_deliveries.webhook_deliveries_owner_read_b89b28d3",
+    "label": "Create RLS policy \"webhook_deliveries_owner_read_b89b28d3\" on \"webhook_deliveries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "webhook_deliveries_owner_read_b89b28d3",
+        "table": "webhook_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"webhook_deliveries_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_deliveries",
+          "webhook_deliveries_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"webhook_deliveries_owner_read_b89b28d3\" on \"webhook_deliveries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"webhook_deliveries_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"webhook_deliveries_owner_read_b89b28d3\" ON \"public\".\"webhook_deliveries\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"webhook_deliveries_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_deliveries",
+          "webhook_deliveries_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.webhooks.webhooks_owner_read_b89b28d3",
+    "label": "Create RLS policy \"webhooks_owner_read_b89b28d3\" on \"webhooks\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "webhooks_owner_read_b89b28d3",
+        "table": "webhooks"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"webhooks_owner_read_b89b28d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhooks",
+          "webhooks_owner_read_b89b28d3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"webhooks_owner_read_b89b28d3\" on \"webhooks\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"webhooks_owner_read_b89b28d3\"",
+        "sql": "CREATE POLICY \"webhooks_owner_read_b89b28d3\" ON \"public\".\"webhooks\" AS PERMISSIVE FOR SELECT TO authenticated USING (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"webhooks_owner_read_b89b28d3\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "webhooks",
+          "webhooks_owner_read_b89b28d3",
+          "SELECT",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.work_authorizations.work_authorizations_owner_456296a6",
+    "label": "Create RLS policy \"work_authorizations_owner_456296a6\" on \"work_authorizations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "work_authorizations_owner_456296a6",
+        "table": "work_authorizations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"work_authorizations_owner_456296a6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "work_authorizations",
+          "work_authorizations_owner_456296a6"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"work_authorizations_owner_456296a6\" on \"work_authorizations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create RLS policy \"work_authorizations_owner_456296a6\"",
+        "sql": "CREATE POLICY \"work_authorizations_owner_456296a6\" ON \"public\".\"work_authorizations\" AS PERMISSIVE FOR ALL TO authenticated USING (\"userId\" = (select auth.uid())) WITH CHECK (\"userId\" = (select auth.uid()))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"work_authorizations_owner_456296a6\" exists with the planned command, roles and permissiveness",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3 AND \"cmd\" = $4 AND \"permissive\" = $5 AND (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT policy_role::text COLLATE \"C\" AS role_name FROM unnest(\"roles\") AS policy_role) AS actual_roles) = (SELECT coalesce(jsonb_agg(role_name ORDER BY role_name), '[]'::jsonb) FROM (SELECT DISTINCT (CASE expected_role WHEN 'current_user' THEN current_user::text WHEN 'current_role' THEN current_role::text WHEN 'session_user' THEN session_user::text ELSE expected_role END) COLLATE \"C\" AS role_name FROM jsonb_array_elements_text(($6)::jsonb) AS expected_role) AS expected_roles))) AS \"result\"",
+        "params": [
+          "public",
+          "work_authorizations",
+          "work_authorizations_owner_456296a6",
+          "ALL",
+          "PERMISSIVE",
+          "[\"authenticated\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_delete_8d4763aa.drop",
+    "label": "Drop RLS policy \"blocked_addresses_owner_delete_8d4763aa\" on \"blocked_addresses\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_delete_8d4763aa",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_delete_8d4763aa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"blocked_addresses_owner_delete_8d4763aa\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"blocked_addresses_owner_delete_8d4763aa\"",
+        "sql": "DROP POLICY \"blocked_addresses_owner_delete_8d4763aa\" ON \"public\".\"blocked_addresses\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_delete_8d4763aa\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_delete_8d4763aa\" on \"blocked_addresses\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_insert_e7171a20.drop",
+    "label": "Drop RLS policy \"blocked_addresses_owner_insert_e7171a20\" on \"blocked_addresses\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_insert_e7171a20",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_insert_e7171a20\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"blocked_addresses_owner_insert_e7171a20\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"blocked_addresses_owner_insert_e7171a20\"",
+        "sql": "DROP POLICY \"blocked_addresses_owner_insert_e7171a20\" ON \"public\".\"blocked_addresses\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_insert_e7171a20\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_insert_e7171a20\" on \"blocked_addresses\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_addresses.blocked_addresses_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"blocked_addresses_owner_read_ab58a1a7\" on \"blocked_addresses\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_addresses_owner_read_ab58a1a7",
+        "table": "blocked_addresses"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_addresses_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"blocked_addresses_owner_read_ab58a1a7\" on \"blocked_addresses\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"blocked_addresses_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"blocked_addresses_owner_read_ab58a1a7\" ON \"public\".\"blocked_addresses\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_addresses_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_addresses",
+          "blocked_addresses_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_addresses_owner_read_ab58a1a7\" on \"blocked_addresses\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_authors.blocked_authors_owner_delete_8d4763aa.drop",
+    "label": "Drop RLS policy \"blocked_authors_owner_delete_8d4763aa\" on \"blocked_authors\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_authors_owner_delete_8d4763aa",
+        "table": "blocked_authors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_authors_owner_delete_8d4763aa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"blocked_authors_owner_delete_8d4763aa\" on \"blocked_authors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"blocked_authors_owner_delete_8d4763aa\"",
+        "sql": "DROP POLICY \"blocked_authors_owner_delete_8d4763aa\" ON \"public\".\"blocked_authors\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_authors_owner_delete_8d4763aa\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_authors_owner_delete_8d4763aa\" on \"blocked_authors\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_authors.blocked_authors_owner_insert_e7171a20.drop",
+    "label": "Drop RLS policy \"blocked_authors_owner_insert_e7171a20\" on \"blocked_authors\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_authors_owner_insert_e7171a20",
+        "table": "blocked_authors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_authors_owner_insert_e7171a20\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"blocked_authors_owner_insert_e7171a20\" on \"blocked_authors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"blocked_authors_owner_insert_e7171a20\"",
+        "sql": "DROP POLICY \"blocked_authors_owner_insert_e7171a20\" ON \"public\".\"blocked_authors\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_authors_owner_insert_e7171a20\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_authors_owner_insert_e7171a20\" on \"blocked_authors\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.blocked_authors.blocked_authors_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"blocked_authors_owner_read_ab58a1a7\" on \"blocked_authors\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "blocked_authors_owner_read_ab58a1a7",
+        "table": "blocked_authors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"blocked_authors_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"blocked_authors_owner_read_ab58a1a7\" on \"blocked_authors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"blocked_authors_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"blocked_authors_owner_read_ab58a1a7\" ON \"public\".\"blocked_authors\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"blocked_authors_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "blocked_authors",
+          "blocked_authors_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"blocked_authors_owner_read_ab58a1a7\" on \"blocked_authors\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.contacts.contacts_owner_6ea08fe5.drop",
+    "label": "Drop RLS policy \"contacts_owner_6ea08fe5\" on \"contacts\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "contacts_owner_6ea08fe5",
+        "table": "contacts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"contacts_owner_6ea08fe5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "contacts",
+          "contacts_owner_6ea08fe5"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"contacts_owner_6ea08fe5\" on \"contacts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"contacts_owner_6ea08fe5\"",
+        "sql": "DROP POLICY \"contacts_owner_6ea08fe5\" ON \"public\".\"contacts\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"contacts_owner_6ea08fe5\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "contacts",
+          "contacts_owner_6ea08fe5"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"contacts_owner_6ea08fe5\" on \"contacts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_questions.email_questions_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"email_questions_owner_read_ab58a1a7\" on \"email_questions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_questions_owner_read_ab58a1a7",
+        "table": "email_questions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_questions_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions",
+          "email_questions_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_questions_owner_read_ab58a1a7\" on \"email_questions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_questions_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"email_questions_owner_read_ab58a1a7\" ON \"public\".\"email_questions\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_questions_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_questions",
+          "email_questions_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_questions_owner_read_ab58a1a7\" on \"email_questions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_sends.email_sends_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"email_sends_owner_read_ab58a1a7\" on \"email_sends\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_sends_owner_read_ab58a1a7",
+        "table": "email_sends"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_sends_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "email_sends_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_sends_owner_read_ab58a1a7\" on \"email_sends\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_sends_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"email_sends_owner_read_ab58a1a7\" ON \"public\".\"email_sends\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_sends_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_sends",
+          "email_sends_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_sends_owner_read_ab58a1a7\" on \"email_sends\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_insert_e7171a20.drop",
+    "label": "Drop RLS policy \"email_settings_owner_insert_e7171a20\" on \"email_settings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_insert_e7171a20",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_insert_e7171a20\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_settings_owner_insert_e7171a20\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_settings_owner_insert_e7171a20\"",
+        "sql": "DROP POLICY \"email_settings_owner_insert_e7171a20\" ON \"public\".\"email_settings\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_insert_e7171a20\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_insert_e7171a20\" on \"email_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"email_settings_owner_read_ab58a1a7\" on \"email_settings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_read_ab58a1a7",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_settings_owner_read_ab58a1a7\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_settings_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"email_settings_owner_read_ab58a1a7\" ON \"public\".\"email_settings\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_read_ab58a1a7\" on \"email_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_settings.email_settings_owner_update_027386ad.drop",
+    "label": "Drop RLS policy \"email_settings_owner_update_027386ad\" on \"email_settings\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_settings_owner_update_027386ad",
+        "table": "email_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_settings_owner_update_027386ad\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_settings_owner_update_027386ad\" on \"email_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_settings_owner_update_027386ad\"",
+        "sql": "DROP POLICY \"email_settings_owner_update_027386ad\" ON \"public\".\"email_settings\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_settings_owner_update_027386ad\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_settings",
+          "email_settings_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_settings_owner_update_027386ad\" on \"email_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_delete_8d4763aa.drop",
+    "label": "Drop RLS policy \"email_templates_owner_delete_8d4763aa\" on \"email_templates\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_delete_8d4763aa",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_delete_8d4763aa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_templates_owner_delete_8d4763aa\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_templates_owner_delete_8d4763aa\"",
+        "sql": "DROP POLICY \"email_templates_owner_delete_8d4763aa\" ON \"public\".\"email_templates\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_delete_8d4763aa\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_delete_8d4763aa\" on \"email_templates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_insert_e7171a20.drop",
+    "label": "Drop RLS policy \"email_templates_owner_insert_e7171a20\" on \"email_templates\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_insert_e7171a20",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_insert_e7171a20\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_templates_owner_insert_e7171a20\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_templates_owner_insert_e7171a20\"",
+        "sql": "DROP POLICY \"email_templates_owner_insert_e7171a20\" ON \"public\".\"email_templates\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_insert_e7171a20\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_insert_e7171a20"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_insert_e7171a20\" on \"email_templates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"email_templates_owner_read_ab58a1a7\" on \"email_templates\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_read_ab58a1a7",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_templates_owner_read_ab58a1a7\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_templates_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"email_templates_owner_read_ab58a1a7\" ON \"public\".\"email_templates\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_read_ab58a1a7\" on \"email_templates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.email_templates.email_templates_owner_update_027386ad.drop",
+    "label": "Drop RLS policy \"email_templates_owner_update_027386ad\" on \"email_templates\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "email_templates_owner_update_027386ad",
+        "table": "email_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"email_templates_owner_update_027386ad\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"email_templates_owner_update_027386ad\" on \"email_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"email_templates_owner_update_027386ad\"",
+        "sql": "DROP POLICY \"email_templates_owner_update_027386ad\" ON \"public\".\"email_templates\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"email_templates_owner_update_027386ad\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "email_templates",
+          "email_templates_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"email_templates_owner_update_027386ad\" on \"email_templates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.fact_reports.fact_reports_owner_insert_143ac371.drop",
+    "label": "Drop RLS policy \"fact_reports_owner_insert_143ac371\" on \"fact_reports\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "fact_reports_owner_insert_143ac371",
+        "table": "fact_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"fact_reports_owner_insert_143ac371\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_insert_143ac371"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"fact_reports_owner_insert_143ac371\" on \"fact_reports\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"fact_reports_owner_insert_143ac371\"",
+        "sql": "DROP POLICY \"fact_reports_owner_insert_143ac371\" ON \"public\".\"fact_reports\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"fact_reports_owner_insert_143ac371\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_insert_143ac371"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"fact_reports_owner_insert_143ac371\" on \"fact_reports\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.fact_reports.fact_reports_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"fact_reports_owner_read_ab58a1a7\" on \"fact_reports\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "fact_reports_owner_read_ab58a1a7",
+        "table": "fact_reports"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"fact_reports_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"fact_reports_owner_read_ab58a1a7\" on \"fact_reports\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"fact_reports_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"fact_reports_owner_read_ab58a1a7\" ON \"public\".\"fact_reports\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"fact_reports_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fact_reports",
+          "fact_reports_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"fact_reports_owner_read_ab58a1a7\" on \"fact_reports\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_delete_8d4763aa.drop",
+    "label": "Drop RLS policy \"job_decisions_owner_delete_8d4763aa\" on \"job_decisions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_delete_8d4763aa",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_delete_8d4763aa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"job_decisions_owner_delete_8d4763aa\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"job_decisions_owner_delete_8d4763aa\"",
+        "sql": "DROP POLICY \"job_decisions_owner_delete_8d4763aa\" ON \"public\".\"job_decisions\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_delete_8d4763aa\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_delete_8d4763aa\" on \"job_decisions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_insert_3e2aa6d5.drop",
+    "label": "Drop RLS policy \"job_decisions_owner_insert_3e2aa6d5\" on \"job_decisions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_insert_3e2aa6d5",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_insert_3e2aa6d5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_insert_3e2aa6d5"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"job_decisions_owner_insert_3e2aa6d5\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"job_decisions_owner_insert_3e2aa6d5\"",
+        "sql": "DROP POLICY \"job_decisions_owner_insert_3e2aa6d5\" ON \"public\".\"job_decisions\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_insert_3e2aa6d5\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_insert_3e2aa6d5"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_insert_3e2aa6d5\" on \"job_decisions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"job_decisions_owner_read_ab58a1a7\" on \"job_decisions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_read_ab58a1a7",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"job_decisions_owner_read_ab58a1a7\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"job_decisions_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"job_decisions_owner_read_ab58a1a7\" ON \"public\".\"job_decisions\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_read_ab58a1a7\" on \"job_decisions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_decisions.job_decisions_owner_update_027386ad.drop",
+    "label": "Drop RLS policy \"job_decisions_owner_update_027386ad\" on \"job_decisions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_decisions_owner_update_027386ad",
+        "table": "job_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_decisions_owner_update_027386ad\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"job_decisions_owner_update_027386ad\" on \"job_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"job_decisions_owner_update_027386ad\"",
+        "sql": "DROP POLICY \"job_decisions_owner_update_027386ad\" ON \"public\".\"job_decisions\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_decisions_owner_update_027386ad\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_decisions",
+          "job_decisions_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_decisions_owner_update_027386ad\" on \"job_decisions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_matches.job_matches_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"job_matches_owner_read_ab58a1a7\" on \"job_matches\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_matches_owner_read_ab58a1a7",
+        "table": "job_matches"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_matches_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "job_matches_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"job_matches_owner_read_ab58a1a7\" on \"job_matches\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"job_matches_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"job_matches_owner_read_ab58a1a7\" ON \"public\".\"job_matches\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_matches_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_matches",
+          "job_matches_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_matches_owner_read_ab58a1a7\" on \"job_matches\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_views.job_views_owner_insert_f9f540c9.drop",
+    "label": "Drop RLS policy \"job_views_owner_insert_f9f540c9\" on \"job_views\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_views_owner_insert_f9f540c9",
+        "table": "job_views"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_views_owner_insert_f9f540c9\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_insert_f9f540c9"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"job_views_owner_insert_f9f540c9\" on \"job_views\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"job_views_owner_insert_f9f540c9\"",
+        "sql": "DROP POLICY \"job_views_owner_insert_f9f540c9\" ON \"public\".\"job_views\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_views_owner_insert_f9f540c9\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_insert_f9f540c9"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_views_owner_insert_f9f540c9\" on \"job_views\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.job_views.job_views_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"job_views_owner_read_ab58a1a7\" on \"job_views\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "job_views_owner_read_ab58a1a7",
+        "table": "job_views"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"job_views_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"job_views_owner_read_ab58a1a7\" on \"job_views\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"job_views_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"job_views_owner_read_ab58a1a7\" ON \"public\".\"job_views\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"job_views_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "job_views",
+          "job_views_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"job_views_owner_read_ab58a1a7\" on \"job_views\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.match_reviews.match_reviews_owner_delete_8d4763aa.drop",
+    "label": "Drop RLS policy \"match_reviews_owner_delete_8d4763aa\" on \"match_reviews\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "match_reviews_owner_delete_8d4763aa",
+        "table": "match_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"match_reviews_owner_delete_8d4763aa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"match_reviews_owner_delete_8d4763aa\" on \"match_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"match_reviews_owner_delete_8d4763aa\"",
+        "sql": "DROP POLICY \"match_reviews_owner_delete_8d4763aa\" ON \"public\".\"match_reviews\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"match_reviews_owner_delete_8d4763aa\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_delete_8d4763aa"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"match_reviews_owner_delete_8d4763aa\" on \"match_reviews\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.match_reviews.match_reviews_owner_insert_11c249f3.drop",
+    "label": "Drop RLS policy \"match_reviews_owner_insert_11c249f3\" on \"match_reviews\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "match_reviews_owner_insert_11c249f3",
+        "table": "match_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"match_reviews_owner_insert_11c249f3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_insert_11c249f3"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"match_reviews_owner_insert_11c249f3\" on \"match_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"match_reviews_owner_insert_11c249f3\"",
+        "sql": "DROP POLICY \"match_reviews_owner_insert_11c249f3\" ON \"public\".\"match_reviews\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"match_reviews_owner_insert_11c249f3\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_insert_11c249f3"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"match_reviews_owner_insert_11c249f3\" on \"match_reviews\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.match_reviews.match_reviews_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"match_reviews_owner_read_ab58a1a7\" on \"match_reviews\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "match_reviews_owner_read_ab58a1a7",
+        "table": "match_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"match_reviews_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"match_reviews_owner_read_ab58a1a7\" on \"match_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"match_reviews_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"match_reviews_owner_read_ab58a1a7\" ON \"public\".\"match_reviews\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"match_reviews_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "match_reviews",
+          "match_reviews_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"match_reviews_owner_read_ab58a1a7\" on \"match_reviews\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.post_rescues.post_rescues_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"post_rescues_owner_read_ab58a1a7\" on \"post_rescues\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "post_rescues_owner_read_ab58a1a7",
+        "table": "post_rescues"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"post_rescues_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "post_rescues",
+          "post_rescues_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"post_rescues_owner_read_ab58a1a7\" on \"post_rescues\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"post_rescues_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"post_rescues_owner_read_ab58a1a7\" ON \"public\".\"post_rescues\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"post_rescues_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "post_rescues",
+          "post_rescues_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"post_rescues_owner_read_ab58a1a7\" on \"post_rescues\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_setup_drafts.profile_setup_drafts_owner_6ea08fe5.drop",
+    "label": "Drop RLS policy \"profile_setup_drafts_owner_6ea08fe5\" on \"profile_setup_drafts\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_setup_drafts_owner_6ea08fe5",
+        "table": "profile_setup_drafts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_setup_drafts_owner_6ea08fe5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_setup_drafts",
+          "profile_setup_drafts_owner_6ea08fe5"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profile_setup_drafts_owner_6ea08fe5\" on \"profile_setup_drafts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profile_setup_drafts_owner_6ea08fe5\"",
+        "sql": "DROP POLICY \"profile_setup_drafts_owner_6ea08fe5\" ON \"public\".\"profile_setup_drafts\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_setup_drafts_owner_6ea08fe5\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_setup_drafts",
+          "profile_setup_drafts_owner_6ea08fe5"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_setup_drafts_owner_6ea08fe5\" on \"profile_setup_drafts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_delete_5640e969.drop",
+    "label": "Drop RLS policy \"profile_skills_owner_delete_5640e969\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_delete_5640e969",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_delete_5640e969\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_delete_5640e969"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profile_skills_owner_delete_5640e969\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profile_skills_owner_delete_5640e969\"",
+        "sql": "DROP POLICY \"profile_skills_owner_delete_5640e969\" ON \"public\".\"profile_skills\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_delete_5640e969\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_delete_5640e969"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_delete_5640e969\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_insert_ca26fb79.drop",
+    "label": "Drop RLS policy \"profile_skills_owner_insert_ca26fb79\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_insert_ca26fb79",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_insert_ca26fb79\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_insert_ca26fb79"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profile_skills_owner_insert_ca26fb79\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profile_skills_owner_insert_ca26fb79\"",
+        "sql": "DROP POLICY \"profile_skills_owner_insert_ca26fb79\" ON \"public\".\"profile_skills\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_insert_ca26fb79\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_insert_ca26fb79"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_insert_ca26fb79\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"profile_skills_owner_read_ab58a1a7\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_read_ab58a1a7",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profile_skills_owner_read_ab58a1a7\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profile_skills_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"profile_skills_owner_read_ab58a1a7\" ON \"public\".\"profile_skills\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_read_ab58a1a7\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profile_skills.profile_skills_owner_update_43e3a0db.drop",
+    "label": "Drop RLS policy \"profile_skills_owner_update_43e3a0db\" on \"profile_skills\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profile_skills_owner_update_43e3a0db",
+        "table": "profile_skills"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profile_skills_owner_update_43e3a0db\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_update_43e3a0db"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profile_skills_owner_update_43e3a0db\" on \"profile_skills\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profile_skills_owner_update_43e3a0db\"",
+        "sql": "DROP POLICY \"profile_skills_owner_update_43e3a0db\" ON \"public\".\"profile_skills\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profile_skills_owner_update_43e3a0db\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profile_skills",
+          "profile_skills_owner_update_43e3a0db"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profile_skills_owner_update_43e3a0db\" on \"profile_skills\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_delete_draft_64d4802d.drop",
+    "label": "Drop RLS policy \"profiles_owner_delete_draft_64d4802d\" on \"profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_delete_draft_64d4802d",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_delete_draft_64d4802d\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_delete_draft_64d4802d"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profiles_owner_delete_draft_64d4802d\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profiles_owner_delete_draft_64d4802d\"",
+        "sql": "DROP POLICY \"profiles_owner_delete_draft_64d4802d\" ON \"public\".\"profiles\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_delete_draft_64d4802d\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_delete_draft_64d4802d"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_delete_draft_64d4802d\" on \"profiles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_insert_e3abe3e0.drop",
+    "label": "Drop RLS policy \"profiles_owner_insert_e3abe3e0\" on \"profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_insert_e3abe3e0",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_insert_e3abe3e0\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_insert_e3abe3e0"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profiles_owner_insert_e3abe3e0\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profiles_owner_insert_e3abe3e0\"",
+        "sql": "DROP POLICY \"profiles_owner_insert_e3abe3e0\" ON \"public\".\"profiles\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_insert_e3abe3e0\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_insert_e3abe3e0"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_insert_e3abe3e0\" on \"profiles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"profiles_owner_read_ab58a1a7\" on \"profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_read_ab58a1a7",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profiles_owner_read_ab58a1a7\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profiles_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"profiles_owner_read_ab58a1a7\" ON \"public\".\"profiles\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_read_ab58a1a7\" on \"profiles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.profiles.profiles_owner_update_027386ad.drop",
+    "label": "Drop RLS policy \"profiles_owner_update_027386ad\" on \"profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "profiles_owner_update_027386ad",
+        "table": "profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"profiles_owner_update_027386ad\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"profiles_owner_update_027386ad\" on \"profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"profiles_owner_update_027386ad\"",
+        "sql": "DROP POLICY \"profiles_owner_update_027386ad\" ON \"public\".\"profiles\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"profiles_owner_update_027386ad\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "profiles",
+          "profiles_owner_update_027386ad"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"profiles_owner_update_027386ad\" on \"profiles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.users.users_owner_read_b499dcb9.drop",
+    "label": "Drop RLS policy \"users_owner_read_b499dcb9\" on \"users\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "users_owner_read_b499dcb9",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"users_owner_read_b499dcb9\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_read_b499dcb9"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"users_owner_read_b499dcb9\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"users_owner_read_b499dcb9\"",
+        "sql": "DROP POLICY \"users_owner_read_b499dcb9\" ON \"public\".\"users\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"users_owner_read_b499dcb9\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_read_b499dcb9"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"users_owner_read_b499dcb9\" on \"users\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.users.users_owner_update_988f7d40.drop",
+    "label": "Drop RLS policy \"users_owner_update_988f7d40\" on \"users\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "users_owner_update_988f7d40",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"users_owner_update_988f7d40\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_update_988f7d40"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"users_owner_update_988f7d40\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"users_owner_update_988f7d40\"",
+        "sql": "DROP POLICY \"users_owner_update_988f7d40\" ON \"public\".\"users\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"users_owner_update_988f7d40\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "users_owner_update_988f7d40"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"users_owner_update_988f7d40\" on \"users\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.webhook_callbacks.webhook_callbacks_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"webhook_callbacks_owner_read_ab58a1a7\" on \"webhook_callbacks\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "webhook_callbacks_owner_read_ab58a1a7",
+        "table": "webhook_callbacks"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"webhook_callbacks_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_callbacks",
+          "webhook_callbacks_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"webhook_callbacks_owner_read_ab58a1a7\" on \"webhook_callbacks\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"webhook_callbacks_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"webhook_callbacks_owner_read_ab58a1a7\" ON \"public\".\"webhook_callbacks\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"webhook_callbacks_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_callbacks",
+          "webhook_callbacks_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"webhook_callbacks_owner_read_ab58a1a7\" on \"webhook_callbacks\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.webhook_deliveries.webhook_deliveries_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"webhook_deliveries_owner_read_ab58a1a7\" on \"webhook_deliveries\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "webhook_deliveries_owner_read_ab58a1a7",
+        "table": "webhook_deliveries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"webhook_deliveries_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_deliveries",
+          "webhook_deliveries_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"webhook_deliveries_owner_read_ab58a1a7\" on \"webhook_deliveries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"webhook_deliveries_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"webhook_deliveries_owner_read_ab58a1a7\" ON \"public\".\"webhook_deliveries\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"webhook_deliveries_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhook_deliveries",
+          "webhook_deliveries_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"webhook_deliveries_owner_read_ab58a1a7\" on \"webhook_deliveries\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.webhooks.webhooks_owner_read_ab58a1a7.drop",
+    "label": "Drop RLS policy \"webhooks_owner_read_ab58a1a7\" on \"webhooks\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "webhooks_owner_read_ab58a1a7",
+        "table": "webhooks"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"webhooks_owner_read_ab58a1a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhooks",
+          "webhooks_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"webhooks_owner_read_ab58a1a7\" on \"webhooks\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"webhooks_owner_read_ab58a1a7\"",
+        "sql": "DROP POLICY \"webhooks_owner_read_ab58a1a7\" ON \"public\".\"webhooks\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"webhooks_owner_read_ab58a1a7\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "webhooks",
+          "webhooks_owner_read_ab58a1a7"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"webhooks_owner_read_ab58a1a7\" on \"webhooks\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "rlsPolicy.public.work_authorizations.work_authorizations_owner_6ea08fe5.drop",
+    "label": "Drop RLS policy \"work_authorizations_owner_6ea08fe5\" on \"work_authorizations\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "rlsPolicy",
+        "name": "work_authorizations_owner_6ea08fe5",
+        "table": "work_authorizations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure RLS policy \"work_authorizations_owner_6ea08fe5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "work_authorizations",
+          "work_authorizations_owner_6ea08fe5"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "RLS policy \"work_authorizations_owner_6ea08fe5\" on \"work_authorizations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop RLS policy \"work_authorizations_owner_6ea08fe5\"",
+        "sql": "DROP POLICY \"work_authorizations_owner_6ea08fe5\" ON \"public\".\"work_authorizations\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify RLS policy \"work_authorizations_owner_6ea08fe5\" is absent",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_policies\" WHERE (\"schemaname\" = $1 AND \"tablename\" = $2 AND \"policyname\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "work_authorizations",
+          "work_authorizations_owner_6ea08fe5"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "RLS policy \"work_authorizations_owner_6ea08fe5\" on \"work_authorizations\""
+        }
+      }
+    ]
+  }
+]

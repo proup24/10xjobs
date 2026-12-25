@@ -152,14 +152,14 @@ model User {
 policy_select users_owner_read {
   target = User
   roles = [authenticated]
-  using = sql`id = auth.uid()`
+  using = sql`id = (select auth.uid())`
 }
 
 policy_update users_owner_update {
   target = User
   roles = [authenticated]
-  using = sql`id = auth.uid()`
-  withCheck = sql`id = auth.uid()`
+  using = sql`id = (select auth.uid())`
+  withCheck = sql`id = (select auth.uid())`
 }
 
 // The user's own contact channels, the ones that go on applications.
@@ -182,8 +182,8 @@ model Contact {
 policy_all contacts_owner {
   target = Contact
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
-  withCheck = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 // Where the user may work, and on what basis. A place is a country or region code.
@@ -205,8 +205,8 @@ model WorkAuthorization {
 policy_all work_authorizations_owner {
   target = WorkAuthorization
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
-  withCheck = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 // A LinkedIn post author the user never wants roles from. authorKey is `profile:<slug>` or
@@ -234,19 +234,19 @@ model BlockedAuthor {
 policy_select blocked_authors_owner_read {
   target = BlockedAuthor
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 policy_insert blocked_authors_owner_insert {
   target = BlockedAuthor
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid()`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 policy_delete blocked_authors_owner_delete {
   target = BlockedAuthor
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // The user's Gmail account, connected through Google OAuth for sending application emails.
@@ -297,20 +297,20 @@ model EmailSettings {
 policy_select email_settings_owner_read {
   target = EmailSettings
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 policy_insert email_settings_owner_insert {
   target = EmailSettings
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid()`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 policy_update email_settings_owner_update {
   target = EmailSettings
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
-  withCheck = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 // The one row of sending's global switch and gate record. `sendingOn` is the kill switch the
@@ -408,7 +408,7 @@ model EmailSend {
 policy_select email_sends_owner_read {
   target = EmailSend
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // What the post asks of an applicant, saved with the draft that found it. Owners read their
@@ -436,7 +436,7 @@ model EmailQuestion {
 policy_select email_questions_owner_read {
   target = EmailQuestion
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // An application email template: the user-wide one (profileId null) or one per profile.
@@ -466,26 +466,26 @@ model EmailTemplate {
 policy_select email_templates_owner_read {
   target = EmailTemplate
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 policy_insert email_templates_owner_insert {
   target = EmailTemplate
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid()`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 policy_update email_templates_owner_update {
   target = EmailTemplate
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
-  withCheck = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 policy_delete email_templates_owner_delete {
   target = EmailTemplate
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // Engine-written, one row per user and search scope: the last Resume of that scope, or an edit
@@ -521,19 +521,19 @@ model BlockedAddress {
 policy_select blocked_addresses_owner_read {
   target = BlockedAddress
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 policy_insert blocked_addresses_owner_insert {
   target = BlockedAddress
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid()`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 policy_delete blocked_addresses_owner_delete {
   target = BlockedAddress
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // A user may maintain multiple independent job-seeker profiles, one per target position.
@@ -651,26 +651,26 @@ model ProfileSkill {
 policy_select profiles_owner_read {
   target = Profile
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 policy_insert profiles_owner_insert {
   target = Profile
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid() AND state = 'draft' AND "publishedAt" IS NULL`
+  withCheck = sql`"userId" = (select auth.uid()) AND state = 'draft' AND "publishedAt" IS NULL`
 }
 
 policy_update profiles_owner_update {
   target = Profile
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
-  withCheck = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 policy_delete profiles_owner_delete_draft {
   target = Profile
   roles = [authenticated]
-  using = sql`"userId" = auth.uid() AND state = 'draft'`
+  using = sql`"userId" = (select auth.uid()) AND state = 'draft'`
 }
 
 // Skills follow their profile: writable while the profile is the user's own, draft or published.
@@ -678,26 +678,26 @@ policy_delete profiles_owner_delete_draft {
 policy_select profile_skills_owner_read {
   target = ProfileSkill
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 policy_insert profile_skills_owner_insert {
   target = ProfileSkill
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = (select auth.uid()))`
 }
 
 policy_update profile_skills_owner_update {
   target = ProfileSkill
   roles = [authenticated]
-  using = sql`"userId" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = auth.uid())`
-  withCheck = sql`"userId" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = auth.uid())`
+  using = sql`"userId" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = (select auth.uid()))`
+  withCheck = sql`"userId" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = (select auth.uid()))`
 }
 
 policy_delete profile_skills_owner_delete {
   target = ProfileSkill
   roles = [authenticated]
-  using = sql`"userId" = auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = auth.uid())`
+  using = sql`"userId" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = profile_skills."profileId" AND p."userId" = (select auth.uid()))`
 }
 
 // Answers to setup steps 3–4 until the profile can be created; one per user.
@@ -715,8 +715,8 @@ model ProfileSetupDraft {
 policy_all profile_setup_drafts_owner {
   target = ProfileSetupDraft
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
-  withCheck = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 // A shared, immutable search recipe for one channel, deduplicated by hash across every
@@ -1540,7 +1540,7 @@ model MatchRequest {
 policy_select job_matches_owner_read {
   target = JobMatch
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // Jobs a user opened the post or apply link of; the matches view's "Viewed" mark. Written by the user, once per job.
@@ -1561,14 +1561,14 @@ model JobView {
 policy_select job_views_owner_read {
   target = JobView
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // Owners record a view of a job they are matched with. No update or delete.
 policy_insert job_views_owner_insert {
   target = JobView
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid() AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m."userId" = auth.uid() AND m."jobId" = job_views."jobId")`
+  withCheck = sql`"userId" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m."userId" = (select auth.uid()) AND m."jobId" = job_views."jobId")`
 }
 
 // A post or post role the user pulled out of their Junk or Disqualified tab to treat as a candidate. The snapshot keeps what the engine decided at that moment. Written only by the post_rescue and post_rescue_undo RPCs; an undone rescue keeps its row (undoneAt), and one live rescue per user and job.
@@ -1597,7 +1597,7 @@ model PostRescue {
 policy_select post_rescues_owner_read {
   target = PostRescue
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // A user's own mark on a job: applied, expired (the listing could not be applied to), or dismissed ("Not for me") with an optional reason. One per user and job; hides the job from Matches and Review. Users write it; the engine only moves it on merges.
@@ -1636,7 +1636,7 @@ model JobDecision {
 policy_select job_decisions_owner_read {
   target = JobDecision
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // Owners mark a job they are matched with, or one they rescued (a live post_rescues row). Later changes need no match: an applied job
@@ -1644,21 +1644,21 @@ policy_select job_decisions_owner_read {
 policy_insert job_decisions_owner_insert {
   target = JobDecision
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid() AND (EXISTS (SELECT 1 FROM public.job_matches m WHERE m."userId" = auth.uid() AND m."jobId" = job_decisions."jobId") OR EXISTS (SELECT 1 FROM public.post_rescues r WHERE r."userId" = auth.uid() AND r."jobId" = job_decisions."jobId" AND r."undoneAt" IS NULL))`
+  withCheck = sql`"userId" = (select auth.uid()) AND (EXISTS (SELECT 1 FROM public.job_matches m WHERE m."userId" = (select auth.uid()) AND m."jobId" = job_decisions."jobId") OR EXISTS (SELECT 1 FROM public.post_rescues r WHERE r."userId" = (select auth.uid()) AND r."jobId" = job_decisions."jobId" AND r."undoneAt" IS NULL))`
 }
 
 // Column grants (job-decisions-update-columns) keep the user and job fixed.
 policy_update job_decisions_owner_update {
   target = JobDecision
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
-  withCheck = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
+  withCheck = sql`"userId" = (select auth.uid())`
 }
 
 policy_delete job_decisions_owner_delete {
   target = JobDecision
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // A user's decision on a match in review: move it to Matches (qualified) or out (rejected).
@@ -1695,7 +1695,7 @@ model MatchReview {
 policy_select match_reviews_owner_read {
   target = MatchReview
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // Owners decide only on their own match while it is in review on the rule and field the
@@ -1704,14 +1704,14 @@ policy_select match_reviews_owner_read {
 policy_insert match_reviews_owner_insert {
   target = MatchReview
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid() AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.id = match_reviews."matchId" AND m."userId" = auth.uid() AND m."profileId" = match_reviews."profileId" AND m."jobId" = match_reviews."jobId" AND m.outcome = 'review' AND m."reviewRule" = match_reviews.rule AND m."reviewField" = match_reviews.field)`
+  withCheck = sql`"userId" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m.id = match_reviews."matchId" AND m."userId" = (select auth.uid()) AND m."profileId" = match_reviews."profileId" AND m."jobId" = match_reviews."jobId" AND m.outcome = 'review' AND m."reviewRule" = match_reviews.rule AND m."reviewField" = match_reviews.field)`
 }
 
 // Owners delete their decisions. No update: a decision is history, a new one supersedes it.
 policy_delete match_reviews_owner_delete {
   target = MatchReview
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // A user's webhook: where qualified matches are POSTed. One per user. Users read it and write
@@ -1753,7 +1753,7 @@ model Webhook {
 policy_select webhooks_owner_read {
   target = Webhook
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // One POST to a webhook, with its retries: a match (profile, job) or a test. Created by
@@ -1810,7 +1810,7 @@ model WebhookDelivery {
 policy_select webhook_deliveries_owner_read {
   target = WebhookDelivery
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // One signed callback the engine received for a user's webhook (ping, feedback or a rejected request),
@@ -1844,7 +1844,7 @@ model WebhookCallback {
 policy_select webhook_callbacks_owner_read {
   target = WebhookCallback
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // A user's report that a fact on a job is wrong: what the processor said (value and quote),
@@ -1877,14 +1877,14 @@ model FactReport {
 policy_select fact_reports_owner_read {
   target = FactReport
   roles = [authenticated]
-  using = sql`"userId" = auth.uid()`
+  using = sql`"userId" = (select auth.uid())`
 }
 
 // Owners report a fact on a job they are matched with. No update or delete.
 policy_insert fact_reports_owner_insert {
   target = FactReport
   roles = [authenticated]
-  withCheck = sql`"userId" = auth.uid() AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m."userId" = auth.uid() AND m."jobId" = fact_reports."jobId")`
+  withCheck = sql`"userId" = (select auth.uid()) AND EXISTS (SELECT 1 FROM public.job_matches m WHERE m."userId" = (select auth.uid()) AND m."jobId" = fact_reports."jobId")`
 }
 
 // Users read the value lists through the pickers and never write them. Column grants

@@ -16,7 +16,7 @@ Found 2026-12-24 on `10xjobs-dev`. These are the calls users wait on.
 
 Part of this is the drained Disk IO budget slowing everything. But the counts are recomputed on every page load and read thousands of pages each time.
 
-**RLS policies re-evaluate `auth.uid()` on every row.** Supabase's `auth_rls_initplan` advisor flags 44 policies. The contract has 53 uses of `auth.uid()`. This matters most on the tables the web reads in bulk: `job_matches`, `job_decisions`, `job_views`, `email_sends` and `match_reviews`. The fix is mechanical: write `(select auth.uid())` instead of `auth.uid()` in the Prisma contract's policies (`libs/database/src/contract/contract.prisma`).
+**RLS policies re-evaluate `auth.uid()` on every row.** Supabase's `auth_rls_initplan` advisor flags 44 policies. The contract has 53 uses of `auth.uid()`. This matters most on the tables the web reads in bulk: `job_matches`, `job_decisions`, `job_views`, `email_sends` and `match_reviews`. The fix is mechanical: write `(select auth.uid())` instead of `auth.uid()` in the Prisma contract's policies (`libs/database/src/contract/contract.prisma`). Taken over by the slice [rls-initplan](../../wag/data-optimization/rls-initplan.md).
 
 **`job_decisions` has 3.9M sequential scans** (149M rows read). The table is tiny (1,330 rows), so each scan is cheap, but the count points to a per-row lookup with no usable index, likely inside one of the list or email functions.
 
@@ -31,7 +31,6 @@ Part of this is the drained Disk IO budget slowing everything. But the counts ar
 
 - Should the counts come from a small summary that the matcher keeps up to date, instead of a count on each load? Slice 28's `match_requests` worker is a natural place to update it.
 - Do the list functions need an index shaped to their sort and filter (profile, outcome, window, source), beyond `job_matches_profileId_outcome_decidedAt_idx`?
-- Should the RLS rewrite ship as its own small migration first? It is mechanical and helps every table.
 
 ## Done when
 
