@@ -36,7 +36,7 @@ export const MAX_RESTARTS = 3;
 
 const DAY_MS = 86_400_000;
 
-/** How long a changed region, tag or rate may go unseen. A changed city is seen at once. */
+/** How long a changed region or rate may go unseen. A changed city or tag is seen at once. */
 const CONTEXT_TTL_MS = 10 * 60_000;
 
 @Injectable()
@@ -44,6 +44,7 @@ export class MatcherService {
   private context: {
     value: MatchContext;
     cities: string;
+    tags: string;
     loadedAt: number;
   } | null = null;
 
@@ -215,8 +216,11 @@ export class MatcherService {
     const at = this.now();
     // The facts may name a city added since the context was read.
     const cities = await this.vocabulary.citiesSignature();
+    // One after the other: a caller may run both on one transaction.
+    const tags = await this.repo.tagsSignature();
     if (
       this.context?.cities === cities &&
+      this.context.tags === tags &&
       at - this.context.loadedAt < CONTEXT_TTL_MS
     )
       return this.context.value;
@@ -224,7 +228,7 @@ export class MatcherService {
     // An empty rates map (a fresh table before the first refresh) is not cached, so the
     // rates are read again as soon as they land rather than ten minutes later.
     this.context =
-      value.rates.size > 0 ? { value, cities, loadedAt: at } : null;
+      value.rates.size > 0 ? { value, cities, tags, loadedAt: at } : null;
     return value;
   }
 }

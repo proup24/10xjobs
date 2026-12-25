@@ -26,7 +26,7 @@ For a role job, `loadCandidate` also reads its post: the verdict confidence of t
 - `rules/`: pure functions, one per criterion (`position.ts`, `seniority.ts`, `location.ts` with `places.ts`, `stack.ts`, `salary.ts` with `convert.ts`, `contract.ts`, `languages.ts`, `posting-language.ts`, `work-authorization.ts`, and `post.ts` for the post role checks) and `decide.ts`. They take everything as arguments, so they run with no database.
 - `repositories/`: every read and write (`matcher.repository.ts`). `testing/memory-matcher.repository.ts` is the in-memory fake.
 - `check/`: the reads and comparisons behind `db:match-check` (below).
-- `services/matcher.service.ts`: the entry point. It keeps the place hierarchy, the `implies` map and the exchange rates for up to 10 minutes, and reads them again at once when the cities changed (`citiesSignature`, also used by the facts service for its own place list).
+- `services/matcher.service.ts`: the entry point. It keeps the place hierarchy, the `implies` map and the exchange rates for up to 10 minutes, and reads them again at once when the cities changed (`citiesSignature`, also used by the facts service for its own place list) or the approved technology tags did (`tagsSignature`).
 - `config/matcher.config.ts`: `MATCHER_VERSION`, `POST_MAX_AGE_DAYS`, the years margin, the backfill window and the sweep settings.
 - `controllers/`: the testing endpoints below (served by the API app only).
 - The queue, worker and sweep live in `src/infrastructure/jobs/steps/match/`.

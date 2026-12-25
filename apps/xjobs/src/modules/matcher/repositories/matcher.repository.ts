@@ -154,6 +154,11 @@ export abstract class MatcherRepository {
   }): Promise<MatchProfile[]>;
   abstract loadContext(): Promise<MatchContext>;
   /**
+   * Changes whenever the technology tags `loadContext` reads change, and not when they are only
+   * sighted again. Read it before the context, like `citiesSignature`.
+   */
+  abstract tagsSignature(): Promise<string>;
+  /**
    * Stores one job's decisions, except on a job that is merged or archived by then (`saved`,
    * with no ids). `outdated`, and nothing written, when an input in `read` is no longer the
    * current one or a stored row was decided on a newer profile or eligibility version. For each
@@ -402,6 +407,19 @@ export class PrismaMatcherRepository extends MatcherRepository {
         ),
       },
     };
+  }
+
+  async tagsSignature(): Promise<string> {
+    // The columns and rows `loadContext` reads: a new one there belongs here too. A row's text
+    // quotes its values, so two different lists never read the same.
+    const [row] = await this.db.query(
+      this.db.raw
+        .sql`SELECT COALESCE(md5(string_agg(ROW(code, implies, "isLanguage")::text, ',' ORDER BY code)), '') AS signature
+          FROM tech_tags WHERE status = 'approved'`
+        .returnsRow({ signature: TEXT })
+        .build(),
+    );
+    return row.signature as string;
   }
 
   /** `decidedAt` moves only when the outcome changes. */

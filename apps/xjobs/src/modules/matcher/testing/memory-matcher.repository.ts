@@ -35,6 +35,8 @@ export class MemoryMatcherRepository extends MatcherRepository {
     rates: new Map(),
   };
   contextLoads = 0;
+  /** What `tagsSignature` answers; a test changes it. */
+  tags = 't1';
   upserts: StoredMatch[][] = [];
   /** The delivery ids `upsertMatches` reports; a test seeds them. */
   deliveryIds: string[] = [];
@@ -74,6 +76,10 @@ export class MemoryMatcherRepository extends MatcherRepository {
   loadContext(): Promise<MatchContext> {
     this.contextLoads += 1;
     return Promise.resolve(this.context);
+  }
+
+  tagsSignature(): Promise<string> {
+    return Promise.resolve(this.tags);
   }
 
   upsertMatches(

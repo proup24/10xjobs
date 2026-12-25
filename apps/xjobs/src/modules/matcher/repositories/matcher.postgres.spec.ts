@@ -850,6 +850,40 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(ctx.tech.languages.has('python')).toBe(true);
       expect(ctx.tech.languages.has('react')).toBe(false);
     });
+
+    it('the tags signature moves with an approval, implies and isLanguage, not with occurrences', async () => {
+      const signature = () => repo.tagsSignature();
+      const seen = [await signature()];
+      expect(seen[0]).not.toBe('');
+      await db.orm.public.TechTag.create({
+        code: 'zz_signature',
+        label: 'Signature',
+        aliases: [],
+        status: 'proposed',
+        occurrences: 1,
+        firstSeenAt: new Date(),
+        approvedAt: null,
+        family: null,
+        implies: [],
+        isLanguage: false,
+      });
+      try {
+        // A proposed tag is not read, and neither are sightings.
+        await sql`UPDATE tech_tags SET occurrences = occurrences + 1`;
+        expect(await signature()).toBe(seen[0]);
+        await sql`UPDATE tech_tags SET status = 'approved' WHERE code = 'zz_signature'`;
+        seen.push(await signature());
+        await sql`UPDATE tech_tags SET implies = ARRAY['python'] WHERE code = 'zz_signature'`;
+        seen.push(await signature());
+        await sql`UPDATE tech_tags SET "isLanguage" = true WHERE code = 'zz_signature'`;
+        seen.push(await signature());
+        await sql`UPDATE tech_tags SET occurrences = occurrences + 1`;
+        expect(await signature()).toBe(seen.at(-1));
+        expect(new Set(seen).size).toBe(seen.length);
+      } finally {
+        await sql`DELETE FROM tech_tags WHERE code = 'zz_signature'`;
+      }
+    });
   });
 
   describe('stale jobs', () => {

@@ -553,6 +553,17 @@ describe('MatcherService', () => {
     expect(repo.contextLoads).toBe(2);
   });
 
+  it('a changed technology tag is read at once', async () => {
+    const { repo, service } = setup();
+    repo.context.rates = new Map([['USD', 1]]);
+    await service.matchJob('job-1', { force: true });
+    repo.tags = 't2';
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+  });
+
   it('a city changed while the context loads is read by the next job', async () => {
     const { repo, service, vocabulary } = setup();
     repo.context.rates = new Map([['USD', 1]]);
