@@ -1,3 +1,9 @@
+export type {
+  CheckCounts,
+  MatchCheckKind,
+} from './check/check-runs.repository';
+export { MATCH_CHECKS } from './check/check.config';
+export { ScheduledMatchCheck } from './check/scheduled-check';
 export { MATCHER_VERSION } from './config/matcher.config';
 export { MatcherModule } from './matcher.module';
 export {

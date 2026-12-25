@@ -81,11 +81,67 @@ const INT = 'pg/int4@1';
 const TIMESTAMP = 'pg/timestamptz-date@1';
 
 /** The priority of expanded lines and of what a check asks for: after fresh changes, at 0. */
-const AFTER_FRESH = 1;
+export const AFTER_FRESH = 1;
 const MAX_ERROR_LENGTH = 500;
 
 /** A Postgres array literal: the raw tag takes no array parameter. */
 const uuidArray = (ids: string[]) => `{${ids.join(',')}}`;
+
+export interface JobToRequest {
+  jobId: string;
+  reason: string;
+  force: boolean;
+}
+
+/**
+ * `requestJobs` on a given transaction, with a reason and force per job; name each job once. One
+ * statement for all of them, so the jobs and then their lines are locked in id order.
+ */
+export async function requestJobsIn(
+  tx: DatabaseTransaction,
+  jobs: JobToRequest[],
+  opts: { priority: number; skipFailed?: boolean },
+): Promise<number> {
+  if (jobs.length === 0) return 0;
+  // The jobs are locked, in id order, before their lines.
+  const asked = await tx.query(
+    tx.raw.sql`WITH picked AS MATERIALIZED (
+        SELECT j.id, a.reason, a.force FROM normalized_jobs j
+        JOIN jsonb_to_recordset(${JSON.stringify(jobs)}::jsonb)
+          AS a("jobId" uuid, reason text, force boolean) ON a."jobId" = j.id
+        WHERE NOT (${opts.skipFailed ?? false}::boolean AND EXISTS (
+            SELECT 1 FROM match_requests r
+            WHERE r.kind = 'job' AND r.target = j.id::text AND r."failedAt" IS NOT NULL))
+        ORDER BY j.id FOR KEY SHARE OF j
+      )
+      SELECT id, request_match('job', id, reason, ${opts.priority}::int, force)::text AS done
+      FROM picked`
+      .returnsRow({ id: UUID, done: TEXT })
+      .build(),
+  );
+  return asked.length;
+}
+
+/** `requestSearches` on a given transaction. */
+export async function requestSearchesIn(
+  tx: DatabaseTransaction,
+  profileIds: string[],
+  reason: string,
+): Promise<number> {
+  if (profileIds.length === 0) return 0;
+  const asked = await tx.query(
+    tx.raw.sql`WITH picked AS MATERIALIZED (
+        SELECT id FROM profiles WHERE id = ANY(${uuidArray(profileIds)}::text::uuid[])
+        ORDER BY id FOR KEY SHARE
+      )
+      SELECT id, request_match('searches', id, ${reason}::text, ${AFTER_FRESH}::int,
+        false)::text AS done
+      FROM picked`
+      .returnsRow({ id: UUID, done: TEXT })
+      .build(),
+  );
+  return asked.length;
+}
 
 @Injectable()
 export class PrismaMatchRequestsRepository extends MatchRequestsRepository {
@@ -331,43 +387,22 @@ export class PrismaMatchRequestsRepository extends MatchRequestsRepository {
     },
   ): Promise<number> {
     if (jobIds.length === 0) return 0;
-    return inRetriedTransaction(this.database, async (tx) => {
-      // The jobs are locked, in id order, before their lines.
-      const asked = await tx.query(
-        tx.raw.sql`WITH picked AS MATERIALIZED (
-            SELECT j.id FROM normalized_jobs j
-            WHERE j.id = ANY(${uuidArray(jobIds)}::text::uuid[])
-              AND NOT (${opts.skipFailed ?? false}::boolean AND EXISTS (
-                SELECT 1 FROM match_requests r
-                WHERE r.kind = 'job' AND r.target = j.id::text AND r."failedAt" IS NOT NULL))
-            ORDER BY j.id FOR KEY SHARE OF j
-          )
-          SELECT id, request_match('job', id, ${opts.reason}::text, ${opts.priority}::int,
-            ${opts.force}::boolean)::text AS done
-          FROM picked`
-          .returnsRow({ id: UUID, done: TEXT })
-          .build(),
-      );
-      return asked.length;
-    });
+    const { reason, force, ...rest } = opts;
+    const jobs = [...new Set(jobIds)].map((jobId) => ({
+      jobId,
+      reason,
+      force,
+    }));
+    return inRetriedTransaction(this.database, (tx) =>
+      requestJobsIn(tx, jobs, rest),
+    );
   }
 
   async requestSearches(profileIds: string[], reason: string): Promise<number> {
     if (profileIds.length === 0) return 0;
-    return inRetriedTransaction(this.database, async (tx) => {
-      const asked = await tx.query(
-        tx.raw.sql`WITH picked AS MATERIALIZED (
-            SELECT id FROM profiles WHERE id = ANY(${uuidArray(profileIds)}::text::uuid[])
-            ORDER BY id FOR KEY SHARE
-          )
-          SELECT id, request_match('searches', id, ${reason}::text, ${AFTER_FRESH}::int,
-            false)::text AS done
-          FROM picked`
-          .returnsRow({ id: UUID, done: TEXT })
-          .build(),
-      );
-      return asked.length;
-    });
+    return inRetriedTransaction(this.database, (tx) =>
+      requestSearchesIn(tx, profileIds, reason),
+    );
   }
 
   async requestNewRules(): Promise<'requested' | 'rolled_back' | 'current'> {

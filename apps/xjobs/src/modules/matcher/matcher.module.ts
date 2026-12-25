@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
-import { DatabaseModule } from 'src/database';
+import { DatabaseModule, DatabaseService } from 'src/database';
 import { FactsModule } from 'src/modules/facts';
 import { RatesModule } from 'src/modules/rates';
+import {
+  CheckRunsRepository,
+  PrismaCheckRunsRepository,
+} from './check/check-runs.repository';
+import { ScheduledMatchCheck } from './check/scheduled-check';
 import {
   MatcherRepository,
   PrismaMatcherRepository,
@@ -22,7 +27,19 @@ import { MatcherService } from './services/matcher.service';
       provide: MatchRequestsRepository,
       useClass: PrismaMatchRequestsRepository,
     },
+    { provide: CheckRunsRepository, useClass: PrismaCheckRunsRepository },
+    {
+      provide: ScheduledMatchCheck,
+      inject: [DatabaseService, CheckRunsRepository],
+      useFactory: (database: DatabaseService, runs: CheckRunsRepository) =>
+        new ScheduledMatchCheck(database, runs),
+    },
   ],
-  exports: [MatcherService, MatcherRepository, MatchRequestsRepository],
+  exports: [
+    MatcherService,
+    MatcherRepository,
+    MatchRequestsRepository,
+    ScheduledMatchCheck,
+  ],
 })
 export class MatcherModule {}
