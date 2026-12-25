@@ -60,6 +60,7 @@ Precision over volume: prefer a tailored application over a fast one.
 - `pnpm --filter @xjobs/xjobs db:hourly-export -- [--from 2026-11-16] [--to 2026-12-05] [--out tmp/hourly-export]`: read-only export of the job board's hourly runs (the only data from one-hour windows; retention deletes it after 30 days) as four JSON files (runs, batches, sightings, jobs); `--to` is exclusive and `--out` is relative to the cwd (via pnpm it lands in `apps/xjobs/tmp/hourly-export`, git-ignored); run once before retention's first run (remote needs `XJOBS_ALLOW_REMOTE_DB=1`).
 - `pnpm --filter @xjobs/xjobs db:language-compare -- [--days <n>] [--out <dir>]`: read-only one-off: stored posting languages against the current detector on the same text, for facts older than `FACTS_VERSION` built in the last n days (default 14), grouped by change with 20 sample texts per group under `--out` (default `tmp/language-compare`); run before merging a detector change, while dev still has the old facts (remote needs `XJOBS_ALLOW_REMOTE_DB=1`).
 - `pnpm --filter @xjobs/xjobs processor:eval -- [--posts [--case <n> ...]] [--generator <model>]`: run the processor against the golden set (`--posts`: the LinkedIn post set and its sending bars, about $5; a checked role kind that misses is re-read twice in the same run and passes only if both retries are right, a few cents more; `--case` runs only those posts, with no bars, no retries and no key).
+- `pnpm wag check`: check the slices in `docs/wag/` (the `WAGStack` workflow runs it on every PR).
 - `npm run test:hooks`: tests for the `.claude/hooks` scripts.
 - `pnpm test:deploy`: tests for the deploy scripts in `deploy/engine` (run in CI).
 
@@ -73,18 +74,23 @@ Precision over volume: prefer a tailored application over a fast one.
 
 ## Workflow
 
-Brainstorm, then spec (`docs/superpowers/specs/`), then plan (`docs/superpowers/plans/`), then a branch and a PR to `main`. CI must be green.
+New work is a slice in `docs/wag/`, run with [WAGStack](https://github.com/proup24/ledger): `pnpm wag next` names what is ready, and `pnpm wag claim <id>` opens its branch, its worktree in `.ledger/worktrees/` and its PR. Brainstorm, then spec, then plan, then build, then review; the spec and the plan live in `.ledger/work/<id>/` on the slice's branch. CI must be green.
+
+Work outside a slice keeps the old way: spec (`docs/superpowers/specs/`), plan (`docs/superpowers/plans/`), then a branch and a PR to `main`.
 
 This project does not use Linear or any ticket tracker. Do not offer or sync tickets here, regardless of personal instructions.
 
 ## Guardrails
 
 - `.env*` files (except `.env.example`) and the repo-root `private/` folder are off-limits. `.claude/hooks/guard.mjs` enforces this for file tools and Bash.
-- Claude may push a feature branch only as `git push -u origin <branch>` and may open its PR to `main` with `gh pr create`. Claude never pushes `main`, force-pushes or deletes remote branches; `guard.mjs` blocks every other push form, and the human merges.
+- Claude may push a feature branch only as `git push -u origin <branch>` and may open its PR to `main` with `gh pr create`. Claude never pushes `main`, force-pushes or deletes remote branches; `guard.mjs` blocks every other push form.
+- The human decides every merge. For a slice, Claude runs `pnpm wag land` only when the human says so for that slice; the human can run it too. The human merges every other PR. Claude never runs `gh pr merge`.
+- `guard.mjs` reads the command Claude types: it blocks a typed push to `main`, but does not see the pushes `wag` makes itself.
 - Personal data (resumes, the fact bank) goes only in `private/`, and credentials only in untracked `.env*` files. None of these ever goes in git.
 - Personal overrides go in `.claude/settings.local.json`.
 - Prettier runs automatically on files Claude edits or writes.
 
 ## Roadmap
 
-See [docs/roadmap/README.md](docs/roadmap/README.md).
+- `docs/wag/`: slices, the work that starts now. Query it with `pnpm wag status`, `next` and `show <id>`.
+- [docs/roadmap/README.md](docs/roadmap/README.md): the old roadmap. A piece of it becomes a slice when someone picks it up.
