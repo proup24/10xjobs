@@ -5855,8 +5855,7 @@
           "isSoftwareEngineeringRole": true
         },
         "reviewed": true,
-        "reviewedBy": "agreement",
-        "roleKindCheck": true
+        "reviewedBy": "agreement"
       },
       {
         "title": "UI/UX Designer (Freelance)",
@@ -5885,7 +5884,7 @@
         "reviewedBy": "agreement"
       }
     ],
-    "note": "'We're hiring at Gatehood': Full Stack Developer (Intern), apply link"
+    "note": "'We're hiring at Gatehood': Full Stack Developer (Intern), apply link; role kind of the Full Stack Developer (Intern) role not checked: the owner accepts either kind (2026-12-25, its duties build a React Native mobile app; read mobile_engineer sure on both retries in ML vs AI post eval run 6)"
   },
   {
     "rawItemId": "01a1fd5a-d6b9-741d-873d-958dfecb57bf",
