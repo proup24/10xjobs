@@ -19,7 +19,15 @@
       "Bash(git branch -v)",
       "Bash(git branch -vv)"
     ],
-    "ask": ["Bash(git push:*)"],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(pnpm wag approve *)",
+      "Bash(pnpm wag land *)",
+      "Bash(pnpm wag release *)",
+      "Bash(wag approve *)",
+      "Bash(wag land *)",
+      "Bash(wag release *)"
+    ],
     "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./private/**)"]
   },
   "hooks": {
@@ -45,5 +53,16 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "wagstack": {
+      "source": {
+        "source": "github",
+        "repo": "proup24/ledger"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "wagstack@wagstack": true
   }
 }

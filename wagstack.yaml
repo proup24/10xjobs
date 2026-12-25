@@ -1,0 +1,11 @@
+# WAGStack config — every field is optional. Reference: https://github.com/proup24/ledger/blob/main/docs/guide/config.md
+root: docs/wag
+decisions: docs/decisions
+merge: pr
+process: superpowers
+tracker: none
+install: pnpm install
+verify:
+  - pnpm exec nx affected -t lint test build typecheck --base=origin/main
+context:
+  session_tokens: 2000

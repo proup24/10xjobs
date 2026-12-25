@@ -1,1 +1,1 @@
-["docs/**", "*.md", ".claude/**", ".vscode/**", ".editorconfig", ".env.example", ".gitignore", ".prettierrc", ".prettierignore", "docker-compose.worker.yaml", "tsconfig.tsbuildinfo", ".pnpm-store/**"]
+["docs/**", "*.md", ".claude/**", ".vscode/**", ".editorconfig", ".env.example", ".gitignore", ".prettierrc", ".prettierignore", "docker-compose.worker.yaml", "tsconfig.tsbuildinfo", ".pnpm-store/**", "tools/**", "wagstack.yaml", ".ledger/**"]
