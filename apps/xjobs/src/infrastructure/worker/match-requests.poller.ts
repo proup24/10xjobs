@@ -1,12 +1,40 @@
 import { Logger } from '@nestjs/common';
+import { requestName } from 'src/infrastructure/jobs/steps/match/run-request';
 import { MATCH_REQUESTS, type ClaimedRequest } from 'src/modules/matcher';
 import { describeError } from 'src/utils';
+
+/** A claim is two short statements: one that takes this long will not end. */
+const CLAIM_LIMIT_MS = 30_000;
+
+/** Settles as `promise` does, or rejects after `ms`; what `promise` does later is ignored. */
+async function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          // The code is what the log shows of it (`describeError`).
+          () =>
+            reject(
+              Object.assign(new Error('timed out'), { code: 'TIMED_OUT' }),
+            ),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Runs the ready lines of `match_requests`, a few at once. A read claims lines one after the
  * other until no slot is free or nothing is ready. It reads again when a line ends, and 5 s
- * after the last read whatever is still running, so a line that hangs only costs its slot.
- * After a failure it waits those 5 s.
+ * after the last read whatever is still running. After a failure it waits those 5 s.
+ *
+ * A run is given up when its lease ends: the line is then offered again, and one that hangs
+ * would take every slot in turn. Its 5 attempts end that.
  */
 export class MatchRequestsPoller {
   private readonly logger = new Logger(MatchRequestsPoller.name);
@@ -34,7 +62,10 @@ export class MatchRequestsPoller {
     this.read();
   }
 
-  /** Claims no more, and resolves when the running lines end. */
+  /**
+   * Claims no more, and resolves when the running lines end. A line that hangs holds it up
+   * until its run is given up: at most the length of a lease.
+   */
   async stop(): Promise<void> {
     this.stopped = true;
     clearTimeout(this.timer);
@@ -61,7 +92,8 @@ export class MatchRequestsPoller {
       while (this.mayClaim()) {
         let line: ClaimedRequest | null = null;
         try {
-          line = await this.deps.claim();
+          // A line it brings too late is not run: its lease runs out.
+          line = await within(this.deps.claim(), CLAIM_LIMIT_MS);
         } catch (error) {
           this.fail('Claiming a match request', error);
         }
@@ -89,9 +121,9 @@ export class MatchRequestsPoller {
   /** Never throws. */
   private async run(line: ClaimedRequest): Promise<void> {
     try {
-      await this.deps.run(line);
+      await within(this.deps.run(line), MATCH_REQUESTS.leaseMs);
     } catch (error) {
-      this.fail('Running a match request', error);
+      this.fail(`Running match request ${requestName(line)}`, error);
     }
   }
 

@@ -18,6 +18,10 @@ export interface RunRequestDeps {
   emails: EmailEnqueuer;
 }
 
+/** A line as the logs name it. */
+export const requestName = (line: ClaimedRequest) =>
+  `${line.kind} ${line.jobId ?? line.profileId ?? 'all'}`;
+
 /** The code is what the log shows of it (`describeError`). */
 const failure = (code: string, message: string) =>
   Object.assign(new Error(message), { code });
@@ -34,12 +38,18 @@ export async function runRequest(
   try {
     return await run(line, deps);
   } catch (error) {
-    const result = await deps.requests.fail(
-      line,
-      error instanceof Error ? error.message : String(error),
-    );
     // Never the message: it may quote a posting or a profile.
-    const text = `Match request ${line.kind} ${line.jobId ?? line.profileId ?? 'all'} failed on attempt ${line.attempts}: ${describeError(error)}`;
+    const text = `Match request ${requestName(line)} failed on attempt ${line.attempts}: ${describeError(error)}`;
+    let result: Awaited<ReturnType<RunRequestDeps['requests']['fail']>>;
+    try {
+      result = await deps.requests.fail(
+        line,
+        error instanceof Error ? error.message : String(error),
+      );
+    } catch (unsaved) {
+      logger.error(`${text}; the failure was not saved`);
+      throw unsaved;
+    }
     if (result === 'failed') logger.error(`${text}; it is not tried again`);
     else logger.warn(text);
     return result;

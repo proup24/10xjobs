@@ -169,10 +169,15 @@ describe('runRequest', () => {
 
   it('throws when the failure cannot be saved', async () => {
     const d = deps();
-    d.service.matchJob.mockRejectedValue(new Error('no database'));
+    d.service.matchJob.mockRejectedValue(new TypeError('secret'));
     d.requests.fail.mockRejectedValue(new Error('still no database'));
     await expect(runRequest(line(), d as never)).rejects.toThrow(
       'still no database',
     );
+    // The first error is said here, or nobody would see it.
+    expect(error).toHaveBeenCalledTimes(1);
+    const text = String(error.mock.calls[0][0]);
+    for (const part of ['job', 'j1', 'TypeError']) expect(text).toContain(part);
+    expect(text).not.toContain('secret');
   });
 });

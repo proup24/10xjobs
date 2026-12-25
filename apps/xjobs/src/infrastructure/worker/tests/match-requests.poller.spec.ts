@@ -1,8 +1,8 @@
 import { Logger } from '@nestjs/common';
-import type { ClaimedRequest } from 'src/modules/matcher';
+import { MATCH_REQUESTS, type ClaimedRequest } from 'src/modules/matcher';
 import { MatchRequestsPoller } from '../match-requests.poller';
 
-const line = (id: string) => ({ id }) as ClaimedRequest;
+const line = (id: string) => ({ id, kind: 'job', jobId: id }) as ClaimedRequest;
 
 /** Lets everything that is not waiting for a timer happen. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -233,15 +233,92 @@ describe('MatchRequestsPoller', () => {
     const { poller, claim, end } = setup(['a']);
     poller.start();
     await settle();
-    expect(vi.getTimerCount()).toBe(1);
+    // The next read, and the limit of the run.
+    expect(vi.getTimerCount()).toBe(2);
     const stopping = poller.stop();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(1);
     const claims = claim.mock.calls.length;
     // A failure sets the timer again, but not once stopped.
     await end('a', new Error('no database'));
     await stopping;
     expect(vi.getTimerCount()).toBe(0);
     expect(claim).toHaveBeenCalledTimes(claims);
+  });
+
+  it('a line that hangs and is offered again after its lease never stops the others', async () => {
+    let attempts = 0;
+    let leasedUntil = 0;
+    const ready: string[] = [];
+    const lateEnds: ((error: Error) => void)[] = [];
+    const ran: string[] = [];
+    const poller = new MatchRequestsPoller({
+      claim: async () => {
+        if (
+          attempts < MATCH_REQUESTS.maxAttempts &&
+          Date.now() >= leasedUntil
+        ) {
+          attempts += 1;
+          leasedUntil = Date.now() + MATCH_REQUESTS.leaseMs;
+          return line('hung');
+        }
+        const id = ready.shift();
+        return id === undefined ? null : line(id);
+      },
+      run: ({ id }) => {
+        if (id === 'hung')
+          return new Promise((_, reject) => lateEnds.push(reject));
+        ran.push(id);
+        return Promise.resolve();
+      },
+    });
+    poller.start();
+    for (let minute = 0; minute < 30; minute++) {
+      ready.push(`l${minute}`);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(ran).toHaveLength(minute + 1);
+    }
+    expect(attempts).toBe(5);
+    expect(error).toHaveBeenCalledTimes(5);
+    expect(String(error.mock.calls[0][0])).toContain('job hung');
+    // Vitest fails the run on an unhandled rejection.
+    for (const reject of lateEnds) reject(new Error('late'));
+    await settle();
+    expect(error).toHaveBeenCalledTimes(5);
+    await poller.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a claim that never settles is given up after 30 s, and its late line is not run', async () => {
+    const { poller, claim, ready, run, running, end } = setup();
+    let give!: (found: ClaimedRequest) => void;
+    claim.mockReturnValueOnce(new Promise((resolve) => (give = resolve)));
+    poller.start();
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(error).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(error).toHaveBeenCalledTimes(1);
+    ready.push('a');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(running()).toEqual(['a']);
+    give(line('late'));
+    await settle();
+    expect(run).toHaveBeenCalledTimes(1);
+    await end('a');
+    await poller.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stop does not wait for a hung line longer than its lease', async () => {
+    const { poller } = setup(['hung']);
+    poller.start();
+    await settle();
+    let stopped = false;
+    void poller.stop().then(() => (stopped = true));
+    await vi.advanceTimersByTimeAsync(MATCH_REQUESTS.leaseMs - 1);
+    expect(stopped).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stopped).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('stop between two reads ends the timer', async () => {
