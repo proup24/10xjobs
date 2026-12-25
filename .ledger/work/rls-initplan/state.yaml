@@ -1,3 +1,5 @@
 transitions:
   - state: claim
     at: 2026-12-25T20:00:35Z
+  - state: plan
+    at: 2026-12-25T20:12:53Z
