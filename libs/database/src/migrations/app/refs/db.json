@@ -124,6 +124,7 @@
     "profile-salary-max-grants",
     "create-profile-salary-max",
     "match-requests",
-    "input-trigger-columns"
+    "input-trigger-columns",
+    "block-author-index"
   ]
 }
