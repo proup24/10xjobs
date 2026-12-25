@@ -6,6 +6,7 @@ import {
 } from 'src/common/enums';
 import type { NormalizedJobRow, RawItemVersionRow } from 'src/database';
 import type { DatabaseTransaction } from '@xjobs/database';
+import { deleteJobMatches } from 'src/database/job-matches';
 import { archivePostRoleJobs } from 'src/database/role-jobs';
 import {
   boardSources,
@@ -16,10 +17,12 @@ import {
   nextProcessing,
   normalize,
   NORMALIZER_VERSION,
+  type NormalizedCompany,
   type NormalizedRecord,
   type ProcessingState,
 } from '../normalize';
 import { foldBlockKey } from '../normalize/role-fold';
+import { changedColumns, JOB_JSON_COLUMNS } from './changed-columns';
 import { upsertCompany } from './companies.writer';
 import { lockFoldClosure, settleFold, stillFolds } from './fold.writer';
 
@@ -167,17 +170,25 @@ export async function normalizedVersion(
   });
 }
 
+/** What `remerge` would write for a job, besides its company link. */
+export interface MergedJob {
+  columns: JobPatch;
+  /** The company to upsert, at the time of the source its facts came from. */
+  company: { details: NormalizedCompany; seenAt: Date } | null;
+}
+
 /**
- * Rewrites a job's fields and seen times from its current sources. Seen times
+ * Merges a job's current sources into its fields and seen times. Seen times
  * are those of its raw items, so they stay correct after moves and rebuilds.
+ * Writes nothing; null when the job has no links.
  */
-export async function remerge(
+export async function mergeJob(
   tx: DatabaseTransaction,
   jobId: string,
-): Promise<void> {
+): Promise<MergedJob | null> {
   const { orm } = tx;
   const links = await orm.public.NormalizedJobSource.where({ jobId }).all();
-  if (links.length === 0) return;
+  if (links.length === 0) return null;
   const versions = await orm.public.NormalizedVersion.where((row) =>
     row.id.in(links.map((l) => l.normalizedVersionId)),
   ).all();
@@ -219,20 +230,49 @@ export async function remerge(
   const companySource = merge.find(
     (s) => s.rawItemId === merged.fieldSources.company,
   );
-  const companyId =
+  const company =
     merged.record.company && companySource
-      ? await upsertCompany(tx, merged.record.company, companySource.lastSeenAt)
+      ? { details: merged.record.company, seenAt: companySource.lastSeenAt }
       : null;
-  await orm.public.NormalizedJob.where({ id: jobId }).updateAll({
-    ...fieldColumns(merged.record),
-    companyId,
-    fieldSources: merged.fieldSources as unknown as Json,
-    postSources: merged.postSources as unknown as Json | null,
-    places: merged.places as unknown as Json | null,
-    firstSeenAt: counted.map((i) => i.firstSeenAt).reduce(min),
-    lastSeenAt: counted.map((i) => i.lastSeenAt).reduce(max),
-    normalizerVersion: NORMALIZER_VERSION,
-  });
+  return {
+    columns: {
+      ...fieldColumns(merged.record),
+      fieldSources: merged.fieldSources as unknown as Json,
+      postSources: merged.postSources as unknown as Json | null,
+      places: merged.places as unknown as Json | null,
+      firstSeenAt: counted.map((i) => i.firstSeenAt).reduce(min),
+      lastSeenAt: counted.map((i) => i.lastSeenAt).reduce(max),
+      normalizerVersion: NORMALIZER_VERSION,
+    },
+    company,
+  };
+}
+
+/**
+ * Rewrites a job's fields and seen times from its current sources, sending
+ * only the columns that differ from the row as read here (so a sighting that
+ * moves nothing stores no large value again). Runs in the caller's
+ * transaction and takes no lock of its own.
+ */
+export async function remerge(
+  tx: DatabaseTransaction,
+  jobId: string,
+): Promise<void> {
+  const { orm } = tx;
+  const stored = await orm.public.NormalizedJob.where({ id: jobId }).first();
+  if (!stored) return;
+  const merged = await mergeJob(tx, jobId);
+  if (!merged) return;
+  const companyId = merged.company
+    ? await upsertCompany(tx, merged.company.details, merged.company.seenAt)
+    : null;
+  const changed = changedColumns(
+    stored,
+    { ...merged.columns, companyId },
+    JOB_JSON_COLUMNS,
+  );
+  if (Object.keys(changed).length === 0) return;
+  await orm.public.NormalizedJob.where({ id: jobId }).updateAll(changed);
 }
 
 /** Whether a LINKEDIN_JOB_BOARD (harvestapi) item is among the job's sources. */
@@ -631,8 +671,9 @@ export async function effectiveKey(
 /**
  * Moves one source row from its job to `toJobId`, then settles the job it
  * left: re-merged when other sources remain, else merged into `toJobId` with
- * every user's decisions and views (a post job's role jobs are archived), and
- * `mergeReason` recorded (null for a key merge, 'fold' for the role fold).
+ * every user's decisions and views (its matches are deleted, and a post job's
+ * role jobs are archived), and `mergeReason` recorded (null for a key merge,
+ * 'fold' for the role fold).
  * Returns the left job's processing state when it was `pending`, for the
  * caller to carry over; the target is not re-merged here.
  */
@@ -681,6 +722,7 @@ export async function leaveJob(
   );
   await moveDecisions(tx, old.id, input.toJobId, moved.rawItemId);
   await moveViews(tx, old.id, input.toJobId);
+  await deleteJobMatches(tx, [old.id]);
   const oldState = processingOf(old);
   return oldState.status === 'pending' ? oldState : null;
 }

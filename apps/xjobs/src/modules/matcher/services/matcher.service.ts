@@ -1,10 +1,12 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { PlaceVocabularyRepository } from 'src/modules/facts/places/place-vocabulary.repository';
 import { FactsService } from 'src/modules/facts/services/facts.service';
 import { decide, type MatchContext } from '../rules/decide';
 import { fitArrangements, fitPlaces } from '../rules/fit-places';
-import type { MatchJob, PostContext } from '../rules/types';
+import type { MatchJob, MatchProfile, PostContext } from '../rules/types';
 import {
   type CandidatePost,
+  type MatchCandidate,
   MatcherRepository,
   type StoredMatch,
 } from '../repositories/matcher.repository';
@@ -28,16 +30,21 @@ export const MATCHER_CLOCK = Symbol('MATCHER_CLOCK');
 
 const DAY_MS = 86_400_000;
 
-/** The vocabulary changes only through db:vocab, so the context may be stale. */
+/** How long a changed region, tag or rate may go unseen. A changed city is seen at once. */
 const CONTEXT_TTL_MS = 10 * 60_000;
 
 @Injectable()
 export class MatcherService {
-  private context: { value: MatchContext; loadedAt: number } | null = null;
+  private context: {
+    value: MatchContext;
+    cities: string;
+    loadedAt: number;
+  } | null = null;
 
   constructor(
     private readonly repo: MatcherRepository,
     private readonly facts: FactsService,
+    private readonly vocabulary: PlaceVocabularyRepository,
     @Optional()
     @Inject(MATCHER_CLOCK)
     private readonly now: () => number = Date.now,
@@ -45,8 +52,8 @@ export class MatcherService {
 
   /**
    * Builds the job's facts, then decides it for every published profile whose
-   * row is stale (all of them when force). A role job is decided only for the
-   * profiles with post search on. A closed job keeps its rows.
+   * row is stale (all of them when force). A role job too, whether a profile
+   * has post search on or not. A closed job keeps its rows.
    */
   async matchJob(
     jobId: string,
@@ -57,21 +64,14 @@ export class MatcherService {
     const built = await this.facts.build(jobId);
     if (built.status === 'skipped') return { status: 'not_matchable' };
     if (built.facts.closed) return { status: 'closed' };
-    const job: MatchJob = {
-      jobId,
-      extractionId: built.extractionId,
-      factsHash: built.factsHash,
-      facts: built.facts,
-      post: candidate.post ? this.postContext(candidate.post) : null,
-    };
     const profiles = await this.repo.listPublishedProfiles(
       opts.force
         ? {}
         : {
             onlyStaleFor: {
               jobId,
-              factsHash: job.factsHash,
-              extractionId: job.extractionId,
+              factsHash: built.factsHash,
+              extractionId: built.extractionId,
             },
           },
     );
@@ -83,8 +83,54 @@ export class MatcherService {
         deliveryIds: [],
         emailIds: [],
       };
+    const rows = await this.decideRows(
+      { ...built, jobId },
+      candidate,
+      profiles,
+    );
+    const { deliveryIds, emailIds } = await this.repo.upsertMatches(rows);
+    return {
+      status: 'matched',
+      profiles: rows.length,
+      qualified: rows.filter((r) => r.outcome === 'qualified').length,
+      deliveryIds,
+      emailIds,
+    };
+  }
+
+  /**
+   * What a forced `matchJob` would store, for every published profile; writes
+   * nothing. Null when the job is not matchable or is closed.
+   */
+  async preview(
+    jobId: string,
+  ): Promise<{ factsHash: string; rows: StoredMatch[] } | null> {
+    const candidate = await this.repo.loadCandidate(jobId);
+    if (!candidate) return null;
+    const computed = await this.facts.compute(jobId);
+    if (computed.status === 'skipped' || computed.row.closed) return null;
+    const profiles = await this.repo.listPublishedProfiles();
+    return {
+      factsHash: computed.row.factsHash,
+      rows: await this.decideRows(computed.row, candidate, profiles),
+    };
+  }
+
+  /** Decides the job for each profile: the rows as stored. */
+  private async decideRows(
+    input: Pick<MatchJob, 'jobId' | 'extractionId' | 'factsHash' | 'facts'>,
+    candidate: MatchCandidate,
+    profiles: MatchProfile[],
+  ): Promise<StoredMatch[]> {
+    const job: MatchJob = {
+      jobId: input.jobId,
+      extractionId: input.extractionId,
+      factsHash: input.factsHash,
+      facts: input.facts,
+      post: candidate.post ? this.postContext(candidate.post) : null,
+    };
     const ctx = await this.loadContext();
-    const rows: StoredMatch[] = profiles.map((profile) => {
+    return profiles.map((profile) => {
       const decision = decide(job, profile, ctx);
       // A job posted in several places reads, per profile, the times of the places that
       // fit it; only a row the user may see (qualified or review) needs them.
@@ -102,7 +148,7 @@ export class MatcherService {
         ...decision,
         profileId: profile.id,
         userId: profile.userId,
-        jobId,
+        jobId: job.jobId,
         extractionId: job.extractionId,
         factsHash: job.factsHash,
         profileVersion: profile.matchVersion,
@@ -112,14 +158,6 @@ export class MatcherService {
         placeFirstSeenAt: times?.placeFirstSeenAt ?? null,
       };
     });
-    const { deliveryIds, emailIds } = await this.repo.upsertMatches(rows);
-    return {
-      status: 'matched',
-      profiles: rows.length,
-      qualified: rows.filter((r) => r.outcome === 'qualified').length,
-      deliveryIds,
-      emailIds,
-    };
   }
 
   /** The post's age is read on the matcher clock, at decision time. */
@@ -136,12 +174,18 @@ export class MatcherService {
 
   private async loadContext(): Promise<MatchContext> {
     const at = this.now();
-    if (this.context && at - this.context.loadedAt < CONTEXT_TTL_MS)
+    // The facts may name a city added since the context was read.
+    const cities = await this.vocabulary.citiesSignature();
+    if (
+      this.context?.cities === cities &&
+      at - this.context.loadedAt < CONTEXT_TTL_MS
+    )
       return this.context.value;
     const value = await this.repo.loadContext();
     // An empty rates map (a fresh table before the first refresh) is not cached, so the
     // rates are read again as soon as they land rather than ten minutes later.
-    this.context = value.rates.size > 0 ? { value, loadedAt: at } : null;
+    this.context =
+      value.rates.size > 0 ? { value, cities, loadedAt: at } : null;
     return value;
   }
 }

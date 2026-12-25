@@ -105,3 +105,7 @@ export const RENDERED_FR = [
   'Cordialement,',
   'Sam Doe',
 ].join('\n');
+
+/** A real LinkedIn post (223 characters) with one sure Vietnamese piece of 120. */
+export const VIETNAMESE_POST =
+  'Biết nói gì giờ taaaa\nMerry Christmas! Mãi keo, mãi bên nhau nha mấy ní ơiiii\n\nÀ tiện thể, em vẫn đang tìm đồng đội Fullstack Node.js làm ca đêm, 100% remote nha. Ai có duyên thì ibox em liền thôiiii\nAlten VMO Remote Hiring';

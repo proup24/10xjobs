@@ -8,10 +8,21 @@ import { canonical } from 'src/modules/processor/rules/input';
 import { FACTS_VERSION } from '../config/facts.config';
 import type { PlaceVocabulary } from '../places/resolver';
 import { PlaceVocabularyRepository } from '../places/place-vocabulary.repository';
-import { FactsRepository } from '../repositories/facts.repository';
+import {
+  FactsRepository,
+  type SavedFacts,
+} from '../repositories/facts.repository';
 import { combineFacts } from '../rules/combine';
 import { listingFacts } from '../rules/listing';
 import type { JobFactsDocument } from '../schema/facts';
+
+type Skipped = {
+  status: 'skipped';
+  /** `invalid_document`: a v3–v5 row whose stored document does not parse. */
+  reason: 'no_extraction' | 'old_schema' | 'invalid_document';
+};
+
+export type ComputeResult = { status: 'computed'; row: SavedFacts } | Skipped;
 
 export type BuildResult =
   | {
@@ -22,16 +33,12 @@ export type BuildResult =
       factsHash: string;
       extractionId: string;
     }
-  | {
-      status: 'skipped';
-      /** `invalid_document`: a v3–v5 row whose stored document does not parse. */
-      reason: 'no_extraction' | 'old_schema' | 'invalid_document';
-    };
+  | Skipped;
 
 /** Clock token; defaults to the current time. Tests provide their own. */
 export const FACTS_CLOCK = Symbol('FACTS_CLOCK');
 
-/** The vocabulary changes only through db:vocab, so it may be stale. */
+/** How long a changed country or region may go unseen. A changed city is seen at once. */
 const VOCAB_TTL_MS = 10 * 60_000;
 
 export function hashFacts(facts: JobFactsDocument): string {
@@ -43,7 +50,11 @@ export function hashFacts(facts: JobFactsDocument): string {
 @Injectable()
 export class FactsService {
   private readonly logger = new Logger(FactsService.name);
-  private vocab: { value: PlaceVocabulary; loadedAt: number } | null = null;
+  private vocab: {
+    value: PlaceVocabulary;
+    cities: string;
+    loadedAt: number;
+  } | null = null;
 
   constructor(
     private readonly repo: FactsRepository,
@@ -55,6 +66,24 @@ export class FactsService {
 
   /** Combines the job's description and listing facts and stores them, even when nothing changed. */
   async build(jobId: string): Promise<BuildResult> {
+    const computed = await this.compute(jobId);
+    if (computed.status === 'skipped') return computed;
+    const { row } = computed;
+    const before = await this.repo.current(jobId);
+    // Saved even when unchanged: inputVersion, extractionId and factsVersion must
+    // move or the stale sweep would pick the job again forever.
+    await this.repo.save(row);
+    return {
+      status: 'built',
+      changed: before?.factsHash !== row.factsHash,
+      facts: row.facts,
+      factsHash: row.factsHash,
+      extractionId: row.extractionId,
+    };
+  }
+
+  /** The row `build` would store; writes nothing. */
+  async compute(jobId: string): Promise<ComputeResult> {
     const inputs = await this.repo.loadInputs(jobId);
     if (!inputs) return { status: 'skipped', reason: 'no_extraction' };
     if (!FACTS_SCHEMA_VERSIONS.includes(inputs.schemaVersion))
@@ -80,35 +109,38 @@ export class FactsService {
       now,
       descriptionText: inputs.descriptionText,
     });
-    const factsHash = hashFacts(facts);
-    const before = await this.repo.current(jobId);
-    // Saved even when unchanged: builtAt, extractionId and factsVersion must
-    // move or the stale sweep would pick the job again forever. builtAt is the
-    // job's updatedAt as loaded, so a change made since leaves the facts stale.
-    await this.repo.save({
-      jobId,
-      extractionId: inputs.extractionId,
-      builtAt: inputs.jobUpdatedAt,
-      factsVersion: FACTS_VERSION,
-      factsHash,
-      facts,
-      closed: facts.closed,
-      conflicts,
-    });
     return {
-      status: 'built',
-      changed: before?.factsHash !== factsHash,
-      facts,
-      factsHash,
-      extractionId: inputs.extractionId,
+      status: 'computed',
+      row: {
+        jobId,
+        extractionId: inputs.extractionId,
+        builtAt: inputs.jobUpdatedAt,
+        // The version loaded, so a change made since leaves the facts stale.
+        inputVersion: inputs.inputVersion,
+        factsVersion: FACTS_VERSION,
+        factsHash: hashFacts(facts),
+        facts,
+        closed: facts.closed,
+        conflicts,
+      },
     };
   }
 
+  /**
+   * Facts built from an old city list would be saved with the current inputVersion and never be
+   * built again. Called after the job's inputs are read: a city change commits with the
+   * inputVersion it raises, and a proposed city before the extraction that names it, so
+   * whoever read those sees the city here.
+   */
   private async loadVocabulary(at: number): Promise<PlaceVocabulary> {
-    if (this.vocab && at - this.vocab.loadedAt < VOCAB_TTL_MS)
+    const cities = await this.vocabulary.citiesSignature();
+    if (
+      this.vocab?.cities === cities &&
+      at - this.vocab.loadedAt < VOCAB_TTL_MS
+    )
       return this.vocab.value;
     const value = await this.vocabulary.load();
-    this.vocab = { value, loadedAt: at };
+    this.vocab = { value, cities, loadedAt: at };
     return value;
   }
 }

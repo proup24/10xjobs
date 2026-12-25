@@ -6,10 +6,13 @@ const UUID = 'pg/uuid@1';
 
 /**
  * Writes a LinkedIn company seen at `seenAt` and returns its id. Seen times
- * only widen; the facts are overwritten only by an observation at least as
- * recent as the stored one, so rebuilding an older job never rolls the
- * company back. One statement, so concurrent ingest cannot race. Raw SQL
- * takes non-null scalars only, so the company travels as one JSON value.
+ * only widen, and are kept to within a day: a save that changes no detail and
+ * widens the window by a day or less writes nothing. The facts are
+ * overwritten only by an observation at least as recent as the stored one, so
+ * rebuilding an older job never rolls the company back. One insert statement,
+ * so concurrent ingest cannot race; when it writes nothing it returns no row,
+ * and a second read (a new snapshot) finds the id. Raw SQL takes non-null
+ * scalars only, so the company travels as one JSON value.
  */
 export async function upsertCompany(
   tx: DatabaseTransaction,
@@ -48,10 +51,36 @@ export async function upsertCompany(
         "firstSeenAt" = least(companies."firstSeenAt", EXCLUDED."firstSeenAt"),
         "lastSeenAt" = greatest(companies."lastSeenAt", EXCLUDED."lastSeenAt"),
         "updatedAt" = now()
+      WHERE (
+          EXCLUDED."lastSeenAt" >= companies."lastSeenAt"
+          AND (
+            companies."universalName", companies.name, companies."linkedinUrl",
+            companies.website, companies."employeeCount",
+            companies."employeeCountMin", companies."employeeCountMax",
+            companies.industries, companies.specialities,
+            companies.description, companies."headquartersCountryCode"
+          ) IS DISTINCT FROM (
+            EXCLUDED."universalName", EXCLUDED.name, EXCLUDED."linkedinUrl",
+            EXCLUDED.website, EXCLUDED."employeeCount",
+            EXCLUDED."employeeCountMin", EXCLUDED."employeeCountMax",
+            EXCLUDED.industries, EXCLUDED.specialities,
+            EXCLUDED.description, EXCLUDED."headquartersCountryCode"
+          )
+        )
+        OR EXCLUDED."lastSeenAt" > companies."lastSeenAt" + interval '1 day'
+        OR EXCLUDED."firstSeenAt" < companies."firstSeenAt" - interval '1 day'
       RETURNING id`
       .returnsRow({ id: UUID })
       .build(),
   );
-  if (!row) throw new Error('company upsert returned no row');
-  return row.id as string;
+  if (row) return row.id as string;
+  // Nothing changed, so the statement wrote and returned nothing: read the id.
+  const [existing] = await tx.query(
+    tx.raw
+      .sql`SELECT id FROM companies WHERE "linkedinId" = ${company.linkedinId}`
+      .returnsRow({ id: UUID })
+      .build(),
+  );
+  if (!existing) throw new Error('company upsert returned no row');
+  return existing.id as string;
 }

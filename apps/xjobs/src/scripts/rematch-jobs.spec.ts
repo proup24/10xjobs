@@ -31,10 +31,10 @@ describe('parseRematchArgs', () => {
 
   it('parses --days 7 to { days: 7 }', () => {
     expect(parseRematchArgs(['--days', '7'])).toEqual({ days: 7 });
-    expect(parseRematchArgs(['--', '--days', '30'])).toEqual({ days: 30 });
+    expect(parseRematchArgs(['--', '--days', '7'])).toEqual({ days: 7 });
   });
 
-  it.each(['0', '31', 'abc', '1.5'])('refuses --days %s', (value) => {
+  it.each(['0', '8', 'abc', '1.5'])('refuses --days %s', (value) => {
     expect(() => parseRematchArgs(['--days', value])).toThrow(/--days/);
   });
 

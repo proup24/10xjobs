@@ -382,6 +382,24 @@ describe.skipIf(!url)('archiveActorJobs in PostgreSQL', () => {
     expect((await row(keptRole)).processingStatus).toBe('processed');
   });
 
+  it("an archived actor's post roles have no matches", async () => {
+    const post = await job([CHEAP], 'processed');
+    const keptPost = await job([CHEAP, HARVEST], 'processed');
+    for (const { id } of [post, keptPost])
+      await db.orm.public.NormalizedJob.where({ id }).updateAll({
+        kind: 'post',
+      });
+    const role = await roleJob(post.id, 'backend');
+    const keptRole = await roleJob(keptPost.id, 'backend');
+    await match({ id: role, extractionId: post.extractionId });
+    await match({ id: keptRole, extractionId: keptPost.extractionId });
+
+    await archiveActorJobs(db, CHEAP, { dryRun: false });
+
+    const left = await db.orm.public.JobMatch.all();
+    expect(left.map((m) => m.jobId)).toEqual([keptRole]);
+  });
+
   it('the matcher never selects an archived job', async () => {
     const processed = await job([CHEAP], 'processed');
     const kept = await job([CHEAP, HARVEST], 'processed');

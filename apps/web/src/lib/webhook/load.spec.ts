@@ -190,7 +190,7 @@ describe('loadWebhook', () => {
       },
     });
     const r = await loadWebhook(c.supabase, { [P1]: 'Backend engineer' });
-    // A matched job was last seen within 30 days before its delivery was created. The
+    // A matched job was last seen at most 30 days before its delivery was created. The
     // deliveries really went out, so their jobs are named whatever the switches are now.
     for (const outcome of ['qualified', 'review'])
       expect(c.rpc).toHaveBeenCalledWith('match_details', {

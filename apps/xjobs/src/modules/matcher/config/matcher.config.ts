@@ -1,3 +1,5 @@
+import { MATCH_WINDOW_DAYS } from '@xjobs/database/matches';
+
 /**
  * Bump when a rule changes, so stored decisions can be told apart.
  * 22: salary range on the job's average pay (min and/or max, margin on both edges).
@@ -6,17 +8,14 @@
 export const MATCHER_VERSION = 22;
 /** The oldest an original post may be, in days, before a role from it fails. */
 export const POST_MAX_AGE_DAYS = 30;
-/**
- * How long after an original turns POST_MAX_AGE_DAYS old its role rows are re-decided.
- * The decision reads the engine clock and the row's `updatedAt` is the database's, a
- * little later: a row decided just before the mark but written just after it must still
- * be re-decided once, so the mark the sweep compares with is moved by this margin.
- */
-export const POST_AGE_STALE_MARGIN_MINUTES = 5;
 /** Years above the profile's experience that a job may ask before it fails. */
 export const SENIORITY_YEARS_MARGIN = 2;
-/** How far back a newly published profile is matched against jobs. */
-export const MATCH_BACKFILL_DAYS = 30;
+/**
+ * How long ago a job may have last been seen and still be matched.
+ * Showing more than 7 days, or collecting older posts, needs the re-match at
+ * `POST_MAX_AGE_DAYS` back (spec 2026-12-24-match-requests-design).
+ */
+export const MATCH_BACKFILL_DAYS = MATCH_WINDOW_DAYS;
 export const MATCH_SWEEP = { everyMs: 60_000, limit: 200 };
 /** Standard working hours, used to move a pay between periods. */
 export const HOURS_PER_YEAR = 2080;

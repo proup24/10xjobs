@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Channel } from 'src/common/enums';
 import type { DatabaseService } from 'src/database';
+import { seedJobMatch } from 'src/database/job-match.testing';
 import { createDatabaseClient, type DatabaseClient } from '@xjobs/database';
 import {
   type NewCollectionBatch,
@@ -25,6 +26,9 @@ import linkedinPost from '../utils/fixtures/linkedin-post.json';
 import bebityJob from '../utils/fixtures/linkedin-job-bebity.json';
 import cheapJob from '../utils/fixtures/linkedin-job-cheap.json';
 import harvestJobs from '../utils/fixtures/linkedin-job-harvest.json';
+import { expectRowMerged } from './merge-check.testing';
+import { upsertCompany } from './companies.writer';
+import { remerge } from './jobs.writer';
 import {
   linkJobSafely,
   PrismaRawStorageRepository,
@@ -978,6 +982,112 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
       });
     });
 
+    describe('writes only what changed', () => {
+      /** Both descriptions, random so Postgres stores them out of line. */
+      const description = () => {
+        const text = randomBytes(15000).toString('base64');
+        return { description: text, descriptionHtml: `<p>${text}</p>` };
+      };
+      /** The row's version, the out-of-line chunks of its descriptions, and its input counter. */
+      const stored = async (jobId: string) => {
+        const [row] = await db.query(
+          db.raw.sql`SELECT xmin::text AS xmin,
+              pg_column_toast_chunk_id("descriptionHtml")::text AS html,
+              pg_column_toast_chunk_id("descriptionText")::text AS text,
+              "factsInputVersion"::int AS version
+            FROM normalized_jobs WHERE id = ${jobId}::uuid`
+            .returnsRow({
+              xmin: 'pg/text@1',
+              html: 'pg/text@1',
+              text: 'pg/text@1',
+              version: 'pg/int4@1',
+            })
+            .build(),
+        );
+        return row!;
+      };
+
+      it('a sighting with the same content stores no description again', async () => {
+        const p = liJob('4483900001', description());
+        await save(p, t1);
+        const [{ id }] = await jobs();
+        const first = await stored(id);
+        expect(first.html).not.toBeNull();
+
+        await save(p, t2);
+
+        const second = await stored(id);
+        expect(second.html).toBe(first.html);
+        expect(second.text).toBe(first.text);
+        expect((await jobs())[0]!.lastSeenAt).toEqual(t2);
+        expect(second.version).toBe(first.version);
+        await expectRowMerged(db, id);
+      });
+
+      it('a sighting that moves nothing writes no row version', async () => {
+        const p = liJob('4483900001', description());
+        await save(p, t2);
+        const [{ id }] = await jobs();
+        const first = await stored(id);
+
+        await save(p, t2);
+
+        expect((await stored(id)).xmin).toBe(first.xmin);
+      });
+
+      it('a changed description is written and raises the input counter', async () => {
+        await save(liJob('4483900001', description()), t1);
+        const [{ id }] = await jobs();
+        const first = await stored(id);
+
+        await save(liJob('4483900001', description()), t2);
+
+        const second = await stored(id);
+        expect(second.html).not.toBe(first.html);
+        expect(Number(second.version)).toBe(Number(first.version) + 1);
+        await expectRowMerged(db, id);
+      });
+
+      it('a second remerge in the same transaction writes nothing', async () => {
+        await save(liJob('4483900001', description()), t1);
+        const [{ id }] = await jobs();
+        // A later sighting of the raw item, so the merge now differs from the row.
+        await db.execute(
+          db.raw
+            .sql`UPDATE raw_items SET "lastSeenAt" = ${t3.toISOString()}::timestamptz`
+            .affectedCount()
+            .build(),
+        );
+        await db.execute(
+          db.raw
+            .sql`UPDATE raw_item_versions SET "lastSeenAt" = ${t3.toISOString()}::timestamptz`
+            .affectedCount()
+            .build(),
+        );
+
+        await db.transaction(async (tx) => {
+          // xmin cannot change inside one transaction, so ctid (the row
+          // version's location) is the signal that no new version was written.
+          await remerge(tx, id);
+          const [mid] = await tx.query(
+            tx.raw
+              .sql`SELECT ctid::text AS ctid FROM normalized_jobs WHERE id = ${id}::uuid`
+              .returnsRow({ ctid: 'pg/text@1' })
+              .build(),
+          );
+          await remerge(tx, id);
+          const [end] = await tx.query(
+            tx.raw
+              .sql`SELECT ctid::text AS ctid FROM normalized_jobs WHERE id = ${id}::uuid`
+              .returnsRow({ ctid: 'pg/text@1' })
+              .build(),
+          );
+          expect(end!.ctid).toBe(mid!.ctid);
+        });
+        expect((await jobs())[0]!.lastSeenAt).toEqual(t3);
+      });
+    });
+
     it('re-merges the old job when a moved item leaves other sources behind', async () => {
       await save(liJob('4483900001', { location: 'Stays' }), t1);
       await save(liJob('4483900002', { location: 'Leaves' }), t2);
@@ -1008,6 +1118,8 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         processingStatus: 'pending',
         processingReason: 'new',
       });
+      await expectRowMerged(db, before.id);
+      await expectRowMerged(db, moved!.id);
     });
 
     it('splits a job whose sources now name different apply links', async () => {
@@ -1048,6 +1160,7 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         processingReason: 'new',
         currentExtractionId: null,
       });
+      await expectRowMerged(db, shared.id);
     });
 
     it('merges copies of one apply link posted under different titles', async () => {
@@ -1095,9 +1208,11 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
           .build(),
       );
       await new RenormalizeService({ db } as DatabaseService).run();
-      expect((await jobs()).map((j) => j.jobKey)).toEqual([
+      const rebuilt = await jobs();
+      expect(rebuilt.map((j) => j.jobKey)).toEqual([
         `url:https://sii.pl/en/job-ads/id/38247?sii_source=10`,
       ]);
+      await expectRowMerged(db, rebuilt[0]!.id);
     });
 
     it('writes nothing new when a batch is replayed', async () => {
@@ -1604,6 +1719,33 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
           );
         });
 
+        it("a dropped post's roles have no matches", async () => {
+          await savePost(post(linkedinPost.id), t1);
+          const job = await postJob();
+          const other = await savePost(post('7390000000000000009'), t1);
+          const otherJob = await db.orm.public.NormalizedJob.where({
+            id: (other.job as { jobId: string }).jobId,
+          }).first();
+          const kept = await roleJob(otherJob!, 'backend');
+          const roles = [
+            await roleJob(job, 'backend'),
+            await roleJob(job, 'frontend'),
+            kept,
+          ];
+          for (const role of roles)
+            await seedJobMatch(
+              db,
+              role.id,
+              (await processWith(role.id, { doc: role.id })).id,
+            );
+          await drop(`id:${linkedinPost.id}`);
+
+          await relink(`id:${linkedinPost.id}`);
+
+          const matches = await db.orm.public.JobMatch.all();
+          expect(matches.map((m) => m.jobId)).toEqual([kept.id]);
+        });
+
         it('a post job merged into another when its last source leaves archives its role jobs', async () => {
           await savePost(twin('7390000000000000001'), t1);
           const target = await postJob();
@@ -1752,6 +1894,91 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
         );
       });
 
+      describe('a company save that changes nothing', () => {
+        const companyRow = async () => {
+          const [row] = await db.query(
+            db.raw.sql`SELECT xmin::text AS xmin FROM companies`
+              .returnsRow({ xmin: 'pg/text@1' })
+              .build(),
+          );
+          return row!.xmin;
+        };
+        const otherJob = '4488222998';
+        const another = (company: Record<string, unknown>) =>
+          harvest({
+            id: otherJob,
+            linkedinUrl: `https://www.linkedin.com/jobs/view/${otherJob}/`,
+            company,
+          });
+
+        it('a company seen again within a day with the same details writes nothing', async () => {
+          await save(harvest(), t1);
+          const xmin = await companyRow();
+          const [before] = await jobs();
+
+          await save(harvest(), t3);
+
+          expect(await companyRow()).toBe(xmin);
+          expect((await db.orm.public.Company.all())[0]).toMatchObject({
+            lastSeenAt: t1,
+          });
+          expect((await jobs())[0]!.companyId).toBe(before!.companyId);
+        });
+
+        it('a company seen more than a day later moves its seen time', async () => {
+          await save(harvest(), t1);
+          await save(harvest(), at(2));
+          expect((await db.orm.public.Company.all())[0]).toMatchObject({
+            firstSeenAt: t1,
+            lastSeenAt: at(2),
+          });
+        });
+
+        it('changed details are written at once', async () => {
+          await save(harvest(), t1);
+          // The raw item hash ignores company counts, so another job carries them.
+          await save(another({ ...remoteCompany, employeeCount: 4242 }), t2);
+          expect((await db.orm.public.Company.all())[0]).toMatchObject({
+            employeeCount: 4242,
+            lastSeenAt: t2,
+          });
+        });
+
+        it('an older observation with other details writes nothing', async () => {
+          await save(harvest(), t2);
+          const xmin = await companyRow();
+          const original = (await db.orm.public.Company.all())[0]!
+            .employeeCount;
+          await save(another({ ...remoteCompany, employeeCount: 4242 }), t1);
+          expect(await companyRow()).toBe(xmin);
+          expect((await db.orm.public.Company.all())[0]!.employeeCount).toBe(
+            original,
+          );
+        });
+
+        it('returns the id when the save writes nothing', async () => {
+          const details = {
+            linkedinId: 'li-company-1',
+            universalName: null,
+            name: 'Acme',
+            linkedinUrl: null,
+            website: null,
+            employeeCount: null,
+            employeeCountMin: null,
+            employeeCountMax: null,
+            industries: ['Software'],
+            specialities: [],
+            description: null,
+            headquartersCountryCode: null,
+          };
+          const [a, b] = await db.transaction(async (tx) => [
+            await upsertCompany(tx, details, t1),
+            await upsertCompany(tx, details, t1),
+          ]);
+          expect(b).toBe(a);
+        });
+      });
+
       it('writes one company when its jobs are saved concurrently', async () => {
         const [b1, b2] = [await batch(), await batch()];
         const other = '4488222999';
@@ -1764,17 +1991,104 @@ describe.skipIf(!url)('raw storage in PostgreSQL', () => {
                 id: other,
                 linkedinUrl: `https://www.linkedin.com/jobs/view/${other}/`,
               }),
-              t2,
+              at(2),
             ),
           ),
         ]);
         const companies = await db.orm.public.Company.all();
         expect(companies).toHaveLength(1);
-        expect(companies[0]).toMatchObject({ firstSeenAt: t1, lastSeenAt: t2 });
+        expect(companies[0]).toMatchObject({
+          firstSeenAt: t1,
+          lastSeenAt: at(2),
+        });
         expect((await jobs()).map((j) => j.companyId)).toEqual([
           companies[0]!.id,
           companies[0]!.id,
         ]);
+      });
+
+      it('takes the id from a second read when a concurrent insert wins and the save writes nothing', async () => {
+        // Learn the company's normalized details from a first, plain save.
+        await save(harvest(), t1);
+        const [known] = await db.orm.public.Company.all();
+        const raceId = '99000001';
+        const details = {
+          linkedinId: raceId,
+          universalName: known!.universalName,
+          name: known!.name,
+          linkedinUrl: known!.linkedinUrl,
+          website: known!.website,
+          employeeCount: known!.employeeCount,
+          employeeCountMin: known!.employeeCountMin,
+          employeeCountMax: known!.employeeCountMax,
+          industries: [...known!.industries],
+          specialities: [...known!.specialities],
+          description: known!.description,
+          headquartersCountryCode: known!.headquartersCountryCode,
+        };
+        const other = '4488222997';
+        const later = new Date(t1.getTime() + 60 * 60 * 1000);
+        const b2 = await batch();
+
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        let inserted!: () => void;
+        const insertedSignal = new Promise<void>(
+          (resolve) => (inserted = resolve),
+        );
+        // Transaction one inserts the company and stays open, uncommitted.
+        const first = db.transaction(async (tx) => {
+          const id = await upsertCompany(tx, details, t1);
+          inserted();
+          await gate;
+          return id;
+        });
+        let second: Promise<unknown> = Promise.resolve();
+        let firstId = '';
+        try {
+          await Promise.race([insertedSignal, first]);
+          // Transaction two hits the conflict, waits on the uncommitted insert,
+          // then finds the row unchanged within a day and writes nothing.
+          second = repo.saveItem(
+            input(
+              b2,
+              harvest({
+                id: other,
+                linkedinUrl: `https://www.linkedin.com/jobs/view/${other}/`,
+                company: { ...remoteCompany, id: raceId },
+              }),
+              later,
+            ),
+          );
+          // Wait until transaction two is blocked on a lock, then commit one.
+          for (let i = 0; ; i++) {
+            const [waiting] = await db.query(
+              db.raw.sql`SELECT count(*)::text AS n FROM pg_stat_activity
+                  WHERE wait_event_type = 'Lock' AND datname = current_database()
+                    AND query ILIKE '%INSERT INTO companies%'`
+                .returnsRow({ n: 'pg/text@1' })
+                .build(),
+            );
+            if (waiting!.n !== '0') break;
+            if (i > 200) throw new Error('the second save never waited');
+            await new Promise((resolve) => setTimeout(resolve, 25));
+          }
+          release();
+          firstId = (await Promise.all([first, second]))[0];
+        } finally {
+          release();
+          await Promise.allSettled([first, second]);
+        }
+
+        const raced = (await db.orm.public.Company.all()).filter(
+          (c) => c.linkedinId === raceId,
+        );
+        expect(raced).toHaveLength(1);
+        expect(raced[0]!.id).toBe(firstId);
+        // The skipped save wrote nothing: the seen time did not move.
+        expect(raced[0]!.lastSeenAt).toEqual(t1);
+        const racedJob = (await jobs()).find((j) => j.jobKey.endsWith(other));
+        expect(racedJob?.companyId).toBe(firstId);
       });
 
       it('keeps the job and its extraction when a re-key finds no job', async () => {

@@ -1,0 +1,9 @@
+{
+  "from": "7859a21d4d12b49d13d394911ffee63a0233a06de52b0871c6c01c279be9ed7d",
+  "to": "7859a21d4d12b49d13d394911ffee63a0233a06de52b0871c6c01c279be9ed7d",
+  "providedInvariants": [
+    "input-trigger-columns"
+  ],
+  "createdAt": "2026-12-24T12:34:05.354Z",
+  "migrationHash": "944b8d78a9876abe40af5c882d8eb7e3e179e9fcc51d4d0f400435244c3ef594"
+}

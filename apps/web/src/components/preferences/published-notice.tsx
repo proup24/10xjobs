@@ -1,5 +1,5 @@
 export const APPLY_NOTE =
-  'Changes apply to the next searches and to jobs from the last 30 days.';
+  'Changes apply to the next searches and to jobs from the last 7 days.';
 export const APPLYING_NOTE =
   'Your last change is being applied to the searches.';
 

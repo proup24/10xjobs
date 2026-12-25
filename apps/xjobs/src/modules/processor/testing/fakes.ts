@@ -34,6 +34,7 @@ import {
 import {
   matchingForms,
   VocabRepository,
+  type CityChangeResult,
   type ProposedCity,
   type ProposedTerm,
   type Vocabulary,
@@ -683,6 +684,8 @@ export class MemoryVocabRepository extends VocabRepository {
   readonly cities: MemoryCity[] = [];
   /** City ids an extraction names; a proposed city in it cannot be rejected. */
   readonly citiesInUse = new Set<string>();
+  /** How many jobs a change to a city of each country raises. */
+  readonly jobsPerCountry = new Map<string, number>();
   readonly regionCountries: Map<string, string[]>;
   /** Role kinds marked `isEngineering`; the snapshot keeps the approved ones. */
   readonly engineeringRoleKinds = new Set<string>(ENGINEERING_ROLE_KINDS);
@@ -863,27 +866,37 @@ export class MemoryVocabRepository extends VocabRepository {
       }));
   }
 
-  async approveCity(id: string): Promise<boolean> {
+  async approveCity(id: string): Promise<CityChangeResult> {
     const city = this.cities.find((c) => c.id === id);
-    if (city?.status !== 'proposed') return false;
+    if (city?.status !== 'proposed') return { changed: false, affectedJobs: 0 };
     city.status = 'approved';
-    return true;
+    return this.cityChanged(city.countryCode);
   }
 
-  async rejectCity(id: string): Promise<boolean> {
+  async rejectCity(id: string): Promise<CityChangeResult> {
     const i = this.cities.findIndex(
       (c) => c.id === id && c.status === 'proposed',
     );
-    if (i < 0 || this.citiesInUse.has(id)) return false;
-    this.cities.splice(i, 1);
-    return true;
+    if (i < 0 || this.citiesInUse.has(id))
+      return { changed: false, affectedJobs: 0 };
+    const [{ countryCode }] = this.cities.splice(i, 1);
+    return this.cityChanged(countryCode);
   }
 
-  async aliasCity(id: string, spelling: string): Promise<boolean> {
+  async aliasCity(id: string, spelling: string): Promise<CityChangeResult> {
     const city = this.cities.find((c) => c.id === id);
-    if (city?.status !== 'approved') return false;
+    if (city?.status !== 'approved') return { changed: false, affectedJobs: 0 };
     const aliases = (city.aliases ??= []);
-    if (addsAlias(city.name, aliases, spelling)) aliases.push(spelling.trim());
-    return true;
+    if (!addsAlias(city.name, aliases, spelling))
+      return { changed: true, affectedJobs: 0 };
+    aliases.push(spelling.trim());
+    return this.cityChanged(city.countryCode);
+  }
+
+  private cityChanged(countryCode: string): CityChangeResult {
+    return {
+      changed: true,
+      affectedJobs: this.jobsPerCountry.get(countryCode) ?? 0,
+    };
   }
 }

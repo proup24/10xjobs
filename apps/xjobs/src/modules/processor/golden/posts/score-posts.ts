@@ -13,6 +13,7 @@ import {
   summarize,
 } from '../score';
 import type { PostGoldenCase, PostGoldenRole } from './golden-posts';
+import type { RoleKindRetry } from './role-kind-retry';
 
 /** The bars slice 05's automatic emails wait for (spec "The golden set and the bar for slice 05"). */
 export const POST_BARS = {
@@ -32,6 +33,12 @@ export interface RoleEmail {
   want: string | null;
   got: string | null;
 }
+
+/** One way a hiring case's contact addresses are wrong (see `emailMissesOf`). */
+export type EmailMiss =
+  | { kind: 'wrong'; roleKey: string; want: string; got: string }
+  | { kind: 'lost'; address: string; roleKeys: string[] } // labelled role keys carrying it
+  | { kind: 'new'; address: string; roleKeys: string[] }; // extracted role keys carrying it
 
 export interface PostScore {
   /** The case's position in `cases.json` (0-based, as the owner numbers posts). */
@@ -55,14 +62,16 @@ export interface PostScore {
   gotEmails: string[];
   /** Labelled hiring only: every role, paired by role key (`pairRoles`); null otherwise. */
   emails: RoleEmail[] | null;
+  /** Labelled hiring only: the wrong, lost and new addresses; empty otherwise. */
+  emailMisses: EmailMiss[];
   /**
-   * False on a reviewed hiring case whose extracted role count differs from
-   * the labelled one (a send goes to every role), even when no role has an
-   * email; otherwise null when no role on either side has an email (nothing
-   * to send to).
+   * Address-level: false when `emailMisses` is not empty (a wrong address on a
+   * paired role, a labelled address no extracted role carries, or an extracted
+   * address no labelled role has); null when no labelled and no extracted role
+   * has an address (nothing to send to). The role count does not matter.
    */
   emailExact: boolean | null;
-  /** Whether the labelled and extracted role counts differ, on a reviewed hiring case. */
+  /** Whether the labelled and extracted role counts differ, on a reviewed hiring case: a warning only. */
   roleCountMiss: boolean;
   roleCount: { want: number; got: number };
   /** Pairs whose labelled and extracted role keys differ: a warning, not a miss. */
@@ -73,8 +82,25 @@ export interface PostScore {
   costUsd: number;
 }
 
+const normEmail = (a: string | null): string | null =>
+  a?.trim().toLowerCase() ?? null;
+
 const sameEmail = (a: string | null, b: string | null): boolean =>
-  (a?.trim().toLowerCase() ?? null) === (b?.trim().toLowerCase() ?? null);
+  normEmail(a) === normEmail(b);
+
+/** Role keys by normalised address, for the roles that have one. */
+function keysByAddress<T>(
+  roles: Keyed<T>[],
+  emailOf: (item: T) => string | null,
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const { key, item } of roles) {
+    const address = normEmail(emailOf(item));
+    if (address === null) continue;
+    out.set(address, [...(out.get(address) ?? []), key]);
+  }
+  return out;
+}
 
 const byKey = <T>(items: T[], keys: string[]): { key: string; item: T }[] =>
   items
@@ -159,13 +185,15 @@ function roleCase(id: string, role: PostGoldenRole): GoldenCase {
 
 /**
  * Scores one post case. Roles are paired by role key (`roleKeys` of the
- * labelled titles, the document's `roleKey`s) with `pairRoles`. A labelled role with no extracted pair counts as an extracted
- * null email, an extracted role with no label as a labelled null email, so a
- * missing labelled email or an extra extracted one is a miss. On a reviewed
- * hiring case, a different role count is an email miss too. A pair whose keys
- * differ is a warning (titles vary), and its facts are still scored. Role
- * facts are scored only on reviewed labelled roles with a pair. A failed generation
- * extracts nothing: not kept, and a miss on any labelled email.
+ * labelled titles, the document's `roleKey`s) with `pairRoles`. On a labelled
+ * hiring case, emails are scored by address (`emailMisses`). A pair whose two
+ * addresses differ is wrong. A labelled address on no extracted role is lost.
+ * An extracted address on no labelled role is new. An extra or split role with
+ * no address, or with a labelled one, is not a miss. On a reviewed case, a
+ * different role count is only a warning. A pair whose keys differ is a
+ * warning too (titles vary), and its facts are still scored. Role facts are
+ * scored only on reviewed labelled roles with a pair. A failed generation
+ * extracts nothing: it is not kept, and every labelled address is lost.
  */
 export function scorePost(
   c: PostGoldenCase,
@@ -196,16 +224,33 @@ export function scorePost(
     label === 'hiring' && rolesReviewed && c.roles.length !== extracted.length;
   let emails: RoleEmail[] | null = null;
   let emailExact: boolean | null = null;
+  const emailMisses: EmailMiss[] = [];
   if (label === 'hiring') {
     emails = pairs.map(({ key, want, got: g }) => ({
       roleKey: key,
       want: want?.item.contactEmail ?? null,
       got: g?.item.howToApply.email ?? null,
     }));
-    emailExact = emails.some((e) => e.want !== null || e.got !== null)
-      ? emails.every((e) => sameEmail(e.want, e.got))
-      : null;
-    if (roleCountMiss) emailExact = false;
+    for (const e of emails)
+      if (e.want !== null && e.got !== null && !sameEmail(e.want, e.got))
+        emailMisses.push({
+          kind: 'wrong',
+          roleKey: e.roleKey,
+          want: e.want,
+          got: e.got,
+        });
+    const labelled = keysByAddress(wantRoles, (r) => r.contactEmail);
+    const extractedBy = keysByAddress(gotRoles, (r) => r.howToApply.email);
+    for (const [address, roleKeys] of labelled)
+      if (!extractedBy.has(address))
+        emailMisses.push({ kind: 'lost', address, roleKeys });
+    for (const [address, roleKeys] of extractedBy)
+      if (!labelled.has(address))
+        emailMisses.push({ kind: 'new', address, roleKeys });
+    emailExact =
+      labelled.size === 0 && extractedBy.size === 0
+        ? null
+        : emailMisses.length === 0;
   }
   const keyMismatches = pairs.flatMap(({ want, got: g }) =>
     want && g && want.key !== g.key ? [{ want: want.key, got: g.key }] : [],
@@ -260,6 +305,7 @@ export function scorePost(
     sendsEmail: sureHiring && gotEmails.length > 0,
     gotEmails,
     emails,
+    emailMisses,
     emailExact,
     roleCountMiss,
     roleCount: { want: c.roles.length, got: extracted.length },
@@ -285,7 +331,7 @@ export interface PostBar {
 export interface PostFailure {
   index: number | string;
   /** `roleKey` is a warning: titles vary, so another key in a pair is not a miss. */
-  bar: PostBarName | 'generation' | 'roleKey' | 'roleFacts';
+  bar: PostBarName | 'generation' | 'roleKey' | 'roleFacts' | 'roleCount';
   reason: string;
 }
 
@@ -310,7 +356,11 @@ export interface PostEvalReport {
    * The listing fact bars on the reviewed labelled roles, plus the cases
    * blocking them; a fact bar no reviewed role labels passes (it does not apply).
    */
-  roleFacts: EvalReport & { blockedBy: (number | string)[] };
+  roleFacts: EvalReport & {
+    blockedBy: (number | string)[];
+    /** `failed` is the first-read misses no retry cleared; `retried` is every retry. */
+    roleKindCheck: EvalReport['roleKindCheck'] & { retried: RoleKindRetry[] };
+  };
   generatorCallsPerPost: number;
   costPerPost: number;
   /** Failures of the gated bars (borderline posts' hiringKept and role fact lines are in `borderline`). */
@@ -327,7 +377,6 @@ export interface PostEvalReport {
 const BORDERLINE_BARS: PostFailure['bar'][] = ['hiringKept', 'roleFacts'];
 
 const idOf = (s: PostScore): number | string => s.index ?? s.rawItemId;
-const show = (email: string | null): string => email ?? 'no email';
 const outcome = (s: PostScore): string =>
   s.got ? `${s.got.value} (${s.got.confidence})` : 'nothing (failed)';
 
@@ -402,8 +451,16 @@ function barsOf(
  * email and role fact bars also use the role labels of the cases labelled
  * hiring, so an unreviewed role, or a hiring case with no roles, fails those.
  * A not-hiring or junk case whose generation failed also blocks wrongSends.
+ * A checked role whose first read missed fails unless its retry (same
+ * caseId) passed; a retry that was not run leaves it failed. A role cleared
+ * by its retries still has its first-read misread counted in `sureContradicted`
+ * and the other fact bars, because only first reads count toward every other
+ * bar; its failure line stays, marked "(cleared by retries)".
  */
-export function summarizePosts(scores: PostScore[]): PostEvalReport {
+export function summarizePosts(
+  scores: PostScore[],
+  retries: RoleKindRetry[] = [],
+): PostEvalReport {
   const verdictBlocked = scores.filter((s) => !s.verdictReviewed).map(idOf);
   const roleBlocked = [
     ...new Set([
@@ -446,16 +503,35 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     mainStack: facts.bars.mainStack || facts.facts.mainStack.scored === 0,
     sureContradicted: facts.bars.sureContradicted,
   };
+  const cleared = new Set(retries.filter((r) => r.pass).map((r) => r.caseId));
+  const failedKinds = facts.roleKindCheck.failed.filter(
+    (k) => !cleared.has(k.caseId),
+  );
+  const roleKindCheck = {
+    checked: facts.roleKindCheck.checked,
+    failed: failedKinds,
+    pass: failedKinds.length === 0,
+    retried: retries,
+  };
   const roleFacts = {
     ...facts,
+    roleKindCheck,
     bars: factBars,
     blockedBy: roleBlocked,
     pass:
       Object.values(factBars).every(Boolean) &&
       facts.locationCheck.pass &&
-      facts.roleKindCheck.pass &&
+      roleKindCheck.pass &&
       roleBlocked.length === 0,
   };
+
+  const markCleared = (list: PostFailure[]): PostFailure[] =>
+    list.map((f) =>
+      f.bar === 'roleFacts' &&
+      [...cleared].some((id) => f.reason.startsWith(`${id} roleKind:`))
+        ? { ...f, reason: `${f.reason} (cleared by retries)` }
+        : f,
+    );
 
   const perPost = (pick: (s: PostScore) => number): number =>
     scores.length === 0
@@ -471,16 +547,20 @@ export function summarizePosts(scores: PostScore[]): PostEvalReport {
     roleFacts,
     generatorCallsPerPost: perPost((s) => s.generatorCalls),
     costPerPost: perPost((s) => s.costUsd),
-    failures: scores.flatMap((s) =>
-      failuresOf(s).filter(
-        (f) => !(s.borderline && BORDERLINE_BARS.includes(f.bar)),
+    failures: markCleared(
+      scores.flatMap((s) =>
+        failuresOf(s).filter(
+          (f) => !(s.borderline && BORDERLINE_BARS.includes(f.bar)),
+        ),
       ),
     ),
     borderline: scores
       .filter((s) => s.borderline)
       .map((s) => ({
         index: idOf(s),
-        failures: failuresOf(s).filter((f) => BORDERLINE_BARS.includes(f.bar)),
+        failures: markCleared(
+          failuresOf(s).filter((f) => BORDERLINE_BARS.includes(f.bar)),
+        ),
       })),
     pass: Object.values(bars).every((b) => b.pass) && roleFacts.pass,
   };
@@ -532,18 +612,22 @@ function failuresOf(s: PostScore): PostFailure[] {
       bar: 'hiringKept',
       reason: `labelled hiring, came out ${outcome(s)}`,
     });
-  for (const e of s.emails ?? [])
-    if (!sameEmail(e.want, e.got))
-      out.push({
-        index,
-        bar: 'contactEmailExact',
-        reason: `role ${e.roleKey}: want ${show(e.want)}, got ${show(e.got)}`,
-      });
-  if (s.roleCountMiss)
+  for (const m of s.emailMisses)
     out.push({
       index,
       bar: 'contactEmailExact',
-      reason: `${s.roleCount.want} roles labelled, ${s.roleCount.got} extracted`,
+      reason:
+        m.kind === 'wrong'
+          ? `role ${m.roleKey}: want ${m.want}, got ${m.got}`
+          : m.kind === 'lost'
+            ? `lost application: ${m.address} (labelled on ${m.roleKeys.join(', ')}) is on no extracted role`
+            : `new recipient: ${m.address} (extracted on ${m.roleKeys.join(', ')}) is on no labelled role`,
+    });
+  if (s.roleCountMiss)
+    out.push({
+      index,
+      bar: 'roleCount',
+      reason: `warning: ${s.roleCount.want} roles labelled, ${s.roleCount.got} extracted`,
     });
   for (const k of s.keyMismatches)
     out.push({
