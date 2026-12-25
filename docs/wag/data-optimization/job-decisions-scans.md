@@ -3,7 +3,7 @@ id: job-decisions-scans
 title: Explain the job_decisions sequential scans
 size: normal
 depends_on: []
-priority: 3
+priority: 5
 ---
 
 **Problem.** On 2026-12-24 dev counted 3.9M sequential scans of `job_decisions`, reading 149M

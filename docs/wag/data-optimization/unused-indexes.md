@@ -3,7 +3,7 @@ id: unused-indexes
 title: Drop or justify the never-used indexes
 size: normal
 depends_on: []
-priority: 2
+priority: 4
 ---
 
 **Problem.** 20 indexes had never been used on dev between the stats reset of 2026-11-05 and
