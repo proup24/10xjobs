@@ -3,6 +3,7 @@ import { QuerySearchService, switchFlags } from 'src/modules/queries';
 import { describeError } from 'src/utils';
 import { ProfilesRepository } from '../repositories/profiles.repository';
 import { searchInputFor } from './profiles.service';
+import type { ProfileWithSkills } from '../types';
 
 /** Profiles whose searches one tick swaps (calls to `replace`). */
 export const SEARCH_SYNC_LIMIT = 20;
@@ -45,26 +46,7 @@ export class ProfileSearchSync {
     for (const profile of behind) {
       if (swaps >= limit) break;
       try {
-        const input = await searchInputFor(this.profiles, profile);
-        // Every switch whose flag is on, available or not, keeps its searches.
-        const switches = switchFlags(profile);
-        const recipes = this.querySearch.recipesFor(input, switches);
-        // No recipes (every switch off, or the ones on build nothing, like
-        // Indeed with no market for the places) releases every builder, as
-        // db:regenerate does; said aloud, since the profile then searches nothing.
-        if (recipes.length === 0)
-          this.logger.warn(
-            `Search sync built no searches profile=${profile.id}; its builders are released`,
-          );
-        swaps += 1;
-        const { skipped } = await this.querySearch.replace(
-          profile.id,
-          recipes,
-          {
-            searchesVersion: profile.matchVersion,
-            switches,
-          },
-        );
+        const { skipped } = await this.swap(profile, () => (swaps += 1));
         if (skipped) result.skipped += 1;
         else result.applied += 1;
       } catch (error) {
@@ -76,5 +58,41 @@ export class ProfileSearchSync {
       }
     }
     return result;
+  }
+
+  /**
+   * The same for one profile. Throws what the swap throws, so the caller can
+   * retry; `skipped` is worth a retry too.
+   */
+  async applyOne(
+    profileId: string,
+  ): Promise<'applied' | 'current' | 'not_published' | 'skipped'> {
+    const profile = await this.profiles.findPublished(profileId);
+    if (!profile) return 'not_published';
+    const { searchesVersion, matchVersion } = profile;
+    if (searchesVersion !== null && searchesVersion >= matchVersion)
+      return 'current';
+    const { skipped } = await this.swap(profile);
+    return skipped ? 'skipped' : 'applied';
+  }
+
+  /** `beforeReplace` runs once the recipes are built, so a tick counts only real swaps. */
+  private async swap(profile: ProfileWithSkills, beforeReplace?: () => void) {
+    const input = await searchInputFor(this.profiles, profile);
+    // Every switch whose flag is on, available or not, keeps its searches.
+    const switches = switchFlags(profile);
+    const recipes = this.querySearch.recipesFor(input, switches);
+    // No recipes (every switch off, or the ones on build nothing, like
+    // Indeed with no market for the places) releases every builder, as
+    // db:regenerate does; said aloud, since the profile then searches nothing.
+    if (recipes.length === 0)
+      this.logger.warn(
+        `Search sync built no searches profile=${profile.id}; its builders are released`,
+      );
+    beforeReplace?.();
+    return this.querySearch.replace(profile.id, recipes, {
+      searchesVersion: profile.matchVersion,
+      switches,
+    });
   }
 }
