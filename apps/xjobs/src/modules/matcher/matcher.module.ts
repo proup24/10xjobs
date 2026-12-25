@@ -6,6 +6,10 @@ import {
   MatcherRepository,
   PrismaMatcherRepository,
 } from './repositories/matcher.repository';
+import {
+  MatchRequestsRepository,
+  PrismaMatchRequestsRepository,
+} from './requests/match-requests.repository';
 import { MatcherService } from './services/matcher.service';
 
 /** Decides processed jobs, from their combined facts, against published profiles and stores the results. */
@@ -14,7 +18,11 @@ import { MatcherService } from './services/matcher.service';
   providers: [
     MatcherService,
     { provide: MatcherRepository, useClass: PrismaMatcherRepository },
+    {
+      provide: MatchRequestsRepository,
+      useClass: PrismaMatchRequestsRepository,
+    },
   ],
-  exports: [MatcherService, MatcherRepository],
+  exports: [MatcherService, MatcherRepository, MatchRequestsRepository],
 })
 export class MatcherModule {}
