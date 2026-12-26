@@ -1,21 +1,24 @@
 /**
- * Sends jobs back to the match worker with `force`, so each is decided again
- * against every published profile. Run after a rule change, after bumping
- * `MATCHER_VERSION` (so the sweep also covers anything this misses):
+ * Asks for jobs to be decided again with `force`, so each is decided against
+ * every published profile. Run after a rule change, after bumping
+ * `MATCHER_VERSION`:
  *
  *   pnpm --filter @xjobs/xjobs db:rematch -- --all
  *   ... --days <n>
  *   ... --job <id> [--job <id> ...]
  *
  * `--all` is every matchable job; `--days <n>` (1–7) those first seen in the
- * last n days. Opens the client and the queue directly,
- * like `reprocess-jobs.ts`; needs the match worker running to do the work.
+ * last n days. Each job gets a line in `match_requests`, which the engine that
+ * reads the table runs even if Redis loses the message, and a Redis message,
+ * which any match worker runs. Opens the client and the queue directly, like
+ * `reprocess-jobs.ts`. Refuses a remote database unless `XJOBS_ALLOW_REMOTE_DB=1`.
  */
 import { Logger } from '@nestjs/common';
+import { assertLocalDatabase, captureRemoteOptIn } from '@xjobs/database/env';
 import {
   loadDatabaseEnvironment,
-  loadEnvironmentFiles,
   toDatabaseConfig,
+  type DatabaseConfig,
   type RedisConfig,
 } from 'src/config';
 import { redisEnvironmentSchema } from 'src/config/environment.validation';
@@ -23,7 +26,41 @@ import { createDatabaseClient, type DatabaseService } from 'src/database';
 import { MatchQueue } from 'src/infrastructure/jobs/steps/match';
 import { PrismaRatesRepository } from 'src/modules/rates/rates.repository';
 import { PrismaMatcherRepository } from 'src/modules/matcher/repositories/matcher.repository';
+import {
+  AFTER_FRESH,
+  type MatchRequestsRepository,
+  PrismaMatchRequestsRepository,
+} from 'src/modules/matcher/requests/match-requests.repository';
 import { parseRematchArgs, REMATCH_USAGE } from './rematch-args';
+
+/**
+ * Writes a forced line for every job that exists, then sends the messages: a job whose message
+ * is lost still has its line. Returns how many lines.
+ */
+export async function rematch(
+  jobIds: string[],
+  deps: {
+    requests: Pick<MatchRequestsRepository, 'requestJobs'>;
+    queue: Pick<MatchQueue, 'enqueue'>;
+  },
+): Promise<number> {
+  const lines = await deps.requests.requestJobs(jobIds, {
+    reason: 'rematch',
+    force: true,
+    priority: AFTER_FRESH,
+  });
+  for (const jobId of jobIds) await deps.queue.enqueue(jobId, { force: true });
+  return lines;
+}
+
+/** Loads the env files; throws on a remote database without the shell's opt-in. */
+export function databaseConfig(): DatabaseConfig {
+  // Snapshot the opt-in before any env file loads.
+  const optIn = captureRemoteOptIn(process.env);
+  const env = loadDatabaseEnvironment();
+  assertLocalDatabase({ DATABASE_URL: env.DATABASE_URL }, optIn);
+  return toDatabaseConfig(env);
+}
 
 async function main(): Promise<void> {
   const logger = new Logger('Rematch');
@@ -35,7 +72,7 @@ async function main(): Promise<void> {
     logger.error(REMATCH_USAGE);
     process.exit(1);
   }
-  loadEnvironmentFiles();
+  const database = databaseConfig();
   const redis = redisEnvironmentSchema.parse(process.env);
   const settings: RedisConfig = {
     url: redis.REDIS_URL,
@@ -45,10 +82,7 @@ async function main(): Promise<void> {
     cacheTtlSeconds: redis.CACHE_TTL_SECONDS,
     jobsConcurrency: redis.JOBS_CONCURRENCY,
   };
-  const db = createDatabaseClient(
-    toDatabaseConfig(loadDatabaseEnvironment()),
-    logger,
-  );
+  const db = createDatabaseClient(database, logger);
   const queue = new MatchQueue(settings);
   try {
     const repo = new PrismaMatcherRepository(
@@ -61,19 +95,25 @@ async function main(): Promise<void> {
         : 'days' in selector
           ? await repo.listMatchableJobs(selector.days)
           : selector.jobIds;
-    for (const jobId of jobIds) await queue.enqueue(jobId, { force: true });
-    logger.log(`Enqueued ${jobIds.length} jobs to match`);
+    const lines = await rematch(jobIds, {
+      requests: new PrismaMatchRequestsRepository({ db } as DatabaseService),
+      queue,
+    });
+    logger.log(
+      `Wrote ${lines} match requests and enqueued ${jobIds.length} jobs`,
+    );
   } finally {
     await queue.onApplicationShutdown();
     await db.close();
   }
 }
 
-main().catch((error: unknown) => {
-  Logger.error(
-    error instanceof Error ? error.message : String(error),
-    undefined,
-    'Rematch',
-  );
-  process.exit(1);
-});
+if (process.argv[1]?.endsWith('rematch-jobs.ts'))
+  main().catch((error: unknown) => {
+    Logger.error(
+      error instanceof Error ? error.message : String(error),
+      undefined,
+      'Rematch',
+    );
+    process.exit(1);
+  });
