@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { UnrecoverableError } from 'bullmq';
 import { MATCH_QUEUE } from 'src/infrastructure/jobs/steps/match';
 import { MATCH_CHECK_QUEUE } from 'src/infrastructure/jobs/steps/match-check';
 import type { ClaimedRequest } from 'src/modules/matcher';
@@ -277,6 +278,40 @@ describe('who reads match_requests', () => {
       'Match check: {"kind":"stale","clean":true,"counts":{"stale":0}}',
     );
     await service.stop();
+  });
+});
+
+describe('a failed check', () => {
+  const failWith = async (name: string, error?: Error) => {
+    const { worker, service, handlers, check } = setup({ runSchedules: true });
+    if (error) check.run.mockRejectedValue(error);
+    await worker.onModuleInit();
+    const failure: unknown = await handlers
+      .get(MATCH_CHECK_QUEUE)!
+      .run({ name, data: {} })
+      .catch((e: unknown) => e);
+    await service.stop();
+    return failure as Error;
+  };
+
+  it('reaches the runtime, which logs it, without its message', async () => {
+    const failure = await failWith(
+      'stale',
+      Object.assign(new Error('Acme Corp seeks an engineer'), {
+        code: '40P01',
+      }),
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure.message).toBe('40P01');
+    // BullMQ keeps the stack in Redis.
+    expect(failure.stack).not.toContain('Acme');
+    expect(failure.cause).toBeUndefined();
+  });
+
+  it('stays unrecoverable for an unknown job', async () => {
+    const failure = await failWith('other');
+    expect(failure).toBeInstanceOf(UnrecoverableError);
+    expect(failure.message).toBe('Unsupported job: other');
   });
 });
 

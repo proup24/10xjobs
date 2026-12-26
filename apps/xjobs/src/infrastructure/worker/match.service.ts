@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { UnrecoverableError } from 'bullmq';
 import { RATES_MAX_AGE_DAYS } from 'src/modules/rates/config/rates.config';
 import type { Redis } from 'ioredis';
 import {
@@ -200,6 +201,10 @@ export class MatchWorkerService {
       async (bullJob) => {
         const result = await processMatchCheckJob(bullJob, {
           check: this.check,
+        }).catch((error: unknown) => {
+          if (error instanceof UnrecoverableError) throw error;
+          // The runtime logs the message, and this one may quote a posting.
+          throw new Error(describeError(error));
         });
         this.logger.log(`Match check: ${JSON.stringify(result)}`);
         return result;
