@@ -32,7 +32,11 @@ export type BuildResult =
       facts: JobFactsDocument;
       factsHash: string;
       extractionId: string;
+      /** The job's `factsInputVersion` the facts were built from. */
+      inputVersion: number;
     }
+  /** The job changed since its inputs were read, or is gone: nothing was saved. */
+  | { status: 'outdated' }
   | Skipped;
 
 /** Clock token; defaults to the current time. Tests provide their own. */
@@ -71,14 +75,15 @@ export class FactsService {
     const { row } = computed;
     const before = await this.repo.current(jobId);
     // Saved even when unchanged: inputVersion, extractionId and factsVersion must
-    // move or the stale sweep would pick the job again forever.
-    await this.repo.save(row);
+    // move or the job would stay out of date forever.
+    if (!(await this.repo.save(row))) return { status: 'outdated' };
     return {
       status: 'built',
       changed: before?.factsHash !== row.factsHash,
       facts: row.facts,
       factsHash: row.factsHash,
       extractionId: row.extractionId,
+      inputVersion: row.inputVersion,
     };
   }
 
@@ -115,7 +120,7 @@ export class FactsService {
         jobId,
         extractionId: inputs.extractionId,
         builtAt: inputs.jobUpdatedAt,
-        // The version loaded, so a change made since leaves the facts stale.
+        // The version loaded, so the save refuses the facts after a change made since.
         inputVersion: inputs.inputVersion,
         factsVersion: FACTS_VERSION,
         factsHash: hashFacts(facts),

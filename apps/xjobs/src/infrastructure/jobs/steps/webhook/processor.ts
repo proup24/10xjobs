@@ -6,7 +6,7 @@ import {
   WEBHOOK_CONFIG,
   type WebhooksRepository,
 } from 'src/modules/webhooks';
-import type { WebhookEnqueuer } from '../match/processor';
+import type { WebhookEnqueuer } from '../match/hand-on';
 import { WEBHOOK_SEND_JOB, WEBHOOK_SWEEP_JOB } from './queue.service';
 
 const sendPayload = z.object({ deliveryId: z.string().min(1) });

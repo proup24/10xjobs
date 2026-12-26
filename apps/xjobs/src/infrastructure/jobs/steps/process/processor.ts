@@ -62,7 +62,7 @@ export async function processProcessJob(
     // Throwing lets BullMQ back off and retry.
     if (outcome === 'retry') throw new Error('retry');
     // Only a job with fresh processed fields has something new to match.
-    // The database is the truth and the match sweep heals a missed nudge.
+    // The database is the truth: the job's match request covers a missed nudge.
     if (outcome === 'processed' || outcome === 'reused') {
       try {
         await deps.matchQueue.enqueue(payload.data.jobId);

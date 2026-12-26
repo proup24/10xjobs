@@ -28,8 +28,11 @@ const row = (over: Partial<StoredMatch> = {}): StoredMatch => ({
   ...over,
 });
 
+const savedAt = new Date('2026-12-20T08:00:00Z');
+
 const stored = (over: Partial<StoredMatch> = {}): StoredJob => ({
   factsHash: 'h1',
+  factsSavedAt: savedAt,
   closed: false,
   published: ['p1'],
   rows: [row(over)],
@@ -45,6 +48,7 @@ class FakeRepository extends MatchCheckRepository {
   listStale = () => Promise.resolve([]);
   listSearchesBehind = () => Promise.resolve([]);
   listFailed = () => Promise.resolve([]);
+  listWaiting = () => Promise.resolve([]);
   sample(n: number) {
     this.sampled.push(n);
     return Promise.resolve(this.jobs);
@@ -57,15 +61,27 @@ class FakeRepository extends MatchCheckRepository {
 
 type Fresh = { factsHash: string; rows: StoredMatch[] } | null;
 
-/** The n-th matcher made computes the n-th of `results`; the last one repeats. */
-function setup(reads: (StoredJob | null)[], results: Fresh[]) {
+/**
+ * The n-th matcher made computes the n-th of `results`; the last one repeats. One that is asked
+ * to leave out the newer cities computes `earlier`, and `asked` keeps the times it was given.
+ */
+function setup(
+  reads: (StoredJob | null)[],
+  results: Fresh[],
+  earlier: Fresh = null,
+) {
   const repo = new FakeRepository(reads);
+  const asked: Date[] = [];
   let made = 0;
-  const service = new MatchCheckService(repo, () => {
+  const service = new MatchCheckService(repo, (opts) => {
+    if (opts) {
+      asked.push(opts.citiesSeenBy);
+      return { preview: () => Promise.resolve(earlier) };
+    }
     const result = results[Math.min(made++, results.length - 1)];
     return { preview: () => Promise.resolve(result) };
   });
-  return { repo, service };
+  return { repo, service, asked };
 }
 
 const fresh: Fresh = { factsHash: 'h1', rows: [row()] };
@@ -79,6 +95,7 @@ describe('MatchCheckService', () => {
       stale: [],
       searchesBehind: [],
       failed: [],
+      waiting: [],
       asked: 0,
       sampled: 0,
       recomputed: 0,
@@ -183,6 +200,76 @@ describe('MatchCheckService', () => {
       { jobId: 'j1', profileId: null, kind: 'facts', fields: ['not_computed'] },
     ]);
   });
+
+  describe('new cities', () => {
+    /** With the new city: other facts, and a decision that follows from them. */
+    const withCity: Fresh = {
+      factsHash: 'h2',
+      rows: [row({ factsHash: 'h2', outcome: 'rejected' })],
+    };
+    const newCity = {
+      jobId: 'j1',
+      profileId: null,
+      kind: 'new_city',
+      fields: ['factsHash'],
+    };
+
+    it('reports one difference when the facts are equal without the newer cities', async () => {
+      const { service, asked } = setup([stored()], [withCity], fresh);
+      const report = await service.run({ recompute: 1 });
+      expect(report).toMatchObject({ recomputed: 1, differences: [newCity] });
+      expect(asked).toEqual([savedAt]);
+      expect(isClean(report)).toBe(true);
+    });
+
+    it('keeps a decision that differs without them too', async () => {
+      const { service } = setup(
+        [stored({ outcome: 'review' })],
+        [withCity],
+        fresh,
+      );
+      const report = await service.run({ recompute: 1 });
+      expect(report.differences).toEqual([
+        newCity,
+        { jobId: 'j1', profileId: 'p1', kind: 'decision', fields: ['outcome'] },
+      ]);
+    });
+
+    it.each([
+      ['differ', { factsHash: 'h3', rows: [row()] }],
+      ['cannot be computed', null],
+    ])(
+      'keeps the first differences when the facts %s without them',
+      async (_, earlier) => {
+        const { service } = setup([stored()], [withCity], earlier);
+        const report = await service.run({ recompute: 1 });
+        expect(report.differences.map((d) => d.kind)).toEqual([
+          'facts',
+          'decision',
+        ]);
+      },
+    );
+
+    it('never leaves cities out for the jobs after it', async () => {
+      const { repo, service, asked } = setup([stored()], [withCity], fresh);
+      repo.jobs = ['j1', 'j2'];
+      const report = await service.run({ recompute: 2 });
+      expect(report.differences.map((d) => d.kind)).toEqual([
+        'new_city',
+        'new_city',
+      ]);
+      expect(asked).toHaveLength(2);
+    });
+
+    it('does not look for a new city when only a decision differs', async () => {
+      const { service, asked } = setup(
+        [stored({ outcome: 'rejected' })],
+        [fresh],
+      );
+      await service.run({ recompute: 1 });
+      expect(asked).toEqual([]);
+    });
+  });
 });
 
 describe('isClean', () => {
@@ -190,6 +277,7 @@ describe('isClean', () => {
     stale: [],
     searchesBehind: [],
     failed: [],
+    waiting: [],
     asked: 3,
     sampled: 3,
     recomputed: 3,
@@ -203,6 +291,12 @@ describe('isClean', () => {
     expect(isClean(empty)).toBe(true);
     expect(
       isClean({ ...empty, differences: [{ ...difference, kind: 'rates' }] }),
+    ).toBe(true);
+  });
+
+  it('is true with new cities alone', () => {
+    expect(
+      isClean({ ...empty, differences: [{ ...difference, kind: 'new_city' }] }),
     ).toBe(true);
   });
 
@@ -223,6 +317,7 @@ describe('isClean', () => {
     { stale: [{ jobId: 'j1', test: 'decision' as const }] },
     { searchesBehind: ['p1'] },
     { failed: [{ kind: 'job', target: 'j1', lastError: null }] },
+    { waiting: [{ kind: 'job', target: 'j1' }] },
     { differences: [{ ...difference, kind: 'decision' as const }] },
     { differences: [{ ...difference, kind: 'facts' as const }] },
   ])('is false with %o', (over) => {

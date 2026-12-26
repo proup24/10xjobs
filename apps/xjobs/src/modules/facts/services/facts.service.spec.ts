@@ -89,6 +89,7 @@ describe('FactsService', () => {
       status: 'built',
       changed: true,
       extractionId: 'e1',
+      inputVersion: 3,
     });
     const row = repo.rows.get(JOB);
     expect(row?.factsVersion).toBe(FACTS_VERSION);
@@ -107,6 +108,21 @@ describe('FactsService', () => {
     expect(repo.saves).toBe(0);
     expect(repo.rows.size).toBe(0);
     expect(repo.conflictsByJob.size).toBe(0);
+  });
+
+  it('build is outdated when the job changed since its inputs were read', async () => {
+    const { service, repo, vocabulary } = setup();
+    vi.spyOn(vocabulary, 'load').mockImplementationOnce(() => {
+      repo.inputs.set(JOB, { ...repo.inputs.get(JOB)!, inputVersion: 4 });
+      return Promise.resolve(vocab);
+    });
+    expect(await service.build(JOB)).toEqual({ status: 'outdated' });
+    expect(repo.saves).toBe(0);
+    expect(repo.rows.size).toBe(0);
+    expect(await service.build(JOB)).toMatchObject({
+      status: 'built',
+      inputVersion: 4,
+    });
   });
 
   it('build saves exactly what compute returns', async () => {

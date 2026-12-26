@@ -1029,6 +1029,8 @@ model NormalizedJob {
 
   @@check(expression: sql`"workplaceType" IS NULL OR "workplaceType" IN ('remote', 'hybrid', 'onsite')`, name: "normalized_jobs_workplace_type")
   @@index([companyId])
+  // The listings of a city, for when a new city changes how their places are read.
+  @@index([countryCode, city], where: sql`kind = 'job' AND city IS NOT NULL`, name: "normalized_jobs_country_city")
   @@check(expression: sql`kind IN ('job', 'post', 'post_role')`, name: "normalized_jobs_kind")
   @@check(expression: sql`(kind = 'post_role') = ("parentJobId" IS NOT NULL)`, name: "normalized_jobs_post_role_parent")
   @@unique([parentJobId, roleKey])
@@ -1517,6 +1519,8 @@ model MatchRequest {
   reason       String
   // Lower runs first: 0 is a fresh change.
   priority     SmallInt              @default(0)
+  // Lower runs first within a priority: an expanded line's place in its run.
+  position     Int                   @default(0)
   force        Boolean               @default(false)
   // Raised each time the line is asked for again, so a worker can tell that it changed.
   seq          Int                   @default(1)
@@ -1530,9 +1534,39 @@ model MatchRequest {
   @@check(expression: sql`kind IN ('job', 'profile', 'searches', 'all')`, name: "match_requests_kind")
   @@check(expression: sql`("jobId" IS NOT NULL) = (kind = 'job') AND ("profileId" IS NOT NULL) = (kind IN ('profile', 'searches'))`, name: "match_requests_ids_by_kind")
   @@unique([kind, target])
-  @@index([priority, createdAt], where: sql`"failedAt" IS NULL`, name: "match_requests_queue")
+  @@index([priority, position, createdAt], where: sql`"failedAt" IS NULL`, name: "match_requests_queue")
   @@index([profileId])
   @@map("match_requests")
+  @@rls
+}
+
+// The rule versions the worker last asked new decisions for: one row. Engine-only.
+model MatchRules {
+  id             Int @id @default(1)
+  matcherVersion Int
+  factsVersion   Int
+  +Timestamps
+
+  @@check(expression: sql`id = 1`, name: "match_rules_one_row")
+  @@map("match_rules")
+  @@rls
+}
+
+// One run of a scheduled check of the match decisions. Engine-only.
+model MatchCheckRun {
+  id         Uuid                  @id @onCreate(uuid(7))
+  kind       String
+  startedAt  TimestamptzJsDate(3)
+  finishedAt TimestamptzJsDate(3)?
+  clean      Boolean?
+  counts     Jsonb?
+  // Ids and field names only.
+  examples   Jsonb?
+  error      String?
+
+  @@check(expression: sql`kind IN ('stale', 'recompute')`, name: "match_check_runs_kind")
+  @@index([startedAt])
+  @@map("match_check_runs")
   @@rls
 }
 

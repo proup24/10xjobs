@@ -111,6 +111,14 @@ export class FakeProfilesRepository extends ProfilesRepository {
       .slice(0, limit);
   }
 
+  async findPublished(profileId: string) {
+    return (
+      this.rows.find(
+        (row) => row.id === profileId && row.state === ProfileState.published,
+      ) ?? null
+    );
+  }
+
   async findById(userId: string, profileId: string) {
     return (
       this.rows.find((row) => row.userId === userId && row.id === profileId) ??

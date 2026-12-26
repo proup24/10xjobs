@@ -13,6 +13,8 @@ const now = '2026-11-03T00:00:00Z';
 type Fixture = {
   table: string;
   key?: string;
+  // The key of the user's insert, for a key that is not a uuid.
+  userKey?: unknown;
   row: () => Record<string, unknown>;
 };
 
@@ -208,6 +210,15 @@ const fixtures: Fixture[] = [
     }),
   },
   {
+    table: 'match_rules',
+    userKey: 1,
+    row: () => ({ id: 1, matcherVersion: 1, factsVersion: 1 }),
+  },
+  {
+    table: 'match_check_runs',
+    row: () => ({ id: randomUUID(), kind: 'stale', startedAt: now }),
+  },
+  {
     table: 'exchange_rates',
     key: 'currency',
     row: () => ({ currency: 'XTS', perUsd: '1.5', fetchedAt: now }),
@@ -292,6 +303,7 @@ describe('engine-only tables are hidden from users', () => {
 
   describe.each(fixtures.map((f) => f.table))('%s', (table) => {
     const key = keyOf(table);
+    const userKey = fixtures.find((f) => f.table === table)?.userKey;
     it('exists for the admin but returns nothing to a signed-in user', async () => {
       const seen = await admin().from(table).select(key).limit(1);
       expect(seen.error).toBeNull();
@@ -306,7 +318,7 @@ describe('engine-only tables are hidden from users', () => {
       expect(valid).toBeDefined();
       const { error } = await user.client
         .from(table)
-        .insert({ ...valid, [key]: randomUUID() });
+        .insert({ ...valid, [key]: userKey ?? randomUUID() });
       expect(error?.code).toBe('42501');
     });
   });

@@ -271,6 +271,19 @@ describe('worker process configuration', () => {
     expect(() => run('maybe')).toThrow('POST_AUTO_SILENCE');
   });
 
+  it('MATCH_SWEEP_FALLBACK is off unless truthy, and rejects "maybe"', () => {
+    const run = (v?: string) =>
+      validateWorkerProcessEnvironment({
+        ...worker,
+        ...(v === undefined ? {} : { MATCH_SWEEP_FALLBACK: v }),
+      }).MATCH_SWEEP_FALLBACK;
+    expect(run()).toBe(false);
+    expect(run('0')).toBe(false);
+    expect(run('1')).toBe(true);
+    expect(run('true')).toBe(true);
+    expect(() => run('maybe')).toThrow('MATCH_SWEEP_FALLBACK');
+  });
+
   it('rejects an unrecognised XJOBS_RUN_SCHEDULES value', () => {
     const result = workerProcessEnvironmentSchema.safeParse({
       ...worker,

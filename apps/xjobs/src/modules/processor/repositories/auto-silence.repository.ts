@@ -117,7 +117,7 @@ const CANDIDATES = `WITH authored AS (${AUTHORED}),
     AND g.last - g.first >= interval '${AUTO_SILENCE_RULE.minDays} days'
     AND NOT EXISTS (SELECT 1 FROM silenced_authors sa WHERE sa."authorKey" = g.key)
     -- "Never qualified" means "has a qualified match now" until slice 04
-    -- matches role jobs: the match sweep deletes matches of archived jobs.
+    -- matches role jobs: archiving a job deletes its matches.
     AND NOT EXISTS (
       SELECT 1 FROM authored a
       JOIN normalized_jobs r ON r."parentJobId" = a.id AND r.kind = 'post_role'

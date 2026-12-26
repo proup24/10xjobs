@@ -8,7 +8,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { RedisConfig } from '../../../../config';
 import { REDIS_SETTINGS } from '../../../redis/settings.module';
-import type { EmailEnqueuer } from '../match/processor';
+import type { EmailEnqueuer } from '../match/hand-on';
 
 /** Queue the email worker consumes. */
 export const EMAIL_QUEUE = 'email';

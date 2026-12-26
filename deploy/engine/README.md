@@ -170,6 +170,25 @@ Rollout, from a checkout with the cloud database in `.env` (every command needs 
 
 After the sweep was off or failing for more than 14 days, run the bare command (step 3) once before the next scheduled sweep: a scheduled sweep lists batch folders only 14 days back, but deletes the batch rows of every older day, so the files of the gap would never be listed again.
 
+## 8e. Match requests
+
+The match worker takes its work from the `match_requests` table: database triggers write one line for each change that can move a decision, and the worker reads them every 5 s. It also checks the stored decisions, hourly and daily. How it works: [matcher README](../../apps/xjobs/src/modules/matcher/README.md).
+
+`$C logs worker` shows:
+
+- At start: `Matching jobs; reading match requests every 5s`.
+- `Matching rules: requested` when new rules ask for every job again (`rolled_back` after a rollback).
+- `Match check: {json}` after each check, with `kind`, `clean` and `counts`. The run is also a row of `match_check_runs`.
+- `Match request <kind> <id> failed on attempt <n>: …`, as a warning while it will be tried again, and as an error ending `it is not tried again` after the fifth. A line that runs well logs nothing.
+
+**Fallback.** If something is wrong, set `MATCH_SWEEP_FALLBACK=1` in `.env`, then `$C up -d worker` (`$C restart worker` does not reread `.env`). Check the start line: `Matching jobs; sweeping every 60s, match requests not read (MATCH_SWEEP_FALLBACK)`.
+
+- Stops: reading the table, the scheduled checks, and asking for new rules.
+- Keeps going: collecting, processing and matching new jobs, and the triggers. Lines collect, at most one per target, and run when the setting is removed (then `$C up -d worker`). To remove it, delete the line or set it to `0`: an empty `MATCH_SWEEP_FALLBACK=` stops the worker from starting.
+- `db:match-check` run during a fallback counts every line that has waited 15 minutes, so it is not clean for that reason alone.
+
+After the deploy that brought this in, a `sweep` job left in Redis may log one last `Match sweep`.
+
 ## 9. Roll back
 
 1. Pick a merge SHA: `git log main`. It must be the full 40-character SHA.
@@ -177,6 +196,13 @@ After the sweep was off or failing for more than 14 days, run the bare command (
 3. The image must still exist in GHCR; that is what gets pulled. The server keeps only two engine images on its disk: the running one and the one it replaced. Every deploy removes the rest, before the pull and again after the rollout.
 4. A dispatch with no `image_tag` builds and deploys `main`'s HEAD.
 5. A manual dispatch always deploys, even an older commit. That is what makes it a rollback.
+6. `match_rules` does not see a rollback to an image from before the match requests worker, or to any older image with `MATCH_SWEEP_FALLBACK=1`. After going forward again, run this in the database, as its owner:
+
+   ```sql
+   SELECT request_match('all', NULL, 'retry', 0, false);
+   ```
+
+   Without it, the hourly check has to find the out-of-date jobs, and records itself as not clean.
 
 ## 10. Add or remove a person
 

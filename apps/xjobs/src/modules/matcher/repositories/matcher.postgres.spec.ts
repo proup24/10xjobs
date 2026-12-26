@@ -16,6 +16,9 @@ import { FACTS_VERSION } from 'src/modules/facts/config/facts.config';
 import { MATCHER_VERSION } from '../config/matcher.config';
 import { PrismaRatesRepository } from 'src/modules/rates/rates.repository';
 import {
+  type DecisionInputs,
+  type MatcherRepository,
+  postAuthors,
   PrismaMatcherRepository,
   type StoredMatch,
 } from './matcher.repository';
@@ -356,6 +359,67 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     );
   }
 
+  const storedFacts = (jobId: string) =>
+    db.orm.public.JobFacts.where({ jobId }).first();
+
+  /** The job's inputs as they are now: what a run that starts now reads. */
+  async function readInputs(jobId: string): Promise<DecisionInputs> {
+    const j = await db.orm.public.NormalizedJob.where({ id: jobId }).first();
+    const post = j?.parentJobId
+      ? await db.orm.public.NormalizedJob.where({ id: j.parentJobId }).first()
+      : null;
+    return {
+      inputVersion: j!.factsInputVersion,
+      extractionId: j!.currentExtractionId!,
+      factsHash: (await storedFacts(jobId))?.factsHash ?? '',
+      post: post && {
+        postId: post.id,
+        extractionId: post.currentExtractionId,
+        authorKeys: postAuthors(post.postSources)
+          .map((a) => a.key)
+          .sort(),
+      },
+    };
+  }
+
+  /**
+   * Saves rows decided on the inputs as they are now, one job after another. A job without
+   * facts gets some first, as a run builds them before it decides.
+   */
+  async function save(
+    rows: StoredMatch[],
+    on: MatcherRepository = repo,
+  ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
+    const deliveryIds: string[] = [];
+    const emailIds: string[] = [];
+    for (const jobId of new Set(rows.map((r) => r.jobId))) {
+      const ofJob = rows.filter((r) => r.jobId === jobId);
+      const [{ extractionId, factsHash }] = ofJob;
+      if (!(await storedFacts(jobId)))
+        await facts({ id: jobId, extractionId }, { factsHash });
+      const out = await on.upsertMatches(jobId, ofJob, await readInputs(jobId));
+      if (out.status !== 'saved') throw new Error(`job ${jobId}: outdated`);
+      deliveryIds.push(...out.deliveryIds);
+      emailIds.push(...out.emailIds);
+    }
+    return { deliveryIds, emailIds };
+  }
+
+  /** Resolves once a query waits for a lock the backend holds; fails after 3 s. */
+  const waitsFor = (pid: number) =>
+    vi.waitFor(
+      async () => {
+        const waiting = await db.query(
+          db.raw.sql`SELECT pid FROM pg_stat_activity
+            WHERE ${pid}::int = ANY(pg_blocking_pids(pid))`
+            .returnsRow({ pid: 'pg/int4@1' })
+            .build(),
+        );
+        expect(waiting).toHaveLength(1);
+      },
+      { timeout: 3000, interval: 20 },
+    );
+
   async function matchRow(profileId: string, jobId: string) {
     return db.orm.public.JobMatch.where({ profileId, jobId }).first();
   }
@@ -531,6 +595,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const j = await job();
       expect(await repo.loadCandidate(j.id)).toEqual({
         extractionId: j.extractionId,
+        inputVersion: 0,
         kind: 'job',
         post: null,
         places: null,
@@ -647,7 +712,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(
         await repo.listPublishedProfiles({ onlyStaleFor: stale }),
       ).toHaveLength(1);
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       expect(
         await repo.listPublishedProfiles({ onlyStaleFor: stale }),
       ).toHaveLength(0);
@@ -792,6 +857,40 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(ctx.tech.languages.has('python')).toBe(true);
       expect(ctx.tech.languages.has('react')).toBe(false);
     });
+
+    it('the tags signature moves with an approval, implies and isLanguage, not with occurrences', async () => {
+      const signature = () => repo.tagsSignature();
+      const seen = [await signature()];
+      expect(seen[0]).not.toBe('');
+      await db.orm.public.TechTag.create({
+        code: 'zz_signature',
+        label: 'Signature',
+        aliases: [],
+        status: 'proposed',
+        occurrences: 1,
+        firstSeenAt: new Date(),
+        approvedAt: null,
+        family: null,
+        implies: [],
+        isLanguage: false,
+      });
+      try {
+        // A proposed tag is not read, and neither are sightings.
+        await sql`UPDATE tech_tags SET occurrences = occurrences + 1`;
+        expect(await signature()).toBe(seen[0]);
+        await sql`UPDATE tech_tags SET status = 'approved' WHERE code = 'zz_signature'`;
+        seen.push(await signature());
+        await sql`UPDATE tech_tags SET implies = ARRAY['python'] WHERE code = 'zz_signature'`;
+        seen.push(await signature());
+        await sql`UPDATE tech_tags SET "isLanguage" = true WHERE code = 'zz_signature'`;
+        seen.push(await signature());
+        await sql`UPDATE tech_tags SET occurrences = occurrences + 1`;
+        expect(await signature()).toBe(seen.at(-1));
+        expect(new Set(seen).size).toBe(seen.length);
+      } finally {
+        await sql`DELETE FROM tech_tags WHERE code = 'zz_signature'`;
+      }
+    });
   });
 
   describe('stale jobs', () => {
@@ -800,7 +899,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const j = await job();
       await facts(j);
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
 
       await db.orm.public.JobMatch.where({
@@ -814,7 +913,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j, { factsHash: 'h1' });
-      await repo.upsertMatches([row(p, j, { factsHash: 'h1' })]);
+      await save([row(p, j, { factsHash: 'h1' })]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
       await facts(j, { factsHash: 'h2' });
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
@@ -827,7 +926,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           },
         }),
       ).toHaveLength(1);
-      await repo.upsertMatches([row(p, j, { factsHash: 'h2' })]);
+      await save([row(p, j, { factsHash: 'h2' })]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
 
@@ -835,7 +934,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       const newer = await extraction(j.id);
       await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
         currentExtractionId: newer,
@@ -850,7 +949,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           onlyStaleFor: { jobId: j.id, factsHash: 'h1', extractionId: newer },
         }),
       ).toHaveLength(1);
-      await repo.upsertMatches([row(p, { id: j.id, extractionId: newer })]);
+      await save([row(p, { id: j.id, extractionId: newer })]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
       expect(
         await repo.listPublishedProfiles({
@@ -860,7 +959,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     });
 
     it.each([
-      ['are missing', async () => undefined],
+      ['are missing', async () => sql`DELETE FROM job_facts`],
       [
         'come from an older rule set',
         async (j: { id: string; extractionId: string }) =>
@@ -878,7 +977,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       async (_n, make) => {
         const p = await profile();
         const j = await job();
-        await repo.upsertMatches([row(p, j)]);
+        await save([row(p, j)]);
         await make(j);
         expect(await repo.listStaleJobs(10)).toEqual([j.id]);
       },
@@ -888,7 +987,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       await sql`UPDATE normalized_jobs SET "lastSeenAt" = now(), "updatedAt" = now() + interval '1 minute'`;
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
@@ -897,7 +996,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       await sql`UPDATE normalized_jobs SET location = 'Paris, France'`;
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
       // The same facts come out, so the decision stays current.
@@ -919,7 +1018,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job({ expiresAt: new Date(Date.now() - DAY) });
       await facts(j, { closed: true });
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
       await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
         expiresAt: new Date(Date.now() + DAY),
@@ -930,7 +1029,8 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     it('a closed job is not listed again once its facts are built', async () => {
       const p = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p, j, { factsHash: 'open' })]);
+      await save([row(p, j, { factsHash: 'open' })]);
+      await sql`DELETE FROM job_facts`;
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
       await facts(j, { factsHash: 'closed', closed: true });
       expect(await repo.listStaleJobs(10)).toEqual([]);
@@ -944,7 +1044,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const first = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(first, j)]);
+      await save([row(first, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
       await profile();
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
@@ -955,7 +1055,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const other = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j), row(other, j)]);
+      await save([row(p, j), row(other, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
       await setMatchVersion(p.id, p.matchVersion + 1);
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
@@ -969,9 +1069,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(stale.map((x) => x.id)).toEqual([p.id]);
       // Decided again on the edited profile, as the service records it.
       for (const edited of stale)
-        await repo.upsertMatches([
-          row({ ...p, matchVersion: edited.matchVersion }, j),
-        ]);
+        await save([row({ ...p, matchVersion: edited.matchVersion }, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
 
@@ -980,7 +1078,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const other = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j), row(other, j)]);
+      await save([row(p, j), row(other, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
       // The work_authorizations trigger bumps users.eligibilityVersion.
       await db.orm.public.WorkAuthorization.create({
@@ -1000,7 +1098,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(stale[0]?.eligibilityVersion).toBe(1);
       // The same bump raises the profile's matchVersion, so its searches rebuild.
       expect(stale[0]!.matchVersion).toBeGreaterThan(p.matchVersion);
-      await repo.upsertMatches([
+      await save([
         row(p, j, {
           eligibilityVersion: 1,
           profileVersion: stale[0]!.matchVersion,
@@ -1013,7 +1111,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       await sql`UPDATE job_matches SET "eligibilityVersion" = NULL`;
       await sql`UPDATE users SET "eligibilityVersion" = 3`;
       expect(await repo.listStaleJobs(10)).toEqual([]);
@@ -1023,7 +1121,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       await sql`UPDATE job_matches SET "profileVersion" = NULL`;
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
     });
@@ -1033,7 +1131,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       await setMatchVersion(p.id, 3);
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row({ ...p, matchVersion: 3 }, j)]);
+      await save([row({ ...p, matchVersion: 3 }, j)]);
       expect(await matchRow(p.id, j.id)).toMatchObject({ profileVersion: 3 });
     });
 
@@ -1042,7 +1140,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const other = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j), row(other, j)]);
+      await save([row(p, j), row(other, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
       await setMatchVersion(p.id, p.matchVersion + 1);
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
@@ -1060,7 +1158,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await facts(j);
-      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      await save([row(p, j, { outcome: 'rejected' })]);
       const before = await matchRow(p.id, j.id);
       await setMatchVersion(p.id, p.matchVersion + 1);
       const [edited] = await repo.listPublishedProfiles({
@@ -1070,9 +1168,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           extractionId: j.extractionId,
         },
       });
-      await repo.upsertMatches([
-        row({ ...p, matchVersion: edited!.matchVersion }, j),
-      ]);
+      await save([row({ ...p, matchVersion: edited!.matchVersion }, j)]);
       const after = await matchRow(p.id, j.id);
       expect(after).toMatchObject({
         outcome: 'qualified',
@@ -1098,7 +1194,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     it('stores and reads back a review with its rule and field', async () => {
       const p = await profile();
       const j = await job();
-      await repo.upsertMatches([
+      await save([
         row(p, j, {
           outcome: 'review',
           review: { rule: 'location', field: 'openings' },
@@ -1116,7 +1212,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         reviewField: 'openings',
       });
       // A later qualified decision clears them.
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       expect(await matchRow(p.id, j.id)).toMatchObject({
         outcome: 'qualified',
         reviewRule: null,
@@ -1128,7 +1224,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       const other = await profile();
-      await repo.upsertMatches([
+      await save([
         row(p, j, { locationTier: 3 }),
         row(other, j, { locationTier: null }),
       ]);
@@ -1138,10 +1234,10 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
       const stored = await repo.matchesForJob(j.id);
       expect(stored.map((m) => m.locationTier).sort()).toEqual([3, null]);
-      await repo.upsertMatches([row(p, j, { locationTier: 2 })]);
+      await save([row(p, j, { locationTier: 2 })]);
       expect(await matchRow(p.id, j.id)).toMatchObject({ locationTier: 2 });
       await expect(
-        repo.upsertMatches([row(p, j, { locationTier: 5 as unknown as 1 })]),
+        save([row(p, j, { locationTier: 5 as unknown as 1 })]),
       ).rejects.toThrow();
     });
 
@@ -1149,7 +1245,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       const other = await profile();
-      await repo.upsertMatches([
+      await save([
         row(p, j, { locationTier: 2, locationRank: 1 }),
         row(other, j, { locationTier: 2, locationRank: null }),
       ]);
@@ -1159,12 +1255,10 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       });
       const stored = await repo.matchesForJob(j.id);
       expect(stored.map((m) => m.locationRank).sort()).toEqual([1, null]);
-      await repo.upsertMatches([
-        row(p, j, { locationTier: 2, locationRank: 2 }),
-      ]);
+      await save([row(p, j, { locationTier: 2, locationRank: 2 })]);
       expect(await matchRow(p.id, j.id)).toMatchObject({ locationRank: 2 });
       await expect(
-        repo.upsertMatches([row(p, j, { locationRank: 3 as unknown as 1 })]),
+        save([row(p, j, { locationRank: 3 as unknown as 1 })]),
       ).rejects.toThrow();
     });
 
@@ -1174,7 +1268,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const sources = [randomUUID(), randomUUID()];
       const postedAt = new Date('2026-12-16T08:00:00.000Z');
       const firstSeenAt = new Date('2026-12-16T09:00:00.000Z');
-      await repo.upsertMatches([
+      await save([
         row(p, j, {
           fitSources: sources,
           placePostedAt: postedAt,
@@ -1192,7 +1286,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         placeFirstSeenAt: firstSeenAt,
       });
       // A rematch changes them; one with no posted time stores null.
-      await repo.upsertMatches([
+      await save([
         row(p, j, {
           fitSources: sources.slice(1),
           placePostedAt: null,
@@ -1205,7 +1299,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         placeFirstSeenAt: postedAt,
       });
       // A rejection (the job's own times) clears them.
-      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      await save([row(p, j, { outcome: 'rejected' })]);
       expect(await matchRow(p.id, j.id)).toMatchObject({
         fitSources: null,
         placePostedAt: null,
@@ -1217,7 +1311,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       const other = await profile();
-      await repo.upsertMatches([
+      await save([
         row(p, j, { stackMissing: 1 }),
         row(other, j, { stackMissing: null }),
       ]);
@@ -1230,21 +1324,19 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(
         stored.find((m) => m.profileId === other.id)?.stackMissing,
       ).toBeNull();
-      await repo.upsertMatches([row(p, j, { stackMissing: 0 })]);
+      await save([row(p, j, { stackMissing: 0 })]);
       expect(await matchRow(p.id, j.id)).toMatchObject({ stackMissing: 0 });
-      await expect(
-        repo.upsertMatches([row(p, j, { stackMissing: -1 })]),
-      ).rejects.toThrow();
+      await expect(save([row(p, j, { stackMissing: -1 })])).rejects.toThrow();
     });
 
     it('refuses a review without its rule and field, and a rule on another outcome', async () => {
       const p = await profile();
       const j = await job();
       await expect(
-        repo.upsertMatches([row(p, j, { outcome: 'review', review: null })]),
+        save([row(p, j, { outcome: 'review', review: null })]),
       ).rejects.toThrow();
       await expect(
-        repo.upsertMatches([
+        save([
           row(p, j, {
             outcome: 'rejected',
             review: { rule: 'stack', field: 'techStack' },
@@ -1256,7 +1348,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     it('stores and reads back a decision', async () => {
       const p = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       const [stored] = await repo.matchesForJob(j.id);
       expect(stored).toMatchObject({
         profileId: p.id,
@@ -1284,7 +1376,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p1 = await profile();
       const p2 = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p1, j), row(p2, j)]);
+      await save([row(p1, j), row(p2, j)]);
       const rows = await repo.matchesForJob(j.id);
       expect(rows.map((r) => r.profileId)).toEqual([p1.id, p2.id].sort());
       expect(rows.find((r) => r.profileId === p1.id)?.stackMissing).toBeNull();
@@ -1293,17 +1385,17 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     it('keeps decidedAt for the same outcome and moves it on a change', async () => {
       const p = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      await save([row(p, j, { outcome: 'rejected' })]);
       const first = (await matchRow(p.id, j.id))!;
       await new Promise((r) => setTimeout(r, 20));
-      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      await save([row(p, j, { outcome: 'rejected' })]);
       const second = (await matchRow(p.id, j.id))!;
       expect(second.decidedAt).toEqual(first.decidedAt);
       expect(second.updatedAt.getTime()).toBeGreaterThan(
         first.updatedAt.getTime(),
       );
       await new Promise((r) => setTimeout(r, 20));
-      await repo.upsertMatches([row(p, j, { outcome: 'qualified' })]);
+      await save([row(p, j, { outcome: 'qualified' })]);
       const third = (await matchRow(p.id, j.id))!;
       expect(third.decidedAt.getTime()).toBeGreaterThan(
         first.decidedAt.getTime(),
@@ -1313,14 +1405,12 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     it('an unchanged outcome still records the new profileVersion and keeps decidedAt', async () => {
       const p = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      await save([row(p, j, { outcome: 'rejected' })]);
       const first = (await matchRow(p.id, j.id))!;
       await new Promise((r) => setTimeout(r, 20));
       const next = p.matchVersion + 1;
       await setMatchVersion(p.id, next);
-      await repo.upsertMatches([
-        row(p, j, { outcome: 'rejected', profileVersion: next }),
-      ]);
+      await save([row(p, j, { outcome: 'rejected', profileVersion: next })]);
       const second = (await matchRow(p.id, j.id))!;
       expect(second.profileVersion).toBe(next);
       expect(second.profileVersion).not.toBe(first.profileVersion);
@@ -1332,11 +1422,11 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     it('re-deciding an existing row keeps its id and createdAt', async () => {
       const p = await profile();
       const j = await job();
-      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
+      await save([row(p, j, { outcome: 'rejected' })]);
       const first = (await matchRow(p.id, j.id))!;
       await new Promise((r) => setTimeout(r, 20));
-      await repo.upsertMatches([row(p, j, { outcome: 'qualified' })]);
-      await repo.upsertMatches([row(p, j, { outcome: 'qualified' })]);
+      await save([row(p, j, { outcome: 'qualified' })]);
+      await save([row(p, j, { outcome: 'qualified' })]);
       const second = (await matchRow(p.id, j.id))!;
       expect(second.outcome).toBe('qualified');
       expect(second.id).toBe(first.id);
@@ -1347,7 +1437,11 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     });
 
     it('accepts an empty list', async () => {
-      expect(await repo.upsertMatches([])).toEqual({
+      const j = await job();
+      expect(
+        await repo.upsertMatches(j.id, [], await readInputs(j.id)),
+      ).toEqual({
+        status: 'saved',
         deliveryIds: [],
         emailIds: [],
       });
@@ -1376,7 +1470,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     it('a qualified upsert creates a delivery and returns its id', async () => {
       const { p, j } = await watched();
-      const { deliveryIds } = await repo.upsertMatches([row(p, j)]);
+      const { deliveryIds } = await save([row(p, j)]);
       const stored = await deliveries();
       expect(stored).toHaveLength(1);
       expect(deliveryIds).toEqual([stored[0]!.id]);
@@ -1390,19 +1484,15 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     it('a rejected upsert creates none', async () => {
       const { p, j } = await watched();
-      const out = await repo.upsertMatches([
-        row(p, j, { outcome: 'rejected' }),
-      ]);
+      const out = await save([row(p, j, { outcome: 'rejected' })]);
       expect(out).toEqual({ deliveryIds: [], emailIds: [] });
       expect(await deliveries()).toHaveLength(0);
     });
 
     it('re-upserting the same qualified row returns no ids', async () => {
       const { p, j } = await watched();
-      expect((await repo.upsertMatches([row(p, j)])).deliveryIds).toHaveLength(
-        1,
-      );
-      expect(await repo.upsertMatches([row(p, j)])).toEqual({
+      expect((await save([row(p, j)])).deliveryIds).toHaveLength(1);
+      expect(await save([row(p, j)])).toEqual({
         deliveryIds: [],
         emailIds: [],
       });
@@ -1411,14 +1501,14 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     it('rejected to qualified after a sent delivery returns no ids', async () => {
       const { p, j } = await watched();
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       await db.execute(
         db.raw.sql`UPDATE webhook_deliveries SET status = 'delivered'`
           .affectedCount()
           .build(),
       );
-      await repo.upsertMatches([row(p, j, { outcome: 'rejected' })]);
-      expect(await repo.upsertMatches([row(p, j)])).toEqual({
+      await save([row(p, j, { outcome: 'rejected' })]);
+      expect(await save([row(p, j)])).toEqual({
         deliveryIds: [],
         emailIds: [],
       });
@@ -1457,18 +1547,15 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         processingStatus: 'archived',
       });
 
-      expect(
-        await repo.upsertMatches([row(p, merged), row(p, archived)]),
-      ).toEqual({ deliveryIds: [], emailIds: [] });
+      expect(await save([row(p, merged), row(p, archived)])).toEqual({
+        deliveryIds: [],
+        emailIds: [],
+      });
       expect(await db.orm.public.JobMatch.all()).toEqual([]);
       expect(await db.orm.public.WebhookDelivery.all()).toEqual([]);
 
-      // In one batch with a job still matched, only that job is saved.
-      const out = await repo.upsertMatches([
-        row(p, merged),
-        row(p, kept),
-        row(p, archived),
-      ]);
+      // A job still matched is saved.
+      const out = await save([row(p, merged), row(p, kept), row(p, archived)]);
       expect(out.deliveryIds).toHaveLength(1);
       expect((await db.orm.public.JobMatch.all()).map((m) => m.jobId)).toEqual([
         kept.id,
@@ -1499,21 +1586,10 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         await deleteJobMatches(tx, [j.id]);
       });
       const mergePid = await held;
-      const saving = repo.upsertMatches([row(p, j)]);
+      const saving = save([row(p, j)]);
       try {
         // The matcher really waits for the merge: without its lock this times out.
-        await vi.waitFor(
-          async () => {
-            const waiting = await db.query(
-              db.raw.sql`SELECT pid FROM pg_stat_activity
-                WHERE ${mergePid}::int = ANY(pg_blocking_pids(pid))`
-                .returnsRow({ pid: 'pg/int4@1' })
-                .build(),
-            );
-            expect(waiting).toHaveLength(1);
-          },
-          { timeout: 3000, interval: 20 },
-        );
+        await waitsFor(mergePid);
       } finally {
         release();
         await merge;
@@ -1540,15 +1616,240 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           }),
       };
       const database = { db: losesOnce } as unknown as DatabaseService;
-      const { deliveryIds } = await new PrismaMatcherRepository(
-        database,
-        new PrismaRatesRepository({ db } as DatabaseService),
-      ).upsertMatches([row(p, j)]);
+      const { deliveryIds } = await save(
+        [row(p, j)],
+        new PrismaMatcherRepository(
+          database,
+          new PrismaRatesRepository({ db } as DatabaseService),
+        ),
+      );
 
       expect(tries).toBe(2);
       const stored = await db.orm.public.WebhookDelivery.all();
       expect(deliveryIds).toEqual(stored.map((d) => d.id));
       expect(stored).toHaveLength(1);
+    });
+  });
+
+  describe('upsertMatches on old inputs', () => {
+    /** The job decided `rejected` on its current inputs, and those inputs. */
+    async function decidedOnce(j: { id: string; extractionId: string }) {
+      const p = await profile();
+      await save([row(p, j, { outcome: 'rejected' })]);
+      return {
+        p,
+        read: await readInputs(j.id),
+        before: await matchRow(p.id, j.id),
+      };
+    }
+
+    it('a run that read the job before it changed', async () => {
+      const j = await job();
+      const { p, read, before } = await decidedOnce(j);
+      await sql`UPDATE normalized_jobs SET location = 'Paris, France'`;
+      expect(await repo.upsertMatches(j.id, [row(p, j)], read)).toEqual({
+        status: 'outdated',
+      });
+      expect(await matchRow(p.id, j.id)).toEqual(before);
+    });
+
+    it('a run that read an older extraction', async () => {
+      const j = await job();
+      const { p, read, before } = await decidedOnce(j);
+      await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
+        currentExtractionId: await extraction(j.id),
+      });
+      expect(await repo.upsertMatches(j.id, [row(p, j)], read)).toEqual({
+        status: 'outdated',
+      });
+      expect(await matchRow(p.id, j.id)).toEqual(before);
+    });
+
+    it('a run whose facts were built again since, with no input version raised', async () => {
+      const j = await job();
+      await facts(j, { factsHash: 'h1' });
+      const read = await readInputs(j.id);
+      // Another run reads a new city, builds other facts and saves its decision.
+      const p = await profile();
+      await facts(j, { factsHash: 'h2' });
+      await save([row(p, j, { factsHash: 'h2', outcome: 'rejected' })]);
+      const before = await matchRow(p.id, j.id);
+      expect(await readInputs(j.id)).toEqual({ ...read, factsHash: 'h2' });
+      expect(
+        await repo.upsertMatches(j.id, [row(p, j, { factsHash: 'h1' })], read),
+      ).toEqual({ status: 'outdated' });
+      expect(await matchRow(p.id, j.id)).toEqual(before);
+    });
+
+    it('a run whose facts are gone', async () => {
+      const j = await job();
+      const { p, read, before } = await decidedOnce(j);
+      await sql`DELETE FROM job_facts`;
+      expect(await repo.upsertMatches(j.id, [row(p, j)], read)).toEqual({
+        status: 'outdated',
+      });
+      expect(await matchRow(p.id, j.id)).toEqual(before);
+    });
+
+    it('a run whose facts are still the stored ones saves', async () => {
+      const j = await job();
+      const { p, read } = await decidedOnce(j);
+      // Built again with the same result: only the hash counts.
+      await facts(j);
+      expect(await repo.upsertMatches(j.id, [row(p, j)], read)).toMatchObject({
+        status: 'saved',
+      });
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        outcome: 'qualified',
+      });
+    });
+
+    it("a role run that read the post's old verdict", async () => {
+      const r = await roleJob();
+      const { p, read, before } = await decidedOnce(r);
+      await db.orm.public.NormalizedJob.where({ id: r.postJobId }).updateAll({
+        currentExtractionId: await extraction(r.postJobId),
+      });
+      expect(await repo.upsertMatches(r.id, [row(p, r)], read)).toEqual({
+        status: 'outdated',
+      });
+      expect(await matchRow(p.id, r.id)).toEqual(before);
+    });
+
+    it("a role run that read the post's old authors", async () => {
+      const r = await roleJob();
+      const { p, read, before } = await decidedOnce(r);
+      await db.orm.public.NormalizedJob.where({ id: r.postJobId }).updateAll({
+        postSources: { sources: TWO_SOURCES.sources.slice(0, 1) } as never,
+      });
+      expect(await repo.upsertMatches(r.id, [row(p, r)], read)).toEqual({
+        status: 'outdated',
+      });
+      expect(await matchRow(p.id, r.id)).toEqual(before);
+    });
+
+    it("a role run that waits for the post's new verdict to commit", async () => {
+      const r = await roleJob();
+      const { p, read, before } = await decidedOnce(r);
+      const verdict = await extraction(r.postJobId);
+      let markHeld!: (pid: number) => void;
+      const held = new Promise<number>((resolve) => (markHeld = resolve));
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+
+      const change = db.transaction(async (tx) => {
+        await tx.orm.public.NormalizedJob.where({ id: r.postJobId }).updateAll({
+          currentExtractionId: verdict,
+        });
+        const [backend] = await tx.query(
+          tx.raw.sql`SELECT pg_backend_pid() AS pid`
+            .returnsRow({ pid: 'pg/int4@1' })
+            .build(),
+        );
+        markHeld(backend!.pid as number);
+        await released;
+      });
+      const pid = await held;
+      const saving = repo.upsertMatches(r.id, [row(p, r)], read);
+      try {
+        // Without the lock on the post the save does not wait, and this times out.
+        await waitsFor(pid);
+      } finally {
+        release();
+        await change;
+      }
+      expect(await saving).toEqual({ status: 'outdated' });
+      expect(await matchRow(p.id, r.id)).toEqual(before);
+    });
+
+    it('new like counts on the post do not refuse the save', async () => {
+      const r = await roleJob();
+      const { p, read } = await decidedOnce(r);
+      await db.orm.public.NormalizedJob.where({ id: r.postJobId }).updateAll({
+        // The same authors in another order too: only which keys they are counts.
+        postSources: {
+          sources: TWO_SOURCES.sources
+            .map((s) => ({ ...s, engagement: { likes: 12 } }))
+            .reverse(),
+        } as never,
+      });
+      expect(await repo.upsertMatches(r.id, [row(p, r)], read)).toMatchObject({
+        status: 'saved',
+      });
+      expect(await matchRow(p.id, r.id)).toMatchObject({
+        outcome: 'qualified',
+      });
+    });
+
+    it.each([
+      ['a run on an older profile version', 'profileVersion'],
+      ['a run on an older eligibility version', 'eligibilityVersion'],
+    ] as const)('%s', async (_name, version) => {
+      const p = await profile();
+      const other = await profile();
+      const j = await job();
+      const newer = row(p, j, { outcome: 'rejected' });
+      newer[version]! += 1;
+      await save([newer]);
+      const before = await matchRow(p.id, j.id);
+      // The other profile's row is fine, but the run is refused before any write.
+      expect(
+        await repo.upsertMatches(
+          j.id,
+          [row(other, j), row(p, j)],
+          await readInputs(j.id),
+        ),
+      ).toEqual({ status: 'outdated' });
+      expect(await matchRow(p.id, j.id)).toEqual(before);
+      expect(await matchRow(other.id, j.id)).toBeNull();
+    });
+
+    it('the older of two overlapping saves loses', async () => {
+      const p = await profile();
+      const j = await job();
+      let markHeld!: (pid: number) => void;
+      const held = new Promise<number>((resolve) => (markHeld = resolve));
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      // Writes its rows, then keeps the transaction open.
+      const holdsOpen = {
+        transaction: (fn: Parameters<DatabaseClient['transaction']>[0]) =>
+          db.transaction(async (tx) => {
+            const out = await fn(tx);
+            const [backend] = await tx.query(
+              tx.raw.sql`SELECT pg_backend_pid() AS pid`
+                .returnsRow({ pid: 'pg/int4@1' })
+                .build(),
+            );
+            markHeld(backend!.pid as number);
+            await released;
+            return out;
+          }),
+      };
+      const newer = save(
+        [row({ ...p, matchVersion: p.matchVersion + 1 }, j)],
+        new PrismaMatcherRepository(
+          { db: holdsOpen } as unknown as DatabaseService,
+          new PrismaRatesRepository({ db } as DatabaseService),
+        ),
+      );
+      const pid = await held;
+      const older = repo.upsertMatches(
+        j.id,
+        [row(p, j, { outcome: 'rejected' })],
+        await readInputs(j.id),
+      );
+      try {
+        await waitsFor(pid);
+      } finally {
+        release();
+        await newer;
+      }
+      expect(await older).toEqual({ status: 'outdated' });
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        outcome: 'qualified',
+        profileVersion: p.matchVersion + 1,
+      });
     });
   });
 
@@ -1613,16 +1914,14 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
 
     it('qualifying through the unseen Canada place drops the dismissal and notifies', async () => {
       const { p, j, canada } = await dismissedThenFolded('location');
-      const { deliveryIds } = await repo.upsertMatches([
-        row(p, j, fitting([canada])),
-      ]);
+      const { deliveryIds } = await save([row(p, j, fitting([canada]))]);
       expect(await decisionsOn(j.id)).toEqual([]);
       expect(deliveryIds).toHaveLength(1);
     });
 
     it('every place fitting (no fitSources) counts the unseen Canada place too', async () => {
       const { p, j } = await dismissedThenFolded('location');
-      await repo.upsertMatches([row(p, j)]);
+      await save([row(p, j)]);
       expect(await decisionsOn(j.id)).toEqual([]);
     });
 
@@ -1634,25 +1933,25 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           .affectedCount()
           .build(),
       );
-      await repo.upsertMatches([row(p, j, fitting([canada]))]);
+      await save([row(p, j, fitting([canada]))]);
       expect(await decisionsOn(j.id)).toHaveLength(1);
     });
 
     it('a dismissal for another reason stays', async () => {
       const { p, j, canada } = await dismissedThenFolded('salary');
-      await repo.upsertMatches([row(p, j, fitting([canada]))]);
+      await save([row(p, j, fitting([canada]))]);
       expect(await decisionsOn(j.id)).toHaveLength(1);
     });
 
     it('qualifying only through the Kenya place the user saw keeps it', async () => {
       const { p, j, kenya } = await dismissedThenFolded('location');
-      await repo.upsertMatches([row(p, j, fitting([kenya]))]);
+      await save([row(p, j, fitting([kenya]))]);
       expect(await decisionsOn(j.id)).toHaveLength(1);
     });
 
     it('a review keeps it', async () => {
       const { p, j, canada } = await dismissedThenFolded('location');
-      await repo.upsertMatches([
+      await save([
         row(p, j, {
           ...fitting([canada]),
           outcome: 'review',
@@ -1688,6 +1987,33 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     }
     const emailRows = () => db.orm.public.EmailSend.where({}).all();
 
+    const check = {
+      outcome: 'pass' as const,
+      jobValue: null,
+      profileValue: null,
+      reason: 'fits',
+      unsure: false,
+      unsureField: null,
+    };
+    /**
+     * Checks an automatic email accepts (email_send_fit): a location pass at tier 1 or 2, and
+     * a stack pass with every main technology covered.
+     */
+    const SEND_FIT: Partial<StoredMatch> = {
+      locationTier: 1,
+      checks: [
+        { ...check, rule: 'location', detail: { tier: 1 } },
+        {
+          ...check,
+          rule: 'stack',
+          detail: {
+            mains: [{ anyOf: ['python'], covered: true }],
+            requiredCovered: 1,
+          },
+        },
+      ] as unknown as StoredMatch['checks'],
+    };
+
     it('a qualified post role match gets its email row, and returns its id', async () => {
       const p = await profile({ postSearch: true });
       await connect(p.userId);
@@ -1697,7 +2023,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         firstSeenAt: new Date(),
         lastSeenAt: new Date(),
       });
-      const { emailIds } = await repo.upsertMatches([row(p, r)]);
+      const { emailIds } = await save([row(p, r, SEND_FIT)]);
       const rows = await emailRows();
       expect(rows).toHaveLength(1);
       expect(emailIds).toEqual([rows[0]!.id]);
@@ -1708,7 +2034,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         source: 'auto',
       });
       // The same decision again creates no second row.
-      expect((await repo.upsertMatches([row(p, r)])).emailIds).toEqual([]);
+      expect((await save([row(p, r, SEND_FIT)])).emailIds).toEqual([]);
       expect(await emailRows()).toHaveLength(1);
     });
 
@@ -1740,7 +2066,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       await connect(p.userId);
       const { emailed, plain } = await watchedRoles(p.userId);
-      await repo.upsertMatches([row(p, emailed), row(p, plain)]);
+      await save([row(p, emailed, SEND_FIT), row(p, plain, SEND_FIT)]);
       expect(await repo.matchesForJob(emailed.id)).toHaveLength(1);
       expect(await repo.matchesForJob(plain.id)).toHaveLength(1);
       expect(await emailRows()).toHaveLength(0);
@@ -1751,7 +2077,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile({ postSearch: true });
       await connect(p.userId);
       const { emailed, plain } = await watchedRoles(p.userId);
-      await repo.upsertMatches([row(p, emailed), row(p, plain)]);
+      await save([row(p, emailed, SEND_FIT), row(p, plain, SEND_FIT)]);
       expect((await emailRows()).map((e) => e.jobId)).toEqual([emailed.id]);
       expect((await roleDeliveries()).map((d) => d.jobId)).toEqual([plain.id]);
     });
@@ -1762,10 +2088,10 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const listing = await job();
       const rejected = await roleJob({ contactEmail: 'jobs@acme.test' });
       const noEmail = await roleJob();
-      const out = await repo.upsertMatches([
-        row(p, listing),
-        row(p, rejected, { outcome: 'rejected' }),
-        row(p, noEmail),
+      const out = await save([
+        row(p, listing, SEND_FIT),
+        row(p, rejected, { ...SEND_FIT, outcome: 'rejected' }),
+        row(p, noEmail, SEND_FIT),
       ]);
       expect(out.emailIds).toEqual([]);
       expect(await emailRows()).toHaveLength(0);
@@ -1777,7 +2103,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       const keep = await job();
-      await repo.upsertMatches([row(p, j), row(p, keep)]);
+      await save([row(p, j), row(p, keep)]);
       expect(await repo.deleteInactive()).toBe(0);
       await db.orm.public.NormalizedJob.where({ id: j.id }).updateAll({
         status: 'merged',
@@ -1807,8 +2133,11 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const role = await roleJob({ postedAt, verdictConfidence: 'unsure' });
       expect(await repo.loadCandidate(role.id)).toEqual({
         extractionId: role.extractionId,
+        inputVersion: 0,
         kind: 'post_role',
         post: {
+          postId: role.postJobId,
+          extractionId: (await readInputs(role.id)).post!.extractionId,
           verdictConfidence: 'unsure',
           authors: [
             { key: 'profile:jane-doe', name: 'Jane Doe' },
@@ -1853,9 +2182,9 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
           .map((p) => p.id)
           .sort(),
       ).toEqual([on.id, off.id].sort());
-      await repo.upsertMatches([row(on, role)]);
+      await save([row(on, role)]);
       expect(await repo.listStaleJobs(10)).toEqual([role.id]);
-      await repo.upsertMatches([row(off, role)]);
+      await save([row(off, role)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
 
@@ -1864,7 +2193,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const j = await job();
       await facts(j);
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
-      await repo.upsertMatches([row(off, j)]);
+      await save([row(off, j)]);
       expect(await repo.listStaleJobs(10)).toEqual([]);
     });
 
@@ -1874,7 +2203,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const kept = await roleJob();
       const archived = await roleJob();
       const listing = await job();
-      await repo.upsertMatches([
+      await save([
         row(on, kept),
         row(off, kept),
         row(on, archived),

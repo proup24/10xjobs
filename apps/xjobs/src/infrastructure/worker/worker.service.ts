@@ -81,6 +81,7 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
     else this.infrastructure.start(connection);
 
     await this.runtime.waitUntilReady();
+    if (this.role === 'match' || this.role === 'all') this.match.startReading();
   }
 
   private runsProcessor(): boolean {
@@ -109,10 +110,13 @@ export class WorkerService implements OnModuleInit, BeforeApplicationShutdown {
   /**
    * Drains before any module's shutdown hook closes the database or queues
    * that the jobs still in flight write to. Collection stops between segments
-   * first, so the drain fits in the container's stop grace period.
+   * first, so the drain fits in the container's stop grace period. The running
+   * match requests end meanwhile: waiting for them first would let the Redis
+   * workers take new jobs. The queues and the database they use close later,
+   * in `onApplicationShutdown`.
    */
   async beforeApplicationShutdown(): Promise<void> {
     this.collection.stop();
-    await this.runtime.close();
+    await Promise.all([this.match.stop(), this.runtime.close()]);
   }
 }
