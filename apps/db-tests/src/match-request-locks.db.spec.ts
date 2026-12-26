@@ -146,13 +146,19 @@ describe('blocking an author and saving skills at once', () => {
   });
 
   it('20 rounds of both at once', { timeout: 60_000 }, async () => {
+    let retries = 5;
     for (let round = 0; round < 20; ) {
       await clearLines();
       const errors = await Promise.all([block(), saveSkills()]);
       // Another spec may be altering a table right now (stack-skills does): that deadlock waits
       // for a whole table, never for a row, and says nothing about these two.
-      if (errors.some((e) => e && /waits for \w+ on relation/.test(e.details)))
+      if (
+        retries > 0 &&
+        errors.some((e) => e && /waits for \w+ on relation/.test(e.details))
+      ) {
+        retries--;
         continue;
+      }
       // A deadlock of the two would be error 40P01 on one of them.
       expect(errors).toEqual([null, null]);
       expect(await linesOf()).toEqual(['profile', 'searches']);

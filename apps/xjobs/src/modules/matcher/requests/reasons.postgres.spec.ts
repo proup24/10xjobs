@@ -45,6 +45,7 @@ interface Decision {
   outcome: string;
   /** The rules that failed. */
   failed: string[];
+  location: string;
   profileVersion: number;
   matcherVersion: number;
   /** Decided on everything as it is now. */
@@ -374,6 +375,8 @@ describe.skipIf(!url)('from a change to its new decision', () => {
       `SELECT m.outcome, m."profileVersion", m."matcherVersion",
           ARRAY(SELECT c->>'rule' FROM jsonb_array_elements(m.checks) c
             WHERE c->>'outcome' = 'fail') AS failed,
+          (SELECT c->>'outcome' FROM jsonb_array_elements(m.checks) c
+            WHERE c->>'rule' = 'location') AS location,
           m."profileVersion" = p."matchVersion"
             AND m."eligibilityVersion" = u."eligibilityVersion"
             AND m."matcherVersion" = ${MATCHER_VERSION}
@@ -424,7 +427,7 @@ describe.skipIf(!url)('from a change to its new decision', () => {
       })
     ).id;
 
-  const wiped = `TRUNCATE match_rules, match_requests, email_sends, gmail_connections, blocked_authors, work_authorizations, webhook_deliveries, webhooks, job_matches, job_fact_conflicts, job_facts, profile_query_search_builders, query_search_builder, profile_skills, profiles, job_extractions, normalized_job_sources, normalized_jobs, normalized_versions, raw_item_versions, raw_items, collection_batches, search_segment_runs, cities CASCADE`;
+  const wiped = `TRUNCATE match_rules, match_requests, email_sends, gmail_connections, blocked_authors, work_authorizations, webhook_deliveries, webhooks, job_matches, job_fact_conflicts, job_facts, profile_query_search_builders, query_search_builder, profile_skills, profiles, job_extractions, normalized_job_sources, normalized_jobs, normalized_versions, raw_item_versions, raw_items, collection_batches, search_segment_runs, cities, exchange_rates CASCADE`;
 
   beforeAll(async () => {
     const at = new URL(url!);
@@ -456,12 +459,16 @@ describe.skipIf(!url)('from a change to its new decision', () => {
     );
   }, 120_000);
   beforeEach(async () => {
-    await run([wiped]);
+    await run([
+      wiped,
+      // Without a rate the matcher keeps no context, and a stale one could not show.
+      `INSERT INTO exchange_rates (currency, "perUsd", "fetchedAt") VALUES ('USD', 1, now())`,
+    ]);
     service = createMatcher({ db } as DatabaseService, () => new Date());
     webhooks = { enqueue: vi.fn(async () => undefined) };
     emails = { enqueue: vi.fn(async () => undefined) };
   });
-  // The other specs start from an empty `match_rules` and from sending never switched on.
+  // The other specs start from no rates, an empty `match_rules` and from sending never switched on.
   afterAll(async () => {
     if (!db) return;
     await run([
@@ -693,13 +700,31 @@ describe.skipIf(!url)('from a change to its new decision', () => {
         { countryCode: 'DE', city: 'Leipzig', location: 'Leipzig' },
         onsite,
       );
+      const somewhere = await job(
+        { countryCode: 'DE', location: 'Germany' },
+        onsite,
+      );
       await settle();
       expect(await decision(jobId, p)).toMatchObject(qualified);
 
-      await vocab.upsertCities([{ name: 'LEIPZIG', countryCode: 'DE' }]);
+      const added = await vocab.upsertCities([
+        { name: 'LEIPZIG', countryCode: 'DE' },
+      ]);
 
       expect(await settle()).toEqual([`job ${jobId}`]);
       expect(await decision(jobId, p)).toMatchObject(rejectedBy('location'));
+
+      // A profile may only name an approved city. That it is in Germany is in the context the
+      // matcher keeps: with an old one, the job somewhere in Germany would be unknown.
+      const id = added.get('LEIPZIG|DE')!;
+      expect(await vocab.approveCity(id)).toMatchObject({ changed: true });
+      const there = await profile(onsiteIn({ kind: 'city', id }));
+      await settle();
+      for (const each of [jobId, somewhere])
+        expect(await decision(each, there)).toMatchObject({
+          ...qualified,
+          location: 'pass',
+        });
     });
   });
 
@@ -840,10 +865,20 @@ describe.skipIf(!url)('from a change to its new decision', () => {
     expect(emailsBefore).toMatchObject([{ jobId: mailed }]);
     expect(deliveriesBefore).toMatchObject([{ jobId: plain }]);
     expect(await lines()).toHaveLength(2);
+    const savedAt = async (jobId: string) => {
+      const [row] = await rows<{ at: string }>(
+        `SELECT "updatedAt" AS at FROM job_matches WHERE "jobId" = '${jobId}'`,
+      );
+      return Date.parse(row.at);
+    };
+    const saved = [await savedAt(mailed), await savedAt(plain)];
     await leasesRunOut();
 
     expect(await settle()).toHaveLength(2);
 
+    // Both were decided and saved again; if not, what follows would prove nothing.
+    expect(await savedAt(mailed)).toBeGreaterThan(saved[0]);
+    expect(await savedAt(plain)).toBeGreaterThan(saved[1]);
     expect(await sent()).toEqual(emailsBefore);
     expect(await delivered()).toEqual(deliveriesBefore);
     // Left to the sweeps of both queues, which take the stored rows.
