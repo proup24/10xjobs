@@ -23,7 +23,12 @@ const row = (jobId: string): StoredMatch =>
     placeFirstSeenAt: null,
   }) as StoredMatch;
 
-const read = { inputVersion: 0, extractionId: 'e', post: null };
+const read = {
+  inputVersion: 0,
+  extractionId: 'e',
+  factsHash: 'h',
+  post: null,
+};
 const save = (repo: MemoryMatcherRepository, r: StoredMatch) =>
   repo.upsertMatches(r.jobId, [r], read);
 
@@ -57,6 +62,7 @@ describe('MemoryMatcherRepository.upsertMatches', () => {
       places: null,
     };
     repo.candidates.set('j', candidate);
+    repo.factsHashes.set('j', 'h');
     const versioned = { ...row('j'), profileVersion: 2, eligibilityVersion: 1 };
     expect((await save(repo, versioned)).status).toBe('saved');
     const outdated = { status: 'outdated' };
@@ -66,6 +72,11 @@ describe('MemoryMatcherRepository.upsertMatches', () => {
     expect(await save(repo, { ...versioned, eligibilityVersion: 0 })).toEqual(
       outdated,
     );
+    repo.factsHashes.set('j', 'h2');
+    expect(await save(repo, versioned)).toEqual(outdated);
+    repo.factsHashes.delete('j');
+    expect(await save(repo, versioned)).toEqual(outdated);
+    repo.factsHashes.set('j', 'h');
     repo.candidates.set('j', { ...candidate, inputVersion: 1 });
     expect(await save(repo, versioned)).toEqual(outdated);
     expect(repo.rows).toHaveLength(1);

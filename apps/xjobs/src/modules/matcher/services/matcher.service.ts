@@ -122,6 +122,7 @@ export class MatcherService {
     const saved = await this.repo.upsertMatches(jobId, rows, {
       inputVersion: built.inputVersion,
       extractionId: built.extractionId,
+      factsHash: built.factsHash,
       post: candidate.post && {
         postId: candidate.post.postId,
         extractionId: candidate.post.extractionId,

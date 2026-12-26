@@ -196,6 +196,13 @@ After the deploy that brought this in, a `sweep` job left in Redis may log one l
 3. The image must still exist in GHCR; that is what gets pulled. The server keeps only two engine images on its disk: the running one and the one it replaced. Every deploy removes the rest, before the pull and again after the rollout.
 4. A dispatch with no `image_tag` builds and deploys `main`'s HEAD.
 5. A manual dispatch always deploys, even an older commit. That is what makes it a rollback.
+6. `match_rules` does not see a rollback to an image from before the match requests worker, or to any older image with `MATCH_SWEEP_FALLBACK=1`. After going forward again, run this in the database, as its owner:
+
+   ```sql
+   SELECT request_match('all', NULL, 'retry', 0, false);
+   ```
+
+   Without it, the hourly check has to find the out-of-date jobs, and records itself as not clean.
 
 ## 10. Add or remove a person
 

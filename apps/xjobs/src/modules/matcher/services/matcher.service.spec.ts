@@ -111,6 +111,13 @@ function setup(
     descriptionText: null,
     listing: listing(),
   });
+  // The matcher's repository reads the facts the facts' repository stored.
+  const saveFacts = factsRepo.save.bind(factsRepo);
+  factsRepo.save = async (row) => {
+    const saved = await saveFacts(row);
+    if (saved) repo.factsHashes.set(row.jobId, row.factsHash);
+    return saved;
+  };
   const vocabulary = new StubVocabulary();
   const facts = new FactsService(factsRepo, vocabulary, () => NOW);
   let now = START;
@@ -199,6 +206,19 @@ describe('MatcherService', () => {
       expect(repo.upserts).toHaveLength(1);
     });
 
+    it('starts again, facts included, when another run stored other facts', async () => {
+      const { repo, factsRepo, service } = setup();
+      const { listPublishedProfiles } = repo;
+      vi.spyOn(repo, 'listPublishedProfiles').mockImplementationOnce((opts) => {
+        repo.factsHashes.set('job-1', 'other');
+        return listPublishedProfiles.call(repo, opts);
+      });
+      expect(await service.matchJob('job-1')).toMatchObject({ profiles: 2 });
+      expect(factsRepo.saves).toBe(2);
+      expect(repo.upserts).toHaveLength(2);
+      expect(repo.rows).toHaveLength(2);
+    });
+
     it('a job deleted during the run is not matchable', async () => {
       const { repo, factsRepo, service } = setup();
       vi.spyOn(factsRepo, 'save').mockImplementationOnce(() => {
@@ -211,7 +231,7 @@ describe('MatcherService', () => {
     });
 
     it('saves with the inputs it read, the author keys sorted', async () => {
-      const { repo, service } = setup();
+      const { repo, factsRepo, service } = setup();
       const upsert = vi.spyOn(repo, 'upsertMatches');
       repo.candidates.get('role-1')!.post!.authors = [
         { key: 'profile:sam-lee', name: 'Sam Lee' },
@@ -219,6 +239,7 @@ describe('MatcherService', () => {
       ];
       await service.matchJob('role-1');
       await service.matchJob('job-1');
+      const hashOf = (jobId: string) => factsRepo.rows.get(jobId)!.factsHash;
       expect(upsert.mock.calls.map(([jobId, , read]) => [jobId, read])).toEqual(
         [
           [
@@ -226,6 +247,7 @@ describe('MatcherService', () => {
             {
               inputVersion: 0,
               extractionId: 'ext-r',
+              factsHash: hashOf('role-1'),
               post: {
                 postId: 'post-1',
                 extractionId: 'ext-p',
@@ -233,7 +255,15 @@ describe('MatcherService', () => {
               },
             },
           ],
-          ['job-1', { inputVersion: 0, extractionId: 'ext-1', post: null }],
+          [
+            'job-1',
+            {
+              inputVersion: 0,
+              extractionId: 'ext-1',
+              factsHash: hashOf('job-1'),
+              post: null,
+            },
+          ],
         ],
       );
     });

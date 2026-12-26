@@ -359,6 +359,9 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     );
   }
 
+  const storedFacts = (jobId: string) =>
+    db.orm.public.JobFacts.where({ jobId }).first();
+
   /** The job's inputs as they are now: what a run that starts now reads. */
   async function readInputs(jobId: string): Promise<DecisionInputs> {
     const j = await db.orm.public.NormalizedJob.where({ id: jobId }).first();
@@ -368,6 +371,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     return {
       inputVersion: j!.factsInputVersion,
       extractionId: j!.currentExtractionId!,
+      factsHash: (await storedFacts(jobId))?.factsHash ?? '',
       post: post && {
         postId: post.id,
         extractionId: post.currentExtractionId,
@@ -378,7 +382,10 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     };
   }
 
-  /** Saves rows decided on the inputs as they are now, one job after another. */
+  /**
+   * Saves rows decided on the inputs as they are now, one job after another. A job without
+   * facts gets some first, as a run builds them before it decides.
+   */
   async function save(
     rows: StoredMatch[],
     on: MatcherRepository = repo,
@@ -386,11 +393,11 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     const deliveryIds: string[] = [];
     const emailIds: string[] = [];
     for (const jobId of new Set(rows.map((r) => r.jobId))) {
-      const out = await on.upsertMatches(
-        jobId,
-        rows.filter((r) => r.jobId === jobId),
-        await readInputs(jobId),
-      );
+      const ofJob = rows.filter((r) => r.jobId === jobId);
+      const [{ extractionId, factsHash }] = ofJob;
+      if (!(await storedFacts(jobId)))
+        await facts({ id: jobId, extractionId }, { factsHash });
+      const out = await on.upsertMatches(jobId, ofJob, await readInputs(jobId));
       if (out.status !== 'saved') throw new Error(`job ${jobId}: outdated`);
       deliveryIds.push(...out.deliveryIds);
       emailIds.push(...out.emailIds);
@@ -952,7 +959,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
     });
 
     it.each([
-      ['are missing', async () => undefined],
+      ['are missing', async () => sql`DELETE FROM job_facts`],
       [
         'come from an older rule set',
         async (j: { id: string; extractionId: string }) =>
@@ -1023,6 +1030,7 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       const p = await profile();
       const j = await job();
       await save([row(p, j, { factsHash: 'open' })]);
+      await sql`DELETE FROM job_facts`;
       expect(await repo.listStaleJobs(10)).toEqual([j.id]);
       await facts(j, { factsHash: 'closed', closed: true });
       expect(await repo.listStaleJobs(10)).toEqual([]);
@@ -1655,6 +1663,45 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
         status: 'outdated',
       });
       expect(await matchRow(p.id, j.id)).toEqual(before);
+    });
+
+    it('a run whose facts were built again since, with no input version raised', async () => {
+      const j = await job();
+      await facts(j, { factsHash: 'h1' });
+      const read = await readInputs(j.id);
+      // Another run reads a new city, builds other facts and saves its decision.
+      const p = await profile();
+      await facts(j, { factsHash: 'h2' });
+      await save([row(p, j, { factsHash: 'h2', outcome: 'rejected' })]);
+      const before = await matchRow(p.id, j.id);
+      expect(await readInputs(j.id)).toEqual({ ...read, factsHash: 'h2' });
+      expect(
+        await repo.upsertMatches(j.id, [row(p, j, { factsHash: 'h1' })], read),
+      ).toEqual({ status: 'outdated' });
+      expect(await matchRow(p.id, j.id)).toEqual(before);
+    });
+
+    it('a run whose facts are gone', async () => {
+      const j = await job();
+      const { p, read, before } = await decidedOnce(j);
+      await sql`DELETE FROM job_facts`;
+      expect(await repo.upsertMatches(j.id, [row(p, j)], read)).toEqual({
+        status: 'outdated',
+      });
+      expect(await matchRow(p.id, j.id)).toEqual(before);
+    });
+
+    it('a run whose facts are still the stored ones saves', async () => {
+      const j = await job();
+      const { p, read } = await decidedOnce(j);
+      // Built again with the same result: only the hash counts.
+      await facts(j);
+      expect(await repo.upsertMatches(j.id, [row(p, j)], read)).toMatchObject({
+        status: 'saved',
+      });
+      expect(await matchRow(p.id, j.id)).toMatchObject({
+        outcome: 'qualified',
+      });
     });
 
     it("a role run that read the post's old verdict", async () => {

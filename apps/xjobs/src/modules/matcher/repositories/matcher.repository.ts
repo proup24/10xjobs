@@ -95,6 +95,8 @@ export interface DecisionInputs {
   inputVersion: number;
   /** The job's current extraction. */
   extractionId: string;
+  /** The hash of the facts the run built: a new city can change them with the version unchanged. */
+  factsHash: string;
   /** A role's post; null on a listing. `authorKeys` are sorted. */
   post: {
     postId: string;
@@ -549,6 +551,15 @@ export class PrismaMatcherRepository extends MatcherRepository {
       job.currentExtractionId !== read.extractionId
     )
       return 'outdated';
+    // Read once the job is locked, not in the statement that waits for the lock: that one would
+    // return the facts as they were before the wait.
+    const [facts] = await tx.query(
+      tx.raw
+        .sql`SELECT "factsHash" FROM job_facts WHERE "jobId" = ${jobId}::uuid`
+        .returnsRow({ factsHash: TEXT })
+        .build(),
+    );
+    if (facts?.factsHash !== read.factsHash) return 'outdated';
     if (!read.post) return 'current';
     const keys = sortedAuthorKeys(postAuthors(post?.postSources));
     return post &&

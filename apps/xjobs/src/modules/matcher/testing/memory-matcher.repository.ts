@@ -113,13 +113,14 @@ export class MemoryMatcherRepository extends MatcherRepository {
     });
   }
 
-  /** Whether `read` is what the job's candidate says now; a job with no candidate is not checked. */
+  /** Whether `read` is what the job's candidate and stored facts hash say now; a job with no candidate is not checked. */
   private isCurrent(jobId: string, read: DecisionInputs): boolean {
     const now = this.candidates.get(jobId);
     if (!now) return true;
     return (
       now.inputVersion === read.inputVersion &&
       now.extractionId === read.extractionId &&
+      this.factsHashes.get(jobId) === read.factsHash &&
       now.post?.extractionId === read.post?.extractionId &&
       sortedAuthorKeys(now.post?.authors ?? []).join() ===
         (read.post?.authorKeys ?? []).join()
