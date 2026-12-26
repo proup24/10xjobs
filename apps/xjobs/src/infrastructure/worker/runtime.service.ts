@@ -3,6 +3,7 @@ import { type Processor, Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { RedisConfig } from 'src/config';
 import { REDIS_SETTINGS } from 'src/infrastructure/redis/settings.module';
+import { describeError } from 'src/utils';
 
 const STARTUP_TIMEOUT_MS = 15000;
 
@@ -64,7 +65,7 @@ export class WorkerRuntimeService {
         );
         worker.on('failed', (job, error) =>
           this.logger.warn(
-            `Job ${job?.id ?? 'unknown'} on ${worker.name} failed: ${error.message}`,
+            `Job ${job?.id ?? 'unknown'} on ${worker.name} failed: ${describeError(error)}`,
           ),
         );
         await withTimeout(worker.waitUntilReady());

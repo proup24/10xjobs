@@ -10,7 +10,7 @@ type Handler = (job: { name: string; data: unknown }) => Promise<unknown>;
 /** Lets every pending promise go as far as it can. */
 const settle = () => new Promise((done) => setImmediate(done));
 
-/** Records the start order: rates, new rules, each worker started and the first claim. */
+/** Records the start order: rates, new rules, each worker started, ready and the first claim. */
 function setup(opts: {
   runSchedules: boolean;
   fallback?: boolean;
@@ -19,6 +19,8 @@ function setup(opts: {
   /** Lines the poller finds ready. */
   ready?: ClaimedRequest[];
   matchJob?: () => Promise<unknown>;
+  /** The Redis workers do not become ready. */
+  notReady?: boolean;
   /** The queue whose creation fails. */
   brokenQueue?: string;
 }) {
@@ -26,7 +28,10 @@ function setup(opts: {
   const handlers = new Map<string, { run: Handler; concurrency: number }>();
   const runtime = {
     connect: vi.fn(() => ({})),
-    waitUntilReady: vi.fn(async () => undefined),
+    waitUntilReady: vi.fn(async () => {
+      events.push('ready');
+      if (opts.notReady) throw new Error('redis down');
+    }),
     createQueue: vi.fn(async (name: string) => {
       if (name === opts.brokenQueue) throw new Error('redis down');
       return {
@@ -45,7 +50,7 @@ function setup(opts: {
       handlers.set(name, { run, concurrency });
     }),
     close: vi.fn(async () => {
-      events.push('close queues');
+      events.push('close runtime');
     }),
   };
   const rates = {
@@ -187,7 +192,7 @@ describe('who reads match_requests', () => {
 
   it('schedules on: reads the table and checks, without the sweep', async () => {
     const s = setup({ runSchedules: true });
-    await s.service.start({} as never);
+    await s.worker.onModuleInit();
     expect(s.schedulers()).toEqual([
       'remove match:sweep',
       'schedule match-check:stale',
@@ -218,7 +223,7 @@ describe('who reads match_requests', () => {
     ],
   ])('%s', async (_name, opts, sweep) => {
     const s = setup(opts);
-    await s.service.start({} as never);
+    await s.worker.onModuleInit();
     expect(s.schedulers()).toEqual([
       sweep,
       'remove match-check:stale',
@@ -234,21 +239,27 @@ describe('who reads match_requests', () => {
   });
 
   it('new rules are requested before the poller starts', async () => {
-    const { service, events } = setup({ runSchedules: true });
-    await service.start({} as never);
-    const order = ['hasRates', 'new rules', `start ${MATCH_QUEUE}`, 'claim'];
+    const { service, worker, events } = setup({ runSchedules: true });
+    await worker.onModuleInit();
+    const order = [
+      'hasRates',
+      'new rules',
+      `start ${MATCH_QUEUE}`,
+      'ready',
+      'claim',
+    ];
     expect(events.filter((e) => order.includes(e))).toEqual(order);
     await service.stop();
   });
 
   it('a failing rules request does not stop the worker', async () => {
-    const { service, events } = setup({
+    const { service, worker, events } = setup({
       runSchedules: true,
       requestNewRules: async () => {
         throw Object.assign(new Error('secret'), { code: 'ECONNREFUSED' });
       },
     });
-    await service.start({} as never);
+    await worker.onModuleInit();
     expect(error).toHaveBeenCalledWith(expect.stringContaining('ECONNREFUSED'));
     expect(events).toContain(`start ${MATCH_QUEUE}`);
     expect(events).toContain('claim');
@@ -256,11 +267,11 @@ describe('who reads match_requests', () => {
   });
 
   it('runs one check at a time and logs its result', async () => {
-    const { service, handlers, check } = setup({ runSchedules: true });
-    await service.start({} as never);
-    const worker = handlers.get(MATCH_CHECK_QUEUE)!;
-    expect(worker.concurrency).toBe(1);
-    await worker.run({ name: 'stale', data: {} });
+    const { service, worker, handlers, check } = setup({ runSchedules: true });
+    await worker.onModuleInit();
+    const checks = handlers.get(MATCH_CHECK_QUEUE)!;
+    expect(checks.concurrency).toBe(1);
+    await checks.run({ name: 'stale', data: {} });
     expect(check.run).toHaveBeenCalledWith('stale');
     expect(log).toHaveBeenCalledWith(
       'Match check: {"kind":"stale","clean":true,"counts":{"stale":0}}',
@@ -281,7 +292,7 @@ describe('shutdown', () => {
     claimedUntil: new Date(),
   } as ClaimedRequest;
 
-  it('stops the poller before the queues close', async () => {
+  it('waits for a running line, and closes the runtime meanwhile', async () => {
     let end!: (outcome: unknown) => void;
     const { worker, events, requests } = setup({
       runSchedules: true,
@@ -290,21 +301,25 @@ describe('shutdown', () => {
     });
     await worker.onModuleInit();
     await settle();
-    const closed = worker.beforeApplicationShutdown();
+    let done = false;
+    const closed = worker.beforeApplicationShutdown().then(() => {
+      done = true;
+    });
     await settle();
-    // The line still runs, and may put webhooks and emails in their queues.
-    expect(events).not.toContain('close queues');
+    // At once: the Redis workers must not take new jobs while the line runs.
+    expect(events).toContain('close runtime');
+    expect(done).toBe(false);
     const claims = requests.claim.mock.calls.length;
     end({ status: 'closed' });
     await closed;
-    expect(events.slice(-2)).toEqual(['finish', 'close queues']);
+    expect(events.at(-1)).toBe('finish');
     expect(requests.claim).toHaveBeenCalledTimes(claims);
   });
 
   it('closes when the match worker never started', async () => {
     const { worker, events } = setup({ runSchedules: true });
     await worker.beforeApplicationShutdown();
-    expect(events).toEqual(['close queues']);
+    expect(events).toEqual(['close runtime']);
   });
 
   it('closes when the start failed halfway, with nothing claimed', async () => {
@@ -314,7 +329,14 @@ describe('shutdown', () => {
     });
     await expect(worker.onModuleInit()).rejects.toThrow('redis down');
     await worker.beforeApplicationShutdown();
-    expect(events.at(-1)).toBe('close queues');
+    expect(events.at(-1)).toBe('close runtime');
+    expect(requests.claim).not.toHaveBeenCalled();
+  });
+
+  it('claims nothing when the workers do not become ready', async () => {
+    const { worker, requests } = setup({ runSchedules: true, notReady: true });
+    await expect(worker.onModuleInit()).rejects.toThrow('redis down');
+    await worker.beforeApplicationShutdown();
     expect(requests.claim).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 
 // The worker module validates the environment when it is imported.
 vi.hoisted(() => {
@@ -80,6 +80,10 @@ vi.mock(
 );
 
 import { Logger } from '@nestjs/common';
+import { DatabaseService } from 'src/database';
+import { EmailQueue } from 'src/infrastructure/jobs/steps/email';
+import { WebhookQueue } from 'src/infrastructure/jobs/steps/webhook';
+import { EmailWorkerService } from '../email.service';
 import { MATCH_SWEEP_FALLBACK } from '../scheduler';
 import { WorkerModule } from '../worker.module';
 import { WorkerService } from '../worker.service';
@@ -110,7 +114,8 @@ const inactiveSchedulers = [
 
 const requests = {
   requestNewRules: vi.fn(async () => 'current'),
-  claim: vi.fn(async () => null),
+  claim: vi.fn(async (): Promise<unknown> => null),
+  expand: vi.fn(async () => 0),
 };
 
 beforeEach(() => {
@@ -126,7 +131,9 @@ afterAll(() => {
   delete process.env.WORKER_ROLE;
 });
 
-async function startAll(opts: { fallback?: boolean } = {}) {
+async function startAll(
+  opts: { fallback?: boolean; before?: (module: TestingModule) => void } = {},
+) {
   const builder = Test.createTestingModule({ imports: [WorkerModule] })
     .overrideProvider(StorageService)
     .useValue(new MemoryStorageService())
@@ -136,6 +143,7 @@ async function startAll(opts: { fallback?: boolean } = {}) {
   if (opts.fallback)
     builder.overrideProvider(MATCH_SWEEP_FALLBACK).useValue(true);
   const module = await builder.compile();
+  opts.before?.(module);
   const service = module.get(WorkerService);
   await service.onModuleInit();
   return { module, service };
@@ -219,4 +227,42 @@ it('brings the sweep back with the fallback, and reads no match request', async 
   } finally {
     await module.close();
   }
+});
+
+it('claims no line when a worker that starts after the matcher fails', async () => {
+  let module!: TestingModule;
+  await expect(
+    startAll({
+      before: (built) => {
+        module = built;
+        vi.spyOn(built.get(EmailWorkerService), 'start').mockRejectedValue(
+          new Error('redis down'),
+        );
+      },
+    }),
+  ).rejects.toThrow('redis down');
+  expect(created.workers).toContain('match');
+  await module.close();
+  expect(requests.claim).not.toHaveBeenCalled();
+});
+
+it('closes the producer queues and the database only after a running line ends', async () => {
+  let end!: (lines: number) => void;
+  requests.claim.mockResolvedValueOnce({ id: 'l1', kind: 'all' });
+  requests.expand.mockReturnValueOnce(new Promise((done) => (end = done)));
+  const { module } = await startAll();
+  await vi.waitFor(() => expect(requests.expand).toHaveBeenCalled());
+  const late = [WebhookQueue, EmailQueue, DatabaseService].map((token) =>
+    vi.spyOn(
+      module.get<{ onApplicationShutdown(): Promise<void> }>(token),
+      'onApplicationShutdown',
+    ),
+  );
+  const closed = module.close();
+  await vi.waitFor(() => expect(created.closedWorkers).toEqual(allWorkers));
+  await new Promise((done) => setImmediate(done));
+  for (const close of late) expect(close).not.toHaveBeenCalled();
+  end(0);
+  await closed;
+  for (const close of late) expect(close).toHaveBeenCalledTimes(1);
 });

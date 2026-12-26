@@ -53,7 +53,7 @@ export class MatchWorkerService {
   private readonly logger = new Logger(MatchWorkerService.name);
   /** Only an engine that reads `match_requests` claims, deletes or adds lines on its own. */
   private readonly readsRequests: boolean;
-  /** Made here, started last: `stop` then works however far the start came. */
+  /** Made here, so `stop` works however far the start came. */
   private readonly poller: MatchRequestsPoller;
 
   constructor(
@@ -164,9 +164,15 @@ export class MatchWorkerService {
       1,
       connection,
     );
-    // Last: a start that fails before this leaves no line claimed.
-    if (this.readsRequests) this.poller.start();
     this.logger.log(`Matching jobs; ${this.mode()}`);
+  }
+
+  /**
+   * Starts claiming lines, when this engine reads them. Called once every worker is ready: a
+   * start that fails ends the process, and each line claimed by then would lose an attempt.
+   */
+  startReading(): void {
+    if (this.readsRequests) this.poller.start();
   }
 
   /** Claims no more lines, and resolves when the running ones end (at most a lease). */
