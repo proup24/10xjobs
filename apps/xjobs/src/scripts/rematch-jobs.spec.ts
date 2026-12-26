@@ -61,9 +61,9 @@ describe('parseRematchArgs', () => {
 });
 
 describe('rematch', () => {
-  it('writes the lines before the messages', async () => {
+  it('writes and logs the lines before the messages', async () => {
     const calls: unknown[] = [];
-    const lines = await rematch(['a', 'b', 'gone'], {
+    await rematch(['a', 'b', 'gone'], {
       requests: {
         requestJobs: async (jobIds, opts) => {
           // Slow, so a message sent without waiting would come first.
@@ -77,17 +77,19 @@ describe('rematch', () => {
           calls.push(['message', jobId, opts]);
         },
       },
+      log: (message) => calls.push(message),
     });
-    expect(lines).toBe(2);
     expect(calls).toEqual([
       [
         'lines',
         ['a', 'b', 'gone'],
         { reason: 'rematch', force: true, priority: 1 },
       ],
+      expect.stringMatching(/^Wrote 2 match requests/),
       ['message', 'a', { force: true }],
       ['message', 'b', { force: true }],
       ['message', 'gone', { force: true }],
+      'Enqueued 3 jobs',
     ]);
   });
 
@@ -97,6 +99,7 @@ describe('rematch', () => {
       rematch(['a'], {
         requests: { requestJobs: () => Promise.reject(new Error('down')) },
         queue: { enqueue },
+        log: vi.fn(),
       }),
     ).rejects.toThrow('down');
     expect(enqueue).not.toHaveBeenCalled();

@@ -244,7 +244,7 @@ A failed line is not asked for again by a check. Each run is a row of `match_che
 
 - `new_city` and `rates` differences count as clean. A `new_city` difference is a job whose facts name a city first seen after they were saved. For a listing whose `city` column names that city, the new city should have asked for it: a rising `new_city` count for such listings means that request is broken. A city named only in `places` or location text is expected here.
 - Two short false alarms are possible: facts saved while a city is being added, and an old role line in the seconds after its post finishes processing (it shows as waiting).
-- Lines that waited before the worker began to read the table (at the first start, or after the fallback is removed) are old, so a check in that time reports them as waiting. Read the next one.
+- Lines that waited before the worker began to read the table (at the first start, after the fallback is removed, or after the worker was stopped) are old, so a check in that time reports them as waiting. Read the next one.
 - A failed `all` line explains everything, so nothing is listed as stale while it is there. `db:rematch -- --all` does its work but leaves the line; a new version or `request_match` (above) asks for it again.
 
 ## The `job_matches` table

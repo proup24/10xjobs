@@ -35,22 +35,27 @@ import { parseRematchArgs, REMATCH_USAGE } from './rematch-args';
 
 /**
  * Writes a forced line for every job that exists, then sends the messages: a job whose message
- * is lost still has its line. Returns how many lines.
+ * is lost still has its line. The lines are logged before the messages, which wait forever when
+ * Redis is unreachable.
  */
 export async function rematch(
   jobIds: string[],
   deps: {
     requests: Pick<MatchRequestsRepository, 'requestJobs'>;
     queue: Pick<MatchQueue, 'enqueue'>;
+    log: (message: string) => void;
   },
-): Promise<number> {
+): Promise<void> {
   const lines = await deps.requests.requestJobs(jobIds, {
     reason: 'rematch',
     force: true,
     priority: AFTER_FRESH,
   });
+  deps.log(
+    `Wrote ${lines} match requests: the engine that reads the table runs them. Sending ${jobIds.length} Redis messages (without Redis this waits; Ctrl-C is safe)`,
+  );
   for (const jobId of jobIds) await deps.queue.enqueue(jobId, { force: true });
-  return lines;
+  deps.log(`Enqueued ${jobIds.length} jobs`);
 }
 
 /** Loads the env files; throws on a remote database without the shell's opt-in. */
@@ -95,13 +100,11 @@ async function main(): Promise<void> {
         : 'days' in selector
           ? await repo.listMatchableJobs(selector.days)
           : selector.jobIds;
-    const lines = await rematch(jobIds, {
+    await rematch(jobIds, {
       requests: new PrismaMatchRequestsRepository({ db } as DatabaseService),
       queue,
+      log: (message) => logger.log(message),
     });
-    logger.log(
-      `Wrote ${lines} match requests and enqueued ${jobIds.length} jobs`,
-    );
   } finally {
     await queue.onApplicationShutdown();
     await db.close();

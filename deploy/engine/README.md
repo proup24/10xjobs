@@ -184,7 +184,7 @@ The match worker takes its work from the `match_requests` table: database trigge
 **Fallback.** If something is wrong, set `MATCH_SWEEP_FALLBACK=1` in `.env`, then `$C up -d worker` (`$C restart worker` does not reread `.env`). Check the start line: `Matching jobs; sweeping every 60s, match requests not read (MATCH_SWEEP_FALLBACK)`.
 
 - Stops: reading the table, the scheduled checks, and asking for new rules.
-- Keeps going: collecting, processing and matching new jobs, and the triggers. Lines collect, at most one per target, and run when the setting is removed (then `$C up -d worker`).
+- Keeps going: collecting, processing and matching new jobs, and the triggers. Lines collect, at most one per target, and run when the setting is removed (then `$C up -d worker`). To remove it, delete the line or set it to `0`: an empty `MATCH_SWEEP_FALLBACK=` stops the worker from starting.
 - `db:match-check` run during a fallback counts every line that has waited 15 minutes, so it is not clean for that reason alone.
 
 After the deploy that brought this in, a `sweep` job left in Redis may log one last `Match sweep`.
