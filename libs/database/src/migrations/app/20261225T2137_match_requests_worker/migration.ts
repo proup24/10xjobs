@@ -15,12 +15,18 @@ import {
   sql,
 } from '@prisma/orm-postgres/migration';
 
-// The match worker moves from the sweep to `match_requests`. After the planned operations, one raw
-// operation:
+// The match worker moves from the sweep to `match_requests`. First a lock (see lockJobs). After the
+// planned operations, one raw operation:
 // - request_match also sets "position": a line asked for again goes to the front.
 // - match_requests is a small table with constant updates and deletes, so vacuum and analyze run
 //   after a fixed number of changes, not a share of its rows.
 // - A one-time fix: listings in a city added in the last 7 days get new facts.
+
+// Engine writes lock a job first and `match_requests` second, through the triggers. Everything here
+// runs in one transaction, so it takes the jobs first too, or it could deadlock with a running
+// write. EXCLUSIVE, because the city fix at the end also waits for rows locked by SELECT FOR UPDATE.
+// Plain reads go on.
+const lockJobs = `LOCK TABLE public.normalized_jobs IN EXCLUSIVE MODE;`;
 
 // Asking again resets a failed line. "claimedUntil" is left alone, so a running claim is not
 // taken over.
@@ -82,6 +88,22 @@ export default class M extends Migration<Start, End> {
 
   override get operations() {
     return [
+      rawSql({
+        id: 'lock.match_requests_worker_jobs',
+        label: 'Lock normalized_jobs before match_requests',
+        operationClass: 'data',
+        target: {
+          id: 'postgres',
+          details: {
+            schema: 'public',
+            objectType: 'table',
+            name: 'normalized_jobs',
+          },
+        },
+        precheck: [],
+        execute: [{ description: 'lock normalized_jobs', sql: lockJobs }],
+        postcheck: [],
+      }),
       this.dropIndex({
         schema: 'public',
         table: 'match_requests',

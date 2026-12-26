@@ -1,5 +1,26 @@
 [
   {
+    "id": "lock.match_requests_worker_jobs",
+    "label": "Lock normalized_jobs before match_requests",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "normalized_jobs"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "lock normalized_jobs",
+        "sql": "LOCK TABLE public.normalized_jobs IN EXCLUSIVE MODE;"
+      }
+    ],
+    "postcheck": []
+  },
+  {
     "id": "dropIndex.match_requests.match_requests_queue_1769ca81",
     "label": "Drop index \"match_requests_queue_1769ca81\"",
     "operationClass": "widening",
