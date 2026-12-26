@@ -13,11 +13,13 @@ is down, runs fail, the daily budget is spent, or Claude's limit or token stops 
 
 **Requirements.**
 
-- A Discord message says what stopped, since when, and the likely reason.
+- A Discord message says what stopped, collection or processing, and since when.
 - It still works when the engine itself is down.
 - A channel that is not scheduled to run now is not reported.
+- Processing counts as stopped only while jobs are waiting.
 - The webhook URL is a secret and is never logged.
 
-**Non-goals.** Restarting anything. A status page. Alerts for users.
+**Non-goals.** Saying why it stopped. A message when it works again. Remembering what was already
+sent: a repeat while it is still stopped is fine. Restarting anything. Alerts for users.
 
 **Open questions.** Where does the check run? How late is too late, per channel?
