@@ -17,6 +17,10 @@ export interface Difference {
   fields: string[];
 }
 
+/** The rates or new cities explain it: the stored value was right when it was saved. */
+export const isExpected = ({ kind }: Difference): boolean =>
+  kind === 'rates' || kind === 'new_city';
+
 /** What is stored for a job that is in the matched set and up to date. */
 export interface StoredJob {
   factsHash: string;

@@ -356,6 +356,35 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
       });
     });
 
+    it('is quiet for every job and searches with a failed all line, and reports the line once', async () => {
+      const { p, jobId } = await decided();
+      const archived = await job();
+      await engine().matchJob(archived);
+      await settle();
+      await changeUnseen(jobId);
+      await run(
+        [
+          `UPDATE normalized_jobs SET "processingStatus" = 'archived' WHERE id = '${archived}'`,
+          `UPDATE profiles SET "searchesVersion" = NULL`,
+        ],
+        true,
+      );
+      const unexplained = await check.run({ recompute: 0 });
+      expect(unexplained.stale).toHaveLength(2);
+      expect(unexplained.searchesBehind).toEqual([p.id]);
+
+      await request('all', null);
+      await failLines();
+      const report = await check.run({ recompute: 0 });
+      expect(report).toMatchObject({
+        stale: [],
+        searchesBehind: [],
+        failed: [{ kind: 'all', target: 'all', lastError: 'boom' }],
+        waiting: [],
+      });
+      expect(isClean(report)).toBe(false);
+    });
+
     it('is quiet for a change in the last 5 minutes', async () => {
       const { jobId } = await decided();
       await changeUnseen(jobId);
@@ -673,36 +702,6 @@ describe.skipIf(!url)('match check in PostgreSQL', () => {
           { jobId, profileId: null, kind: 'facts', fields: ['factsHash'] },
         ]);
         expect(isClean(report)).toBe(false);
-      });
-
-      it('the decision leaves the city out too, not only the facts', async () => {
-        const { p, jobId } = await decidedInBerlin();
-        const before = new Date();
-        const id = await addBerlin(`now() + interval '1 second'`);
-        // On site in Germany, for a profile that wants Berlin: only the city list says that
-        // Berlin is in Germany.
-        const onsite = {
-          arrangements: ['onsite'],
-          places: [{ kind: 'country', code: 'DE' }],
-          scope: { kind: 'unstated', places: [], quote: '' },
-        };
-        await run([
-          `UPDATE cities SET status = 'approved', "approvedAt" = now()`,
-          `UPDATE job_extractions SET data = jsonb_set(data, '{openings,0}', data #> '{openings,0}' || '${JSON.stringify(onsite)}'::jsonb)`,
-          `UPDATE profiles SET locations = '{"remote":[],"hybrid":[],"onsite":[{"kind":"city","id":"${id}"}]}' WHERE id = '${p.id}'`,
-        ]);
-        const location = async (citiesSeenBy?: Date) => {
-          const matcher = createMatcher(
-            { db } as DatabaseService,
-            () => new Date(),
-            citiesSeenBy,
-          );
-          const fresh = await matcher.preview(jobId);
-          return fresh?.rows[0].checks.find((c) => c.rule === 'location')
-            ?.outcome;
-        };
-        expect(await location()).toBe('pass');
-        expect(await location(before)).toBe('unknown');
       });
     });
 

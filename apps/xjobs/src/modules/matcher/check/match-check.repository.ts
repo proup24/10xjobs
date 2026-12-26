@@ -86,7 +86,9 @@ const graceStart = (raw: Raw) =>
 
 /**
  * The job `j` did not change lately, and no line explains it. A failed line does: it is
- * reported itself, and asking for the job again would only make it fail again.
+ * reported itself, and asking for the job again would only make it fail again. An `all` line,
+ * open or failed, explains every job, and in `listSearchesBehind` every profile's searches. A
+ * failed one hides them all until it is asked for again, but the check is not clean meanwhile.
  */
 const UNEXPLAINED = (raw: Raw) =>
   raw.sql`(j."updatedAt" < ${graceStart(raw)} AND NOT EXISTS (

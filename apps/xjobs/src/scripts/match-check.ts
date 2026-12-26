@@ -23,6 +23,7 @@ import { Logger } from '@nestjs/common';
 import { assertLocalDatabase, captureRemoteOptIn } from '@xjobs/database/env';
 import { loadDatabaseEnvironment, toDatabaseConfig } from 'src/config';
 import { createDatabaseClient } from 'src/database';
+import { isExpected } from 'src/modules/matcher/check/compare';
 import {
   comparedNothing,
   isClean,
@@ -39,9 +40,7 @@ export function formatReport(report: CheckReport): string[] {
   const { stale, searchesBehind, failed, waiting } = report;
   const rates = report.differences.filter((d) => d.kind === 'rates');
   const newCities = report.differences.filter((d) => d.kind === 'new_city');
-  const differences = report.differences.filter(
-    (d) => d.kind !== 'rates' && d.kind !== 'new_city',
-  );
+  const differences = report.differences.filter((d) => !isExpected(d));
   const at = (d: { jobId: string; profileId: string | null }) =>
     `job=${d.jobId}${d.profileId === null ? '' : ` profile=${d.profileId}`}`;
   const sections = [

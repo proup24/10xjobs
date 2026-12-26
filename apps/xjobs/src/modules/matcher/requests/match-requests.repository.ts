@@ -85,7 +85,7 @@ export const AFTER_FRESH = 1;
 const MAX_ERROR_LENGTH = 500;
 
 /** A Postgres array literal: the raw tag takes no array parameter. */
-const uuidArray = (ids: string[]) => `{${ids.join(',')}}`;
+export const uuidArray = (ids: string[]) => `{${ids.join(',')}}`;
 
 export interface JobToRequest {
   jobId: string;

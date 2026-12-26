@@ -4,6 +4,7 @@ import {
   compareJob,
   compareWithoutNewCities,
   factsMoved,
+  isExpected,
   type Difference,
   type StoredJob,
 } from './compare';
@@ -46,7 +47,7 @@ export function isClean(report: CheckReport): boolean {
     report.searchesBehind.length === 0 &&
     report.failed.length === 0 &&
     report.waiting.length === 0 &&
-    report.differences.every((d) => d.kind === 'rates' || d.kind === 'new_city')
+    report.differences.every(isExpected)
   );
 }
 
@@ -61,7 +62,7 @@ export class MatchCheckService {
     private readonly repo: MatchCheckRepository,
     /**
      * A matcher that has read no vocabulary yet: each one keeps what it reads. With
-     * `citiesSeenBy` it does not know the cities first seen after it.
+     * `citiesSeenBy` it builds the facts without the cities first seen after it.
      */
     private readonly newMatcher: (opts?: { citiesSeenBy: Date }) => Matcher,
   ) {}

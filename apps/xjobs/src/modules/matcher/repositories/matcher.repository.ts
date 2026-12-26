@@ -383,8 +383,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     return out;
   }
 
-  /** `citiesSeenBy`, for the match check, leaves out the cities first seen after it. */
-  async loadContext(opts: { citiesSeenBy?: Date } = {}): Promise<MatchContext> {
+  async loadContext(): Promise<MatchContext> {
     const { raw } = this.db;
     const tags = await this.db.query(
       raw.sql`SELECT code, to_jsonb(implies) AS implies, "isLanguage" FROM tech_tags WHERE status = 'approved'`
@@ -393,7 +392,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     );
     return {
       rates: await this.rates.all(),
-      places: await loadPlaceIndex(this.db, opts),
+      places: await loadPlaceIndex(this.db),
       tech: {
         implies: new Map(
           tags.map((t) => [
@@ -431,7 +430,8 @@ export class PrismaMatcherRepository extends MatcherRepository {
   ): Promise<UpsertResult> {
     if (rows.length === 0)
       return { status: 'saved', deliveryIds: [], emailIds: [] };
-    // Retried: ingest may lock the same jobs in another order.
+    // Retried: this locks a role's post and then the role, while retention locks a post and its
+    // roles in plain id order, so the two can deadlock.
     return inRetriedTransaction(this.database, async (tx) => {
       // Inside the body, so a failed try leaves no ids behind.
       const deliveryIds: string[] = [];

@@ -485,6 +485,31 @@ describe.skipIf(!url)('scheduled match check in PostgreSQL', () => {
     expect(await lines()).toEqual([]);
   });
 
+  it("deletes an archived job's matches and requests a stale job in one run", async () => {
+    const { jobId: archived } = await decided();
+    const stale = await job();
+    await engine().matchJob(stale);
+    await settle();
+    await run(
+      [
+        `UPDATE normalized_jobs SET "processingStatus" = 'archived' WHERE id = '${archived}'`,
+      ],
+      true,
+    );
+    await changeUnseen(stale);
+    const { counts } = await scheduled().run('stale');
+    expect(counts).toEqual({
+      ...zeros,
+      stale: 2,
+      requestedJobs: 1,
+      deletedMatches: 1,
+    });
+    expect(await matches()).toEqual([{ jobId: stale }]);
+    expect(await lines()).toMatchObject([
+      { kind: 'job', target: stale, reason: 'check_stale', seq: 1 },
+    ]);
+  });
+
   it('does not request a job whose line failed', async () => {
     const { jobId } = await decided();
     await changeUnseen(jobId);

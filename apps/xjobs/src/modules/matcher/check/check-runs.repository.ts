@@ -2,12 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { DatabaseTransaction } from '@xjobs/database';
 import { DatabaseService } from 'src/database';
+import { deleteJobMatches } from 'src/database/job-matches';
 import { inRetriedTransaction } from 'src/modules/ingest/repositories/raw.repository';
 import { INACTIVE } from '../repositories/staleness.sql';
 import {
   AFTER_FRESH,
   requestJobsIn,
   requestSearchesIn,
+  uuidArray,
   type JobToRequest,
 } from '../requests/match-requests.repository';
 import type { StaleTest } from './match-check.repository';
@@ -158,8 +160,7 @@ export class PrismaCheckRunsRepository extends CheckRunsRepository {
     { leftover, jobs }: CheckRepairs,
   ): Promise<number> {
     if (leftover.length === 0) return 0;
-    const ids = `{${leftover.join(',')}}`;
-    const locked = `{${[...leftover, ...jobs.map((j) => j.jobId)].join(',')}}`;
+    const locked = uuidArray([...leftover, ...jobs.map((j) => j.jobId)]);
     // Until the end no job becomes active again, and no decision is saved for one.
     await tx.query(
       tx.raw.sql`SELECT id FROM normalized_jobs
@@ -168,14 +169,16 @@ export class PrismaCheckRunsRepository extends CheckRunsRepository {
         .build(),
     );
     // Its own statement, so it reads the jobs as they are once locked.
-    const { affectedRows } = await tx.execute(
-      tx.raw.sql`DELETE FROM job_matches m USING normalized_jobs j
-        WHERE j.id = m."jobId" AND j.id = ANY(${ids}::text::uuid[])
-          AND ${INACTIVE(tx.raw)}`
-        .affectedCount()
+    const inactive = await tx.query(
+      tx.raw.sql`SELECT j.id FROM normalized_jobs j
+        WHERE j.id = ANY(${uuidArray(leftover)}::text::uuid[]) AND ${INACTIVE(tx.raw)}`
+        .returnsRow({ id: UUID })
         .build(),
     );
-    return affectedRows;
+    return deleteJobMatches(
+      tx,
+      inactive.map((j) => j.id as string),
+    );
   }
 
   async fail(id: string, error: string): Promise<void> {

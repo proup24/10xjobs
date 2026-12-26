@@ -11,7 +11,7 @@ import type {
   MatchCheckKind,
 } from './check-runs.repository';
 import { MATCH_CHECKS } from './check.config';
-import type { Difference } from './compare';
+import { isExpected, type Difference } from './compare';
 import { isClean, type CheckReport } from './match-check.service';
 import { checkMatches } from './run-check';
 
@@ -54,7 +54,7 @@ export class ScheduledMatchCheck {
   }
 }
 
-const isWrong = (d: Difference) => d.kind === 'facts' || d.kind === 'decision';
+const isWrong = (d: Difference) => !isExpected(d);
 
 function countsOf(report: CheckReport): FoundCounts {
   const { differences } = report;

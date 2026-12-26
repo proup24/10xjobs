@@ -1,7 +1,12 @@
 import type { StoredMatch } from '../repositories/matcher.repository';
 import { verdictOf } from '../rules/decide';
 import { restsOn, type Check, type RuleName } from '../rules/types';
-import { compareDecision, compareJob } from './compare';
+import {
+  compareDecision,
+  compareJob,
+  isExpected,
+  type Difference,
+} from './compare';
 
 const check = (
   rule: RuleName,
@@ -181,6 +186,17 @@ describe('compareDecision', () => {
       expect(compareDecision(stored, fresh)?.kind).toBe('decision');
     });
   });
+});
+
+it.each<[Difference['kind'], boolean]>([
+  ['facts', false],
+  ['decision', false],
+  ['rates', true],
+  ['new_city', true],
+])('a %s difference is expected: %s', (kind, expected) => {
+  expect(isExpected({ jobId: 'j1', profileId: null, kind, fields: [] })).toBe(
+    expected,
+  );
 });
 
 describe('compareJob', () => {

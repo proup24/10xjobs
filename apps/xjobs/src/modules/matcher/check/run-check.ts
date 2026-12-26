@@ -23,24 +23,10 @@ class VocabularySeenBy extends PrismaPlaceVocabularyRepository {
   }
 }
 
-/** The decision's places, without the same cities. */
-class MatcherRepositorySeenBy extends PrismaMatcherRepository {
-  constructor(
-    database: DatabaseService,
-    private readonly citiesSeenBy?: Date,
-  ) {
-    super(database, new PrismaRatesRepository(database));
-  }
-
-  override loadContext() {
-    return super.loadContext({ citiesSeenBy: this.citiesSeenBy });
-  }
-}
-
 /**
- * A matcher that reads the time from `now` everywhere. With `citiesSeenBy` it knows only the
- * cities first seen by then, for the facts and for the decision. Each one keeps what it read to
- * itself, so a shorter city list never reaches another matcher.
+ * A matcher that reads the time from `now` everywhere. With `citiesSeenBy` it builds
+ * the facts with only the cities first seen by then. Each one keeps what it read to itself, so a
+ * shorter city list never reaches another matcher.
  */
 export const createMatcher = (
   database: DatabaseService,
@@ -49,7 +35,7 @@ export const createMatcher = (
 ): MatcherService => {
   const vocabulary = new VocabularySeenBy(database, citiesSeenBy);
   return new MatcherService(
-    new MatcherRepositorySeenBy(database, citiesSeenBy),
+    new PrismaMatcherRepository(database, new PrismaRatesRepository(database)),
     new FactsService(new PrismaFactsRepository(database), vocabulary, now),
     vocabulary,
     () => now().getTime(),
