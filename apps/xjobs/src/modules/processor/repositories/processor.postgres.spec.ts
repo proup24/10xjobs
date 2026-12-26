@@ -2080,6 +2080,20 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
         expect(await lines()).toEqual([{ jobId: id, reason: 'job_changed' }]);
       });
 
+      it('cities created in two countries by one call raise the listings of both', async () => {
+        const french = await listed('Saint-Etienne');
+        const german = await listed('Koln', 'DE');
+        await vocab.upsertCities([
+          { name: 'Saint-Étienne', countryCode: 'FR' },
+          { name: 'Köln', countryCode: 'DE' },
+        ]);
+        expect(await versionOf(french.id)).toBe(french.version + 1);
+        expect(await versionOf(german.id)).toBe(german.version + 1);
+        expect((await lines()).map((l) => l.jobId).sort()).toEqual(
+          [french.id, german.id].sort(),
+        );
+      });
+
       it("another country's city of that name and another city stay", async () => {
         const abroad = await listed('Saint-Etienne', 'CA');
         const elsewhere = await listed('Lyon');

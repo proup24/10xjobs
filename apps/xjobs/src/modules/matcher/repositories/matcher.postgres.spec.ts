@@ -1681,6 +1681,40 @@ describe.skipIf(!url)('matcher repository in PostgreSQL', () => {
       expect(await matchRow(p.id, r.id)).toEqual(before);
     });
 
+    it("a role run that waits for the post's new verdict to commit", async () => {
+      const r = await roleJob();
+      const { p, read, before } = await decidedOnce(r);
+      const verdict = await extraction(r.postJobId);
+      let markHeld!: (pid: number) => void;
+      const held = new Promise<number>((resolve) => (markHeld = resolve));
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+
+      const change = db.transaction(async (tx) => {
+        await tx.orm.public.NormalizedJob.where({ id: r.postJobId }).updateAll({
+          currentExtractionId: verdict,
+        });
+        const [backend] = await tx.query(
+          tx.raw.sql`SELECT pg_backend_pid() AS pid`
+            .returnsRow({ pid: 'pg/int4@1' })
+            .build(),
+        );
+        markHeld(backend!.pid as number);
+        await released;
+      });
+      const pid = await held;
+      const saving = repo.upsertMatches(r.id, [row(p, r)], read);
+      try {
+        // Without the lock on the post the save does not wait, and this times out.
+        await waitsFor(pid);
+      } finally {
+        release();
+        await change;
+      }
+      expect(await saving).toEqual({ status: 'outdated' });
+      expect(await matchRow(p.id, r.id)).toEqual(before);
+    });
+
     it('new like counts on the post do not refuse the save', async () => {
       const r = await roleJob();
       const { p, read } = await decidedOnce(r);

@@ -692,13 +692,18 @@ describe.skipIf(!url)('match requests in PostgreSQL', () => {
     it('raises seq on a line that is running', async () => {
       const p = await profile();
       const jobId = await job();
+      await engine().matchJob(jobId);
       await noLines();
       await request('job', jobId);
       const running = await claimed();
       const lease = (await line(running.id)).claimedUntil;
 
       // The profile changes while the job is decided on the old one.
-      await run([editProfile(p.id)]);
+      await run([
+        editProfile(p.id),
+        // One edit asks for both, and which is claimed first is not defined.
+        `DELETE FROM match_requests WHERE kind = 'searches'`,
+      ]);
       const profileLine = await claimed();
       expect(profileLine).toMatchObject({ kind: 'profile', profileId: p.id });
       expect(await repository().expand(profileLine)).toBe(1);
@@ -736,6 +741,74 @@ describe.skipIf(!url)('match requests in PostgreSQL', () => {
         },
       ]);
     });
+
+    // `expand` repeats what `request_match` does on a line that is there already.
+    it.each([
+      [
+        'failed',
+        `priority = 2, attempts = 5, "failedAt" = now(), "lastError" = 'boom', "notBefore" = now()`,
+      ],
+      [
+        'leased',
+        `priority = 1, attempts = 1, "claimedUntil" = '2099-01-01T00:00:00Z'`,
+      ],
+      ['at priority 0 with force', `priority = 0, force = true`],
+    ])(
+      'changes a line that is %s as request_match does',
+      async (_name, state) => {
+        const p = await profile();
+        const jobId = await job();
+        /** The job's line in that state, long unchanged, and what `ask` makes of it. */
+        const after = async (ask: () => Promise<unknown>) => {
+          await noLines();
+          await request('job', jobId, { reason: 'before' });
+          await run([
+            `UPDATE match_requests SET ${state}, seq = 3, "position" = 5,
+              "createdAt" = '2026-11-01T08:00:00Z', "updatedAt" = '2026-11-01T08:00:00Z'`,
+          ]);
+          const [before] = await lines();
+          await ask();
+          const [{ id, position, updatedAt, ...rest }, ...others] = await rows<
+            Line & { updatedAt: string }
+          >(`SELECT * FROM match_requests WHERE kind = 'job'`);
+          expect(others).toEqual([]);
+          expect(id).toBe(before.id);
+          return {
+            position,
+            // Every other column, so a new one is compared too.
+            line: {
+              ...rest,
+              touched: Date.now() - Date.parse(updatedAt) < 60_000,
+            },
+          };
+        };
+
+        const expanded = await after(async () => {
+          // Asked for by hand, so its own claim cannot take the job's line.
+          await request('profile', p.id, { reason: 'why' });
+          const own = (await lines()).find((l) => l.kind === 'profile')!;
+          expect(
+            await repository().expand({
+              id: own.id,
+              kind: 'profile',
+              jobId: null,
+              profileId: p.id,
+              force: false,
+              seq: own.seq,
+              attempts: 1,
+              claimedUntil: new Date(),
+            }),
+          ).toBe(1);
+        });
+        const requestedAgain = await after(() =>
+          request('job', jobId, { reason: 'why', priority: 1 }),
+        );
+        expect(expanded.line).toEqual(requestedAgain.line);
+        expect(expanded.line).toMatchObject({ seq: 4, touched: true });
+        // The place in its run, and the front.
+        expect([expanded.position, requestedAgain.position]).toEqual([1, 0]);
+      },
+    );
 
     it('an unpublished profile expands to nothing and its line goes', async () => {
       const p = await profile();
