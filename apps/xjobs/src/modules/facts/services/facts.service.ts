@@ -75,7 +75,7 @@ export class FactsService {
     const { row } = computed;
     const before = await this.repo.current(jobId);
     // Saved even when unchanged: inputVersion, extractionId and factsVersion must
-    // move or the stale sweep would pick the job again forever.
+    // move or the job would stay out of date forever.
     if (!(await this.repo.save(row))) return { status: 'outdated' };
     return {
       status: 'built',

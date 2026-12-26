@@ -98,7 +98,7 @@ export async function syncProcessSweepScheduler(
   return 'scheduled';
 }
 
-/** Deletes matches of inactive jobs and re-enqueues stale ones on an interval; idempotent. */
+/** The fallback sweep (MATCH_SWEEP_FALLBACK): scheduled when `run`, else removed; idempotent. */
 export async function syncMatchSweepScheduler(
   queue: SchedulerQueue,
   run: boolean,
