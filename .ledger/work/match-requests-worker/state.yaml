@@ -7,3 +7,8 @@ transitions:
     at: 2026-12-25T21:30:13Z
   - state: review
     at: 2026-12-26T10:32:14Z
+approvals:
+  - name: review
+    at: 2026-12-27T16:41:58Z
+    by: p <p@p>
+    commit: 25d908e51f2617a14d2cace6cfde95b5860ffe7c
