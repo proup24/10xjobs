@@ -68,6 +68,7 @@ function setup(
   const factsRepo = new MemoryFactsRepository();
   repo.candidates.set('job-1', {
     extractionId: 'ext-1',
+    inputVersion: 0,
     kind: 'job',
     post: null,
     places: over.places ?? null,
@@ -89,8 +90,11 @@ function setup(
   // A role job of a post, decided like a listing plus the post checks.
   repo.candidates.set('role-1', {
     extractionId: 'ext-r',
+    inputVersion: 0,
     kind: 'post_role',
     post: {
+      postId: 'post-1',
+      extractionId: 'ext-p',
       verdictConfidence: 'sure',
       authors: [{ key: 'profile:jane-doe', name: 'Jane Doe' }],
       postedAt: new Date(START - 2 * DAY),
@@ -107,6 +111,13 @@ function setup(
     descriptionText: null,
     listing: listing(),
   });
+  // The matcher's repository reads the facts the facts' repository stored.
+  const saveFacts = factsRepo.save.bind(factsRepo);
+  factsRepo.save = async (row) => {
+    const saved = await saveFacts(row);
+    if (saved) repo.factsHashes.set(row.jobId, row.factsHash);
+    return saved;
+  };
   const vocabulary = new StubVocabulary();
   const facts = new FactsService(factsRepo, vocabulary, () => NOW);
   let now = START;
@@ -124,12 +135,12 @@ function setup(
 }
 
 describe('MatcherService', () => {
-  it('reports not_matchable for an invalid v3 document, writing nothing', async () => {
+  it('matchJob reports an unreadable extraction, writing nothing', async () => {
     const { repo, factsRepo, service } = setup({
       extraction: { version: 3, junk: true },
     });
     expect(await service.matchJob('job-1')).toEqual({
-      status: 'not_matchable',
+      status: 'unreadable',
     });
     expect(factsRepo.saves).toBe(0);
     expect(repo.rows).toEqual([]);
@@ -141,6 +152,121 @@ describe('MatcherService', () => {
       status: 'not_matchable',
     });
     expect(repo.upserts).toHaveLength(0);
+  });
+
+  describe('inputs that change during a run', () => {
+    it('matchJob starts again when a save is outdated', async () => {
+      const { repo, service } = setup();
+      const candidates = vi.spyOn(repo, 'loadCandidate');
+      const profiles = vi.spyOn(repo, 'listPublishedProfiles');
+      repo.outdatedSaves = 2;
+      expect(await service.matchJob('job-1')).toMatchObject({
+        status: 'matched',
+        profiles: 2,
+      });
+      expect(candidates).toHaveBeenCalledTimes(3);
+      expect(profiles).toHaveBeenCalledTimes(3);
+      expect(repo.rows).toHaveLength(2);
+    });
+
+    it('matchJob gives up after 3 restarts', async () => {
+      const { repo, service } = setup();
+      const candidates = vi.spyOn(repo, 'loadCandidate');
+      repo.outdatedSaves = Infinity;
+      await expect(service.matchJob('job-1')).rejects.toThrow(
+        'inputs changed during every run',
+      );
+      expect(candidates).toHaveBeenCalledTimes(4);
+      expect(repo.rows).toEqual([]);
+    });
+
+    it('starts again when the facts are outdated', async () => {
+      const { repo, factsRepo, service } = setup();
+      const candidates = vi.spyOn(repo, 'loadCandidate');
+      vi.spyOn(factsRepo, 'save').mockResolvedValueOnce(false);
+      expect(await service.matchJob('job-1')).toMatchObject({ profiles: 2 });
+      expect(candidates).toHaveBeenCalledTimes(2);
+      expect(repo.upserts).toHaveLength(1);
+    });
+
+    it('starts again when the job changed between the candidate and the facts', async () => {
+      const { repo, factsRepo, service } = setup();
+      const candidate = repo.candidates.get('job-1')!;
+      const input = factsRepo.inputs.get('job-1')!;
+      const load = vi
+        .spyOn(repo, 'loadCandidate')
+        .mockImplementationOnce(() => {
+          // The first run holds the old places; everything it reads next is new.
+          input.inputVersion = 1;
+          repo.candidates.set('job-1', { ...candidate, inputVersion: 1 });
+          return Promise.resolve(candidate);
+        });
+      expect(await service.matchJob('job-1')).toMatchObject({ profiles: 2 });
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(repo.upserts).toHaveLength(1);
+    });
+
+    it('starts again, facts included, when another run stored other facts', async () => {
+      const { repo, factsRepo, service } = setup();
+      const { listPublishedProfiles } = repo;
+      vi.spyOn(repo, 'listPublishedProfiles').mockImplementationOnce((opts) => {
+        repo.factsHashes.set('job-1', 'other');
+        return listPublishedProfiles.call(repo, opts);
+      });
+      expect(await service.matchJob('job-1')).toMatchObject({ profiles: 2 });
+      expect(factsRepo.saves).toBe(2);
+      expect(repo.upserts).toHaveLength(2);
+      expect(repo.rows).toHaveLength(2);
+    });
+
+    it('a job deleted during the run is not matchable', async () => {
+      const { repo, factsRepo, service } = setup();
+      vi.spyOn(factsRepo, 'save').mockImplementationOnce(() => {
+        repo.candidates.delete('job-1');
+        return Promise.resolve(false);
+      });
+      expect(await service.matchJob('job-1')).toEqual({
+        status: 'not_matchable',
+      });
+    });
+
+    it('saves with the inputs it read, the author keys sorted', async () => {
+      const { repo, factsRepo, service } = setup();
+      const upsert = vi.spyOn(repo, 'upsertMatches');
+      repo.candidates.get('role-1')!.post!.authors = [
+        { key: 'profile:sam-lee', name: 'Sam Lee' },
+        { key: 'company:acme', name: 'Acme' },
+      ];
+      await service.matchJob('role-1');
+      await service.matchJob('job-1');
+      const hashOf = (jobId: string) => factsRepo.rows.get(jobId)!.factsHash;
+      expect(upsert.mock.calls.map(([jobId, , read]) => [jobId, read])).toEqual(
+        [
+          [
+            'role-1',
+            {
+              inputVersion: 0,
+              extractionId: 'ext-r',
+              factsHash: hashOf('role-1'),
+              post: {
+                postId: 'post-1',
+                extractionId: 'ext-p',
+                authorKeys: ['company:acme', 'profile:sam-lee'],
+              },
+            },
+          ],
+          [
+            'job-1',
+            {
+              inputVersion: 0,
+              extractionId: 'ext-1',
+              factsHash: hashOf('job-1'),
+              post: null,
+            },
+          ],
+        ],
+      );
+    });
   });
 
   it('builds facts before deciding', async () => {
@@ -451,6 +577,17 @@ describe('MatcherService', () => {
     repo.context.rates = new Map([['USD', 1]]);
     await service.matchJob('job-1', { force: true });
     vocabulary.signature = 's2';
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+    await service.matchJob('job-1', { force: true });
+    expect(repo.contextLoads).toBe(2);
+  });
+
+  it('a changed technology tag is read at once', async () => {
+    const { repo, service } = setup();
+    repo.context.rates = new Map([['USD', 1]]);
+    await service.matchJob('job-1', { force: true });
+    repo.tags = 't2';
     await service.matchJob('job-1', { force: true });
     expect(repo.contextLoads).toBe(2);
     await service.matchJob('job-1', { force: true });

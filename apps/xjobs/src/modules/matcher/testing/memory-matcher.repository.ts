@@ -2,10 +2,13 @@ import { MATCHER_VERSION } from '../config/matcher.config';
 import type { MatchContext } from '../rules/decide';
 import type { MatchProfile } from '../rules/types';
 import {
+  type DecisionInputs,
   type MatchCandidate,
   MatcherRepository,
+  sortedAuthorKeys,
   type StaleFor,
   type StoredMatch,
+  type UpsertResult,
 } from '../repositories/matcher.repository';
 
 type Stored = StoredMatch & { matcherVersion: number };
@@ -32,10 +35,14 @@ export class MemoryMatcherRepository extends MatcherRepository {
     rates: new Map(),
   };
   contextLoads = 0;
+  /** What `tagsSignature` answers; a test changes it. */
+  tags = 't1';
   upserts: StoredMatch[][] = [];
   /** The delivery ids `upsertMatches` reports; a test seeds them. */
   deliveryIds: string[] = [];
   emailIds: string[] = [];
+  /** How many of the next saves answer `outdated`, whatever they read; a test seeds it. */
+  outdatedSaves = 0;
 
   loadCandidate(jobId: string): Promise<MatchCandidate | null> {
     return Promise.resolve(this.candidates.get(jobId) ?? null);
@@ -71,21 +78,67 @@ export class MemoryMatcherRepository extends MatcherRepository {
     return Promise.resolve(this.context);
   }
 
+  tagsSignature(): Promise<string> {
+    return Promise.resolve(this.tags);
+  }
+
   upsertMatches(
+    jobId: string,
     rows: StoredMatch[],
-  ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
+    read: DecisionInputs,
+  ): Promise<UpsertResult> {
     this.upserts.push(rows);
+    if (this.inactiveJobs.has(jobId))
+      return Promise.resolve({
+        status: 'saved',
+        deliveryIds: [],
+        emailIds: [],
+      });
+    if (this.outdatedSaves > 0) {
+      this.outdatedSaves -= 1;
+      return Promise.resolve({ status: 'outdated' });
+    }
+    if (!this.isCurrent(jobId, read) || this.hasNewerRow(rows))
+      return Promise.resolve({ status: 'outdated' });
     for (const r of rows) {
-      if (this.inactiveJobs.has(r.jobId)) continue;
       this.rows = this.rows.filter(
         (x) => !(x.profileId === r.profileId && x.jobId === r.jobId),
       );
       this.rows.push({ ...r, matcherVersion: MATCHER_VERSION });
     }
     return Promise.resolve({
+      status: 'saved',
       deliveryIds: this.deliveryIds,
       emailIds: this.emailIds,
     });
+  }
+
+  /** Whether `read` is what the job's candidate and stored facts hash say now; a job with no candidate is not checked. */
+  private isCurrent(jobId: string, read: DecisionInputs): boolean {
+    const now = this.candidates.get(jobId);
+    if (!now) return true;
+    return (
+      now.inputVersion === read.inputVersion &&
+      now.extractionId === read.extractionId &&
+      this.factsHashes.get(jobId) === read.factsHash &&
+      now.post?.extractionId === read.post?.extractionId &&
+      sortedAuthorKeys(now.post?.authors ?? []).join() ===
+        (read.post?.authorKeys ?? []).join()
+    );
+  }
+
+  private hasNewerRow(rows: StoredMatch[]): boolean {
+    const newer = (stored: number | null, version: number | null) =>
+      stored !== null && version !== null && stored > version;
+    return rows.some((r) =>
+      this.rows.some(
+        (s) =>
+          s.profileId === r.profileId &&
+          s.jobId === r.jobId &&
+          (newer(s.profileVersion, r.profileVersion) ||
+            newer(s.eligibilityVersion, r.eligibilityVersion)),
+      ),
+    );
   }
 
   async listStaleJobs(limit: number): Promise<string[]> {

@@ -8,7 +8,7 @@ import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import type { RedisConfig } from '../../../../config';
 import { REDIS_SETTINGS } from '../../../redis/settings.module';
-import type { WebhookEnqueuer } from '../match/processor';
+import type { WebhookEnqueuer } from '../match/hand-on';
 
 /** Queue the webhook worker consumes. */
 export const WEBHOOK_QUEUE = 'webhook';

@@ -2,7 +2,8 @@ import type { DatabaseTransaction } from '@xjobs/database';
 
 /**
  * Deletes every profile's match on these jobs; returns how many. Called in the
- * transaction that merges or archives the jobs, after their rows are updated:
+ * transaction that merges or archives the jobs, after their rows are updated, or
+ * in one that locked jobs already merged or archived (the scheduled match check):
  * the matcher locks a job before it saves a decision, so it either committed
  * first and is deleted here, or waits and then sees the job is gone.
  */

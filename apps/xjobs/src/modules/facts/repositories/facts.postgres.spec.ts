@@ -156,6 +156,14 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     };
   }
 
+  /** The job's facts row and conflicts as stored. */
+  async function stored(jobId: string) {
+    return {
+      facts: await db.orm.public.JobFacts.where({ jobId }).first(),
+      conflicts: await db.orm.public.JobFactConflict.where({ jobId }).all(),
+    };
+  }
+
   async function counters(): Promise<
     Map<string, { version: number; updatedAt: Date }>
   > {
@@ -324,7 +332,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
     expect(await storedVersion()).toBe(1);
   });
 
-  it('a change between load and save leaves the facts stale', async () => {
+  it('a change between load and save is refused, and the facts stay stale', async () => {
     const j = await job();
     const stale = async () => {
       const [row] = await db.query(
@@ -342,14 +350,54 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
         repo.save({ ...saved(j), inputVersion: inputs!.inputVersion });
     };
     const first = await save();
-    await first();
+    expect(await first()).toBe(true);
     expect(await stale()).toBe(false);
 
     const late = await save();
     // An ingest write lands between the load and the save.
     await sql`UPDATE normalized_jobs SET location = 'Lyon, France'`;
-    await late();
+    expect(await late()).toBe(false);
     expect(await stale()).toBe(true);
+  });
+
+  it('save refuses facts read before an input changed', async () => {
+    const j = await job();
+    await repo.save(saved(j, ['arrangement']));
+    const before = await stored(j.jobId);
+    const inputs = await repo.loadInputs(j.jobId);
+    await sql`UPDATE normalized_jobs SET city = 'Lyon'`;
+    expect(
+      await repo.save({
+        ...saved(j, ['salary']),
+        factsHash: 'late',
+        inputVersion: inputs!.inputVersion,
+      }),
+    ).toBe(false);
+    expect(await stored(j.jobId)).toEqual(before);
+  });
+
+  it('save refuses facts of an older extraction', async () => {
+    const j = await job();
+    await repo.save(saved(j, ['arrangement']));
+    const before = await stored(j.jobId);
+    // Another job's extraction stands in for the newer one.
+    const { extractionId } = await job();
+    await db.orm.public.NormalizedJob.where({ id: j.jobId }).updateAll({
+      currentExtractionId: extractionId,
+    });
+    expect(
+      await repo.save({ ...saved(j, ['salary']), factsHash: 'late' }),
+    ).toBe(false);
+    expect(await stored(j.jobId)).toEqual(before);
+  });
+
+  it('save returns false for a deleted job', async () => {
+    const j = await job();
+    await sql`UPDATE normalized_jobs SET "currentExtractionId" = NULL`;
+    await sql`DELETE FROM job_extractions`;
+    await sql`DELETE FROM normalized_jobs`;
+    expect(await repo.save(saved(j))).toBe(false);
+    expect(await stored(j.jobId)).toEqual({ facts: null, conflicts: [] });
   });
 
   it('save then current round-trips', async () => {
@@ -472,7 +520,7 @@ describe.skipIf(!url)('facts repository in PostgreSQL', () => {
       const service = new FactsService(repo, places(), () => t0);
       return async () => {
         const built = await service.build(jobId);
-        if (built.status !== 'built') throw new Error(built.reason);
+        if (built.status !== 'built') throw new Error(built.status);
         return built.facts.listingPlaces;
       };
     }

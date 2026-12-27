@@ -1,22 +1,21 @@
 import { Logger } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 import { z } from 'zod';
-import type { MatcherRepository, MatcherService } from 'src/modules/matcher';
+import type {
+  MatcherRepository,
+  MatcherService,
+  MatchRequestsRepository,
+} from 'src/modules/matcher';
 import type { ProfileSearchSync } from 'src/modules/users';
 import { describeError } from 'src/utils';
 import { MATCH_SWEEP } from './config';
+import { handOn, type EmailEnqueuer, type WebhookEnqueuer } from './hand-on';
 import { MATCH_JOB, MATCH_SWEEP_JOB, type MatchQueue } from './queue.service';
 
 const jobPayload = z.object({
   jobId: z.string().min(1),
   force: z.boolean().optional(),
 });
-
-/** What the matcher needs of the webhook queue. */
-export type WebhookEnqueuer = { enqueue(deliveryId: string): Promise<void> };
-
-/** What the matcher needs of the email queue. */
-export type EmailEnqueuer = { enqueue(emailId: string): Promise<void> };
 
 const logger = new Logger('MatchProcessor');
 
@@ -27,6 +26,8 @@ export interface MatchJobDeps {
   queue: Pick<MatchQueue, 'enqueue'>;
   webhooks: WebhookEnqueuer;
   emails: EmailEnqueuer;
+  /** Null on an engine that does not read `match_requests`: it leaves the lines alone. */
+  requests: Pick<MatchRequestsRepository, 'peek' | 'deleteIfUnchanged'> | null;
 }
 
 /** Runs one job of the `match` queue: a job to match, or a sweep. */
@@ -38,29 +39,16 @@ export async function processMatchJob(
     const payload = jobPayload.safeParse(job.data);
     if (!payload.success)
       throw new UnrecoverableError('Invalid match-job payload');
-    const outcome = await deps.service.matchJob(payload.data.jobId, {
-      force: payload.data.force,
+    const { jobId, force } = payload.data;
+    // Read before the match: a change made after this raises the line's `seq`, and it stays.
+    const line = await deps.requests?.peek(jobId);
+    const outcome = await deps.service.matchJob(jobId, {
+      force: force || line?.force,
     });
-    if (outcome.status === 'matched') {
-      for (const id of outcome.deliveryIds) {
-        // The delivery row is stored; the webhook sweeper picks it up if this enqueue fails.
-        try {
-          await deps.webhooks.enqueue(id);
-        } catch (error) {
-          logger.warn(
-            `Webhook delivery ${id} was not enqueued: ${error instanceof Error ? error.message : String(error)}`,
-          );
-        }
-      }
-      for (const id of outcome.emailIds) {
-        // The email row is stored; the email sweeper picks it up if this enqueue fails.
-        try {
-          await deps.emails.enqueue(id);
-        } catch {
-          logger.warn(`Email ${id} was not enqueued; the sweep covers it`);
-        }
-      }
-    }
+    await handOn(outcome, deps);
+    // An unreadable job keeps its line, which then fails and is seen.
+    if (line && outcome.status !== 'unreadable')
+      await deps.requests?.deleteIfUnchanged(line.id, line.seq);
     return outcome;
   }
   if (job.name === MATCH_SWEEP_JOB) {

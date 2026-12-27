@@ -23,6 +23,23 @@ function deps() {
     queue: { enqueue: vi.fn(async () => undefined) },
     webhooks: { enqueue: vi.fn(async (_id: string) => undefined) },
     emails: { enqueue: vi.fn(async (_id: string) => undefined) },
+    requests: null,
+  };
+}
+/** The deps of an engine that reads `match_requests`, where the job has a line. */
+function readingDeps(
+  line: { id: string; seq: number; force: boolean } | null = {
+    id: 'l1',
+    seq: 3,
+    force: false,
+  },
+) {
+  return {
+    ...deps(),
+    requests: {
+      peek: vi.fn(async () => line),
+      deleteIfUnchanged: vi.fn(async () => true),
+    },
   };
 }
 const job = (name: string, data: unknown = {}) => ({ name, data });
@@ -84,6 +101,69 @@ describe('processMatchJob', () => {
     await expect(
       processMatchJob(job('match-job', {}), deps() as never),
     ).rejects.toBeInstanceOf(UnrecoverableError);
+  });
+
+  it("applies the line's force and deletes it", async () => {
+    const d = readingDeps({ id: 'l1', seq: 3, force: true });
+    await processMatchJob(job('match-job', { jobId: 'j1' }), d as never);
+    expect(d.requests.peek).toHaveBeenCalledWith('j1');
+    expect(d.service.matchJob).toHaveBeenCalledWith('j1', { force: true });
+    expect(d.requests.deleteIfUnchanged.mock.calls).toEqual([['l1', 3]]);
+  });
+
+  it("keeps the message's force when the line has none", async () => {
+    const d = readingDeps();
+    await processMatchJob(
+      job('match-job', { jobId: 'j1', force: true }),
+      d as never,
+    );
+    expect(d.service.matchJob).toHaveBeenCalledWith('j1', { force: true });
+  });
+
+  it('peeks before it matches, and deletes after it handed on', async () => {
+    const d = readingDeps();
+    await processMatchJob(job('match-job', { jobId: 'j1' }), d as never);
+    const at = (fn: { mock: { invocationCallOrder: number[] } }) =>
+      fn.mock.invocationCallOrder[0];
+    expect(at(d.requests.peek)).toBeLessThan(at(d.service.matchJob));
+    expect(at(d.service.matchJob)).toBeLessThan(at(d.emails.enqueue));
+    expect(at(d.emails.enqueue)).toBeLessThan(at(d.requests.deleteIfUnchanged));
+  });
+
+  it.each(['not_matchable', 'closed'])(
+    'deletes the line of a %s job',
+    async (status) => {
+      const d = readingDeps();
+      d.service.matchJob.mockResolvedValue({ status } as never);
+      await processMatchJob(job('match-job', { jobId: 'j1' }), d as never);
+      expect(d.requests.deleteIfUnchanged).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('keeps the line when the match throws or is unreadable', async () => {
+    const d = readingDeps();
+    d.service.matchJob.mockRejectedValueOnce(new Error('boom'));
+    await expect(
+      processMatchJob(job('match-job', { jobId: 'j1' }), d as never),
+    ).rejects.toThrow('boom');
+    d.service.matchJob.mockResolvedValueOnce({ status: 'unreadable' } as never);
+    await processMatchJob(job('match-job', { jobId: 'j1' }), d as never);
+    expect(d.requests.deleteIfUnchanged).not.toHaveBeenCalled();
+  });
+
+  it('a job with no line deletes nothing', async () => {
+    const d = readingDeps(null);
+    await processMatchJob(job('match-job', { jobId: 'j1' }), d as never);
+    expect(d.service.matchJob).toHaveBeenCalledTimes(1);
+    expect(d.requests.deleteIfUnchanged).not.toHaveBeenCalled();
+  });
+
+  it('without requests it touches no line', async () => {
+    const d = deps();
+    expect(d.requests).toBeNull();
+    await expect(
+      processMatchJob(job('match-job', { jobId: 'j1' }), d as never),
+    ).resolves.toMatchObject({ status: 'matched' });
   });
 
   it('sweeps: deletes inactive matches and enqueues stale jobs', async () => {

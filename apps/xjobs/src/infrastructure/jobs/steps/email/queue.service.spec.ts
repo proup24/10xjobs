@@ -31,7 +31,7 @@ vi.mock('ioredis', () => ({
   },
 }));
 
-import type { EmailEnqueuer } from '../match/processor';
+import type { EmailEnqueuer } from '../match/hand-on';
 import { EMAIL_QUEUE, EMAIL_SEND_JOB, EmailQueue } from './queue.service';
 
 const settings = {

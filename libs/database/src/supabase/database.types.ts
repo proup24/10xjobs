@@ -1514,6 +1514,40 @@ export type Database = {
         };
         Relationships: [];
       };
+      match_check_runs: {
+        Row: {
+          clean: boolean | null;
+          counts: Json | null;
+          error: string | null;
+          examples: Json | null;
+          finishedAt: string | null;
+          id: string;
+          kind: string;
+          startedAt: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          clean?: boolean | null;
+          counts?: Json | null;
+          error?: string | null;
+          examples?: Json | null;
+          finishedAt?: string | null;
+          id: string;
+          kind: string;
+          startedAt: string;
+        };
+        Update: {
+          clean?: boolean | null;
+          counts?: Json | null;
+          error?: string | null;
+          examples?: Json | null;
+          finishedAt?: string | null;
+          id?: string;
+          kind?: string;
+          startedAt?: string;
+        };
+        Relationships: [];
+      };
       match_requests: {
         Row: {
           attempts: number;
@@ -1526,6 +1560,7 @@ export type Database = {
           kind: string;
           lastError: string | null;
           notBefore: string | null;
+          position: number;
           priority: number;
           profileId: string | null;
           reason: string;
@@ -1545,6 +1580,7 @@ export type Database = {
           kind: string;
           lastError?: string | null;
           notBefore?: string | null;
+          position?: number;
           priority?: number;
           profileId?: string | null;
           reason: string;
@@ -1563,6 +1599,7 @@ export type Database = {
           kind?: string;
           lastError?: string | null;
           notBefore?: string | null;
+          position?: number;
           priority?: number;
           profileId?: string | null;
           reason?: string;
@@ -1647,6 +1684,31 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      match_rules: {
+        Row: {
+          createdAt: string;
+          factsVersion: number;
+          id: number;
+          matcherVersion: number;
+          updatedAt: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          createdAt?: string;
+          factsVersion: number;
+          id?: number;
+          matcherVersion: number;
+          updatedAt?: string;
+        };
+        Update: {
+          createdAt?: string;
+          factsVersion?: number;
+          id?: number;
+          matcherVersion?: number;
+          updatedAt?: string;
+        };
+        Relationships: [];
       };
       normalized_job_sources: {
         Row: {

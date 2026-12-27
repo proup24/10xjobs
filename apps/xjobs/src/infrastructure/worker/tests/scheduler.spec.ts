@@ -2,6 +2,10 @@ import { Channel } from 'src/common/enums';
 import { channelJobsConfig } from 'src/infrastructure/jobs/steps/collect';
 import { SWEEP_JOB } from 'src/infrastructure/jobs/steps/ingest/queue.service';
 import { MATCH_SWEEP_JOB } from 'src/infrastructure/jobs/steps/match';
+import {
+  RECOMPUTE_CHECK_JOB,
+  STALE_CHECK_JOB,
+} from 'src/infrastructure/jobs/steps/match-check';
 import { WEBHOOK_SWEEP_JOB } from 'src/infrastructure/jobs/steps/webhook';
 import { EMAIL_SWEEP_JOB } from 'src/infrastructure/jobs/steps/email';
 import {
@@ -14,6 +18,7 @@ import {
   syncAutoSilenceScheduler,
   syncCollectionScheduler,
   syncEmailSweepScheduler,
+  syncMatchCheckSchedulers,
   syncMatchSweepScheduler,
   syncWebhookSweepScheduler,
   syncProcessSweepScheduler,
@@ -152,6 +157,41 @@ it('removes every scheduler when schedules are off', async () => {
     expect(q.removeJobScheduler).toHaveBeenCalledWith(id);
     expect(q.upsertJobScheduler).not.toHaveBeenCalled();
   }
+});
+
+describe('syncMatchCheckSchedulers', () => {
+  const queue = () => ({
+    upsertJobScheduler: vi.fn(async () => undefined),
+    removeJobScheduler: vi.fn(async () => true),
+  });
+
+  it('looks for stale decisions hourly and recomputes daily at 03:30 UTC', async () => {
+    const q = queue();
+    expect(await syncMatchCheckSchedulers(q as never, true)).toBe('scheduled');
+    expect(q.upsertJobScheduler.mock.calls).toEqual([
+      [
+        'stale',
+        { pattern: '45 * * * *', tz: 'UTC' },
+        { name: 'stale', opts: { attempts: 1 } },
+      ],
+      [
+        'recompute',
+        { pattern: '30 3 * * *', tz: 'UTC' },
+        { name: 'recompute', opts: { attempts: 1 } },
+      ],
+    ]);
+    expect(q.removeJobScheduler).not.toHaveBeenCalled();
+  });
+
+  it('removes both when off', async () => {
+    const q = queue();
+    expect(await syncMatchCheckSchedulers(q as never, false)).toBe('removed');
+    expect(q.removeJobScheduler.mock.calls).toEqual([
+      [STALE_CHECK_JOB],
+      [RECOMPUTE_CHECK_JOB],
+    ]);
+    expect(q.upsertJobScheduler).not.toHaveBeenCalled();
+  });
 });
 
 describe('syncRatesRefreshScheduler', () => {

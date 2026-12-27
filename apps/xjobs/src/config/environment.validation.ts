@@ -285,6 +285,11 @@ export const workerProcessEnvironmentSchema = databaseEnvironmentSchema
      * engine; local workers remove theirs.
      */
     XJOBS_RUN_SCHEDULES: booleanFlag.default(false),
+    /**
+     * Brings the 60 s match sweep back: the match worker then leaves `match_requests` alone and
+     * runs no scheduled check. Ignored without XJOBS_RUN_SCHEDULES.
+     */
+    MATCH_SWEEP_FALLBACK: booleanFlag.default(false),
     ...processorEnvironmentShape,
     ...adminShape,
   })

@@ -4,6 +4,7 @@ import { cityNameKey, listTables, type ListTableRow } from '@xjobs/database';
 import { cityForms, placeCityKey } from 'src/modules/facts/places/city-forms';
 import { foldPlaceName } from 'src/modules/facts/places/fold';
 import { bumpCountryJobs } from 'src/modules/facts/repositories/country-jobs';
+import { bumpNewCityJobs } from 'src/modules/facts/repositories/new-city-jobs';
 import { inRetriedTransaction } from 'src/modules/ingest/repositories/raw.repository';
 import type { ListOptions } from '../schema';
 import { LIST_NAMES, type ListName } from '../vocab/lists';
@@ -28,7 +29,11 @@ export abstract class VocabRepository {
    * each sighting. An approved row with that code is never touched.
    */
   abstract propose(p: { list: ListName; text: string }[]): Promise<void>;
-  /** Creates missing cities as `proposed`; maps each `"name|CC"` given to its city id. */
+  /**
+   * Creates missing cities as `proposed`; maps each `"name|CC"` given to its city id. A created
+   * city raises the input counter of the listings already in it, in the same transaction
+   * (`bumpNewCityJobs`).
+   */
   abstract upsertCities(
     c: { name: string; countryCode: string }[],
   ): Promise<Map<string, string>>;
@@ -242,6 +247,8 @@ export class PrismaVocabRepository extends VocabRepository {
       }
       // Sightings per matched city, summed over every spelling in the batch.
       const sightings = new Map<string, number>();
+      // The names created here, per country.
+      const added = new Map<string, string[]>();
       for (const [k, { name, countryCode }, n] of cities) {
         const forms = known.get(countryCode)!;
         const formKey = placeCityKey(countryCode, name);
@@ -263,6 +270,7 @@ export class PrismaVocabRepository extends VocabRepository {
           });
           forms.set(formKey, created.id);
           found.set(k, created.id);
+          added.set(countryCode, [...(added.get(countryCode) ?? []), name]);
         }
       }
       // Lock only the matched rows, in id order, so concurrent writers cannot deadlock.
@@ -275,6 +283,9 @@ export class PrismaVocabRepository extends VocabRepository {
             occurrences: row.occurrences + sightings.get(id)!,
           });
       }
+      // Jobs last: every writer of cities and jobs locks in that order.
+      for (const [countryCode, names] of added)
+        await bumpNewCityJobs(tx, countryCode, names);
       return found;
     });
     for (const city of c) {

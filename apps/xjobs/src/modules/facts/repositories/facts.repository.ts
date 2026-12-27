@@ -29,8 +29,8 @@ export interface SavedFacts {
   /** The job's `updatedAt` when its inputs were loaded; information only. */
   builtAt: Date;
   /**
-   * The job's `factsInputVersion` when its inputs were loaded, so an ingest change between the
-   * load and the save leaves the facts stale.
+   * The job's `factsInputVersion` when its inputs were loaded: `save` refuses the facts when
+   * an ingest change raised it since.
    */
   inputVersion: number;
   factsVersion: number;
@@ -59,8 +59,12 @@ export abstract class FactsRepository {
   abstract current(
     jobId: string,
   ): Promise<{ factsHash: string; factsVersion: number } | null>;
-  /** Upserts the facts row (always setting `builtAt`) and replaces the job's conflicts in one transaction. */
-  abstract save(row: SavedFacts): Promise<void>;
+  /**
+   * Upserts the facts row (always setting `builtAt`) and replaces the job's conflicts in one
+   * transaction. False, and nothing written, when the job is gone or no longer has the input
+   * version and extraction the facts were built from.
+   */
+  abstract save(row: SavedFacts): Promise<boolean>;
 }
 
 const UUID = 'pg/uuid@1';
@@ -173,8 +177,22 @@ export class PrismaFactsRepository extends FactsRepository {
       : null;
   }
 
-  async save(row: SavedFacts): Promise<void> {
-    await this.db.transaction(async (tx) => {
+  async save(row: SavedFacts): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      // The lock holds off an input change until the facts are stored, and makes two saves of
+      // one job run one after the other.
+      const [job] = await tx.query(
+        tx.raw
+          .sql`SELECT "factsInputVersion", "currentExtractionId" FROM normalized_jobs
+          WHERE id = ${row.jobId}::uuid FOR NO KEY UPDATE`
+          .returnsRow({ factsInputVersion: INT, currentExtractionId: UUID })
+          .build(),
+      );
+      if (
+        job?.factsInputVersion !== row.inputVersion ||
+        job.currentExtractionId !== row.extractionId
+      )
+        return false;
       await tx.execute(
         tx.raw.sql`INSERT INTO job_facts
             ("jobId", "extractionId", "factsVersion", "factsHash", facts, closed, "inputVersion",
@@ -206,6 +224,7 @@ export class PrismaFactsRepository extends FactsRepository {
             .affectedCount()
             .build(),
         );
+      return true;
     });
   }
 }

@@ -16,6 +16,7 @@ export const SENIORITY_YEARS_MARGIN = 2;
  * `POST_MAX_AGE_DAYS` back (spec 2026-12-24-match-requests-design).
  */
 export const MATCH_BACKFILL_DAYS = MATCH_WINDOW_DAYS;
+/** The fallback sweep (MATCH_SWEEP_FALLBACK). */
 export const MATCH_SWEEP = { everyMs: 60_000, limit: 200 };
 /** Standard working hours, used to move a pay between periods. */
 export const HOURS_PER_YEAR = 2080;

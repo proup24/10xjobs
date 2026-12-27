@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
+import type { DatabaseTransaction } from '@xjobs/database';
 import { DatabaseService } from 'src/database';
 import { inRetriedTransaction } from 'src/modules/ingest/repositories/raw.repository';
 import { RatesRepository } from 'src/modules/rates';
@@ -64,6 +66,9 @@ export interface StaleFor {
 
 /** What a role job's post adds: read from the parent post job and the role job. */
 export interface CandidatePost {
+  postId: string;
+  /** The post's current extraction, which the verdict was read from; null when it has none. */
+  extractionId: string | null;
   /** The parent's post extraction's verdict confidence; a null one counts as unsure. */
   verdictConfidence: 'sure' | 'unsure';
   /** Every source's author and each share's original author, deduplicated by key. */
@@ -75,11 +80,38 @@ export interface CandidatePost {
 /** A matchable job's current extraction, which the facts are built from. */
 export interface MatchCandidate {
   extractionId: string;
+  /** The job's `factsInputVersion`, read with its places. */
+  inputVersion: number;
   kind: 'job' | 'post_role';
   /** Set on a `post_role` job, null on a listing. */
   post: CandidatePost | null;
   /** The job's `places` (every source's place); null on a post role and on rows not yet remerged. */
   places: PlaceEntry[] | null;
+}
+
+/** The inputs a run read, which must still be the current ones when it saves. */
+export interface DecisionInputs {
+  /** The job's `factsInputVersion`. */
+  inputVersion: number;
+  /** The job's current extraction. */
+  extractionId: string;
+  /** The hash of the facts the run built: a new city can change them with the version unchanged. */
+  factsHash: string;
+  /** A role's post; null on a listing. `authorKeys` are sorted. */
+  post: {
+    postId: string;
+    extractionId: string | null;
+    authorKeys: string[];
+  } | null;
+}
+
+export type UpsertResult =
+  | { status: 'saved'; deliveryIds: string[]; emailIds: string[] }
+  | { status: 'outdated' };
+
+/** Post authors' keys, sorted, so two readings of one post compare equal in any order. */
+export function sortedAuthorKeys(authors: { key: string }[]): string[] {
+  return authors.map((a) => a.key).sort();
 }
 
 /**
@@ -124,14 +156,23 @@ export abstract class MatcherRepository {
   }): Promise<MatchProfile[]>;
   abstract loadContext(): Promise<MatchContext>;
   /**
-   * Stores the decisions, except on a job that is merged or archived by then. For each
+   * Changes whenever the technology tags `loadContext` reads change, and not when they are only
+   * sighted again. Read it before the context, like `citiesSignature`.
+   */
+  abstract tagsSignature(): Promise<string>;
+  /**
+   * Stores one job's decisions, except on a job that is merged or archived by then (`saved`,
+   * with no ids). `outdated`, and nothing written, when an input in `read` is no longer the
+   * current one or a stored row was decided on a newer profile or eligibility version. For each
    * qualified row it also asks the database for an email row (a post role:
    * email_enqueue_match) and then a webhook delivery, in the same transaction, and returns the
    * ids of the email rows and deliveries created.
    */
   abstract upsertMatches(
+    jobId: string,
     rows: StoredMatch[],
-  ): Promise<{ deliveryIds: string[]; emailIds: string[] }>;
+    read: DecisionInputs,
+  ): Promise<UpsertResult>;
   /**
    * Matchable jobs whose facts are stale (so building them may change them),
    * or whose open facts have a stale or missing row for a published profile.
@@ -147,6 +188,7 @@ export abstract class MatcherRepository {
 const UUID = 'pg/uuid@1';
 const TEXT = 'pg/text@1';
 const BOOL = 'pg/bool@1';
+const INT = 'pg/int4@1';
 const JSONB = 'pg/jsonb@1';
 const TIMESTAMP = 'pg/timestamptz-date@1';
 
@@ -167,6 +209,7 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const { raw } = this.db;
     const [row] = await this.db.query(
       raw.sql`SELECT e.id AS "extractionId", j.kind, j."postedAt",
+          j."factsInputVersion", pj.id AS "postId", pj."currentExtractionId" AS "postExtractionId",
           pe."verdictConfidence", pj."postSources", j.places
         FROM normalized_jobs j JOIN job_extractions e ON e.id = j."currentExtractionId"
         LEFT JOIN normalized_jobs pj ON pj.id = j."parentJobId"
@@ -176,6 +219,9 @@ export class PrismaMatcherRepository extends MatcherRepository {
           extractionId: UUID,
           kind: TEXT,
           postedAt: TIMESTAMP,
+          factsInputVersion: INT,
+          postId: UUID,
+          postExtractionId: UUID,
           verdictConfidence: TEXT,
           postSources: JSONB,
           places: JSONB,
@@ -186,10 +232,13 @@ export class PrismaMatcherRepository extends MatcherRepository {
     const kind = row.kind as MatchCandidate['kind'];
     return {
       extractionId: row.extractionId as string,
+      inputVersion: row.factsInputVersion as number,
       kind,
       post:
         kind === 'post_role'
           ? {
+              postId: row.postId as string,
+              extractionId: (row.postExtractionId as string | null) ?? null,
               verdictConfidence:
                 row.verdictConfidence === 'sure' ? 'sure' : 'unsure',
               authors: postAuthors(row.postSources),
@@ -362,39 +411,46 @@ export class PrismaMatcherRepository extends MatcherRepository {
     };
   }
 
+  async tagsSignature(): Promise<string> {
+    // The columns and rows `loadContext` reads: a new one there belongs here too. A row's text
+    // quotes its values, so two different lists never read the same.
+    const [row] = await this.db.query(
+      this.db.raw
+        .sql`SELECT COALESCE(md5(string_agg(ROW(code, implies, "isLanguage")::text, ',' ORDER BY code)), '') AS signature
+          FROM tech_tags WHERE status = 'approved'`
+        .returnsRow({ signature: TEXT })
+        .build(),
+    );
+    return row.signature as string;
+  }
+
   /** `decidedAt` moves only when the outcome changes. */
   async upsertMatches(
+    jobId: string,
     rows: StoredMatch[],
-  ): Promise<{ deliveryIds: string[]; emailIds: string[] }> {
-    if (rows.length === 0) return { deliveryIds: [], emailIds: [] };
-    // Retried: ingest may lock the same jobs in another order.
+    read: DecisionInputs,
+  ): Promise<UpsertResult> {
+    if (rows.length === 0)
+      return { status: 'saved', deliveryIds: [], emailIds: [] };
+    // Retried: this locks a role's post and then the role, while retention locks a post and its
+    // roles in plain id order, so the two can deadlock.
     return inRetriedTransaction(this.database, async (tx) => {
       // Inside the body, so a failed try leaves no ids behind.
       const deliveryIds: string[] = [];
       const emailIds: string[] = [];
-      // Every lock on a matched job comes before the first insert, in id order. FOR SHARE waits for a merge
-      // or archive in progress (FOR KEY SHARE would not) and holds off a later one.
-      const matched = new Set<string>();
-      for (const jobId of [...new Set(rows.map((r) => r.jobId))].sort()) {
-        const [locked] = await tx.query(
-          tx.raw.sql`SELECT id FROM normalized_jobs
-            WHERE id = ${jobId}::uuid AND status = 'active'
-              AND "processingStatus" IS DISTINCT FROM 'archived'
-            FOR SHARE`
-            .returnsRow({ id: UUID })
-            .build(),
-        );
-        if (locked) matched.add(jobId);
-      }
+      // Every lock on the job and its post comes before the first insert.
+      const inputs = await this.lockInputs(tx, jobId, read);
+      if (inputs === 'left') return { status: 'saved', deliveryIds, emailIds };
+      if (inputs === 'outdated' || (await this.hasNewerRow(tx, jobId, rows)))
+        return { status: 'outdated' };
       for (const r of rows) {
-        if (!matched.has(r.jobId)) continue;
         const [stored] = await tx.query(
           tx.raw.sql`INSERT INTO job_matches
               (id, "userId", "profileId", "jobId", "extractionId", "factsHash", "matcherVersion",
                "profileVersion", "eligibilityVersion", "locationTier", "locationRank",
                "fitSources", "placePostedAt", "placeFirstSeenAt",
                outcome, unverified, "reviewRule", "reviewField", "stackMissing", checks, "decidedAt")
-            VALUES (${randomUUID()}::uuid, ${r.userId}::uuid, ${r.profileId}::uuid, ${r.jobId}::uuid,
+            VALUES (${randomUUID()}::uuid, ${r.userId}::uuid, ${r.profileId}::uuid, ${jobId}::uuid,
               ${r.extractionId}::uuid, ${r.factsHash}::text, ${MATCHER_VERSION}::int,
               NULLIF(${r.profileVersion === null ? '' : String(r.profileVersion)}::text, '')::int,
               NULLIF(${r.eligibilityVersion === null ? '' : String(r.eligibilityVersion)}::text, '')::int,
@@ -453,7 +509,89 @@ export class PrismaMatcherRepository extends MatcherRepository {
         );
         if (delivery?.id) deliveryIds.push(delivery.id as string);
       }
-      return { deliveryIds, emailIds };
+      return { status: 'saved', deliveryIds, emailIds };
+    });
+  }
+
+  /**
+   * Locks the job, and a role's post before it, then says whether the run may save: `left`
+   * when the job is merged, archived or gone. The locks hold until the transaction ends.
+   */
+  private async lockInputs(
+    tx: DatabaseTransaction,
+    jobId: string,
+    read: DecisionInputs,
+  ): Promise<'current' | 'left' | 'outdated'> {
+    const [post] = read.post
+      ? await tx.query(
+          tx.raw
+            .sql`SELECT "currentExtractionId", "postSources" FROM normalized_jobs
+            WHERE id = ${read.post.postId}::uuid FOR SHARE`
+            .returnsRow({ currentExtractionId: UUID, postSources: JSONB })
+            .build(),
+        )
+      : [];
+    // FOR NO KEY UPDATE waits for a merge or archive in progress and holds off a later one. It
+    // also makes two saves of one job run one after the other, so the second sees the
+    // versions the first stored.
+    const [job] = await tx.query(
+      tx.raw.sql`SELECT "factsInputVersion", "currentExtractionId",
+          (status = 'active' AND "processingStatus" IS DISTINCT FROM 'archived') AS matched
+        FROM normalized_jobs WHERE id = ${jobId}::uuid FOR NO KEY UPDATE`
+        .returnsRow({
+          factsInputVersion: INT,
+          currentExtractionId: UUID,
+          matched: BOOL,
+        })
+        .build(),
+    );
+    if (!job?.matched) return 'left';
+    if (
+      job.factsInputVersion !== read.inputVersion ||
+      job.currentExtractionId !== read.extractionId
+    )
+      return 'outdated';
+    // Read once the job is locked, not in the statement that waits for the lock: that one would
+    // return the facts as they were before the wait.
+    const [facts] = await tx.query(
+      tx.raw
+        .sql`SELECT "factsHash" FROM job_facts WHERE "jobId" = ${jobId}::uuid`
+        .returnsRow({ factsHash: TEXT })
+        .build(),
+    );
+    if (facts?.factsHash !== read.factsHash) return 'outdated';
+    if (!read.post) return 'current';
+    const keys = sortedAuthorKeys(postAuthors(post?.postSources));
+    return post &&
+      (post.currentExtractionId ?? null) === read.post.extractionId &&
+      isDeepStrictEqual(keys, read.post.authorKeys)
+      ? 'current'
+      : 'outdated';
+  }
+
+  /** Whether a stored row was decided on a newer profile or eligibility version than its new one. */
+  private async hasNewerRow(
+    tx: DatabaseTransaction,
+    jobId: string,
+    rows: StoredMatch[],
+  ): Promise<boolean> {
+    const stored = await tx.query(
+      tx.raw.sql`SELECT "profileId", "profileVersion", "eligibilityVersion"
+        FROM job_matches WHERE "jobId" = ${jobId}::uuid`
+        .returnsRow({
+          profileId: UUID,
+          profileVersion: INT,
+          eligibilityVersion: INT,
+        })
+        .build(),
+    );
+    const byProfile = new Map(stored.map((s) => [s.profileId as string, s]));
+    return rows.some((r) => {
+      const s = byProfile.get(r.profileId);
+      return (
+        isNewer(s?.profileVersion, r.profileVersion) ||
+        isNewer(s?.eligibilityVersion, r.eligibilityVersion)
+      );
     });
   }
 
@@ -563,6 +701,11 @@ export class PrismaMatcherRepository extends MatcherRepository {
       placeFirstSeenAt: (r.placeFirstSeenAt as Date | null) ?? null,
     }));
   }
+}
+
+/** A version that was not recorded (null) is never newer, and nothing is newer than it. */
+function isNewer(stored: unknown, version: number | null): boolean {
+  return typeof stored === 'number' && version !== null && stored > version;
 }
 
 function toTier(v: unknown): LocationTier | null {

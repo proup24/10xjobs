@@ -1,4 +1,4 @@
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 
 // The worker module validates the environment when it is imported.
 vi.hoisted(() => {
@@ -11,6 +11,7 @@ vi.hoisted(() => {
   delete process.env.ANTHROPIC_API_KEY;
   process.env.WORKER_ROLE = 'all';
   process.env.XJOBS_RUN_SCHEDULES = '1';
+  delete process.env.MATCH_SWEEP_FALLBACK;
   delete process.env.WORKER_CHANNEL;
 });
 
@@ -63,6 +64,7 @@ import {
   type ChannelJobConfig,
   channelJobsConfig,
 } from 'src/infrastructure/jobs/steps/collect';
+import { MatchRequestsRepository } from 'src/modules/matcher';
 import { StorageService } from 'src/modules/storage';
 import { MemoryStorageService } from 'src/modules/storage/testing';
 const checks = vi.hoisted(() => ({
@@ -78,6 +80,11 @@ vi.mock(
 );
 
 import { Logger } from '@nestjs/common';
+import { DatabaseService } from 'src/database';
+import { EmailQueue } from 'src/infrastructure/jobs/steps/email';
+import { WebhookQueue } from 'src/infrastructure/jobs/steps/webhook';
+import { EmailWorkerService } from '../email.service';
+import { MATCH_SWEEP_FALLBACK } from '../scheduler';
 import { WorkerModule } from '../worker.module';
 import { WorkerService } from '../worker.service';
 
@@ -87,6 +94,7 @@ const allWorkers = [
   'infrastructure',
   'ingest',
   'match',
+  'match-check',
   'rates',
   'retention',
   'webhook',
@@ -96,6 +104,7 @@ const allWorkers = [
   'collect-indeed',
 ];
 const inactiveSchedulers = [
+  'match:sweep',
   'retention:sweep',
   'collect-linkedin-job-board-cheap:collect',
   'collect-linkedin-job-board-bebity:collect',
@@ -103,7 +112,15 @@ const inactiveSchedulers = [
   'collect-ashby:collect',
 ];
 
+const requests = {
+  requestNewRules: vi.fn(async () => 'current'),
+  claim: vi.fn(async (): Promise<unknown> => null),
+  expand: vi.fn(async () => 0),
+};
+
 beforeEach(() => {
+  requests.requestNewRules.mockClear();
+  requests.claim.mockClear();
   for (const list of Object.values(created)) list.length = 0;
 });
 
@@ -114,11 +131,19 @@ afterAll(() => {
   delete process.env.WORKER_ROLE;
 });
 
-async function startAll() {
-  const module = await Test.createTestingModule({ imports: [WorkerModule] })
+async function startAll(
+  opts: { fallback?: boolean; before?: (module: TestingModule) => void } = {},
+) {
+  const builder = Test.createTestingModule({ imports: [WorkerModule] })
     .overrideProvider(StorageService)
     .useValue(new MemoryStorageService())
-    .compile();
+    // Never the database: this would take the lines of a real one.
+    .overrideProvider(MatchRequestsRepository)
+    .useValue(requests);
+  if (opts.fallback)
+    builder.overrideProvider(MATCH_SWEEP_FALLBACK).useValue(true);
+  const module = await builder.compile();
+  opts.before?.(module);
   const service = module.get(WorkerService);
   await service.onModuleInit();
   return { module, service };
@@ -137,7 +162,8 @@ it('runs infrastructure, ingest and every active channel collection, and the mat
       expect(check).not.toHaveBeenCalled();
     expect(created.schedulers).toEqual([
       'ingest:sweep',
-      'match:sweep',
+      'match-check:stale',
+      'match-check:recompute',
       'rates:refresh',
       'webhook:sweep',
       'email:sweep',
@@ -146,6 +172,8 @@ it('runs infrastructure, ingest and every active channel collection, and the mat
       'collect-indeed:collect',
     ]);
     expect(created.removedSchedulers).toEqual(inactiveSchedulers);
+    expect(requests.requestNewRules).toHaveBeenCalledTimes(1);
+    expect(requests.claim).toHaveBeenCalled();
     // Schedules on: one rates refresh at startup, under a fixed id.
     expect(created.added).toEqual([
       { queue: 'rates', name: 'refresh', jobId: 'refresh-on-start' },
@@ -171,12 +199,70 @@ it('skips a disabled channel and keeps running the others', async () => {
       allWorkers.filter((name) => name !== 'collect-linkedin-job-board'),
     );
     expect(created.removedSchedulers).toEqual([
+      'match:sweep',
       'retention:sweep',
       'collect-linkedin-job-board:collect',
-      ...inactiveSchedulers.slice(1),
+      ...inactiveSchedulers.slice(2),
     ]);
   } finally {
     // Closing the module runs the shutdown hook.
     await module.close();
   }
+});
+
+it('brings the sweep back with the fallback, and reads no match request', async () => {
+  const { module } = await startAll({ fallback: true });
+  try {
+    expect(created.schedulers).toContain('match:sweep');
+    expect(created.removedSchedulers).toEqual([
+      'match-check:stale',
+      'match-check:recompute',
+      ...inactiveSchedulers.slice(1),
+    ]);
+    expect(created.workers).toEqual(
+      allWorkers.filter((name) => name !== 'match-check'),
+    );
+    expect(requests.requestNewRules).not.toHaveBeenCalled();
+    expect(requests.claim).not.toHaveBeenCalled();
+  } finally {
+    await module.close();
+  }
+});
+
+it('claims no line when a worker that starts after the matcher fails', async () => {
+  let module!: TestingModule;
+  await expect(
+    startAll({
+      before: (built) => {
+        module = built;
+        vi.spyOn(built.get(EmailWorkerService), 'start').mockRejectedValue(
+          new Error('redis down'),
+        );
+      },
+    }),
+  ).rejects.toThrow('redis down');
+  expect(created.workers).toContain('match');
+  await module.close();
+  expect(requests.claim).not.toHaveBeenCalled();
+});
+
+it('closes the producer queues and the database only after a running line ends', async () => {
+  let end!: (lines: number) => void;
+  requests.claim.mockResolvedValueOnce({ id: 'l1', kind: 'all' });
+  requests.expand.mockReturnValueOnce(new Promise((done) => (end = done)));
+  const { module } = await startAll();
+  await vi.waitFor(() => expect(requests.expand).toHaveBeenCalled());
+  const late = [WebhookQueue, EmailQueue, DatabaseService].map((token) =>
+    vi.spyOn(
+      module.get<{ onApplicationShutdown(): Promise<void> }>(token),
+      'onApplicationShutdown',
+    ),
+  );
+  const closed = module.close();
+  await vi.waitFor(() => expect(created.closedWorkers).toEqual(allWorkers));
+  await new Promise((done) => setImmediate(done));
+  for (const close of late) expect(close).not.toHaveBeenCalled();
+  end(0);
+  await closed;
+  for (const close of late) expect(close).toHaveBeenCalledTimes(1);
 });

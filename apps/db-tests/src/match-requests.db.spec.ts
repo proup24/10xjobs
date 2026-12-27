@@ -482,6 +482,41 @@ describe('request_match', () => {
     ]);
   });
 
+  it('asking again moves an expanded line to the front', async () => {
+    const { jobId } = await seedMatchableJob();
+    await ask('job', jobId, 'first', 1, false);
+    await withCatalog((client) =>
+      client.query(
+        `UPDATE public.match_requests SET "position" = 40 WHERE target = $1`,
+        [jobId],
+      ),
+    );
+
+    await ask('job', jobId, 'x', 0, false);
+
+    expect(await linesOf(jobId)).toEqual([
+      expect.objectContaining({ priority: 0, position: 0, seq: 2 }),
+    ]);
+  });
+
+  it('asking again leaves a running claim alone', async () => {
+    const { jobId } = await seedMatchableJob();
+    await ask('job', jobId, 'first', 0, false);
+    const claimedUntil = ahead(HOUR);
+    await withCatalog((client) =>
+      client.query(
+        `UPDATE public.match_requests SET "claimedUntil" = $2 WHERE target = $1`,
+        [jobId, claimedUntil],
+      ),
+    );
+
+    await ask('job', jobId, 'again', 0, false);
+
+    expect(await linesOf(jobId)).toEqual([
+      expect.objectContaining({ claimedUntil, seq: 2 }),
+    ]);
+  });
+
   it('writes the line for everything under the target "all"', async () => {
     await ask('all', null, 'first', 1, false);
     await ask('all', null, 'again', 0, true);

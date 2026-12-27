@@ -128,12 +128,20 @@
       "model": "LinkedinSearchSplit",
       "namespace": "public"
     },
+    "match_check_runs": {
+      "model": "MatchCheckRun",
+      "namespace": "public"
+    },
     "match_requests": {
       "model": "MatchRequest",
       "namespace": "public"
     },
     "match_reviews": {
       "model": "MatchReview",
+      "namespace": "public"
+    },
+    "match_rules": {
+      "model": "MatchRules",
       "namespace": "public"
     },
     "normalized_job_sources": {
@@ -5011,6 +5019,103 @@
               "table": "linkedin_search_splits"
             }
           },
+          "MatchCheckRun": {
+            "fields": {
+              "clean": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "counts": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "error": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "examples": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "finishedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "startedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "clean": {
+                  "column": "clean"
+                },
+                "counts": {
+                  "column": "counts"
+                },
+                "error": {
+                  "column": "error"
+                },
+                "examples": {
+                  "column": "examples"
+                },
+                "finishedAt": {
+                  "column": "finishedAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "startedAt": {
+                  "column": "startedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "match_check_runs"
+            }
+          },
           "MatchRequest": {
             "fields": {
               "attempts": {
@@ -5093,6 +5198,13 @@
                   "typeParams": {
                     "precision": 3
                   }
+                }
+              },
+              "position": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
                 }
               },
               "priority": {
@@ -5206,6 +5318,9 @@
                 },
                 "notBefore": {
                   "column": "notBefore"
+                },
+                "position": {
+                  "column": "position"
                 },
                 "priority": {
                   "column": "priority"
@@ -5398,6 +5513,73 @@
               },
               "namespaceId": "public",
               "table": "match_reviews"
+            }
+          },
+          "MatchRules": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "factsVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "matcherVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "factsVersion": {
+                  "column": "factsVersion"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "matcherVersion": {
+                  "column": "matcherVersion"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "match_rules"
             }
           },
           "NormalizedJob": {
@@ -11370,6 +11552,11 @@
               "namespaceId": "public",
               "tableName": "linkedin_search_splits"
             },
+            "match_check_runs": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "match_check_runs"
+            },
             "match_requests": {
               "kind": "rls",
               "namespaceId": "public",
@@ -11379,6 +11566,11 @@
               "kind": "rls",
               "namespaceId": "public",
               "tableName": "match_reviews"
+            },
+            "match_rules": {
+              "kind": "rls",
+              "namespaceId": "public",
+              "tableName": "match_rules"
             },
             "normalized_job_sources": {
               "kind": "rls",
@@ -15666,6 +15858,80 @@
               },
               "uniques": []
             },
+            "match_check_runs": {
+              "checks": [
+                {
+                  "expression": "kind IN ('stale', 'recompute')",
+                  "name": "match_check_runs_kind_c17f8b17",
+                  "prefix": "match_check_runs_kind"
+                }
+              ],
+              "columns": {
+                "clean": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": true
+                },
+                "counts": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "error": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "examples": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "finishedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "kind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "startedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "startedAt"
+                  ],
+                  "name": "match_check_runs_startedAt_idx_cac56236",
+                  "prefix": "match_check_runs_startedAt_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "match_requests": {
               "checks": [
                 {
@@ -15753,6 +16019,15 @@
                   "typeParams": {
                     "precision": 3
                   }
+                },
+                "position": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
                 },
                 "priority": {
                   "codecId": "pg/int2@1",
@@ -15862,9 +16137,10 @@
                 {
                   "columns": [
                     "priority",
+                    "position",
                     "createdAt"
                   ],
-                  "name": "match_requests_queue_1769ca81",
+                  "name": "match_requests_queue_8a1adbec",
                   "prefix": "match_requests_queue",
                   "unique": false,
                   "where": "\"failedAt\" IS NULL"
@@ -16041,6 +16317,68 @@
                   "unique": false
                 }
               ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "match_rules": {
+              "checks": [
+                {
+                  "expression": "id = 1",
+                  "name": "match_rules_one_row_7faf435e",
+                  "prefix": "match_rules_one_row"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "factsVersion": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                },
+                "matcherVersion": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -16689,6 +17027,16 @@
                   "name": "normalized_jobs_companyId_idx_33acc5ed",
                   "prefix": "normalized_jobs_companyId_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    "countryCode",
+                    "city"
+                  ],
+                  "name": "normalized_jobs_country_city_ef626be1",
+                  "prefix": "normalized_jobs_country_city",
+                  "unique": false,
+                  "where": "kind = 'job' AND city IS NOT NULL"
                 },
                 {
                   "columns": [
@@ -20348,10 +20696,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "11477f0296cc5e8284f0f5c1384f583077402faf0d26d3197a732da6c8598a8c"
+    "storageHash": "b58a1d554a3db3d26c7cf83cb9797886feb7e47407d8322f76680c81a06d8df4"
   },
   "execution": {
-    "executionHash": "209c4ec6849116d1c774d83c512707969841c411fb8abbc65a2feb832024d23f",
+    "executionHash": "4744543c89e947690e82069f993882795817994fbc811e98d383dd188c5b9ce9",
     "mutations": {
       "defaults": [
         {
@@ -20731,6 +21079,17 @@
             "kind": "generator"
           },
           "ref": {
+            "entry": "match_check_runs",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
             "entry": "match_requests",
             "field": "id",
             "namespace": "public"
@@ -20773,6 +21132,21 @@
           },
           "ref": {
             "entry": "match_reviews",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "match_rules",
             "field": "updatedAt",
             "namespace": "public"
           }

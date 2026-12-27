@@ -13,12 +13,12 @@ import { REDIS_SETTINGS } from '../../../redis/settings.module';
 export const MATCH_QUEUE = 'match';
 /** Match one processed job against the published profiles: `{ jobId, force? }`. */
 export const MATCH_JOB = 'match-job';
-/** Delete matches of inactive jobs and re-enqueue jobs with stale matches. */
+/** The fallback sweep: delete matches of inactive jobs and re-enqueue jobs with stale matches. */
 export const MATCH_SWEEP_JOB = 'sweep';
 
 /**
  * Hands processed jobs to the match worker. The job row is the truth; this
- * message only nudges, and the sweeper covers a lost one.
+ * message only nudges, and the job's match request covers a lost one.
  */
 @Injectable()
 export class MatchQueue implements OnApplicationShutdown {

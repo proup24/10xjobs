@@ -18,6 +18,8 @@ export abstract class ProfilesRepository {
   abstract listPublished(): Promise<ProfileWithSkills[]>;
   /** Published profiles whose searches were attached for an older version than their match version (or never), oldest update first. */
   abstract listSearchesBehind(limit: number): Promise<ProfileWithSkills[]>;
+  /** One published profile, whoever owns it (engine work only); null when missing or a draft. */
+  abstract findPublished(profileId: string): Promise<ProfileWithSkills | null>;
   abstract findById(
     userId: string,
     profileId: string,
@@ -131,6 +133,15 @@ export class PrismaProfilesRepository extends ProfilesRepository {
       .orderBy((p) => p.id.asc())
       .all();
     return Promise.all(profiles.map((profile) => this.withSkills(profile)));
+  }
+
+  async findPublished(profileId: string): Promise<ProfileWithSkills | null> {
+    // The row before its skills, as in `listSearchesBehind`.
+    const profile = await this.orm.Profile.where({
+      id: profileId,
+      state: ProfileState.published,
+    }).first();
+    return profile ? this.withSkills(profile) : null;
   }
 
   async findById(

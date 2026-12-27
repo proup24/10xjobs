@@ -28,7 +28,7 @@ export class MatcherController {
   @ApiOperation({
     summary: 'Match one job now',
     description:
-      "Decides the job against every published profile in this request, even where the stored rows are current, and returns the outcome with the job's stored rows. A job that is not matchable (not processed, closed by its sources, out of the window, or without a valid v3 extraction) is not decided: it returns `not_matchable` with its existing rows, if any. An expired job returns `closed`, also with its kept rows.",
+      "Decides the job against every published profile in this request, even where the stored rows are current, and returns the outcome with the job's stored rows. A job that is not matchable (not processed, closed by its sources, out of the window, or without an extraction of a supported version) is not decided: it returns `not_matchable` with its existing rows, if any. One whose stored extraction cannot be read returns `unreadable`, also with its rows. An expired job returns `closed`, also with its kept rows.",
   })
   @ApiResponse({
     status: HttpStatus.OK,

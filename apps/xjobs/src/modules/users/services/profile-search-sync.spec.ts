@@ -314,4 +314,46 @@ describe('ProfileSearchSync', () => {
         .map((recipe) => recipe.hash);
     expect(hashes(on.id)).toEqual(hashes(off.id));
   });
+
+  it('applyOne swaps a profile that is behind', async () => {
+    const profile = await published(2, 1);
+    await expect(sync.applyOne(profile.id)).resolves.toBe('applied');
+    expect(replaceSpy).toHaveBeenCalledWith(profile.id, expect.any(Array), {
+      searchesVersion: 2,
+      switches: { boardSearch: true, postSearch: false, indeedSearch: false },
+    });
+    expect(profile.searchesVersion).toBe(profile.matchVersion);
+  });
+
+  it('applyOne: a current profile is left alone', async () => {
+    const profile = await published(2, 2);
+    await expect(sync.applyOne(profile.id)).resolves.toBe('current');
+    expect(replaceSpy).not.toHaveBeenCalled();
+  });
+
+  it('applyOne: an unpublished or missing profile returns not_published', async () => {
+    const draft = await profiles.add('user-1', input, stack);
+    await expect(sync.applyOne(draft.id)).resolves.toBe('not_published');
+    await expect(sync.applyOne('profile-gone')).resolves.toBe('not_published');
+    expect(replaceSpy).not.toHaveBeenCalled();
+  });
+
+  it('applyOne: a skipped swap returns skipped', async () => {
+    const profile = await published(1, null);
+    // The switch was turned on after the sync read the profile.
+    builders.switches.set(profile.id, {
+      boardSearch: true,
+      postSearch: true,
+      indeedSearch: false,
+    });
+    await expect(sync.applyOne(profile.id)).resolves.toBe('skipped');
+    expect(profile.searchesVersion).toBeNull();
+  });
+
+  it('applyOne: a failure is thrown', async () => {
+    const profile = await published(1, null);
+    replaceSpy.mockRejectedValueOnce(new Error('boom'));
+    await expect(sync.applyOne(profile.id)).rejects.toThrow('boom');
+    expect(profile.searchesVersion).toBeNull();
+  });
 });

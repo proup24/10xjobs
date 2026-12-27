@@ -2038,6 +2038,104 @@ describe.skipIf(!url)('processor repositories in PostgreSQL', () => {
       ).not.toBeNull();
     });
 
+    describe('a new city and earlier listings', () => {
+      /** A matched job listed under `city`, with no request; returns its counter too. */
+      async function listed(
+        city: string | null,
+        countryCode = 'FR',
+        spec: JobSpec = {},
+      ): Promise<{ id: string; version: number }> {
+        const id = await job({
+          processingStatus: 'processed',
+          firstSeenAt: new Date(),
+          ...spec,
+        });
+        const extractionId = await repo.saveExtraction(extraction(id));
+        await db.orm.public.NormalizedJob.where({ id }).updateAll({
+          currentExtractionId: extractionId,
+          city,
+          countryCode,
+        });
+        await sql`DELETE FROM match_requests`;
+        return { id, version: (await jobRow(id)).factsInputVersion };
+      }
+
+      const add = (name: string, countryCode = 'FR') =>
+        vocab.upsertCities([{ name, countryCode }]);
+
+      const versionOf = async (id: string) =>
+        (await jobRow(id)).factsInputVersion;
+
+      const lines = () =>
+        db.query(
+          db.raw.sql`SELECT "jobId", reason FROM match_requests`
+            .returnsRow({ jobId: 'pg/uuid@1', reason: 'pg/text@1' })
+            .build(),
+        );
+
+      it('a new city raises an earlier listing under another spelling and writes its line', async () => {
+        const { id, version } = await listed('SAINT-ETIENNE');
+        await add('Saint-Étienne');
+        expect(await versionOf(id)).toBe(version + 1);
+        expect(await lines()).toEqual([{ jobId: id, reason: 'job_changed' }]);
+      });
+
+      it('cities created in two countries by one call raise the listings of both', async () => {
+        const french = await listed('Saint-Etienne');
+        const german = await listed('Koln', 'DE');
+        await vocab.upsertCities([
+          { name: 'Saint-Étienne', countryCode: 'FR' },
+          { name: 'Köln', countryCode: 'DE' },
+        ]);
+        expect(await versionOf(french.id)).toBe(french.version + 1);
+        expect(await versionOf(german.id)).toBe(german.version + 1);
+        expect((await lines()).map((l) => l.jobId).sort()).toEqual(
+          [french.id, german.id].sort(),
+        );
+      });
+
+      it("another country's city of that name and another city stay", async () => {
+        const abroad = await listed('Saint-Etienne', 'CA');
+        const elsewhere = await listed('Lyon');
+        await add('Saint-Étienne');
+        expect(await versionOf(abroad.id)).toBe(abroad.version);
+        expect(await versionOf(elsewhere.id)).toBe(elsewhere.version);
+        expect(await lines()).toEqual([]);
+      });
+
+      it('a listing outside the matched set stays', async () => {
+        const closed = await listed('Saint-Etienne', 'FR', { closed: true });
+        await add('Saint-Étienne');
+        expect(await versionOf(closed.id)).toBe(closed.version);
+        expect(await lines()).toEqual([]);
+      });
+
+      it('a city seen again raises nothing', async () => {
+        await add('Saint-Étienne');
+        const { id, version } = await listed('Saint-Etienne');
+        await add('saint etienne');
+        expect(await versionOf(id)).toBe(version);
+        expect(await lines()).toEqual([]);
+      });
+
+      // The accepted limit: only the listing's own city column is compared.
+      it('a listing that names the city only in places stays', async () => {
+        const { id } = await listed(null);
+        await db.execute(
+          db.raw.sql`UPDATE normalized_jobs SET places = ${JSON.stringify([
+            { rawItemId: 'r1', countryCode: 'FR', city: 'Saint-Etienne' },
+          ])}::jsonb WHERE id = ${id}::uuid`
+            .affectedCount()
+            .build(),
+        );
+        await sql`DELETE FROM match_requests`;
+        const before = await versionOf(id);
+        await add('Saint-Étienne');
+        expect(await versionOf(id)).toBe(before);
+        expect(await lines()).toEqual([]);
+      });
+    });
+
     it('lists proposed terms and approves or rejects cities by id', async () => {
       await vocab.propose([{ list: 'techTags', text: 'Bun' }]);
       expect((await vocab.listProposed('techTags')).map((r) => r.code)).toEqual(

@@ -23,10 +23,19 @@ const row = (jobId: string): StoredMatch =>
     placeFirstSeenAt: null,
   }) as StoredMatch;
 
+const read = {
+  inputVersion: 0,
+  extractionId: 'e',
+  factsHash: 'h',
+  post: null,
+};
+const save = (repo: MemoryMatcherRepository, r: StoredMatch) =>
+  repo.upsertMatches(r.jobId, [r], read);
+
 describe('MemoryMatcherRepository.deleteInactive', () => {
   it('deletes only rows of jobs marked inactive', async () => {
     const repo = new MemoryMatcherRepository();
-    await repo.upsertMatches([row('merged'), row('active'), row('unknown')]);
+    for (const id of ['merged', 'active', 'unknown']) await save(repo, row(id));
     repo.inactiveJobs.add('merged');
     expect(await repo.deleteInactive()).toBe(1);
     expect((await repo.matchesForJob('merged')).length).toBe(0);
@@ -39,8 +48,38 @@ describe('MemoryMatcherRepository.upsertMatches', () => {
   it('saves nothing for a job marked inactive', async () => {
     const repo = new MemoryMatcherRepository();
     repo.inactiveJobs.add('merged');
-    await repo.upsertMatches([row('merged'), row('active')]);
+    for (const id of ['merged', 'active']) await save(repo, row(id));
     expect(repo.rows.map((r) => r.jobId)).toEqual(['active']);
+  });
+
+  it('is outdated on inputs that changed or a newer stored row', async () => {
+    const repo = new MemoryMatcherRepository();
+    const candidate = {
+      extractionId: 'e',
+      inputVersion: 0,
+      kind: 'job' as const,
+      post: null,
+      places: null,
+    };
+    repo.candidates.set('j', candidate);
+    repo.factsHashes.set('j', 'h');
+    const versioned = { ...row('j'), profileVersion: 2, eligibilityVersion: 1 };
+    expect((await save(repo, versioned)).status).toBe('saved');
+    const outdated = { status: 'outdated' };
+    expect(await save(repo, { ...versioned, profileVersion: 1 })).toEqual(
+      outdated,
+    );
+    expect(await save(repo, { ...versioned, eligibilityVersion: 0 })).toEqual(
+      outdated,
+    );
+    repo.factsHashes.set('j', 'h2');
+    expect(await save(repo, versioned)).toEqual(outdated);
+    repo.factsHashes.delete('j');
+    expect(await save(repo, versioned)).toEqual(outdated);
+    repo.factsHashes.set('j', 'h');
+    repo.candidates.set('j', { ...candidate, inputVersion: 1 });
+    expect(await save(repo, versioned)).toEqual(outdated);
+    expect(repo.rows).toHaveLength(1);
   });
 });
 
@@ -61,11 +100,11 @@ describe('MemoryMatcherRepository.listPublishedProfiles', () => {
       (await repo.listPublishedProfiles({ onlyStaleFor: stale })).map(
         (x) => x.id,
       );
-    await repo.upsertMatches([decided(3)]);
+    await save(repo, decided(3));
     expect(await ids()).toEqual([]);
     p.matchVersion = 4;
     expect(await ids()).toEqual(['p']);
-    await repo.upsertMatches([decided(null)]);
+    await save(repo, decided(null));
     expect(await ids()).toEqual(['p']);
   });
 });

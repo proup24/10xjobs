@@ -9,6 +9,7 @@ vi.hoisted(() => {
   process.env.CLAUDE_CODE_OAUTH_TOKEN ??= 'oauth';
   process.env.WORKER_ROLE = 'all';
   process.env.XJOBS_RUN_SCHEDULES = '1';
+  delete process.env.MATCH_SWEEP_FALLBACK;
   delete process.env.WORKER_CHANNEL;
 });
 
@@ -62,6 +63,7 @@ vi.mock(
 import { Logger } from '@nestjs/common';
 import { ProcessorGuard } from 'src/modules/processor';
 import { ProcessorWorkerService } from '../processor.service';
+import { MatchRequestsRepository } from 'src/modules/matcher';
 import { StorageService } from 'src/modules/storage';
 import { MemoryStorageService } from 'src/modules/storage/testing';
 import { WorkerRuntimeService } from '../runtime.service';
@@ -73,6 +75,7 @@ const everyWorker = [
   'ingest',
   'process',
   'match',
+  'match-check',
   'rates',
   'retention',
   'webhook',
@@ -81,6 +84,11 @@ const everyWorker = [
   'collect-linkedin-posts',
   'collect-indeed',
 ];
+
+const requests = {
+  requestNewRules: vi.fn(async () => 'current'),
+  claim: vi.fn(async () => null),
+};
 
 beforeEach(() => {
   for (const list of Object.values(created)) list.length = 0;
@@ -98,6 +106,9 @@ async function build() {
   const module = await Test.createTestingModule({ imports: [WorkerModule] })
     .overrideProvider(StorageService)
     .useValue(new MemoryStorageService())
+    // Never the database: this would take the lines of a real one.
+    .overrideProvider(MatchRequestsRepository)
+    .useValue(requests)
     .compile();
   const connect = vi.spyOn(module.get(WorkerRuntimeService), 'connect');
   return { module, connect, service: module.get(WorkerService) };
@@ -114,7 +125,7 @@ it('runs the processor with the others when a Claude credential is set', async (
     expect(module.get(ProcessorGuard).isPaused()).toBe(false);
     expect(created.schedulers).toContain('process:sweep');
     expect(created.schedulers).toContain('process:auto-silence');
-    expect(created.schedulers).toContain('match:sweep');
+    expect(created.schedulers).toContain('match-check:stale');
     expect(created.schedulers).toContain('rates:refresh');
   } finally {
     await module.close();

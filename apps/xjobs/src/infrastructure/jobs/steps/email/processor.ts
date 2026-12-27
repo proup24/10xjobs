@@ -8,7 +8,7 @@ import {
   type EmailSendService,
   type EmailSendsRepository,
 } from 'src/modules/email';
-import type { EmailEnqueuer } from '../match/processor';
+import type { EmailEnqueuer } from '../match/hand-on';
 import { EMAIL_SEND_JOB, EMAIL_SWEEP_JOB } from './queue.service';
 
 const sendPayload = z.object({ emailId: z.string().min(1) });

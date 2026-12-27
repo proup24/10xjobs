@@ -11,6 +11,8 @@ vi.hoisted(() => {
   delete process.env.ANTHROPIC_API_KEY;
   process.env.WORKER_ROLE = 'all';
   delete process.env.XJOBS_RUN_SCHEDULES;
+  // Ignored without schedules.
+  process.env.MATCH_SWEEP_FALLBACK = '1';
   delete process.env.WORKER_CHANNEL;
 });
 
@@ -59,6 +61,7 @@ vi.mock('bullmq', async (importOriginal) => {
   return { ...actual, Queue, Worker };
 });
 
+import { MatchRequestsRepository } from 'src/modules/matcher';
 import { StorageService } from 'src/modules/storage';
 import { MemoryStorageService } from 'src/modules/storage/testing';
 const checks = vi.hoisted(() => ({
@@ -73,8 +76,14 @@ vi.mock(
   }),
 );
 
+import { MATCH_SWEEP_FALLBACK } from '../scheduler';
 import { WorkerModule } from '../worker.module';
 import { WorkerService } from '../worker.service';
+
+const requests = {
+  requestNewRules: vi.fn(async () => 'current'),
+  claim: vi.fn(async () => null),
+};
 
 beforeEach(() => {
   for (const list of Object.values(created)) list.length = 0;
@@ -85,12 +94,16 @@ afterEach(() => vi.restoreAllMocks());
 // Other worker specs may share this process's environment.
 afterAll(() => {
   delete process.env.WORKER_ROLE;
+  delete process.env.MATCH_SWEEP_FALLBACK;
 });
 
 async function startAll() {
   const module = await Test.createTestingModule({ imports: [WorkerModule] })
     .overrideProvider(StorageService)
     .useValue(new MemoryStorageService())
+    // Never the database: this would take the lines of a real one.
+    .overrideProvider(MatchRequestsRepository)
+    .useValue(requests)
     .compile();
   const service = module.get(WorkerService);
   await service.onModuleInit();
@@ -100,12 +113,17 @@ async function startAll() {
 it('registers no schedule and removes the old ones when schedules are off', async () => {
   const { module } = await startAll();
   try {
+    expect(module.get(MATCH_SWEEP_FALLBACK)).toBe(true);
     expect(created.schedulers).toEqual([]);
+    expect(requests.requestNewRules).not.toHaveBeenCalled();
+    expect(requests.claim).not.toHaveBeenCalled();
     // Schedules off: no startup rates refresh either.
     expect(created.added).toEqual([]);
     expect(created.removedSchedulers).toEqual([
       'ingest:sweep',
       'match:sweep',
+      'match-check:stale',
+      'match-check:recompute',
       'rates:refresh',
       'retention:sweep',
       'webhook:sweep',
@@ -118,6 +136,7 @@ it('registers no schedule and removes the old ones when schedules are off', asyn
       'collect-ashby:collect',
       'collect-indeed:collect',
     ]);
+    // No `match-check` worker: a check left in the queue writes lines and deletes matches.
     expect(created.workers).toEqual([
       'infrastructure',
       'ingest',
