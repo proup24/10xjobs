@@ -1,8 +1,8 @@
 import { firingsIn48WeekdayHours, pauseTicks } from './pause-ticks';
 
 describe('pause-ticks', () => {
-  it('pauseTicks gives board 6, indeed 6, posts 48', () => {
-    expect(pauseTicks()).toEqual({ board: 6, indeed: 6, posts: 48 });
+  it('pauseTicks gives board 4, indeed 6, posts 48', () => {
+    expect(pauseTicks()).toEqual({ board: 4, indeed: 6, posts: 48 });
   });
 
   it('counts an hourly weekday range', () => {

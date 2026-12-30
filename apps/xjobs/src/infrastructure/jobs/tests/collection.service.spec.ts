@@ -1674,7 +1674,7 @@ describe('CollectionService Indeed budget and windows', () => {
     expect(collectsNow(INDEED, [])).toBe(true);
   });
 
-  it('collects Indeed at the same ticks, widening to 72 hours after a gap', () => {
+  it('collects Indeed at 10, 14 and 18 Morocco time, widening to 72 hours after a gap', () => {
     expect(channelJobsConfig[INDEED]).toMatchObject({
       queueName: 'collect-indeed',
       enabled: true,
@@ -2041,10 +2041,10 @@ describe('CollectionService claims', () => {
 });
 
 describe('channelJobsConfig', () => {
-  it('collects LinkedIn jobs at 10, 14 and 18 Morocco time over the past 24 hours', () => {
+  it('collects LinkedIn jobs at 12 and 18 Morocco time over the past 24 hours', () => {
     expect(channelJobsConfig[Channel.LINKEDIN_JOB_BOARD]).toMatchObject({
       schedule: {
-        pattern: '0 10,14,18 * * 1-5',
+        pattern: '0 12,18 * * 1-5',
         timezone: 'Africa/Casablanca',
       },
       window: { initialHours: 24, overlapMinutes: 0, maximumHours: 24 },

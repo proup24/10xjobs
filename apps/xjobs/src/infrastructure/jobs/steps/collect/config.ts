@@ -61,10 +61,10 @@ const linkedinJobBoardTrial = {
   window: { initialHours: 1, overlapMinutes: 0, maximumHours: 1 },
 } as const;
 
-/** Weekdays at 10, 14 and 18 Morocco time, over the past 24 hours. */
+/** Weekdays at 12 and 18 Morocco time, over the past 24 hours. */
 const linkedinJobBoard = {
   ...hourly,
-  schedule: { pattern: '0 10,14,18 * * 1-5', timezone: 'Africa/Casablanca' },
+  schedule: { pattern: '0 12,18 * * 1-5', timezone: 'Africa/Casablanca' },
   window: { initialHours: 24, overlapMinutes: 0, maximumHours: 24 },
   resumeHours: 24,
   failWhenAllEmpty: true,
@@ -81,7 +81,7 @@ const linkedinPosts = {
 } as const;
 
 /**
- * Indeed at 10, 14 and 18 Morocco time on weekdays, like the job board. Each
+ * Indeed at 10, 14 and 18 Morocco time on weekdays. Each
  * run asks for the last 24 hours (Indeed's smallest filter). A gap widens the
  * window up to 72 hours (Indeed's 3-day filter), no further. Each run's charge
  * limit is what is left of the day's Indeed budget.

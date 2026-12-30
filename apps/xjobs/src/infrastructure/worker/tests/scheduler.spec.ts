@@ -44,7 +44,7 @@ describe('syncCollectionScheduler', () => {
     ).toBe('scheduled');
     expect(q.upsertJobScheduler).toHaveBeenCalledWith(
       'collect',
-      { pattern: '0 10,14,18 * * 1-5', tz: 'Africa/Casablanca' },
+      { pattern: '0 12,18 * * 1-5', tz: 'Africa/Casablanca' },
       { name: 'collect', opts: { attempts: 1 } },
     );
     expect(q.removeJobScheduler).not.toHaveBeenCalled();
