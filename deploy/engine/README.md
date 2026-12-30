@@ -117,7 +117,7 @@ Containers restart on failure by themselves.
 
 ## 8a. Trial actors
 
-A trial actor runs beside harvestapi to compare them. Both trials build old-search URLs and are broken on LinkedIn's new search (harvestapi now runs at 10:00, 14:00 and 18:00 on a 24-hour window). `cheap_scraper` (channel `LINKEDIN_JOB_BOARD_CHEAP`) is off until it is listed in `.env`:
+A trial actor runs beside harvestapi to compare them. Both trials build old-search URLs and are broken on LinkedIn's new search (harvestapi now runs at 12:00 and 18:00 on a 24-hour window). `cheap_scraper` (channel `LINKEDIN_JOB_BOARD_CHEAP`) is off until it is listed in `.env`:
 
 1. Turn it on: set `COLLECTION_TRIAL_CHANNELS=LINKEDIN_JOB_BOARD_CHEAP`. Turn it off: remove the line or empty it. Then `$C up -d worker`. The worker removes the schedule of a trial that is not listed.
 2. It has its own daily spend cap, `COLLECTION_DAILY_BUDGET_USD_LINKEDIN_JOB_BOARD_CHEAP` (default 3 dollars, Morocco day), apart from harvestapi's `COLLECTION_DAILY_BUDGET_USD`. Its spend is counted from its own runs only.

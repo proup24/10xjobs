@@ -15,7 +15,7 @@ import { PrismaActivityRepository } from './activity.repository';
 const url = process.env.PROCESSOR_TEST_DATABASE_URL;
 /** A Wednesday afternoon (UTC and Morocco alike). */
 const at = new Date('2026-12-09T15:00:00.000Z');
-/** The pause ticks per scope, as `pauseTicks()` gives them on `main`. */
+/** Pause ticks per scope for these tests; the live values come from `pauseTicks()`. */
 const TICKS = { board: 6, indeed: 6, posts: 48 };
 const hoursBefore = (hours: number) =>
   new Date(at.getTime() - hours * 3600_000);
